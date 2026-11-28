@@ -142,6 +142,22 @@ class QSAState:
     staged_values: object = None
     dead_index: object = None
     staged_prefix_length: int = 0
+    gpu_kv: object = None
+
+
+def sparse_attention_context(q, qg, keys, values, scale):
+    """The validated singleton GEMV graph, with an observation seam."""
+    from ..ops.qsa_sparse_prefill_gpu import _reference_attention, selected_attention_batched
+    policy = os.environ.get('MINI_LLM_QSA_SPARSE_DECODE', '0')
+    if policy not in ('0', 'batched'):
+        raise ValueError('MINI_LLM_QSA_SPARSE_DECODE must be 0 or batched')
+    if policy == 'batched':
+        if BACKEND_NAME != 'cupy' or xp.cuda.runtime.is_hip:
+            raise NotImplementedError('Batched sparse decode requires CUDA/CuPy')
+        return selected_attention_batched(q[None], qg[None], keys[None], values[None], scale)[0]
+    output = xp.empty_like(q)
+    _reference_attention(q[None], qg[None], keys[None], values[None], scale, output[None])
+    return output
 
 
 class Qwen4ExpAttention:
@@ -269,6 +285,7 @@ class Qwen4ExpAttention:
         state.length = 0
         state.dead_index = None
         state.staged_prefix_length = 0
+        hoststate.gpu_kv_invalidate(state)
 
     def step(self, hidden, state, *, position, diagnostics=False, validation_status=None):
         """Return output, or (output, diagnostic dict) with copied scores/IDs.
@@ -361,7 +378,6 @@ class Qwen4ExpAttention:
             # Only [0,t] exists in sequential prefill: the original causal mask is
             # enforced by construction, independently of the selection mask.
             ids = select_cells(scores, min(n, c.index_topk + c.block_size - 1), c.tie_policy)
-            contexts = xp.empty((c.n_q_heads, c.head_dim), dtype=xp.float32)
             old_ids = ids[ids < t]
             has_current = bool(xp.any(ids == t))
             if host:
@@ -375,14 +391,7 @@ class Qwen4ExpAttention:
                 selected_values[kh, :old_ids.size] = selected_v[:, kh] if host else state.values[old_ids, kh]
                 if has_current:
                     selected_keys[kh, -1], selected_values[kh, -1] = k[kh], v[kh]
-            for h in range(c.n_q_heads):
-                kh = h // (c.n_q_heads // c.n_kv_heads)
-                keys, vals = selected_keys[kh], selected_values[kh]
-                logits = (keys @ q[h]) * scale
-                probability = xp.exp(logits - xp.max(logits))
-                probability /= xp.sum(probability, dtype=xp.float32)
-                contexts[h] = probability @ vals
-            gated = contexts * _sigmoid(qg[:, c.head_dim:])
+            gated = sparse_attention_context(q, qg, selected_keys, selected_values, scale)
         result = self._project("output", gated.reshape(-1), check_finite=not batch_validation)
         if host:
             # Host mode deliberately fences validation, even when the model has

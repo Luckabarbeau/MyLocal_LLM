@@ -1,7 +1,7 @@
 """Long-chunk native expert caller, pinned to native_prefill_cuda.REVISION.
 
 Caller CPU -> independent RAM stagers -> independent CUDA copy issuer -> GPU.
-The chunk-wide walk includes unrouted experts, in layer/expert order. This is
+The chunk-wide walk visits all experts, in layer/expert order. This is
 only the source's long streamed native path: CPU/MMQ/short chunks are NOT
 implemented. The default 128 MiB / 128-slot ring is an explicit bounded-memory
 policy, NOT the source auto memory planner (which may choose 512 slots).
@@ -11,7 +11,8 @@ begin_chunk(model, T, topk=None) before attention, run(block.moe.experts, x,
 route_weights, ids) in block order, then end_chunk() in a finally clause.
 run returns new FP32 [T,D] routed output; shared-expert addition belongs to the
 parent. IDs must be valid [0,E), inputs/scales finite (native kernel contract).
-No IDs, route weights, counts, or intermediate activations are read on CPU.
+No IDs, route weights, or intermediate activations are read on CPU. Optional
+routed_stream publishes only <=512 int32 grouping counts per layer to CPU.
 end_chunk fences once, retires threads/scopes, and preserves reusable buffers.
 close also releases buffers; neither method leaves idle background threads.
 
@@ -57,6 +58,11 @@ class _Layer:
     down_kind: str
     ptrs: object = None
     host_ptrs: object = None
+    counts_owner: object = None
+    counts: object = None
+    counts_event: object = None
+    counts_submitted: bool = False
+    counts_ready: bool = False
 
 
 class NativePrefillPipeline:
@@ -66,18 +72,47 @@ class NativePrefillPipeline:
     expert blob. It may be 2 for wraparound tests; production defaults exceed
     eight slots, but a byte budget too small for two experts is rejected.
     Counters are cumulative actual weight bytes/reads, not routing estimates.
+    direct_host opts into the executor's bounded resident source DMA contract.
+    The parent must not close/unregister that source during an active chunk.
+    routed_stream skips unissued blobs only after a published zero count. Unknown
+    counts retain prefetch. routed_stream_depth bounds outstanding actual copies
+    (default 16), not the ring's compute lookahead. Skips still retire ring slots.
+    selective_unpinned requires routed_stream and holds non-direct host staging
+    until counts are known, touching source bytes only for used experts. Direct
+    DMA retains speculative prefetch; run publishes counts before waiting on slots.
+    host_mode='native' opts into a lazily built C++ host issuer (Linux CUDA0
+    primary context). GPU kernels and borrowed buffer/source lifetimes are shared
+    with the default Python mode. Native counters merge at chunk retirement.
     """
 
     def __init__(self, *, device_ring_bytes=128 * 1024**2, ring_slots=128,
-                 host_depth=16, workers=None, stream_min=3072):
+                 host_depth=16, workers=None, stream_min=3072, direct_host=False,
+                 routed_stream=False, routed_stream_depth=16, selective_unpinned=False,
+                 host_mode='python'):
         workers = max(2, min(4, (os.cpu_count() or 1) // 4)) if workers is None else workers
         for name, value in (('device_ring_bytes', device_ring_bytes),
                             ('ring_slots', ring_slots), ('host_depth', host_depth),
-                            ('workers', workers), ('stream_min', stream_min)):
+                            ('workers', workers), ('stream_min', stream_min),
+                            ('routed_stream_depth', routed_stream_depth)):
             if isinstance(value, bool) or not isinstance(value, int) or value < 1:
                 raise ValueError(f'{name} must be a positive integer')
         if ring_slots < 2:
             raise ValueError('ring_slots must be at least two')
+        if not isinstance(direct_host, bool):
+            raise TypeError('direct_host must be bool')
+        if not isinstance(routed_stream, bool):
+            raise TypeError('routed_stream must be bool')
+        if not isinstance(selective_unpinned, bool):
+            raise TypeError('selective_unpinned must be bool')
+        if selective_unpinned and not routed_stream:
+            raise ValueError('selective_unpinned requires routed_stream=True')
+        if host_mode not in ('python', 'native'):
+            raise ValueError("host_mode must be 'python' or 'native'")
+        self.host_mode = host_mode
+        self._native_issuer = None
+        self.selective_unpinned = selective_unpinned
+        self.direct_host = direct_host
+        self.routed_stream, self.routed_stream_depth = routed_stream, routed_stream_depth
         self.device_ring_bytes, self.ring_slots = device_ring_bytes, ring_slots
         self.host_depth, self.workers, self.stream_min = host_depth, workers, stream_min
         self.counters = Counter()
@@ -89,6 +124,16 @@ class NativePrefillPipeline:
         self._copy = self._combine = None
         self._threads = []
         self._cv = threading.Condition()
+
+    @property
+    def resident_device_bytes(self):
+        """Owned device payload, excluding aliases and host staging."""
+        size = 0 if self._device is None else self._device.nbytes
+        if self._workspace is not None:
+            tables, activation, hidden, output = self._workspace
+            size += sum(a.nbytes for a in (tables.scratch, tables.slot, tables.src,
+                                          activation, hidden, output))
+        return int(size)
 
     def _check_parent(self):
         if threading.get_ident() != self._parent:
@@ -149,10 +194,15 @@ class NativePrefillPipeline:
         from .expert_residency import ExpertKey
         if cp.cuda.runtime.getDevice() != 0:
             raise RuntimeError('native pipeline requires CUDA device 0')
+        if self.host_mode == 'native' and cp.cuda.runtime.is_hip:
+            raise RuntimeError('native host issuer requires CUDA, not HIP')
         self._cp, self._parent = cp, threading.get_ident()
         self._compute = cp.cuda.get_current_stream()
         self._scopes = ExitStack()
         self._layers, self._seq, self._snapshots = [], [], []
+        self._direct, self._source_owners = [], []
+        self._seq_routes, self._queue_done = [], []
+        self._queue_copies = 0
         self._threads = []
         self._stop, self._error = False, None
         self._issued = self._consumed = self._next_job = self._next_layer = 0
@@ -166,6 +216,8 @@ class NativePrefillPipeline:
                     raise ValueError('source geometry requires D%256=0 and F%128=0')
                 if not 1 <= topk <= ex.n_experts <= 1024:
                     raise ValueError('require 1 <= topk <= experts <= 1024')
+                if self.routed_stream and ex.n_experts > 512:
+                    raise ValueError('routed_stream supports at most 512 counts per layer')
                 executor = ex.expert_executor
                 if executor.cache._admission_limit != 0:
                     raise ValueError('native pipeline requires frozen admission')
@@ -191,13 +243,38 @@ class NativePrefillPipeline:
                         seq = len(self._seq)
                         self._seq.append(weights)
                     formats.add(self._validate_weights(weights, ex, cp, entry is not None))
+                    if entry is None:
+                        pointer = 0
+                        source = getattr(executor, '_resident_source', None) if self.direct_host else None
+                        if source is not None:
+                            # dma_pointer attests that the COMPLETE blob is registered.
+                            # Validate against the exact views captured above, not a
+                            # separately resolved bundle or an unchecked integer.
+                            pointer = source.dma_pointer(key)
+                            if isinstance(pointer, bool) or not isinstance(pointer, int) or pointer < 0:
+                                raise ValueError('invalid direct DMA pointer')
+                            if pointer:
+                                offset = 0
+                                for w in weights:
+                                    if w.data.ctypes.data != pointer + offset:
+                                        raise ValueError('direct DMA pointer requires contiguous G/U/D blob layout')
+                                    offset += w.data.nbytes
+                                if not any(owner is source for owner in self._source_owners):
+                                    self._source_owners.append(source)
+                        self._direct.append(pointer)
+                        self._seq_routes.append((len(self._layers), e))
                     bundles.append(weights)
                     sequences.append(seq)
                     largest = max(largest, sum(w.data.nbytes for w in weights))
                 if len(formats) != 1:
                     raise ValueError('each layer requires homogeneous packed formats')
                 gu, down = formats.pop()
-                self._layers.append(_Layer(ex, bundles, sequences, gu, down))
+                layer = _Layer(ex, bundles, sequences, gu, down)
+                if self.routed_stream:
+                    layer.counts_owner = cp.cuda.alloc_pinned_memory(ex.n_experts * 4)
+                    layer.counts = np.frombuffer(layer.counts_owner, np.int32, count=ex.n_experts)
+                    layer.counts_event = cp.cuda.Event(disable_timing=True)
+                self._layers.append(layer)
             # Alignment is ring-slot alignment only, never a change to GGUF blobs.
             stride = (largest + 255) // 256 * 256
             capacity = min(self.ring_slots, self.device_ring_bytes // stride)
@@ -217,6 +294,9 @@ class NativePrefillPipeline:
             if self._copy is None:
                 self._copy = cp.cuda.Stream(non_blocking=True)
                 self._combine = cp.RawKernel(_COMBINE, 'rank_combine', options=('--std=c++17',))
+            if self.routed_stream:
+                self._queue_done = [cp.cuda.Event(disable_timing=True)
+                                    for _ in range(self.routed_stream_depth)]
             self._ready = [-1] * self.host_depth
             for layer in self._layers:
                 table = np.empty((layer.experts.n_experts, 3), np.int64)
@@ -230,8 +310,12 @@ class NativePrefillPipeline:
                 layer.ptrs = cp.asarray(table)
             self._copy.wait_event(self._compute.record())
             self._model = model
+            if self.host_mode == 'native':
+                from .native_prefill_issuer import NativePrefillIssuer
+                self._native_issuer = NativePrefillIssuer(self)
+                return self
             self._threads = [threading.Thread(target=self._stage, name=f'native-stage-{i}')
-                             for i in range(self.workers)]
+                             for i in range(self.workers) if any(p == 0 for p in self._direct)]
             self._threads.append(threading.Thread(target=self._issue, name='native-copy-issuer'))
             for thread in self._threads:
                 thread.start()
@@ -241,6 +325,8 @@ class NativePrefillPipeline:
             raise
 
     def _fail(self, error):
+        if self._native_issuer is not None:
+            self._native_issuer.fail(error)
         with self._cv:
             if self._error is None:
                 self._error = error
@@ -248,8 +334,45 @@ class NativePrefillPipeline:
             self._cv.notify_all()
 
     def _raise_error(self):
+        if self._native_issuer is not None and self._error is None:
+            try:
+                self._native_issuer.check()
+            except RuntimeError as error:
+                self._error = error
         if self._error is not None:
             raise RuntimeError('native prefill background worker failed') from self._error
+
+    def _publish_counts(self, layer, counts):
+        """Compute-stream D2H only; publication is not completion."""
+        cp = self._cp
+        cp.cuda.runtime.memcpyAsync(layer.counts.ctypes.data, counts.data.ptr,
+            layer.counts.nbytes, cp.cuda.runtime.memcpyDeviceToHost, self._compute.ptr)
+        layer.counts_event.record(self._compute)
+        with self._cv:
+            layer.counts_submitted = True
+            self.counters['route_count_bytes'] += layer.counts.nbytes
+            self.counters['route_count_copies'] += 1
+            self._cv.notify_all()
+        if self._native_issuer is not None:
+            self._native_issuer.publish(self._next_layer)
+
+    def _route_status(self, idx):
+        """None until counts complete; thereafter True=used, False=unused."""
+        if not self.routed_stream:
+            return None
+        li, expert = self._seq_routes[idx]
+        layer = self._layers[li]
+        with self._cv:
+            if not layer.counts_submitted:
+                return None
+            if not layer.counts_ready:
+                if not layer.counts_event.done:
+                    return None
+                layer.counts_ready = True
+            return bool(layer.counts[expert] > 0)
+
+    def _known_unused(self, idx):
+        return self._route_status(idx) is False
 
     def _stage_one(self, idx):
         """RAM-only seam for synthetic delayed/failing worker tests."""
@@ -258,6 +381,9 @@ class NativePrefillPipeline:
         for w in self._seq[idx]:
             ctypes.memmove(dst + offset, w.data.ctypes.data, w.data.nbytes)
             offset += w.data.nbytes
+        with self._cv:
+            self.counters['host_copy_bytes'] += offset
+            self.counters['host_copies'] += len(self._seq[idx])
 
     def _stage(self):
         try:
@@ -268,13 +394,24 @@ class NativePrefillPipeline:
                             return
                         idx = self._next_job
                         self._next_job += 1
+                        if self._direct[idx]:
+                            continue
                         self._cv.wait_for(lambda: self._stop or self._issued > idx - self.host_depth)
+                        if self.selective_unpinned:
+                            # No source reads while routing is unknown. Event
+                            # completion has no CV notification, so poll without
+                            # a blocking CUDA wait; _fail/end_chunk wake aborts.
+                            while not self._stop and self._route_status(idx) is None:
+                                self._cv.wait(timeout=.001)
                         if self._stop:
                             return
                     # Host memory cannot be overwritten until its prior DMA ends.
                     if idx >= self.host_depth:
                         self._dma[idx % self.host_depth].synchronize()
-                    self._stage_one(idx)
+                    if not self._known_unused(idx):
+                        self._stage_one(idx)
+                    # Even a skipped bounce entry must publish ready: the issuer
+                    # cannot release this host slot while a worker still owns it.
                     with self._cv:
                         self._ready[idx % self.host_depth] = idx
                         self._cv.notify_all()
@@ -289,20 +426,45 @@ class NativePrefillPipeline:
                     sl, hs = idx % self.capacity, idx % self.host_depth
                     with self._cv:
                         self._cv.wait_for(lambda: self._stop or (
-                            idx < self._consumed + self.capacity and self._ready[hs] == idx))
+                            idx < self._consumed + self.capacity and
+                            (self._direct[idx] or self._ready[hs] == idx)))
                         if self._stop:
                             return
+                    # Query, never synchronize a queue event: stop and newly
+                    # published zeros must remain observable while the link waits.
+                    if self.routed_stream:
+                        while (not self._known_unused(idx) and
+                               self._queue_copies >= self.routed_stream_depth and
+                               not self._queue_done[self._queue_copies % self.routed_stream_depth].done):
+                            with self._cv:
+                                if self._stop:
+                                    return
+                                self._cv.wait(timeout=.001)
+                    skip = self._known_unused(idx)
                     if idx >= self.capacity:
                         self._copy.wait_event(self._used[sl])
                     size = sum(w.data.nbytes for w in weights)
-                    cp.cuda.runtime.memcpyAsync(self._device.data.ptr + sl * self.slot_bytes,
-                        self._host[hs].ctypes.data, size,
-                        cp.cuda.runtime.memcpyHostToDevice, self._copy.ptr)
-                    self._dma[hs].record(self._copy)
+                    if not skip:
+                        cp.cuda.runtime.memcpyAsync(self._device.data.ptr + sl * self.slot_bytes,
+                            self._direct[idx] or self._host[hs].ctypes.data, size,
+                            cp.cuda.runtime.memcpyHostToDevice, self._copy.ptr)
+                        if not self._direct[idx]:
+                            self._dma[hs].record(self._copy)
+                        if self.routed_stream:
+                            self._queue_done[self._queue_copies % self.routed_stream_depth].record(self._copy)
+                            self._queue_copies += 1
+                    # A skipped slot still participates in ordered copy/use waits.
                     self._copied[sl].record(self._copy)
                     with self._cv:
-                        self.counters['weight_bytes_streamed'] += size
-                        self.counters['experts_streamed'] += 1
+                        if skip:
+                            self.counters['skipped_bytes'] += size
+                            self.counters['skipped_copies'] += 1
+                        else:
+                            path = 'direct_dma' if self._direct[idx] else 'bounce_dma'
+                            self.counters[path + '_bytes'] += size
+                            self.counters[path + '_copies'] += 1
+                            self.counters['weight_bytes_streamed'] += size
+                            self.counters['experts_streamed'] += 1
                         self._issued = idx + 1
                         self._cv.notify_all()
         except BaseException as exc:
@@ -348,6 +510,8 @@ class NativePrefillPipeline:
         tb, xa, H, Dm = self._get_workspace(experts)
         native.quantize(x, out=xa)
         native.group(ids, experts.n_experts, out=tb)
+        if self.routed_stream:
+            self._publish_counts(layer, tb.counts)
         e0 = 0
         while e0 < experts.n_experts:
             e1, streamed = e0, []
@@ -359,19 +523,31 @@ class NativePrefillPipeline:
                     streamed.append(seq)
                 e1 += 1
             if streamed:
-                with self._cv:
-                    self._cv.wait_for(lambda: self._error is not None or self._issued > streamed[-1])
-                    self._raise_error()
-                stream.wait_event(self._copied[streamed[-1] % self.capacity])
+                if self._native_issuer is not None:
+                    try:
+                        self._issued = self._native_issuer.wait_issued(streamed[-1] + 1, stream.ptr)
+                    except RuntimeError as error:
+                        self._fail(error)
+                        self._raise_error()
+                else:
+                    with self._cv:
+                        self._cv.wait_for(lambda: self._error is not None or self._issued > streamed[-1])
+                        self._raise_error()
+                    stream.wait_event(self._copied[streamed[-1] % self.capacity])
             native.execute_batch(e0, e1, self._T * self._K, experts.n_experts,
                 layer.ptrs, xa, tb, embd=experts.d_model, ff=experts.d_ff,
                 gu_kind=layer.gu_kind, down_kind=layer.down_kind, H=H, Dm=Dm)
-            for seq in streamed:
-                self._used[seq % self.capacity].record(stream)
-            if streamed:
-                with self._cv:
+            if self._native_issuer is not None:
+                if streamed:
+                    self._native_issuer.consume(streamed[-1] + 1, stream.ptr)
                     self._consumed = streamed[-1] + 1
-                    self._cv.notify_all()
+            else:
+                for seq in streamed:
+                    self._used[seq % self.capacity].record(stream)
+                if streamed:
+                    with self._cv:
+                        self._consumed = streamed[-1] + 1
+                        self._cv.notify_all()
             for e in range(e0, e1):
                 if layer.sequences[e] is None:
                     self.counters['resident_reads'] += 1
@@ -398,6 +574,14 @@ class NativePrefillPipeline:
             self._stop = True
             self._cv.notify_all()
         try:
+            if self._native_issuer is not None:
+                self._native_issuer.stop_join()
+                self.counters.update(self._native_issuer.counters())
+                try:
+                    self._native_issuer.check()
+                except RuntimeError as error:
+                    if self._error is None:
+                        self._error = error
             for thread in self._threads:
                 if thread.ident is not None:
                     thread.join()
@@ -405,9 +589,14 @@ class NativePrefillPipeline:
                 self._compute.wait_event(self._copy.record())
             self._compute.synchronize()
         finally:
+            if self._native_issuer is not None:
+                self._native_issuer.close()
+                self._native_issuer = None
             self._scopes.close()
             self._threads = []
             self._layers, self._seq, self._snapshots = [], [], []
+            self._direct, self._source_owners = [], []
+            self._seq_routes, self._queue_done = [], []
             self._active = False
         self._raise_error()
 

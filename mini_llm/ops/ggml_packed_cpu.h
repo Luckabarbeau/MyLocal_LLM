@@ -15,6 +15,11 @@ struct Projection {
 };
 struct PoolExpert { Projection gate, up, down; };
 extern "C" {
+// Q2_0 down-only dispatch sentinel, not a dot: unexpected calls produce NaN.
+// Registration requires AVX2/F16C/FMA and f divisible by 64.
+void mylocal_strata_q2_rows_marker(int, float*, size_t, const void*, size_t,
+                                  const void*, size_t, int);
+int mylocal_q2_rows_available() noexcept;
 void *mylocal_ggml_pool_create(int d, int f, int capacity, int threads) noexcept;
 int mylocal_ggml_pool_set_spin(void *, int microseconds) noexcept;
 int mylocal_ggml_pool_configure(void *, int host_help, const int *cpus, int n) noexcept;

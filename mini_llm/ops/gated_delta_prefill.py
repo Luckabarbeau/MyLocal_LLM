@@ -6,6 +6,7 @@ ordered on device instead of returning to Python for every token.
 """
 from collections import deque
 from functools import lru_cache
+import os
 
 import numpy as np
 
@@ -77,7 +78,11 @@ def _kernels(device):
 
 
 def try_chunk(mixer, qkv, gate, log_decay, beta, state, *, capture_owned=False):
-    """Single sequence only; decline before mutation for unsupported metadata."""
+    """Single sequence only; explicit source_tc raises instead of declining."""
+    if os.environ.get('MINI_LLM_GDN_PREFILL', '').lower() == 'source_tc':
+        from .gated_delta_source_tc import chunk
+        return chunk(mixer, qkv, gate, log_decay, beta, state,
+                     capture_owned=capture_owned)
     if BACKEND_NAME != 'cupy' or qkv.shape[0] != 1 or qkv.shape[1] < 1:
         return None
     if not all(a.flags.c_contiguous for a in (qkv, gate, log_decay, beta)):

@@ -265,7 +265,19 @@ class Qwen4ExpWeights:
         # Per-layer early all-cell / selected staging, never full-capacity KV.
         qsa_staging = (4*na*(2*min(length,a.index_topk+a.block_size-1)*a.n_kv_heads*a.head_dim + a.index_dim)
                        if qsa_state_storage == 'host' else 0)
-        state = recurrent+qsa+ple+qsa_staging
+        try:
+            kv_mib = int(os.environ.get('MINI_LLM_QSA_KV_GPU_MIB', '0'))
+        except ValueError as exc:
+            raise ValueError('MINI_LLM_QSA_KV_GPU_MIB must be a nonnegative integer') from exc
+        if kv_mib < 0:
+            raise ValueError('MINI_LLM_QSA_KV_GPU_MIB must be nonnegative')
+        if kv_mib and (BACKEND_NAME != 'cupy' or qsa_state_storage != 'host'):
+            raise ValueError('Active FP32 KV cache requires CuPy host-backed QSA state')
+        kv_budget = kv_mib * 1024**2
+        kv_row_bytes = 2*a.n_kv_heads*a.head_dim*4
+        kv_rows = min(length, kv_budget//(na*kv_row_bytes)) if na else 0
+        kv_cache = na*kv_rows*kv_row_bytes
+        state = recurrent+qsa+ple+qsa_staging+kv_cache
         host_state = state if BACKEND_NAME == 'numpy' else qsa_host
         device_state = state-qsa_host if BACKEND_NAME == 'cupy' else 0
         # Sequential QSA has O(length) selection scratch and bounded K/V scratch.
@@ -331,8 +343,10 @@ class Qwen4ExpWeights:
             recurrent_bytes=recurrent, qsa_bytes=qsa, ple_bytes=ple,
             state_bytes=state, host_state_bytes=host_state, device_state_bytes=device_state,
             qsa_state_storage=qsa_state_storage, qsa_host_bytes=qsa_host,
-            qsa_device_bytes=(qsa-qsa_host+qsa_staging if BACKEND_NAME == 'cupy' else 0),
+            qsa_device_bytes=(qsa-qsa_host+qsa_staging+kv_cache if BACKEND_NAME == 'cupy' else 0),
             qsa_staging_bytes=qsa_staging,
+            qsa_gpu_kv_budget_bytes=kv_budget, qsa_gpu_kv_capacity_rows=kv_rows,
+            qsa_gpu_kv_bytes=kv_cache,
             host_reserved_bytes=host_total, device_reserved_bytes=device_total,
             canonical_mmap_bytes=sum(t.nbytes for t in self.store.tensors.values()),
             device_names=tuple(names), **budgets)

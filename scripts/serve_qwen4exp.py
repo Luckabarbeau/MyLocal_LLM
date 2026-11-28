@@ -331,13 +331,7 @@ class Service:
 
 def argument_parser():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--backend', choices=('python', 'native', 'strata-native'), default='python')
-    parser.add_argument('--strata-config', type=Path,
-                        default=Path('/home/lucka/.local/share/strata/install/strata-iq3_s.json'),
-                        help='Production Strata profile to inherit without modifying it')
-    parser.add_argument('--strata-log', type=Path, default=Path('strata-native-engine.log'))
-    parser.add_argument('--strata-dry-run', action='store_true',
-                        help='Print source-built production config and RAM gate; never load a model')
+    parser.add_argument('--backend', choices=('python', 'native'), default='python')
     parser.add_argument('--native-library', type=Path)
     parser.add_argument('--native-bridge-library', type=Path)
     parser.add_argument('--native-ggml-library', type=Path)
@@ -803,23 +797,7 @@ def run_native(args, profile_directory=None):
 def main():
     parser = argument_parser()
     args = parser.parse_args()
-    if args.backend == 'strata-native':
-        # A separate upstream HTTP owner, never this script's model or token loop.
-        allowed = {'--backend', '--strata-config', '--strata-log', '--strata-dry-run',
-                   '--host', '--port', '--api-key'}
-        unsupported = [value.split('=', 1)[0] for value in sys.argv[1:]
-                       if value.startswith('--') and value.split('=', 1)[0] not in allowed]
-        if unsupported:
-            parser.error('strata-native inherits production settings; unsupported options: '
-                         + ', '.join(unsupported))
-        if not 1 <= args.port <= 65535:
-            parser.error('--port must be 1..65535')
-        from mini_llm.native.strata_production import run
-        try:
-            run(args)
-        except (OSError, RuntimeError, ValueError, KeyError, TypeError) as exc:
-            parser.error(f'Strata production backend unavailable: {exc}')
-        return
+
     if args.context < 2 or args.max_new_tokens < 1 or args.cpu_workers < 1:
         parser.error('context, max-new-tokens and cpu-workers must be positive')
     if not math.isfinite(args.host_state_budget_gib) or args.host_state_budget_gib < 0:

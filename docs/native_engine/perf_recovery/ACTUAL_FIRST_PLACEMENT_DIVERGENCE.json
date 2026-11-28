@@ -1,0 +1,5398 @@
+{
+  "input_shape": [
+    1,
+    2560
+  ],
+  "ids": [
+    5,
+    48,
+    157,
+    199,
+    215,
+    269,
+    329,
+    396,
+    476,
+    480
+  ],
+  "expert_scale": 1.0,
+  "policy": "cpu_ggml_q8_gpu_reference_fp32",
+  "first_semantic_difference": "CPU Q8_K activation quantization; absent on GPU",
+  "first_differing_projection": "gate",
+  "experts": {
+    "5": {
+      "formats": [
+        "IQ3_XXS",
+        "IQ3_XXS",
+        "IQ4_NL"
+      ],
+      "dimensions": {
+        "d": 2560,
+        "f": 640
+      },
+      "packed_sha256": [
+        "b233ea8c5ef6bbfc77408ee398111388ceae34bf5cf30d9ad6e49b2242b55b5b",
+        "862e2de175ae705aaeceb6604f3c321341ab4277fc9a36b539ca6685062e99bc",
+        "2e54b3495a305c99c019ea912276655d0d1330c7ec1eee4214d20036eb863811"
+      ],
+      "input_sha256": "b26135feadcf92efea36d63950a96c5ff31b620c4362bb7bfbe4628eab210b0f",
+      "cpu_gpu": {
+        "gate": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": -0.5672011375427246,
+            "reference": -0.569033682346344,
+            "absolute_error": 0.0018325448036193848,
+            "relative_error": 0.003220450494359315
+          },
+          "max_absolute": 0.007585480809211731,
+          "rms": 0.002405100623515547,
+          "relative_l2": 0.007216163681869409
+        },
+        "up": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.29138532280921936,
+            "reference": 0.29194962978363037,
+            "absolute_error": 0.0005643069744110107,
+            "relative_error": 0.0019328915567703572
+          },
+          "max_absolute": 0.00620695948600769,
+          "rms": 0.0021746324214031933,
+          "relative_l2": 0.007922535909026819
+        },
+        "swiglu": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": -0.05980986729264259,
+            "reference": -0.06004901975393295,
+            "absolute_error": 0.0002391524612903595,
+            "relative_error": 0.0039826205701666935
+          },
+          "max_absolute": 0.004085749387741089,
+          "rms": 0.00047891612363186404,
+          "relative_l2": 0.008378685394719091
+        },
+        "down": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 2560,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": -0.020297681912779808,
+            "reference": -0.020203011110424995,
+            "absolute_error": 9.467080235481262e-05,
+            "relative_error": 0.004685974869655016
+          },
+          "max_absolute": 0.001136215403676033,
+          "rms": 0.0002455944540019928,
+          "relative_l2": 0.012106263772414255
+        }
+      },
+      "controlled": {
+        "gate": {
+          "activation_quantization_effect_gpu_qx_vs_gpu_x": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.5672010779380798,
+              "reference": -0.569033682346344,
+              "absolute_error": 0.0018326044082641602,
+              "relative_error": 0.0032205552414887456
+            },
+            "max_absolute": 0.007585391402244568,
+            "rms": 0.002405103123949024,
+            "relative_l2": 0.007216171184065812
+          },
+          "residual_cpu_vs_gpu_qx": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 525,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.5672011375427246,
+              "reference": -0.5672010779380798,
+              "absolute_error": 5.960464477539063e-08,
+              "relative_error": 1.0508556329277206e-07
+            },
+            "max_absolute": 2.384185791015625e-07,
+            "rms": 5.4857587606799353e-08,
+            "relative_l2": 1.6460336914148383e-07
+          }
+        },
+        "up": {
+          "activation_quantization_effect_gpu_qx_vs_gpu_x": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.291385293006897,
+              "reference": 0.29194962978363037,
+              "absolute_error": 0.0005643367767333984,
+              "relative_error": 0.0019329936371271974
+            },
+            "max_absolute": 0.00620695948600769,
+            "rms": 0.002174630571010696,
+            "relative_l2": 0.00792252916774914
+          },
+          "residual_cpu_vs_gpu_qx": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 529,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.29138532280921936,
+              "reference": 0.291385293006897,
+              "absolute_error": 2.9802322387695312e-08,
+              "relative_error": 1.0227805967883871e-07
+            },
+            "max_absolute": 1.4901161193847656e-07,
+            "rms": 4.856024827285985e-08,
+            "relative_l2": 1.7695500758155669e-07
+          }
+        },
+        "swiglu": {
+          "cpu_expression_on_gpu_gate_up_vs_gpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 77,
+            "first_difference": {
+              "flat_index": 1,
+              "actual": 0.013569989241659641,
+              "reference": 0.013569987379014492,
+              "absolute_error": 1.862645149230957e-09,
+              "relative_error": 1.3726211360457653e-07
+            },
+            "max_absolute": 2.9802322387695312e-08,
+            "rms": 1.5987305759785912e-09,
+            "relative_l2": 2.796995103330329e-08
+          },
+          "cpu_expression_on_gpu_qx_gate_up_vs_gpu_qx_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 79,
+            "first_difference": {
+              "flat_index": 1,
+              "actual": 0.013232765719294548,
+              "reference": 0.013232766650617123,
+              "absolute_error": 9.313225746154785e-10,
+              "relative_error": 7.0380034591787e-08
+            },
+            "max_absolute": 5.960464477539063e-08,
+            "rms": 2.9103660532162835e-09,
+            "relative_l2": 5.1008029763418396e-08
+          }
+        },
+        "down": {
+          "hidden_path_effect_gpu_cpu_hidden_vs_gpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2560,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.020235419273376465,
+              "reference": -0.020203011110424995,
+              "absolute_error": 3.240816295146942e-05,
+              "relative_error": 0.0016041253838021414
+            },
+            "max_absolute": 0.0006645508110523224,
+            "rms": 0.00016105576761510848,
+            "relative_l2": 0.007939037600585785
+          },
+          "activation_quantization_effect_gpu_qh_vs_gpu_cpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2560,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.02029768005013466,
+              "reference": -0.020235419273376465,
+              "absolute_error": 6.226077675819397e-05,
+              "relative_error": 0.003076821681679205
+            },
+            "max_absolute": 0.0007063262164592743,
+            "rms": 0.0001939549903747453,
+            "relative_l2": 0.009578414104788194
+          },
+          "residual_cpu_vs_gpu_qh": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 1964,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.020297681912779808,
+              "reference": -0.02029768005013466,
+              "absolute_error": 1.862645149230957e-09,
+              "relative_error": 9.176640604395574e-08
+            },
+            "max_absolute": 1.30385160446167e-08,
+            "rms": 2.5820488909979798e-09,
+            "relative_l2": 1.2746219763825e-07
+          }
+        }
+      },
+      "weight_decoder": {
+        "gate": {
+          "rows": [
+            0,
+            320,
+            639
+          ],
+          "reference": "dequantize_row_iq3_xxs",
+          "dtype": "float32",
+          "shape": [
+            3,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "up": {
+          "rows": [
+            0,
+            320,
+            639
+          ],
+          "reference": "dequantize_row_iq3_xxs",
+          "dtype": "float32",
+          "shape": [
+            3,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "down": {
+          "rows": [
+            0,
+            1280,
+            2559
+          ],
+          "reference": "dequantize_row_iq4_nl",
+          "dtype": "float32",
+          "shape": [
+            3,
+            640
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        }
+      },
+      "first_differing_boundary": "gate",
+      "earliest_mechanism": "CPU activation Q8_K quantization; GPU input remains FP32",
+      "within_path": {
+        "cpu_decomposition_vs_single_expert": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "cpu_decomposition_vs_native_pool": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "gpu_probe_hidden_vs_actual_gate_up": "array_equal, all ten slots, original and reconstructed Q8 input",
+        "repeated_slot_outputs": "array_equal"
+      },
+      "activation_quantization": {
+        "gpu": {
+          "status": "N/A",
+          "encoded_bytes": null,
+          "scales": null,
+          "reason": "Production moe.cu consumes FP32 x/hidden; no GPU activation quantizer or Q8 byte equivalence exists"
+        },
+        "cpu_input": {
+          "format": "q8_K",
+          "bytes": 2920,
+          "reconstruction_error": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2556,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.01456761546432972,
+              "reference": -0.01846107468008995,
+              "absolute_error": 0.003893459215760231,
+              "relative_error": 0.2109010056689322
+            },
+            "max_absolute": 0.007388083264231682,
+            "rms": 0.003560628202310967,
+            "relative_l2": 0.009291836436420751
+          },
+          "quantizer": "quantize_row_q8_K",
+          "dequantizer": "dequantize_row_q8_K",
+          "scale_dtype": "float32",
+          "codes_dtype": "int8",
+          "bsums_dtype": "int16"
+        },
+        "cpu_hidden": {
+          "format": "q8_0",
+          "bytes": 680,
+          "reconstruction_error": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.06008148193359375,
+              "reference": -0.05980986729264259,
+              "absolute_error": 0.0002716146409511566,
+              "relative_error": 0.00454130151505233
+            },
+            "max_absolute": 0.002827778458595276,
+            "rms": 0.0005805806434226189,
+            "relative_l2": 0.010175445924086481
+          },
+          "quantizer": "quantize_row_q8_0",
+          "dequantizer": "dequantize_row_q8_0",
+          "scale_dtype": "float16",
+          "codes_dtype": "int8"
+        }
+      },
+      "attribution_limit": "Residual includes integer-dot scaling/rounding and FP32 reduction order; not claimed to be reduction alone. Decoder agreement is measured on selected rows only.",
+      "provenance": {
+        "ggml": {
+          "library_path": "/home/lucka/Documents/my_local_LLM/qwen4exp-references/llama-no-prefetch/build-cpu/bin/libggml-cpu.so.0.25.3",
+          "iq2_s_dot": "ggml",
+          "iq3_xxs_dot": "ggml",
+          "iq4_nl_dot": "ggml",
+          "iq3_s_dot": "ggml",
+          "library_sha256": "924ac13f3e949cb1b62eddff20221600a6efcb1a2b99eb4abd390e75c23df839",
+          "reference_revision": "171e8846b4af9766c354064cb776cb34a50f053f",
+          "library_revision_verified": false,
+          "bridge_path": "/home/lucka/.cache/mylocal_llm/native/ggml_packed_cpu_e231d10a715274f9e9e6.so",
+          "q2_rows": false,
+          "q2_rows_exact": false,
+          "q2_row_arithmetic": "off",
+          "q2_dot": "ggml",
+          "activation_quantizers": [
+            "quantize_row_q8_K",
+            "quantize_row_q8_0"
+          ]
+        },
+        "native_library": "/tmp/mini-llm-native-build/libmini_llm_native.so",
+        "native_sha256": "8d021c41454f1dd13bf3ab888e27e3f3f71bb68f5455f308efee655117c9f25c",
+        "gpu_device": 0
+      },
+      "gpu_pool_total_bytes": 3724800
+    },
+    "48": {
+      "formats": [
+        "IQ3_XXS",
+        "IQ3_XXS",
+        "IQ4_NL"
+      ],
+      "dimensions": {
+        "d": 2560,
+        "f": 640
+      },
+      "packed_sha256": [
+        "bd674e30dcd4ba317148333f397d4a491c2d6f3e8a3b27d24066ee34807b9f86",
+        "dcc94008a3223979727867bd466e6a7edf6d430a66f221411463a20012845146",
+        "cc540e92a24e2bb66e0aa0b5a57897c34ebc07d9655d7f7608df473cca343038"
+      ],
+      "input_sha256": "b26135feadcf92efea36d63950a96c5ff31b620c4362bb7bfbe4628eab210b0f",
+      "cpu_gpu": {
+        "gate": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": -0.40703773498535156,
+            "reference": -0.41273149847984314,
+            "absolute_error": 0.005693763494491577,
+            "relative_error": 0.01379532096644581
+          },
+          "max_absolute": 0.007798731327056885,
+          "rms": 0.002528944926131591,
+          "relative_l2": 0.00749153989421883
+        },
+        "up": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": -0.31073591113090515,
+            "reference": -0.3080713450908661,
+            "absolute_error": 0.0026645660400390625,
+            "relative_error": 0.00864918494530267
+          },
+          "max_absolute": 0.008218228816986084,
+          "rms": 0.0023305683733118934,
+          "relative_l2": 0.008471491194641087
+        },
+        "swiglu": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.05054476857185364,
+            "reference": 0.05063872039318085,
+            "absolute_error": 9.395182132720947e-05,
+            "relative_error": 0.0018553356127036197
+          },
+          "max_absolute": 0.006160348653793335,
+          "rms": 0.0005662575701057152,
+          "relative_l2": 0.01157436814910503
+        },
+        "down": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 2560,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": -0.02285528928041458,
+            "reference": -0.022724542766809464,
+            "absolute_error": 0.0001307465136051178,
+            "relative_error": 0.0057535377035651866
+          },
+          "max_absolute": 0.0009568184614181519,
+          "rms": 0.0002383989581447467,
+          "relative_l2": 0.013842591410082887
+        }
+      },
+      "controlled": {
+        "gate": {
+          "activation_quantization_effect_gpu_qx_vs_gpu_x": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.4070376753807068,
+              "reference": -0.41273149847984314,
+              "absolute_error": 0.0056938230991363525,
+              "relative_error": 0.013795465381507405
+            },
+            "max_absolute": 0.007798671722412109,
+            "rms": 0.002528944412201298,
+            "relative_l2": 0.007491538371793707
+          },
+          "residual_cpu_vs_gpu_qx": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 540,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.40703773498535156,
+              "reference": -0.4070376753807068,
+              "absolute_error": 5.960464477539063e-08,
+              "relative_error": 1.4643520337433567e-07
+            },
+            "max_absolute": 2.384185791015625e-07,
+            "rms": 6.041935015156129e-08,
+            "relative_l2": 1.7902999012802914e-07
+          }
+        },
+        "up": {
+          "activation_quantization_effect_gpu_qx_vs_gpu_x": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.31073588132858276,
+              "reference": -0.3080713450908661,
+              "absolute_error": 0.002664536237716675,
+              "relative_error": 0.008649088206924166
+            },
+            "max_absolute": 0.008217990398406982,
+            "rms": 0.0023305676948634623,
+            "relative_l2": 0.008471488728517381
+          },
+          "residual_cpu_vs_gpu_qx": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 542,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.31073591113090515,
+              "reference": -0.31073588132858276,
+              "absolute_error": 2.9802322387695312e-08,
+              "relative_error": 9.59088543629801e-08
+            },
+            "max_absolute": 2.384185791015625e-07,
+            "rms": 5.239746168062518e-08,
+            "relative_l2": 1.9047738344591478e-07
+          }
+        },
+        "swiglu": {
+          "cpu_expression_on_gpu_gate_up_vs_gpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 84,
+            "first_difference": {
+              "flat_index": 3,
+              "actual": -0.014784728176891804,
+              "reference": -0.014784729108214378,
+              "absolute_error": 9.313225746154785e-10,
+              "relative_error": 6.29921974084758e-08
+            },
+            "max_absolute": 5.960464477539063e-08,
+            "rms": 2.699114587751263e-09,
+            "relative_l2": 5.517020445204934e-08
+          },
+          "cpu_expression_on_gpu_qx_gate_up_vs_gpu_qx_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 77,
+            "first_difference": {
+              "flat_index": 18,
+              "actual": -0.07705938816070557,
+              "reference": -0.07705938071012497,
+              "absolute_error": 7.450580596923828e-09,
+              "relative_error": 9.668622467848205e-08
+            },
+            "max_absolute": 2.9802322387695312e-08,
+            "rms": 1.7841862419209748e-09,
+            "relative_l2": 3.6438767098933304e-08
+          }
+        },
+        "down": {
+          "hidden_path_effect_gpu_cpu_hidden_vs_gpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2560,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.02292262390255928,
+              "reference": -0.022724542766809464,
+              "absolute_error": 0.0001980811357498169,
+              "relative_error": 0.008716616997862157
+            },
+            "max_absolute": 0.0011529922485351562,
+            "rms": 0.00019200002196467932,
+            "relative_l2": 0.011148445762796895
+          },
+          "activation_quantization_effect_gpu_qh_vs_gpu_cpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2560,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.02285528928041458,
+              "reference": -0.02292262390255928,
+              "absolute_error": 6.73346221446991e-05,
+              "relative_error": 0.0029374744545357773
+            },
+            "max_absolute": 0.0004945676773786545,
+            "rms": 0.00014162927804092063,
+            "relative_l2": 0.008217869846440044
+          },
+          "residual_cpu_vs_gpu_qh": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 1999,
+            "first_difference": {
+              "flat_index": 1,
+              "actual": 0.018371909856796265,
+              "reference": 0.018371913582086563,
+              "absolute_error": 3.725290298461914e-09,
+              "relative_error": 2.0277094608665255e-07
+            },
+            "max_absolute": 1.4901161193847656e-08,
+            "rms": 2.2359767706382388e-09,
+            "relative_l2": 1.2970563618969474e-07
+          }
+        }
+      },
+      "weight_decoder": {
+        "gate": {
+          "rows": [
+            0,
+            320,
+            639
+          ],
+          "reference": "dequantize_row_iq3_xxs",
+          "dtype": "float32",
+          "shape": [
+            3,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "up": {
+          "rows": [
+            0,
+            320,
+            639
+          ],
+          "reference": "dequantize_row_iq3_xxs",
+          "dtype": "float32",
+          "shape": [
+            3,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "down": {
+          "rows": [
+            0,
+            1280,
+            2559
+          ],
+          "reference": "dequantize_row_iq4_nl",
+          "dtype": "float32",
+          "shape": [
+            3,
+            640
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        }
+      },
+      "first_differing_boundary": "gate",
+      "earliest_mechanism": "CPU activation Q8_K quantization; GPU input remains FP32",
+      "within_path": {
+        "cpu_decomposition_vs_single_expert": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "cpu_decomposition_vs_native_pool": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "gpu_probe_hidden_vs_actual_gate_up": "array_equal, all ten slots, original and reconstructed Q8 input",
+        "repeated_slot_outputs": "array_equal"
+      },
+      "activation_quantization": {
+        "gpu": {
+          "status": "N/A",
+          "encoded_bytes": null,
+          "scales": null,
+          "reason": "Production moe.cu consumes FP32 x/hidden; no GPU activation quantizer or Q8 byte equivalence exists"
+        },
+        "cpu_input": {
+          "format": "q8_K",
+          "bytes": 2920,
+          "reconstruction_error": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2556,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.01456761546432972,
+              "reference": -0.01846107468008995,
+              "absolute_error": 0.003893459215760231,
+              "relative_error": 0.2109010056689322
+            },
+            "max_absolute": 0.007388083264231682,
+            "rms": 0.003560628202310967,
+            "relative_l2": 0.009291836436420751
+          },
+          "quantizer": "quantize_row_q8_K",
+          "dequantizer": "dequantize_row_q8_K",
+          "scale_dtype": "float32",
+          "codes_dtype": "int8",
+          "bsums_dtype": "int16"
+        },
+        "cpu_hidden": {
+          "format": "q8_0",
+          "bytes": 680,
+          "reconstruction_error": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.05077362060546875,
+              "reference": 0.05054476857185364,
+              "absolute_error": 0.0002288520336151123,
+              "relative_error": 0.004527709594510852
+            },
+            "max_absolute": 0.0019467994570732117,
+            "rms": 0.00042796994172418084,
+            "relative_l2": 0.008740509650477502
+          },
+          "quantizer": "quantize_row_q8_0",
+          "dequantizer": "dequantize_row_q8_0",
+          "scale_dtype": "float16",
+          "codes_dtype": "int8"
+        }
+      },
+      "attribution_limit": "Residual includes integer-dot scaling/rounding and FP32 reduction order; not claimed to be reduction alone. Decoder agreement is measured on selected rows only.",
+      "provenance": {
+        "ggml": {
+          "library_path": "/home/lucka/Documents/my_local_LLM/qwen4exp-references/llama-no-prefetch/build-cpu/bin/libggml-cpu.so.0.25.3",
+          "iq2_s_dot": "ggml",
+          "iq3_xxs_dot": "ggml",
+          "iq4_nl_dot": "ggml",
+          "iq3_s_dot": "ggml",
+          "library_sha256": "924ac13f3e949cb1b62eddff20221600a6efcb1a2b99eb4abd390e75c23df839",
+          "reference_revision": "171e8846b4af9766c354064cb776cb34a50f053f",
+          "library_revision_verified": false,
+          "bridge_path": "/home/lucka/.cache/mylocal_llm/native/ggml_packed_cpu_e231d10a715274f9e9e6.so",
+          "q2_rows": false,
+          "q2_rows_exact": false,
+          "q2_row_arithmetic": "off",
+          "q2_dot": "ggml",
+          "activation_quantizers": [
+            "quantize_row_q8_K",
+            "quantize_row_q8_0"
+          ]
+        },
+        "native_library": "/tmp/mini-llm-native-build/libmini_llm_native.so",
+        "native_sha256": "8d021c41454f1dd13bf3ab888e27e3f3f71bb68f5455f308efee655117c9f25c",
+        "gpu_device": 0
+      },
+      "gpu_pool_total_bytes": 3724800
+    },
+    "157": {
+      "formats": [
+        "IQ3_XXS",
+        "IQ3_XXS",
+        "IQ4_NL"
+      ],
+      "dimensions": {
+        "d": 2560,
+        "f": 640
+      },
+      "packed_sha256": [
+        "d68a9954497f1ea8453e330afc07c1e1d0988742b18444ecda1349f31abcfd8a",
+        "59e034a9d706c3bcd0d11e23f3e4aa32f1f4da0387263abfb76e4d18bf690f80",
+        "decbf845d0d4902b1e9a31d2548c05d0bc5ee227cbae2854dbf7b5df832585fe"
+      ],
+      "input_sha256": "b26135feadcf92efea36d63950a96c5ff31b620c4362bb7bfbe4628eab210b0f",
+      "cpu_gpu": {
+        "gate": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": -0.3387543857097626,
+            "reference": -0.341682106256485,
+            "absolute_error": 0.002927720546722412,
+            "relative_error": 0.00856855098090711
+          },
+          "max_absolute": 0.007760524749755859,
+          "rms": 0.0025875186334174956,
+          "relative_l2": 0.0074079611591386695
+        },
+        "up": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": -0.16602039337158203,
+            "reference": -0.16496489942073822,
+            "absolute_error": 0.001055493950843811,
+            "relative_error": 0.006398294149543923
+          },
+          "max_absolute": 0.007870033383369446,
+          "rms": 0.002423114466676411,
+          "relative_l2": 0.008362163404548295
+        },
+        "swiglu": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.023402199149131775,
+            "reference": 0.023414304479956627,
+            "absolute_error": 1.210533082485199e-05,
+            "relative_error": 0.0005170057831619354
+          },
+          "max_absolute": 0.0028685033321380615,
+          "rms": 0.00044279429479359583,
+          "relative_l2": 0.008897694471467564
+        },
+        "down": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 2560,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.02845495194196701,
+            "reference": 0.02799983322620392,
+            "absolute_error": 0.00045511871576309204,
+            "relative_error": 0.016254336662875717
+          },
+          "max_absolute": 0.0009974390268325806,
+          "rms": 0.00021028968903765018,
+          "relative_l2": 0.01022227886683055
+        }
+      },
+      "controlled": {
+        "gate": {
+          "activation_quantization_effect_gpu_qx_vs_gpu_x": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.3387543857097626,
+              "reference": -0.341682106256485,
+              "absolute_error": 0.002927720546722412,
+              "relative_error": 0.00856855098090711
+            },
+            "max_absolute": 0.007760524749755859,
+            "rms": 0.0025875196344868124,
+            "relative_l2": 0.007407964025159622
+          },
+          "residual_cpu_vs_gpu_qx": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 521,
+            "first_difference": {
+              "flat_index": 1,
+              "actual": 0.08803510665893555,
+              "reference": 0.08803502470254898,
+              "absolute_error": 8.195638656616211e-08,
+              "relative_error": 9.309520482680018e-07
+            },
+            "max_absolute": 2.384185791015625e-07,
+            "rms": 5.5648813125149026e-08,
+            "relative_l2": 1.5933353616457284e-07
+          }
+        },
+        "up": {
+          "activation_quantization_effect_gpu_qx_vs_gpu_x": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.1660204529762268,
+              "reference": -0.16496489942073822,
+              "absolute_error": 0.0010555535554885864,
+              "relative_error": 0.006398655466678566
+            },
+            "max_absolute": 0.007870011031627655,
+            "rms": 0.0024231112522309045,
+            "relative_l2": 0.008362152311502979
+          },
+          "residual_cpu_vs_gpu_qx": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 544,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.16602039337158203,
+              "reference": -0.1660204529762268,
+              "absolute_error": 5.960464477539063e-08,
+              "relative_error": 3.5901989006092927e-07
+            },
+            "max_absolute": 1.7881393432617188e-07,
+            "rms": 5.300731064793359e-08,
+            "relative_l2": 1.8294174023917506e-07
+          }
+        },
+        "swiglu": {
+          "cpu_expression_on_gpu_gate_up_vs_gpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 78,
+            "first_difference": {
+              "flat_index": 4,
+              "actual": 0.06879881769418716,
+              "reference": 0.06879881024360657,
+              "absolute_error": 7.450580596923828e-09,
+              "relative_error": 1.0829519537536197e-07
+            },
+            "max_absolute": 1.4901161193847656e-08,
+            "rms": 1.5586749210070777e-09,
+            "relative_l2": 3.132066828892755e-08
+          },
+          "cpu_expression_on_gpu_qx_gate_up_vs_gpu_qx_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 66,
+            "first_difference": {
+              "flat_index": 2,
+              "actual": -0.002526800148189068,
+              "reference": -0.002526799915358424,
+              "absolute_error": 2.3283064365386963e-10,
+              "relative_error": 9.214447184309124e-08
+            },
+            "max_absolute": 1.4901161193847656e-08,
+            "rms": 1.7388325916725609e-09,
+            "relative_l2": 3.490126769876081e-08
+          }
+        },
+        "down": {
+          "hidden_path_effect_gpu_cpu_hidden_vs_gpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2560,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.028106950223445892,
+              "reference": 0.02799983322620392,
+              "absolute_error": 0.00010711699724197388,
+              "relative_error": 0.0038256298305993975
+            },
+            "max_absolute": 0.0005931444466114044,
+            "rms": 0.00014445543665905138,
+            "relative_l2": 0.007022045465549281
+          },
+          "activation_quantization_effect_gpu_qh_vs_gpu_cpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2560,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.02845495194196701,
+              "reference": 0.028106950223445892,
+              "absolute_error": 0.00034800171852111816,
+              "relative_error": 0.012381340407072219
+            },
+            "max_absolute": 0.0006067734211683273,
+            "rms": 0.0001453862929025403,
+            "relative_l2": 0.007061881991243475
+          },
+          "residual_cpu_vs_gpu_qh": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 1906,
+            "first_difference": {
+              "flat_index": 3,
+              "actual": 0.004684044513851404,
+              "reference": 0.004684044048190117,
+              "absolute_error": 4.656612873077393e-10,
+              "relative_error": 9.941436983020424e-08
+            },
+            "max_absolute": 1.4901161193847656e-08,
+            "rms": 2.2217860644204e-09,
+            "relative_l2": 1.0794076956055744e-07
+          }
+        }
+      },
+      "weight_decoder": {
+        "gate": {
+          "rows": [
+            0,
+            320,
+            639
+          ],
+          "reference": "dequantize_row_iq3_xxs",
+          "dtype": "float32",
+          "shape": [
+            3,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "up": {
+          "rows": [
+            0,
+            320,
+            639
+          ],
+          "reference": "dequantize_row_iq3_xxs",
+          "dtype": "float32",
+          "shape": [
+            3,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "down": {
+          "rows": [
+            0,
+            1280,
+            2559
+          ],
+          "reference": "dequantize_row_iq4_nl",
+          "dtype": "float32",
+          "shape": [
+            3,
+            640
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        }
+      },
+      "first_differing_boundary": "gate",
+      "earliest_mechanism": "CPU activation Q8_K quantization; GPU input remains FP32",
+      "within_path": {
+        "cpu_decomposition_vs_single_expert": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "cpu_decomposition_vs_native_pool": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "gpu_probe_hidden_vs_actual_gate_up": "array_equal, all ten slots, original and reconstructed Q8 input",
+        "repeated_slot_outputs": "array_equal"
+      },
+      "activation_quantization": {
+        "gpu": {
+          "status": "N/A",
+          "encoded_bytes": null,
+          "scales": null,
+          "reason": "Production moe.cu consumes FP32 x/hidden; no GPU activation quantizer or Q8 byte equivalence exists"
+        },
+        "cpu_input": {
+          "format": "q8_K",
+          "bytes": 2920,
+          "reconstruction_error": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2556,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.01456761546432972,
+              "reference": -0.01846107468008995,
+              "absolute_error": 0.003893459215760231,
+              "relative_error": 0.2109010056689322
+            },
+            "max_absolute": 0.007388083264231682,
+            "rms": 0.003560628202310967,
+            "relative_l2": 0.009291836436420751
+          },
+          "quantizer": "quantize_row_q8_K",
+          "dequantizer": "dequantize_row_q8_K",
+          "scale_dtype": "float32",
+          "codes_dtype": "int8",
+          "bsums_dtype": "int16"
+        },
+        "cpu_hidden": {
+          "format": "q8_0",
+          "bytes": 680,
+          "reconstruction_error": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.02305316925048828,
+              "reference": 0.023402199149131775,
+              "absolute_error": 0.00034902989864349365,
+              "relative_error": 0.014914405967545265
+            },
+            "max_absolute": 0.001127149909734726,
+            "rms": 0.00043212372207167835,
+            "relative_l2": 0.008673443176084684
+          },
+          "quantizer": "quantize_row_q8_0",
+          "dequantizer": "dequantize_row_q8_0",
+          "scale_dtype": "float16",
+          "codes_dtype": "int8"
+        }
+      },
+      "attribution_limit": "Residual includes integer-dot scaling/rounding and FP32 reduction order; not claimed to be reduction alone. Decoder agreement is measured on selected rows only.",
+      "provenance": {
+        "ggml": {
+          "library_path": "/home/lucka/Documents/my_local_LLM/qwen4exp-references/llama-no-prefetch/build-cpu/bin/libggml-cpu.so.0.25.3",
+          "iq2_s_dot": "ggml",
+          "iq3_xxs_dot": "ggml",
+          "iq4_nl_dot": "ggml",
+          "iq3_s_dot": "ggml",
+          "library_sha256": "924ac13f3e949cb1b62eddff20221600a6efcb1a2b99eb4abd390e75c23df839",
+          "reference_revision": "171e8846b4af9766c354064cb776cb34a50f053f",
+          "library_revision_verified": false,
+          "bridge_path": "/home/lucka/.cache/mylocal_llm/native/ggml_packed_cpu_e231d10a715274f9e9e6.so",
+          "q2_rows": false,
+          "q2_rows_exact": false,
+          "q2_row_arithmetic": "off",
+          "q2_dot": "ggml",
+          "activation_quantizers": [
+            "quantize_row_q8_K",
+            "quantize_row_q8_0"
+          ]
+        },
+        "native_library": "/tmp/mini-llm-native-build/libmini_llm_native.so",
+        "native_sha256": "8d021c41454f1dd13bf3ab888e27e3f3f71bb68f5455f308efee655117c9f25c",
+        "gpu_device": 0
+      },
+      "gpu_pool_total_bytes": 3724800
+    },
+    "199": {
+      "formats": [
+        "IQ3_XXS",
+        "IQ3_XXS",
+        "IQ4_NL"
+      ],
+      "dimensions": {
+        "d": 2560,
+        "f": 640
+      },
+      "packed_sha256": [
+        "2296655df3f12e864b58914ee80eaad3ca3804f8ebc81f64b10170b975a41fc7",
+        "9c788c2e49d3c498db9dd6d83026d3915db6504157b9b115b3bed90bf600b0ff",
+        "ccd0b423e7b27abf42f5e5562d969034496ccecfc1217cf0b4fefc7bea74a06f"
+      ],
+      "input_sha256": "b26135feadcf92efea36d63950a96c5ff31b620c4362bb7bfbe4628eab210b0f",
+      "cpu_gpu": {
+        "gate": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": -0.15774960815906525,
+            "reference": -0.16149285435676575,
+            "absolute_error": 0.0037432461977005005,
+            "relative_error": 0.02317902059883727
+          },
+          "max_absolute": 0.009350210428237915,
+          "rms": 0.002515838261265492,
+          "relative_l2": 0.006827378353775017
+        },
+        "up": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.066698357462883,
+            "reference": 0.06431736052036285,
+            "absolute_error": 0.0023809969425201416,
+            "relative_error": 0.03701950644828341
+          },
+          "max_absolute": 0.009025782346725464,
+          "rms": 0.0023360607857611814,
+          "relative_l2": 0.007714757571415772
+        },
+        "swiglu": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": -0.004846732597798109,
+            "reference": -0.004774958360940218,
+            "absolute_error": 7.177423685789108e-05,
+            "relative_error": 0.015031384869240683
+          },
+          "max_absolute": 0.004994004964828491,
+          "rms": 0.000511243170141768,
+          "relative_l2": 0.008221279425708482
+        },
+        "down": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 2560,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.003256993368268013,
+            "reference": 0.0035049542784690857,
+            "absolute_error": 0.0002479609102010727,
+            "relative_error": 0.07074583304104569
+          },
+          "max_absolute": 0.0010741502046585083,
+          "rms": 0.00024055299607770512,
+          "relative_l2": 0.009314682431970818
+        }
+      },
+      "controlled": {
+        "gate": {
+          "activation_quantization_effect_gpu_qx_vs_gpu_x": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.15774953365325928,
+              "reference": -0.16149285435676575,
+              "absolute_error": 0.0037433207035064697,
+              "relative_error": 0.023179481955510083
+            },
+            "max_absolute": 0.009350091218948364,
+            "rms": 0.002515834393959243,
+            "relative_l2": 0.0068273678588384465
+          },
+          "residual_cpu_vs_gpu_qx": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 514,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.15774960815906525,
+              "reference": -0.15774953365325928,
+              "absolute_error": 7.450580596923828e-08,
+              "relative_error": 4.723044451783006e-07
+            },
+            "max_absolute": 1.7881393432617188e-07,
+            "rms": 5.532072751949034e-08,
+            "relative_l2": 1.5015414780458745e-07
+          }
+        },
+        "up": {
+          "activation_quantization_effect_gpu_qx_vs_gpu_x": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.06669841706752777,
+              "reference": 0.06431736052036285,
+              "absolute_error": 0.002381056547164917,
+              "relative_error": 0.037020433175442194
+            },
+            "max_absolute": 0.009025752544403076,
+            "rms": 0.002336060721737775,
+            "relative_l2": 0.007714757359980752
+          },
+          "residual_cpu_vs_gpu_qx": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 536,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.066698357462883,
+              "reference": 0.06669841706752777,
+              "absolute_error": 5.960464477539063e-08,
+              "relative_error": 8.936440682699386e-07
+            },
+            "max_absolute": 1.7881393432617188e-07,
+            "rms": 5.302459131193785e-08,
+            "relative_l2": 1.7506236733185884e-07
+          }
+        },
+        "swiglu": {
+          "cpu_expression_on_gpu_gate_up_vs_gpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 90,
+            "first_difference": {
+              "flat_index": 10,
+              "actual": -0.010897708125412464,
+              "reference": -0.01089770719408989,
+              "absolute_error": 9.313225746154785e-10,
+              "relative_error": 8.546041456505264e-08
+            },
+            "max_absolute": 2.9802322387695312e-08,
+            "rms": 2.624478922846393e-09,
+            "relative_l2": 4.2204132654954423e-08
+          },
+          "cpu_expression_on_gpu_qx_gate_up_vs_gpu_qx_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 72,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.004846734460443258,
+              "reference": -0.004846734926104546,
+              "absolute_error": 4.656612873077393e-10,
+              "relative_error": 9.607731687567326e-08
+            },
+            "max_absolute": 2.9802322387695312e-08,
+            "rms": 2.094983802707688e-09,
+            "relative_l2": 3.362906589409167e-08
+          }
+        },
+        "down": {
+          "hidden_path_effect_gpu_cpu_hidden_vs_gpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2560,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.0032233642414212227,
+              "reference": 0.0035049542784690857,
+              "absolute_error": 0.000281590037047863,
+              "relative_error": 0.08034057356401737
+            },
+            "max_absolute": 0.0005940347909927368,
+            "rms": 0.0001663117206864008,
+            "relative_l2": 0.006439915063074253
+          },
+          "activation_quantization_effect_gpu_qh_vs_gpu_cpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2560,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.0032569942995905876,
+              "reference": 0.0032233642414212227,
+              "absolute_error": 3.363005816936493e-05,
+              "relative_error": 0.010433216866157516
+            },
+            "max_absolute": 0.000694936141371727,
+            "rms": 0.00016946693830878276,
+            "relative_l2": 0.006553163284100714
+          },
+          "residual_cpu_vs_gpu_qh": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 1891,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.003256993368268013,
+              "reference": 0.0032569942995905876,
+              "absolute_error": 9.313225746154785e-10,
+              "relative_error": 2.8594541130530934e-07
+            },
+            "max_absolute": 1.1175870895385742e-08,
+            "rms": 2.7757945177369925e-09,
+            "relative_l2": 1.0733757674915517e-07
+          }
+        }
+      },
+      "weight_decoder": {
+        "gate": {
+          "rows": [
+            0,
+            320,
+            639
+          ],
+          "reference": "dequantize_row_iq3_xxs",
+          "dtype": "float32",
+          "shape": [
+            3,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "up": {
+          "rows": [
+            0,
+            320,
+            639
+          ],
+          "reference": "dequantize_row_iq3_xxs",
+          "dtype": "float32",
+          "shape": [
+            3,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "down": {
+          "rows": [
+            0,
+            1280,
+            2559
+          ],
+          "reference": "dequantize_row_iq4_nl",
+          "dtype": "float32",
+          "shape": [
+            3,
+            640
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        }
+      },
+      "first_differing_boundary": "gate",
+      "earliest_mechanism": "CPU activation Q8_K quantization; GPU input remains FP32",
+      "within_path": {
+        "cpu_decomposition_vs_single_expert": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "cpu_decomposition_vs_native_pool": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "gpu_probe_hidden_vs_actual_gate_up": "array_equal, all ten slots, original and reconstructed Q8 input",
+        "repeated_slot_outputs": "array_equal"
+      },
+      "activation_quantization": {
+        "gpu": {
+          "status": "N/A",
+          "encoded_bytes": null,
+          "scales": null,
+          "reason": "Production moe.cu consumes FP32 x/hidden; no GPU activation quantizer or Q8 byte equivalence exists"
+        },
+        "cpu_input": {
+          "format": "q8_K",
+          "bytes": 2920,
+          "reconstruction_error": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2556,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.01456761546432972,
+              "reference": -0.01846107468008995,
+              "absolute_error": 0.003893459215760231,
+              "relative_error": 0.2109010056689322
+            },
+            "max_absolute": 0.007388083264231682,
+            "rms": 0.003560628202310967,
+            "relative_l2": 0.009291836436420751
+          },
+          "quantizer": "quantize_row_q8_K",
+          "dequantizer": "dequantize_row_q8_K",
+          "scale_dtype": "float32",
+          "codes_dtype": "int8",
+          "bsums_dtype": "int16"
+        },
+        "cpu_hidden": {
+          "format": "q8_0",
+          "bytes": 680,
+          "reconstruction_error": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.004603862762451172,
+              "reference": -0.004846732597798109,
+              "absolute_error": 0.00024286983534693718,
+              "relative_error": 0.050110013384537445
+            },
+            "max_absolute": 0.0015826411545276642,
+            "rms": 0.0005355970455753665,
+            "relative_l2": 0.00859750249037486
+          },
+          "quantizer": "quantize_row_q8_0",
+          "dequantizer": "dequantize_row_q8_0",
+          "scale_dtype": "float16",
+          "codes_dtype": "int8"
+        }
+      },
+      "attribution_limit": "Residual includes integer-dot scaling/rounding and FP32 reduction order; not claimed to be reduction alone. Decoder agreement is measured on selected rows only.",
+      "provenance": {
+        "ggml": {
+          "library_path": "/home/lucka/Documents/my_local_LLM/qwen4exp-references/llama-no-prefetch/build-cpu/bin/libggml-cpu.so.0.25.3",
+          "iq2_s_dot": "ggml",
+          "iq3_xxs_dot": "ggml",
+          "iq4_nl_dot": "ggml",
+          "iq3_s_dot": "ggml",
+          "library_sha256": "924ac13f3e949cb1b62eddff20221600a6efcb1a2b99eb4abd390e75c23df839",
+          "reference_revision": "171e8846b4af9766c354064cb776cb34a50f053f",
+          "library_revision_verified": false,
+          "bridge_path": "/home/lucka/.cache/mylocal_llm/native/ggml_packed_cpu_e231d10a715274f9e9e6.so",
+          "q2_rows": false,
+          "q2_rows_exact": false,
+          "q2_row_arithmetic": "off",
+          "q2_dot": "ggml",
+          "activation_quantizers": [
+            "quantize_row_q8_K",
+            "quantize_row_q8_0"
+          ]
+        },
+        "native_library": "/tmp/mini-llm-native-build/libmini_llm_native.so",
+        "native_sha256": "8d021c41454f1dd13bf3ab888e27e3f3f71bb68f5455f308efee655117c9f25c",
+        "gpu_device": 0
+      },
+      "gpu_pool_total_bytes": 3724800
+    },
+    "215": {
+      "formats": [
+        "IQ3_XXS",
+        "IQ3_XXS",
+        "IQ4_NL"
+      ],
+      "dimensions": {
+        "d": 2560,
+        "f": 640
+      },
+      "packed_sha256": [
+        "fd6f70d60c177b98b30e194c68323a30a4b6c2cb2599ba85f3ab1a73ae6338aa",
+        "228f1c166face5f392c4f52f33dc5c68194c6c2bc12a451d29f58a690d09ffd4",
+        "c02a439a67cca4fe52c303595e8d5aa38ad4734c11d9e95ffe159ad563ff5b75"
+      ],
+      "input_sha256": "b26135feadcf92efea36d63950a96c5ff31b620c4362bb7bfbe4628eab210b0f",
+      "cpu_gpu": {
+        "gate": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.2560911178588867,
+            "reference": 0.2565014064311981,
+            "absolute_error": 0.00041028857231140137,
+            "relative_error": 0.001599556813430003
+          },
+          "max_absolute": 0.007983207702636719,
+          "rms": 0.002539339465711139,
+          "relative_l2": 0.006782999972563296
+        },
+        "up": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.013186715543270111,
+            "reference": 0.012800537049770355,
+            "absolute_error": 0.00038617849349975586,
+            "relative_error": 0.030168929006512583
+          },
+          "max_absolute": 0.007497724145650864,
+          "rms": 0.0023109608501369686,
+          "relative_l2": 0.00677484187959582
+        },
+        "swiglu": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.0019035313744097948,
+            "reference": 0.0018510775407776237,
+            "absolute_error": 5.2453833632171154e-05,
+            "relative_error": 0.028336918619916752
+          },
+          "max_absolute": 0.007265567779541016,
+          "rms": 0.0005811175377180107,
+          "relative_l2": 0.004404803563138043
+        },
+        "down": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 2560,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.04965745657682419,
+            "reference": 0.04986923933029175,
+            "absolute_error": 0.00021178275346755981,
+            "relative_error": 0.004246761256270415
+          },
+          "max_absolute": 0.0020542144775390625,
+          "rms": 0.0005188354087215917,
+          "relative_l2": 0.01022450023189008
+        }
+      },
+      "controlled": {
+        "gate": {
+          "activation_quantization_effect_gpu_qx_vs_gpu_x": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.2560911178588867,
+              "reference": 0.2565014064311981,
+              "absolute_error": 0.00041028857231140137,
+              "relative_error": 0.001599556813430003
+            },
+            "max_absolute": 0.007983207702636719,
+            "rms": 0.002539335354972812,
+            "relative_l2": 0.006782988992094424
+          },
+          "residual_cpu_vs_gpu_qx": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 520,
+            "first_difference": {
+              "flat_index": 1,
+              "actual": 0.03529532253742218,
+              "reference": 0.03529536724090576,
+              "absolute_error": 4.470348358154297e-08,
+              "relative_error": 1.2665538589362975e-06
+            },
+            "max_absolute": 2.384185791015625e-07,
+            "rms": 5.8084036259630267e-08,
+            "relative_l2": 1.5520976244866203e-07
+          }
+        },
+        "up": {
+          "activation_quantization_effect_gpu_qx_vs_gpu_x": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.013186726719141006,
+              "reference": 0.012800537049770355,
+              "absolute_error": 0.00038618966937065125,
+              "relative_error": 0.030169802084794528
+            },
+            "max_absolute": 0.0074977390468120575,
+            "rms": 0.0023109610220442204,
+            "relative_l2": 0.006774842383561281
+          },
+          "residual_cpu_vs_gpu_qx": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 537,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.013186715543270111,
+              "reference": 0.013186726719141006,
+              "absolute_error": 1.1175870895385742e-08,
+              "relative_error": 8.475091001289627e-07
+            },
+            "max_absolute": 2.8312206268310547e-07,
+            "rms": 5.3867534383849034e-08,
+            "relative_l2": 1.5791467037378978e-07
+          }
+        },
+        "swiglu": {
+          "cpu_expression_on_gpu_gate_up_vs_gpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 76,
+            "first_difference": {
+              "flat_index": 18,
+              "actual": -0.006736892741173506,
+              "reference": -0.0067368922755122185,
+              "absolute_error": 4.656612873077393e-10,
+              "relative_error": 6.912108257992506e-08
+            },
+            "max_absolute": 2.9802322387695312e-08,
+            "rms": 2.4043517987877218e-09,
+            "relative_l2": 1.822470788255008e-08
+          },
+          "cpu_expression_on_gpu_qx_gate_up_vs_gpu_qx_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 70,
+            "first_difference": {
+              "flat_index": 7,
+              "actual": 0.0013886153465136886,
+              "reference": 0.0013886152300983667,
+              "absolute_error": 1.1641532182693481e-10,
+              "relative_error": 8.383555019678719e-08
+            },
+            "max_absolute": 2.9802322387695312e-08,
+            "rms": 2.214328074438517e-09,
+            "relative_l2": 1.6753654491309385e-08
+          }
+        },
+        "down": {
+          "hidden_path_effect_gpu_cpu_hidden_vs_gpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2560,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.05001262575387955,
+              "reference": 0.04986923933029175,
+              "absolute_error": 0.00014338642358779907,
+              "relative_error": 0.0028752478584669885
+            },
+            "max_absolute": 0.0007969960570335388,
+            "rms": 0.00019370710781437821,
+            "relative_l2": 0.003817315347938482
+          },
+          "activation_quantization_effect_gpu_qh_vs_gpu_cpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2560,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.049657464027404785,
+              "reference": 0.05001262575387955,
+              "absolute_error": 0.00035516172647476196,
+              "relative_error": 0.007101441308492218
+            },
+            "max_absolute": 0.002081543207168579,
+            "rms": 0.0004918741372870446,
+            "relative_l2": 0.009678008562005461
+          },
+          "residual_cpu_vs_gpu_qh": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 1864,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.04965745657682419,
+              "reference": 0.049657464027404785,
+              "absolute_error": 7.450580596923828e-09,
+              "relative_error": 1.5003949039387166e-07
+            },
+            "max_absolute": 2.9802322387695312e-08,
+            "rms": 5.1000279806717835e-09,
+            "relative_l2": 1.004224777317361e-07
+          }
+        }
+      },
+      "weight_decoder": {
+        "gate": {
+          "rows": [
+            0,
+            320,
+            639
+          ],
+          "reference": "dequantize_row_iq3_xxs",
+          "dtype": "float32",
+          "shape": [
+            3,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "up": {
+          "rows": [
+            0,
+            320,
+            639
+          ],
+          "reference": "dequantize_row_iq3_xxs",
+          "dtype": "float32",
+          "shape": [
+            3,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "down": {
+          "rows": [
+            0,
+            1280,
+            2559
+          ],
+          "reference": "dequantize_row_iq4_nl",
+          "dtype": "float32",
+          "shape": [
+            3,
+            640
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        }
+      },
+      "first_differing_boundary": "gate",
+      "earliest_mechanism": "CPU activation Q8_K quantization; GPU input remains FP32",
+      "within_path": {
+        "cpu_decomposition_vs_single_expert": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "cpu_decomposition_vs_native_pool": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "gpu_probe_hidden_vs_actual_gate_up": "array_equal, all ten slots, original and reconstructed Q8 input",
+        "repeated_slot_outputs": "array_equal"
+      },
+      "activation_quantization": {
+        "gpu": {
+          "status": "N/A",
+          "encoded_bytes": null,
+          "scales": null,
+          "reason": "Production moe.cu consumes FP32 x/hidden; no GPU activation quantizer or Q8 byte equivalence exists"
+        },
+        "cpu_input": {
+          "format": "q8_K",
+          "bytes": 2920,
+          "reconstruction_error": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2556,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.01456761546432972,
+              "reference": -0.01846107468008995,
+              "absolute_error": 0.003893459215760231,
+              "relative_error": 0.2109010056689322
+            },
+            "max_absolute": 0.007388083264231682,
+            "rms": 0.003560628202310967,
+            "relative_l2": 0.009291836436420751
+          },
+          "quantizer": "quantize_row_q8_K",
+          "dequantizer": "dequantize_row_q8_K",
+          "scale_dtype": "float32",
+          "codes_dtype": "int8",
+          "bsums_dtype": "int16"
+        },
+        "cpu_hidden": {
+          "format": "q8_0",
+          "bytes": 680,
+          "reconstruction_error": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.0030155181884765625,
+              "reference": 0.0019035313744097948,
+              "absolute_error": 0.0011119868140667677,
+              "relative_error": 0.5841704681182616
+            },
+            "max_absolute": 0.008830678649246693,
+            "rms": 0.001493415456100289,
+            "relative_l2": 0.011299214355254692
+          },
+          "quantizer": "quantize_row_q8_0",
+          "dequantizer": "dequantize_row_q8_0",
+          "scale_dtype": "float16",
+          "codes_dtype": "int8"
+        }
+      },
+      "attribution_limit": "Residual includes integer-dot scaling/rounding and FP32 reduction order; not claimed to be reduction alone. Decoder agreement is measured on selected rows only.",
+      "provenance": {
+        "ggml": {
+          "library_path": "/home/lucka/Documents/my_local_LLM/qwen4exp-references/llama-no-prefetch/build-cpu/bin/libggml-cpu.so.0.25.3",
+          "iq2_s_dot": "ggml",
+          "iq3_xxs_dot": "ggml",
+          "iq4_nl_dot": "ggml",
+          "iq3_s_dot": "ggml",
+          "library_sha256": "924ac13f3e949cb1b62eddff20221600a6efcb1a2b99eb4abd390e75c23df839",
+          "reference_revision": "171e8846b4af9766c354064cb776cb34a50f053f",
+          "library_revision_verified": false,
+          "bridge_path": "/home/lucka/.cache/mylocal_llm/native/ggml_packed_cpu_e231d10a715274f9e9e6.so",
+          "q2_rows": false,
+          "q2_rows_exact": false,
+          "q2_row_arithmetic": "off",
+          "q2_dot": "ggml",
+          "activation_quantizers": [
+            "quantize_row_q8_K",
+            "quantize_row_q8_0"
+          ]
+        },
+        "native_library": "/tmp/mini-llm-native-build/libmini_llm_native.so",
+        "native_sha256": "8d021c41454f1dd13bf3ab888e27e3f3f71bb68f5455f308efee655117c9f25c",
+        "gpu_device": 0
+      },
+      "gpu_pool_total_bytes": 3724800
+    },
+    "269": {
+      "formats": [
+        "IQ3_XXS",
+        "IQ3_XXS",
+        "IQ4_NL"
+      ],
+      "dimensions": {
+        "d": 2560,
+        "f": 640
+      },
+      "packed_sha256": [
+        "5af6a2f34ea1c47c72f1a47e4650a1e68fb4e17d0fd6563c198be8ffac693c5e",
+        "8c0035002479de8d7c8f45dc8ae85176e4c2752faa6636d4d6bbd553042fe15d",
+        "f7e10067f0c5a2691d972e1331ca36dac92916ceab1e65490a5f486cb0af36ab"
+      ],
+      "input_sha256": "b26135feadcf92efea36d63950a96c5ff31b620c4362bb7bfbe4628eab210b0f",
+      "cpu_gpu": {
+        "gate": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.40654465556144714,
+            "reference": 0.40900129079818726,
+            "absolute_error": 0.0024566352367401123,
+            "relative_error": 0.006006424165424664
+          },
+          "max_absolute": 0.007065236568450928,
+          "rms": 0.0024764507447949625,
+          "relative_l2": 0.007213048974867703
+        },
+        "up": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.19610165059566498,
+            "reference": 0.19467084109783173,
+            "absolute_error": 0.001430809497833252,
+            "relative_error": 0.007349891179204386
+          },
+          "max_absolute": 0.007095754146575928,
+          "rms": 0.00227075095794186,
+          "relative_l2": 0.007563611204234349
+        },
+        "swiglu": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.04785509780049324,
+            "reference": 0.047839924693107605,
+            "absolute_error": 1.5173107385635376e-05,
+            "relative_error": 0.00031716411518142287
+          },
+          "max_absolute": 0.007018148899078369,
+          "rms": 0.0006391315044529175,
+          "relative_l2": 0.006039901445363755
+        },
+        "down": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 2560,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.023167133331298828,
+            "reference": 0.023438114672899246,
+            "absolute_error": 0.0002709813416004181,
+            "relative_error": 0.011561567360780314
+          },
+          "max_absolute": 0.0014687031507492065,
+          "rms": 0.00040528234356864833,
+          "relative_l2": 0.011235635944111455
+        }
+      },
+      "controlled": {
+        "gate": {
+          "activation_quantization_effect_gpu_qx_vs_gpu_x": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.4065447151660919,
+              "reference": 0.40900129079818726,
+              "absolute_error": 0.002456575632095337,
+              "relative_error": 0.006006278433256781
+            },
+            "max_absolute": 0.007065244019031525,
+            "rms": 0.002476445483310589,
+            "relative_l2": 0.007213033649973982
+          },
+          "residual_cpu_vs_gpu_qx": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 505,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.40654465556144714,
+              "reference": 0.4065447151660919,
+              "absolute_error": 5.960464477539063e-08,
+              "relative_error": 1.466127649723338e-07
+            },
+            "max_absolute": 2.086162567138672e-07,
+            "rms": 5.592260543329091e-08,
+            "relative_l2": 1.628726746279578e-07
+          }
+        },
+        "up": {
+          "activation_quantization_effect_gpu_qx_vs_gpu_x": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.19610171020030975,
+              "reference": 0.19467084109783173,
+              "absolute_error": 0.0014308691024780273,
+              "relative_error": 0.007350197360882336
+            },
+            "max_absolute": 0.007095813751220703,
+            "rms": 0.002270751904861401,
+            "relative_l2": 0.0075636143583148185
+          },
+          "residual_cpu_vs_gpu_qx": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 524,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.19610165059566498,
+              "reference": 0.19610171020030975,
+              "absolute_error": 5.960464477539063e-08,
+              "relative_error": 3.0394760308060017e-07
+            },
+            "max_absolute": 1.7881393432617188e-07,
+            "rms": 5.037542659789167e-08,
+            "relative_l2": 1.6779658380015227e-07
+          }
+        },
+        "swiglu": {
+          "cpu_expression_on_gpu_gate_up_vs_gpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 88,
+            "first_difference": {
+              "flat_index": 4,
+              "actual": -0.02336014062166214,
+              "reference": -0.02336013689637184,
+              "absolute_error": 3.725290298461914e-09,
+              "relative_error": 1.594721090457524e-07
+            },
+            "max_absolute": 5.960464477539063e-08,
+            "rms": 2.779335393361695e-09,
+            "relative_l2": 2.626519228446604e-08
+          },
+          "cpu_expression_on_gpu_qx_gate_up_vs_gpu_qx_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 83,
+            "first_difference": {
+              "flat_index": 12,
+              "actual": 0.00014539876428898424,
+              "reference": 0.000145398749737069,
+              "absolute_error": 1.4551915228366852e-11,
+              "relative_error": 1.0008280851576595e-07
+            },
+            "max_absolute": 5.960464477539063e-08,
+            "rms": 2.694817423082997e-09,
+            "relative_l2": 2.544345122358888e-08
+          }
+        },
+        "down": {
+          "hidden_path_effect_gpu_cpu_hidden_vs_gpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2560,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.023685503751039505,
+              "reference": 0.023438114672899246,
+              "absolute_error": 0.0002473890781402588,
+              "relative_error": 0.010554990518341776
+            },
+            "max_absolute": 0.0007393918931484222,
+            "rms": 0.0002098424625290698,
+            "relative_l2": 0.005817459240469279
+          },
+          "activation_quantization_effect_gpu_qh_vs_gpu_cpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2560,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.02316713146865368,
+              "reference": 0.023685503751039505,
+              "absolute_error": 0.0005183722823858261,
+              "relative_error": 0.021885634683327177
+            },
+            "max_absolute": 0.001534733921289444,
+            "rms": 0.0003811181732518718,
+            "relative_l2": 0.010555486518529942
+          },
+          "residual_cpu_vs_gpu_qh": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 1941,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.023167133331298828,
+              "reference": 0.02316713146865368,
+              "absolute_error": 1.862645149230957e-09,
+              "relative_error": 8.040033578396237e-08
+            },
+            "max_absolute": 3.725290298461914e-08,
+            "rms": 4.85719682885826e-09,
+            "relative_l2": 1.34498525649998e-07
+          }
+        }
+      },
+      "weight_decoder": {
+        "gate": {
+          "rows": [
+            0,
+            320,
+            639
+          ],
+          "reference": "dequantize_row_iq3_xxs",
+          "dtype": "float32",
+          "shape": [
+            3,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "up": {
+          "rows": [
+            0,
+            320,
+            639
+          ],
+          "reference": "dequantize_row_iq3_xxs",
+          "dtype": "float32",
+          "shape": [
+            3,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "down": {
+          "rows": [
+            0,
+            1280,
+            2559
+          ],
+          "reference": "dequantize_row_iq4_nl",
+          "dtype": "float32",
+          "shape": [
+            3,
+            640
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        }
+      },
+      "first_differing_boundary": "gate",
+      "earliest_mechanism": "CPU activation Q8_K quantization; GPU input remains FP32",
+      "within_path": {
+        "cpu_decomposition_vs_single_expert": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "cpu_decomposition_vs_native_pool": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "gpu_probe_hidden_vs_actual_gate_up": "array_equal, all ten slots, original and reconstructed Q8 input",
+        "repeated_slot_outputs": "array_equal"
+      },
+      "activation_quantization": {
+        "gpu": {
+          "status": "N/A",
+          "encoded_bytes": null,
+          "scales": null,
+          "reason": "Production moe.cu consumes FP32 x/hidden; no GPU activation quantizer or Q8 byte equivalence exists"
+        },
+        "cpu_input": {
+          "format": "q8_K",
+          "bytes": 2920,
+          "reconstruction_error": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2556,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.01456761546432972,
+              "reference": -0.01846107468008995,
+              "absolute_error": 0.003893459215760231,
+              "relative_error": 0.2109010056689322
+            },
+            "max_absolute": 0.007388083264231682,
+            "rms": 0.003560628202310967,
+            "relative_l2": 0.009291836436420751
+          },
+          "quantizer": "quantize_row_q8_K",
+          "dequantizer": "dequantize_row_q8_K",
+          "scale_dtype": "float32",
+          "codes_dtype": "int8",
+          "bsums_dtype": "int16"
+        },
+        "cpu_hidden": {
+          "format": "q8_0",
+          "bytes": 680,
+          "reconstruction_error": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.047702789306640625,
+              "reference": 0.04785509780049324,
+              "absolute_error": 0.00015230849385261536,
+              "relative_error": 0.0031827015480688356
+            },
+            "max_absolute": 0.008124589920043945,
+            "rms": 0.0011964358894059085,
+            "relative_l2": 0.011296297173542696
+          },
+          "quantizer": "quantize_row_q8_0",
+          "dequantizer": "dequantize_row_q8_0",
+          "scale_dtype": "float16",
+          "codes_dtype": "int8"
+        }
+      },
+      "attribution_limit": "Residual includes integer-dot scaling/rounding and FP32 reduction order; not claimed to be reduction alone. Decoder agreement is measured on selected rows only.",
+      "provenance": {
+        "ggml": {
+          "library_path": "/home/lucka/Documents/my_local_LLM/qwen4exp-references/llama-no-prefetch/build-cpu/bin/libggml-cpu.so.0.25.3",
+          "iq2_s_dot": "ggml",
+          "iq3_xxs_dot": "ggml",
+          "iq4_nl_dot": "ggml",
+          "iq3_s_dot": "ggml",
+          "library_sha256": "924ac13f3e949cb1b62eddff20221600a6efcb1a2b99eb4abd390e75c23df839",
+          "reference_revision": "171e8846b4af9766c354064cb776cb34a50f053f",
+          "library_revision_verified": false,
+          "bridge_path": "/home/lucka/.cache/mylocal_llm/native/ggml_packed_cpu_e231d10a715274f9e9e6.so",
+          "q2_rows": false,
+          "q2_rows_exact": false,
+          "q2_row_arithmetic": "off",
+          "q2_dot": "ggml",
+          "activation_quantizers": [
+            "quantize_row_q8_K",
+            "quantize_row_q8_0"
+          ]
+        },
+        "native_library": "/tmp/mini-llm-native-build/libmini_llm_native.so",
+        "native_sha256": "8d021c41454f1dd13bf3ab888e27e3f3f71bb68f5455f308efee655117c9f25c",
+        "gpu_device": 0
+      },
+      "gpu_pool_total_bytes": 3724800
+    },
+    "329": {
+      "formats": [
+        "IQ3_XXS",
+        "IQ3_XXS",
+        "IQ4_NL"
+      ],
+      "dimensions": {
+        "d": 2560,
+        "f": 640
+      },
+      "packed_sha256": [
+        "886a184f81abd23f30bab3f2925a294d032afbc773fdc990a7526c3f9498fe87",
+        "dd2c1bc2a2bf4018e80eb43f88cabfd171dcfce8e0f180a25479afe2668239e8",
+        "39a6705bc36a36672f77ec1f19f67c56b86f73feaf6f4fdd821d8ea59581f4d5"
+      ],
+      "input_sha256": "b26135feadcf92efea36d63950a96c5ff31b620c4362bb7bfbe4628eab210b0f",
+      "cpu_gpu": {
+        "gate": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": -0.34662479162216187,
+            "reference": -0.34783825278282166,
+            "absolute_error": 0.00121346116065979,
+            "relative_error": 0.003488578817745597
+          },
+          "max_absolute": 0.009816616773605347,
+          "rms": 0.002594394153309703,
+          "relative_l2": 0.007729925834731911
+        },
+        "up": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.475472629070282,
+            "reference": 0.4755293130874634,
+            "absolute_error": 5.6684017181396484e-05,
+            "relative_error": 0.0001192019411240179
+          },
+          "max_absolute": 0.008555866777896881,
+          "rms": 0.0024976472907159565,
+          "relative_l2": 0.008516140797887931
+        },
+        "swiglu": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": -0.06826473772525787,
+            "reference": -0.06846318393945694,
+            "absolute_error": 0.00019844621419906616,
+            "relative_error": 0.002898582899307681
+          },
+          "max_absolute": 0.006041526794433594,
+          "rms": 0.0006256029638507806,
+          "relative_l2": 0.008668474584187192
+        },
+        "down": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 2560,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.010730139911174774,
+            "reference": 0.010834001004695892,
+            "absolute_error": 0.00010386109352111816,
+            "relative_error": 0.009586587030599367
+          },
+          "max_absolute": 0.0016808975487947464,
+          "rms": 0.00032688898894165996,
+          "relative_l2": 0.012253384843832796
+        }
+      },
+      "controlled": {
+        "gate": {
+          "activation_quantization_effect_gpu_qx_vs_gpu_x": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.34662482142448425,
+              "reference": -0.34783825278282166,
+              "absolute_error": 0.0012134313583374023,
+              "relative_error": 0.003488493139065494
+            },
+            "max_absolute": 0.009816586971282959,
+            "rms": 0.0025943939357960157,
+            "relative_l2": 0.007729925186655879
+          },
+          "residual_cpu_vs_gpu_qx": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 528,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.34662479162216187,
+              "reference": -0.34662482142448425,
+              "absolute_error": 2.9802322387695312e-08,
+              "relative_error": 8.597861591452143e-08
+            },
+            "max_absolute": 1.7881393432617188e-07,
+            "rms": 5.7148707161608295e-08,
+            "relative_l2": 1.7022601189535466e-07
+          }
+        },
+        "up": {
+          "activation_quantization_effect_gpu_qx_vs_gpu_x": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.475472629070282,
+              "reference": 0.4755293130874634,
+              "absolute_error": 5.6684017181396484e-05,
+              "relative_error": 0.0001192019411240179
+            },
+            "max_absolute": 0.008555904030799866,
+            "rms": 0.002497644221585122,
+            "relative_l2": 0.008516130333179639
+          },
+          "residual_cpu_vs_gpu_qx": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 533,
+            "first_difference": {
+              "flat_index": 2,
+              "actual": 0.043395064771175385,
+              "reference": 0.04339511692523956,
+              "absolute_error": 5.21540641784668e-08,
+              "relative_error": 1.2018417710065631e-06
+            },
+            "max_absolute": 1.7881393432617188e-07,
+            "rms": 5.181792308942499e-08,
+            "relative_l2": 1.7661156639738525e-07
+          }
+        },
+        "swiglu": {
+          "cpu_expression_on_gpu_gate_up_vs_gpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 67,
+            "first_difference": {
+              "flat_index": 2,
+              "actual": -0.004864990711212158,
+              "reference": -0.004864990245550871,
+              "absolute_error": 4.656612873077393e-10,
+              "relative_error": 9.571679773327309e-08
+            },
+            "max_absolute": 2.9802322387695312e-08,
+            "rms": 1.7796641313881669e-09,
+            "relative_l2": 2.4659367334787047e-08
+          },
+          "cpu_expression_on_gpu_qx_gate_up_vs_gpu_qx_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 86,
+            "first_difference": {
+              "flat_index": 1,
+              "actual": -0.0017794535961002111,
+              "reference": -0.0017794538289308548,
+              "absolute_error": 2.3283064365386963e-10,
+              "relative_error": 1.308438802223718e-07
+            },
+            "max_absolute": 2.9802322387695312e-08,
+            "rms": 2.0903682711746664e-09,
+            "relative_l2": 2.8915195243670392e-08
+          }
+        },
+        "down": {
+          "hidden_path_effect_gpu_cpu_hidden_vs_gpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2560,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.010999929159879684,
+              "reference": 0.010834001004695892,
+              "absolute_error": 0.00016592815518379211,
+              "relative_error": 0.015315501181130791
+            },
+            "max_absolute": 0.0014483053237199783,
+            "rms": 0.00020219892922044842,
+            "relative_l2": 0.007579396610361951
+          },
+          "activation_quantization_effect_gpu_qh_vs_gpu_cpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2560,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.010730139911174774,
+              "reference": 0.010999929159879684,
+              "absolute_error": 0.0002697892487049103,
+              "relative_error": 0.024526453287437463
+            },
+            "max_absolute": 0.0009637214243412018,
+            "rms": 0.0002536053617063717,
+            "relative_l2": 0.009492224136308224
+          },
+          "residual_cpu_vs_gpu_qh": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 1916,
+            "first_difference": {
+              "flat_index": 2,
+              "actual": -0.014497514814138412,
+              "reference": -0.014497512951493263,
+              "absolute_error": 1.862645149230957e-09,
+              "relative_error": 1.284803231742657e-07
+            },
+            "max_absolute": 1.862645149230957e-08,
+            "rms": 3.109551399050575e-09,
+            "relative_l2": 1.1631574587606738e-07
+          }
+        }
+      },
+      "weight_decoder": {
+        "gate": {
+          "rows": [
+            0,
+            320,
+            639
+          ],
+          "reference": "dequantize_row_iq3_xxs",
+          "dtype": "float32",
+          "shape": [
+            3,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "up": {
+          "rows": [
+            0,
+            320,
+            639
+          ],
+          "reference": "dequantize_row_iq3_xxs",
+          "dtype": "float32",
+          "shape": [
+            3,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "down": {
+          "rows": [
+            0,
+            1280,
+            2559
+          ],
+          "reference": "dequantize_row_iq4_nl",
+          "dtype": "float32",
+          "shape": [
+            3,
+            640
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        }
+      },
+      "first_differing_boundary": "gate",
+      "earliest_mechanism": "CPU activation Q8_K quantization; GPU input remains FP32",
+      "within_path": {
+        "cpu_decomposition_vs_single_expert": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "cpu_decomposition_vs_native_pool": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "gpu_probe_hidden_vs_actual_gate_up": "array_equal, all ten slots, original and reconstructed Q8 input",
+        "repeated_slot_outputs": "array_equal"
+      },
+      "activation_quantization": {
+        "gpu": {
+          "status": "N/A",
+          "encoded_bytes": null,
+          "scales": null,
+          "reason": "Production moe.cu consumes FP32 x/hidden; no GPU activation quantizer or Q8 byte equivalence exists"
+        },
+        "cpu_input": {
+          "format": "q8_K",
+          "bytes": 2920,
+          "reconstruction_error": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2556,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.01456761546432972,
+              "reference": -0.01846107468008995,
+              "absolute_error": 0.003893459215760231,
+              "relative_error": 0.2109010056689322
+            },
+            "max_absolute": 0.007388083264231682,
+            "rms": 0.003560628202310967,
+            "relative_l2": 0.009291836436420751
+          },
+          "quantizer": "quantize_row_q8_K",
+          "dequantizer": "dequantize_row_q8_K",
+          "scale_dtype": "float32",
+          "codes_dtype": "int8",
+          "bsums_dtype": "int16"
+        },
+        "cpu_hidden": {
+          "format": "q8_0",
+          "bytes": 680,
+          "reconstruction_error": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.06815099716186523,
+              "reference": -0.06826473772525787,
+              "absolute_error": 0.00011374056339263916,
+              "relative_error": 0.001666168613294991
+            },
+            "max_absolute": 0.003325730562210083,
+            "rms": 0.0007760823528174496,
+            "relative_l2": 0.010735224636022429
+          },
+          "quantizer": "quantize_row_q8_0",
+          "dequantizer": "dequantize_row_q8_0",
+          "scale_dtype": "float16",
+          "codes_dtype": "int8"
+        }
+      },
+      "attribution_limit": "Residual includes integer-dot scaling/rounding and FP32 reduction order; not claimed to be reduction alone. Decoder agreement is measured on selected rows only.",
+      "provenance": {
+        "ggml": {
+          "library_path": "/home/lucka/Documents/my_local_LLM/qwen4exp-references/llama-no-prefetch/build-cpu/bin/libggml-cpu.so.0.25.3",
+          "iq2_s_dot": "ggml",
+          "iq3_xxs_dot": "ggml",
+          "iq4_nl_dot": "ggml",
+          "iq3_s_dot": "ggml",
+          "library_sha256": "924ac13f3e949cb1b62eddff20221600a6efcb1a2b99eb4abd390e75c23df839",
+          "reference_revision": "171e8846b4af9766c354064cb776cb34a50f053f",
+          "library_revision_verified": false,
+          "bridge_path": "/home/lucka/.cache/mylocal_llm/native/ggml_packed_cpu_e231d10a715274f9e9e6.so",
+          "q2_rows": false,
+          "q2_rows_exact": false,
+          "q2_row_arithmetic": "off",
+          "q2_dot": "ggml",
+          "activation_quantizers": [
+            "quantize_row_q8_K",
+            "quantize_row_q8_0"
+          ]
+        },
+        "native_library": "/tmp/mini-llm-native-build/libmini_llm_native.so",
+        "native_sha256": "8d021c41454f1dd13bf3ab888e27e3f3f71bb68f5455f308efee655117c9f25c",
+        "gpu_device": 0
+      },
+      "gpu_pool_total_bytes": 3724800
+    },
+    "396": {
+      "formats": [
+        "IQ3_XXS",
+        "IQ3_XXS",
+        "IQ4_NL"
+      ],
+      "dimensions": {
+        "d": 2560,
+        "f": 640
+      },
+      "packed_sha256": [
+        "156a6e8527e448604cf0a929496e0a209cc542c8852ac81422faac2be2785174",
+        "8e855b72fb9da27d05ec686efbd2f4d75b37695be20deabec6428a067c9f5307",
+        "1980edb044c9c13df5b2b983b30d0a2b78b9b07c0beedbde6ff63dceb849f0a8"
+      ],
+      "input_sha256": "b26135feadcf92efea36d63950a96c5ff31b620c4362bb7bfbe4628eab210b0f",
+      "cpu_gpu": {
+        "gate": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.0184270478785038,
+            "reference": 0.01747087761759758,
+            "absolute_error": 0.0009561702609062195,
+            "relative_error": 0.05472937775851139
+          },
+          "max_absolute": 0.009361416101455688,
+          "rms": 0.0025362014392088764,
+          "relative_l2": 0.007761439908328718
+        },
+        "up": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.05996239185333252,
+            "reference": 0.059538453817367554,
+            "absolute_error": 0.0004239380359649658,
+            "relative_error": 0.007120407212209159
+          },
+          "max_absolute": 0.008920252323150635,
+          "rms": 0.002436451426895114,
+          "relative_l2": 0.00844682197595552
+        },
+        "swiglu": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.0005575549439527094,
+            "reference": 0.0005246376385912299,
+            "absolute_error": 3.291730536147952e-05,
+            "relative_error": 0.06274293519975023
+          },
+          "max_absolute": 0.0024688243865966797,
+          "rms": 0.0005262771975829162,
+          "relative_l2": 0.008808925654294215
+        },
+        "down": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 2560,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": -0.004314204677939415,
+            "reference": -0.004450343083590269,
+            "absolute_error": 0.0001361384056508541,
+            "relative_error": 0.030590541693928424
+          },
+          "max_absolute": 0.0009774714708328247,
+          "rms": 0.0002569250077388969,
+          "relative_l2": 0.01150699134520912
+        }
+      },
+      "controlled": {
+        "gate": {
+          "activation_quantization_effect_gpu_qx_vs_gpu_x": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.01842699572443962,
+              "reference": 0.01747087761759758,
+              "absolute_error": 0.000956118106842041,
+              "relative_error": 0.054726392558493396
+            },
+            "max_absolute": 0.009361326694488525,
+            "rms": 0.0025362015151317533,
+            "relative_l2": 0.0077614401406725835
+          },
+          "residual_cpu_vs_gpu_qx": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 531,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.0184270478785038,
+              "reference": 0.01842699572443962,
+              "absolute_error": 5.21540641784668e-08,
+              "relative_error": 2.8303074987582026e-06
+            },
+            "max_absolute": 1.7881393432617188e-07,
+            "rms": 5.536343572031755e-08,
+            "relative_l2": 1.6949026343814385e-07
+          }
+        },
+        "up": {
+          "activation_quantization_effect_gpu_qx_vs_gpu_x": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.05996246635913849,
+              "reference": 0.059538453817367554,
+              "absolute_error": 0.00042401254177093506,
+              "relative_error": 0.007121658601877385
+            },
+            "max_absolute": 0.008920282125473022,
+            "rms": 0.002436449821348233,
+            "relative_l2": 0.008446816409758499
+          },
+          "residual_cpu_vs_gpu_qx": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 550,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.05996239185333252,
+              "reference": 0.05996246635913849,
+              "absolute_error": 7.450580596923828e-08,
+              "relative_error": 1.24254071743804e-06
+            },
+            "max_absolute": 1.7881393432617188e-07,
+            "rms": 5.3033178422784756e-08,
+            "relative_l2": 1.8393222270649098e-07
+          }
+        },
+        "swiglu": {
+          "cpu_expression_on_gpu_gate_up_vs_gpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 61,
+            "first_difference": {
+              "flat_index": 13,
+              "actual": -0.017578253522515297,
+              "reference": -0.017578251659870148,
+              "absolute_error": 1.862645149230957e-09,
+              "relative_error": 1.0596304941311306e-07
+            },
+            "max_absolute": 2.9802322387695312e-08,
+            "rms": 1.7263825178646194e-09,
+            "relative_l2": 2.8896511801362433e-08
+          },
+          "cpu_expression_on_gpu_qx_gate_up_vs_gpu_qx_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 68,
+            "first_difference": {
+              "flat_index": 10,
+              "actual": 0.03150339052081108,
+              "reference": 0.03150339424610138,
+              "absolute_error": 3.725290298461914e-09,
+              "relative_error": 1.1825044213840315e-07
+            },
+            "max_absolute": 2.9802322387695312e-08,
+            "rms": 2.0024051368784695e-09,
+            "relative_l2": 3.355967368420478e-08
+          }
+        },
+        "down": {
+          "hidden_path_effect_gpu_cpu_hidden_vs_gpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2560,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.004184838384389877,
+              "reference": -0.004450343083590269,
+              "absolute_error": 0.00026550469920039177,
+              "relative_error": 0.05965937776334281
+            },
+            "max_absolute": 0.0006553679704666138,
+            "rms": 0.00017157225410152952,
+            "relative_l2": 0.007684267329207227
+          },
+          "activation_quantization_effect_gpu_qh_vs_gpu_cpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2560,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.004314205143600702,
+              "reference": -0.004184838384389877,
+              "absolute_error": 0.00012936675921082497,
+              "relative_error": 0.03091320317013528
+            },
+            "max_absolute": 0.0008437931537628174,
+            "rms": 0.00018326176775614066,
+            "relative_l2": 0.008218166840560608
+          },
+          "residual_cpu_vs_gpu_qh": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 1933,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.004314204677939415,
+              "reference": -0.004314205143600702,
+              "absolute_error": 4.656612873077393e-10,
+              "relative_error": 1.0793675122251863e-07
+            },
+            "max_absolute": 1.4901161193847656e-08,
+            "rms": 2.614211170977607e-09,
+            "relative_l2": 1.1734979027649773e-07
+          }
+        }
+      },
+      "weight_decoder": {
+        "gate": {
+          "rows": [
+            0,
+            320,
+            639
+          ],
+          "reference": "dequantize_row_iq3_xxs",
+          "dtype": "float32",
+          "shape": [
+            3,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "up": {
+          "rows": [
+            0,
+            320,
+            639
+          ],
+          "reference": "dequantize_row_iq3_xxs",
+          "dtype": "float32",
+          "shape": [
+            3,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "down": {
+          "rows": [
+            0,
+            1280,
+            2559
+          ],
+          "reference": "dequantize_row_iq4_nl",
+          "dtype": "float32",
+          "shape": [
+            3,
+            640
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        }
+      },
+      "first_differing_boundary": "gate",
+      "earliest_mechanism": "CPU activation Q8_K quantization; GPU input remains FP32",
+      "within_path": {
+        "cpu_decomposition_vs_single_expert": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "cpu_decomposition_vs_native_pool": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "gpu_probe_hidden_vs_actual_gate_up": "array_equal, all ten slots, original and reconstructed Q8 input",
+        "repeated_slot_outputs": "array_equal"
+      },
+      "activation_quantization": {
+        "gpu": {
+          "status": "N/A",
+          "encoded_bytes": null,
+          "scales": null,
+          "reason": "Production moe.cu consumes FP32 x/hidden; no GPU activation quantizer or Q8 byte equivalence exists"
+        },
+        "cpu_input": {
+          "format": "q8_K",
+          "bytes": 2920,
+          "reconstruction_error": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2556,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.01456761546432972,
+              "reference": -0.01846107468008995,
+              "absolute_error": 0.003893459215760231,
+              "relative_error": 0.2109010056689322
+            },
+            "max_absolute": 0.007388083264231682,
+            "rms": 0.003560628202310967,
+            "relative_l2": 0.009291836436420751
+          },
+          "quantizer": "quantize_row_q8_K",
+          "dequantizer": "dequantize_row_q8_K",
+          "scale_dtype": "float32",
+          "codes_dtype": "int8",
+          "bsums_dtype": "int16"
+        },
+        "cpu_hidden": {
+          "format": "q8_0",
+          "bytes": 680,
+          "reconstruction_error": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.0,
+              "reference": 0.0005575549439527094,
+              "absolute_error": 0.0005575549439527094,
+              "relative_error": 1.0
+            },
+            "max_absolute": 0.0018306663259863853,
+            "rms": 0.0005527211264296036,
+            "relative_l2": 0.009263430295589922
+          },
+          "quantizer": "quantize_row_q8_0",
+          "dequantizer": "dequantize_row_q8_0",
+          "scale_dtype": "float16",
+          "codes_dtype": "int8"
+        }
+      },
+      "attribution_limit": "Residual includes integer-dot scaling/rounding and FP32 reduction order; not claimed to be reduction alone. Decoder agreement is measured on selected rows only.",
+      "provenance": {
+        "ggml": {
+          "library_path": "/home/lucka/Documents/my_local_LLM/qwen4exp-references/llama-no-prefetch/build-cpu/bin/libggml-cpu.so.0.25.3",
+          "iq2_s_dot": "ggml",
+          "iq3_xxs_dot": "ggml",
+          "iq4_nl_dot": "ggml",
+          "iq3_s_dot": "ggml",
+          "library_sha256": "924ac13f3e949cb1b62eddff20221600a6efcb1a2b99eb4abd390e75c23df839",
+          "reference_revision": "171e8846b4af9766c354064cb776cb34a50f053f",
+          "library_revision_verified": false,
+          "bridge_path": "/home/lucka/.cache/mylocal_llm/native/ggml_packed_cpu_e231d10a715274f9e9e6.so",
+          "q2_rows": false,
+          "q2_rows_exact": false,
+          "q2_row_arithmetic": "off",
+          "q2_dot": "ggml",
+          "activation_quantizers": [
+            "quantize_row_q8_K",
+            "quantize_row_q8_0"
+          ]
+        },
+        "native_library": "/tmp/mini-llm-native-build/libmini_llm_native.so",
+        "native_sha256": "8d021c41454f1dd13bf3ab888e27e3f3f71bb68f5455f308efee655117c9f25c",
+        "gpu_device": 0
+      },
+      "gpu_pool_total_bytes": 3724800
+    },
+    "476": {
+      "formats": [
+        "IQ3_XXS",
+        "IQ3_XXS",
+        "IQ4_NL"
+      ],
+      "dimensions": {
+        "d": 2560,
+        "f": 640
+      },
+      "packed_sha256": [
+        "c551ee9bae981b3b1deee7313b260dd3e05dffce62bc6def7d7e49d914f56cdd",
+        "471b90061f209f6a6e4b15c5d1d9bc9eb0ba245359a147ab9ee78bfbccb5ab0e",
+        "e2b3445a711ce1fc36cf6584ddcf927373747ebd7297ad18dc68e9bedbed30fd"
+      ],
+      "input_sha256": "b26135feadcf92efea36d63950a96c5ff31b620c4362bb7bfbe4628eab210b0f",
+      "cpu_gpu": {
+        "gate": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.14470729231834412,
+            "reference": 0.14192333817481995,
+            "absolute_error": 0.00278395414352417,
+            "relative_error": 0.019615900945726905
+          },
+          "max_absolute": 0.008230239152908325,
+          "rms": 0.0025051163782078166,
+          "relative_l2": 0.007614748428630131
+        },
+        "up": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.06273800134658813,
+            "reference": 0.06210232526063919,
+            "absolute_error": 0.0006356760859489441,
+            "relative_error": 0.01023594661360996
+          },
+          "max_absolute": 0.006861507892608643,
+          "rms": 0.002353905881648494,
+          "relative_l2": 0.008113742124761743
+        },
+        "swiglu": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.004867187701165676,
+            "reference": 0.0047190808691084385,
+            "absolute_error": 0.00014810683205723763,
+            "relative_error": 0.031384677687292736
+          },
+          "max_absolute": 0.005209088325500488,
+          "rms": 0.0005348579108075594,
+          "relative_l2": 0.006252721895894458
+        },
+        "down": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 2560,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.013754722662270069,
+            "reference": 0.014043648727238178,
+            "absolute_error": 0.00028892606496810913,
+            "relative_error": 0.02057343291474717
+          },
+          "max_absolute": 0.0014827176928520203,
+          "rms": 0.00036207971814347683,
+          "relative_l2": 0.011918304708653092
+        }
+      },
+      "controlled": {
+        "gate": {
+          "activation_quantization_effect_gpu_qx_vs_gpu_x": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.14470726251602173,
+              "reference": 0.14192333817481995,
+              "absolute_error": 0.0027839243412017822,
+              "relative_error": 0.019615690956850014
+            },
+            "max_absolute": 0.008230313658714294,
+            "rms": 0.0025051149227130914,
+            "relative_l2": 0.007614744004394088
+          },
+          "residual_cpu_vs_gpu_qx": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 536,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.14470729231834412,
+              "reference": 0.14470726251602173,
+              "absolute_error": 2.9802322387695312e-08,
+              "relative_error": 2.0594904408751186e-07
+            },
+            "max_absolute": 2.384185791015625e-07,
+            "rms": 5.86893502165873e-08,
+            "relative_l2": 1.7836109769525248e-07
+          }
+        },
+        "up": {
+          "activation_quantization_effect_gpu_qx_vs_gpu_x": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.06273801624774933,
+              "reference": 0.06210232526063919,
+              "absolute_error": 0.0006356909871101379,
+              "relative_error": 0.01023618655891203
+            },
+            "max_absolute": 0.006861507892608643,
+            "rms": 0.0023539046707562314,
+            "relative_l2": 0.008113737950904311
+          },
+          "residual_cpu_vs_gpu_qx": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 532,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.06273800134658813,
+              "reference": 0.06273801624774933,
+              "absolute_error": 1.4901161193847656e-08,
+              "relative_error": 2.3751406380150284e-07
+            },
+            "max_absolute": 1.341104507446289e-07,
+            "rms": 5.0771763611748046e-08,
+            "relative_l2": 1.750106342828626e-07
+          }
+        },
+        "swiglu": {
+          "cpu_expression_on_gpu_gate_up_vs_gpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 97,
+            "first_difference": {
+              "flat_index": 11,
+              "actual": -0.006413654889911413,
+              "reference": -0.006413653958588839,
+              "absolute_error": 9.313225746154785e-10,
+              "relative_error": 1.4520935813325238e-07
+            },
+            "max_absolute": 1.1920928955078125e-07,
+            "rms": 5.180094507638546e-09,
+            "relative_l2": 6.05575606085929e-08
+          },
+          "cpu_expression_on_gpu_qx_gate_up_vs_gpu_qx_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 75,
+            "first_difference": {
+              "flat_index": 7,
+              "actual": -0.00681071262806654,
+              "reference": -0.006810711696743965,
+              "absolute_error": 9.313225746154785e-10,
+              "relative_error": 1.3674379654929763e-07
+            },
+            "max_absolute": 2.9802322387695312e-08,
+            "rms": 2.66631236761341e-09,
+            "relative_l2": 3.12066730199068e-08
+          }
+        },
+        "down": {
+          "hidden_path_effect_gpu_cpu_hidden_vs_gpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2560,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.014078902080655098,
+              "reference": 0.014043648727238178,
+              "absolute_error": 3.525335341691971e-05,
+              "relative_error": 0.0025102702368612027
+            },
+            "max_absolute": 0.0007577314972877502,
+            "rms": 0.00017780011535508758,
+            "relative_l2": 0.00585251215644148
+          },
+          "activation_quantization_effect_gpu_qh_vs_gpu_cpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2560,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.013754721730947495,
+              "reference": 0.014078902080655098,
+              "absolute_error": 0.00032418034970760345,
+              "relative_error": 0.023025968065580805
+            },
+            "max_absolute": 0.0010966882109642029,
+            "rms": 0.00031471667139090504,
+            "relative_l2": 0.010371451971233663
+          },
+          "residual_cpu_vs_gpu_qh": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 1977,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.013754722662270069,
+              "reference": 0.013754721730947495,
+              "absolute_error": 9.313225746154785e-10,
+              "relative_error": 6.770929960146306e-08
+            },
+            "max_absolute": 1.862645149230957e-08,
+            "rms": 3.933116457384989e-09,
+            "relative_l2": 1.2959075293949883e-07
+          }
+        }
+      },
+      "weight_decoder": {
+        "gate": {
+          "rows": [
+            0,
+            320,
+            639
+          ],
+          "reference": "dequantize_row_iq3_xxs",
+          "dtype": "float32",
+          "shape": [
+            3,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "up": {
+          "rows": [
+            0,
+            320,
+            639
+          ],
+          "reference": "dequantize_row_iq3_xxs",
+          "dtype": "float32",
+          "shape": [
+            3,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "down": {
+          "rows": [
+            0,
+            1280,
+            2559
+          ],
+          "reference": "dequantize_row_iq4_nl",
+          "dtype": "float32",
+          "shape": [
+            3,
+            640
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        }
+      },
+      "first_differing_boundary": "gate",
+      "earliest_mechanism": "CPU activation Q8_K quantization; GPU input remains FP32",
+      "within_path": {
+        "cpu_decomposition_vs_single_expert": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "cpu_decomposition_vs_native_pool": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "gpu_probe_hidden_vs_actual_gate_up": "array_equal, all ten slots, original and reconstructed Q8 input",
+        "repeated_slot_outputs": "array_equal"
+      },
+      "activation_quantization": {
+        "gpu": {
+          "status": "N/A",
+          "encoded_bytes": null,
+          "scales": null,
+          "reason": "Production moe.cu consumes FP32 x/hidden; no GPU activation quantizer or Q8 byte equivalence exists"
+        },
+        "cpu_input": {
+          "format": "q8_K",
+          "bytes": 2920,
+          "reconstruction_error": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2556,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.01456761546432972,
+              "reference": -0.01846107468008995,
+              "absolute_error": 0.003893459215760231,
+              "relative_error": 0.2109010056689322
+            },
+            "max_absolute": 0.007388083264231682,
+            "rms": 0.003560628202310967,
+            "relative_l2": 0.009291836436420751
+          },
+          "quantizer": "quantize_row_q8_K",
+          "dequantizer": "dequantize_row_q8_K",
+          "scale_dtype": "float32",
+          "codes_dtype": "int8",
+          "bsums_dtype": "int16"
+        },
+        "cpu_hidden": {
+          "format": "q8_0",
+          "bytes": 680,
+          "reconstruction_error": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.0035419464111328125,
+              "reference": 0.004867187701165676,
+              "absolute_error": 0.0013252412900328636,
+              "relative_error": 0.2722807032314518
+            },
+            "max_absolute": 0.005664430558681488,
+            "rms": 0.0009763221481150834,
+            "relative_l2": 0.011426930766796253
+          },
+          "quantizer": "quantize_row_q8_0",
+          "dequantizer": "dequantize_row_q8_0",
+          "scale_dtype": "float16",
+          "codes_dtype": "int8"
+        }
+      },
+      "attribution_limit": "Residual includes integer-dot scaling/rounding and FP32 reduction order; not claimed to be reduction alone. Decoder agreement is measured on selected rows only.",
+      "provenance": {
+        "ggml": {
+          "library_path": "/home/lucka/Documents/my_local_LLM/qwen4exp-references/llama-no-prefetch/build-cpu/bin/libggml-cpu.so.0.25.3",
+          "iq2_s_dot": "ggml",
+          "iq3_xxs_dot": "ggml",
+          "iq4_nl_dot": "ggml",
+          "iq3_s_dot": "ggml",
+          "library_sha256": "924ac13f3e949cb1b62eddff20221600a6efcb1a2b99eb4abd390e75c23df839",
+          "reference_revision": "171e8846b4af9766c354064cb776cb34a50f053f",
+          "library_revision_verified": false,
+          "bridge_path": "/home/lucka/.cache/mylocal_llm/native/ggml_packed_cpu_e231d10a715274f9e9e6.so",
+          "q2_rows": false,
+          "q2_rows_exact": false,
+          "q2_row_arithmetic": "off",
+          "q2_dot": "ggml",
+          "activation_quantizers": [
+            "quantize_row_q8_K",
+            "quantize_row_q8_0"
+          ]
+        },
+        "native_library": "/tmp/mini-llm-native-build/libmini_llm_native.so",
+        "native_sha256": "8d021c41454f1dd13bf3ab888e27e3f3f71bb68f5455f308efee655117c9f25c",
+        "gpu_device": 0
+      },
+      "gpu_pool_total_bytes": 3724800
+    },
+    "480": {
+      "formats": [
+        "IQ3_XXS",
+        "IQ3_XXS",
+        "IQ4_NL"
+      ],
+      "dimensions": {
+        "d": 2560,
+        "f": 640
+      },
+      "packed_sha256": [
+        "245ba057e8091c65772a4aaeaa204f442bf1305813c75f71bd0802309a8e1ecd",
+        "30ca72e41782dc8cf963bca9066c2145c8da56245b39274bbcb80399065b3a97",
+        "0cb45ab2e75ad3ec1da135a9bdb64fa16bdcf08be0a5fa34baa29dc8ccaf4c92"
+      ],
+      "input_sha256": "b26135feadcf92efea36d63950a96c5ff31b620c4362bb7bfbe4628eab210b0f",
+      "cpu_gpu": {
+        "gate": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.5786920785903931,
+            "reference": 0.5749742984771729,
+            "absolute_error": 0.003717780113220215,
+            "relative_error": 0.006465993563654593
+          },
+          "max_absolute": 0.00876528024673462,
+          "rms": 0.002556955916755349,
+          "relative_l2": 0.0075622522513336
+        },
+        "up": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.12480378895998001,
+            "reference": 0.12391599267721176,
+            "absolute_error": 0.0008877962827682495,
+            "relative_error": 0.007164501236582644
+          },
+          "max_absolute": 0.008566990494728088,
+          "rms": 0.002425034228994678,
+          "relative_l2": 0.009469152378481858
+        },
+        "swiglu": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            640
+          ],
+          "tolerance": null,
+          "different": 640,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": 0.04627804830670357,
+            "reference": 0.045592647045850754,
+            "absolute_error": 0.0006854012608528137,
+            "relative_error": 0.015033153485550692
+          },
+          "max_absolute": 0.0027508102357387543,
+          "rms": 0.0004251129252451366,
+          "relative_l2": 0.00572468347119766
+        },
+        "down": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 2560,
+          "first_difference": {
+            "flat_index": 0,
+            "actual": -0.008107023313641548,
+            "reference": -0.008318090811371803,
+            "absolute_error": 0.00021106749773025513,
+            "relative_error": 0.025374512314977515
+          },
+          "max_absolute": 0.0012433193624019623,
+          "rms": 0.00029805016930231995,
+          "relative_l2": 0.011638663824415675
+        }
+      },
+      "controlled": {
+        "gate": {
+          "activation_quantization_effect_gpu_qx_vs_gpu_x": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.5786919593811035,
+              "reference": 0.5749742984771729,
+              "absolute_error": 0.003717660903930664,
+              "relative_error": 0.006465786233883738
+            },
+            "max_absolute": 0.00876528024673462,
+            "rms": 0.002556955171856187,
+            "relative_l2": 0.00756225004827827
+          },
+          "residual_cpu_vs_gpu_qx": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 506,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.5786920785903931,
+              "reference": 0.5786919593811035,
+              "absolute_error": 1.1920928955078125e-07,
+              "relative_error": 2.0599783290279785e-07
+            },
+            "max_absolute": 1.7881393432617188e-07,
+            "rms": 5.5188426567440104e-08,
+            "relative_l2": 1.6338186672548006e-07
+          }
+        },
+        "up": {
+          "activation_quantization_effect_gpu_qx_vs_gpu_x": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.12480375170707703,
+              "reference": 0.12391599267721176,
+              "absolute_error": 0.0008877590298652649,
+              "relative_error": 0.007164200606275129
+            },
+            "max_absolute": 0.008567050099372864,
+            "rms": 0.002425035513564031,
+            "relative_l2": 0.009469157394404022
+          },
+          "residual_cpu_vs_gpu_qx": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 543,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.12480378895998001,
+              "reference": 0.12480375170707703,
+              "absolute_error": 3.725290298461914e-08,
+              "relative_error": 2.9849185200821735e-07
+            },
+            "max_absolute": 2.086162567138672e-07,
+            "rms": 5.291110315385501e-08,
+            "relative_l2": 2.065139777473679e-07
+          }
+        },
+        "swiglu": {
+          "cpu_expression_on_gpu_gate_up_vs_gpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 70,
+            "first_difference": {
+              "flat_index": 2,
+              "actual": -0.014813306741416454,
+              "reference": -0.014813307672739029,
+              "absolute_error": 9.313225746154785e-10,
+              "relative_error": 6.287066975118556e-08
+            },
+            "max_absolute": 2.9802322387695312e-08,
+            "rms": 1.6508881669971342e-09,
+            "relative_l2": 2.223129818260547e-08
+          },
+          "cpu_expression_on_gpu_qx_gate_up_vs_gpu_qx_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 88,
+            "first_difference": {
+              "flat_index": 4,
+              "actual": 0.013492384925484657,
+              "reference": 0.013492386788129807,
+              "absolute_error": 1.862645149230957e-09,
+              "relative_error": 1.3805156778262953e-07
+            },
+            "max_absolute": 2.9802322387695312e-08,
+            "rms": 1.985923995179077e-09,
+            "relative_l2": 2.6732055534553287e-08
+          }
+        },
+        "down": {
+          "hidden_path_effect_gpu_cpu_hidden_vs_gpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2560,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.008186502382159233,
+              "reference": -0.008318090811371803,
+              "absolute_error": 0.0001315884292125702,
+              "relative_error": 0.015819547080764423
+            },
+            "max_absolute": 0.0008046422153711319,
+            "rms": 0.0001440599835315532,
+            "relative_l2": 0.005625447966694228
+          },
+          "activation_quantization_effect_gpu_qh_vs_gpu_cpu_hidden": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2560,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.008107022382318974,
+              "reference": -0.008186502382159233,
+              "absolute_error": 7.947999984025955e-05,
+              "relative_error": 0.009708663862783398
+            },
+            "max_absolute": 0.0010394100099802017,
+            "rms": 0.00025310549578656187,
+            "relative_l2": 0.009881033222133217
+          },
+          "residual_cpu_vs_gpu_qh": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 1806,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.008107023313641548,
+              "reference": -0.008107022382318974,
+              "absolute_error": 9.313225746154785e-10,
+              "relative_error": 1.1487850047714785e-07
+            },
+            "max_absolute": 2.2351741790771484e-08,
+            "rms": 2.563717504996662e-09,
+            "relative_l2": 1.0004609044107121e-07
+          }
+        }
+      },
+      "weight_decoder": {
+        "gate": {
+          "rows": [
+            0,
+            320,
+            639
+          ],
+          "reference": "dequantize_row_iq3_xxs",
+          "dtype": "float32",
+          "shape": [
+            3,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "up": {
+          "rows": [
+            0,
+            320,
+            639
+          ],
+          "reference": "dequantize_row_iq3_xxs",
+          "dtype": "float32",
+          "shape": [
+            3,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "down": {
+          "rows": [
+            0,
+            1280,
+            2559
+          ],
+          "reference": "dequantize_row_iq4_nl",
+          "dtype": "float32",
+          "shape": [
+            3,
+            640
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        }
+      },
+      "first_differing_boundary": "gate",
+      "earliest_mechanism": "CPU activation Q8_K quantization; GPU input remains FP32",
+      "within_path": {
+        "cpu_decomposition_vs_single_expert": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "cpu_decomposition_vs_native_pool": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            2560
+          ],
+          "tolerance": null,
+          "different": 0,
+          "first_difference": null,
+          "max_absolute": 0.0,
+          "rms": 0.0,
+          "relative_l2": 0.0
+        },
+        "gpu_probe_hidden_vs_actual_gate_up": "array_equal, all ten slots, original and reconstructed Q8 input",
+        "repeated_slot_outputs": "array_equal"
+      },
+      "activation_quantization": {
+        "gpu": {
+          "status": "N/A",
+          "encoded_bytes": null,
+          "scales": null,
+          "reason": "Production moe.cu consumes FP32 x/hidden; no GPU activation quantizer or Q8 byte equivalence exists"
+        },
+        "cpu_input": {
+          "format": "q8_K",
+          "bytes": 2920,
+          "reconstruction_error": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              2560
+            ],
+            "tolerance": null,
+            "different": 2556,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": -0.01456761546432972,
+              "reference": -0.01846107468008995,
+              "absolute_error": 0.003893459215760231,
+              "relative_error": 0.2109010056689322
+            },
+            "max_absolute": 0.007388083264231682,
+            "rms": 0.003560628202310967,
+            "relative_l2": 0.009291836436420751
+          },
+          "quantizer": "quantize_row_q8_K",
+          "dequantizer": "dequantize_row_q8_K",
+          "scale_dtype": "float32",
+          "codes_dtype": "int8",
+          "bsums_dtype": "int16"
+        },
+        "cpu_hidden": {
+          "format": "q8_0",
+          "bytes": 680,
+          "reconstruction_error": {
+            "dtype": "float32",
+            "shape": [
+              1,
+              640
+            ],
+            "tolerance": null,
+            "different": 640,
+            "first_difference": {
+              "flat_index": 0,
+              "actual": 0.046520233154296875,
+              "reference": 0.04627804830670357,
+              "absolute_error": 0.0002421848475933075,
+              "relative_error": 0.0052332554300529134
+            },
+            "max_absolute": 0.006320986896753311,
+            "rms": 0.0007733672438782655,
+            "relative_l2": 0.010410113923414207
+          },
+          "quantizer": "quantize_row_q8_0",
+          "dequantizer": "dequantize_row_q8_0",
+          "scale_dtype": "float16",
+          "codes_dtype": "int8"
+        }
+      },
+      "attribution_limit": "Residual includes integer-dot scaling/rounding and FP32 reduction order; not claimed to be reduction alone. Decoder agreement is measured on selected rows only.",
+      "provenance": {
+        "ggml": {
+          "library_path": "/home/lucka/Documents/my_local_LLM/qwen4exp-references/llama-no-prefetch/build-cpu/bin/libggml-cpu.so.0.25.3",
+          "iq2_s_dot": "ggml",
+          "iq3_xxs_dot": "ggml",
+          "iq4_nl_dot": "ggml",
+          "iq3_s_dot": "ggml",
+          "library_sha256": "924ac13f3e949cb1b62eddff20221600a6efcb1a2b99eb4abd390e75c23df839",
+          "reference_revision": "171e8846b4af9766c354064cb776cb34a50f053f",
+          "library_revision_verified": false,
+          "bridge_path": "/home/lucka/.cache/mylocal_llm/native/ggml_packed_cpu_e231d10a715274f9e9e6.so",
+          "q2_rows": false,
+          "q2_rows_exact": false,
+          "q2_row_arithmetic": "off",
+          "q2_dot": "ggml",
+          "activation_quantizers": [
+            "quantize_row_q8_K",
+            "quantize_row_q8_0"
+          ]
+        },
+        "native_library": "/tmp/mini-llm-native-build/libmini_llm_native.so",
+        "native_sha256": "8d021c41454f1dd13bf3ab888e27e3f3f71bb68f5455f308efee655117c9f25c",
+        "gpu_device": 0
+      },
+      "gpu_pool_total_bytes": 3724800
+    }
+  },
+  "placements": [
+    {
+      "resident_count": 0,
+      "resident_ids": [],
+      "invariants_exact": [
+        "input",
+        "logits",
+        "probabilities",
+        "ids",
+        "weights",
+        "shared"
+      ],
+      "decomposition_exact": true,
+      "individual_expert_difference": {
+        "dtype": "float32",
+        "shape": [
+          10,
+          2560
+        ],
+        "tolerance": null,
+        "different": 0,
+        "first_difference": null,
+        "max_absolute": 0.0,
+        "rms": 0.0,
+        "relative_l2": 0.0
+      },
+      "weighted_contributions": {
+        "dtype": "float32",
+        "shape": [
+          10,
+          2560
+        ],
+        "tolerance": null,
+        "different": 0,
+        "first_difference": null,
+        "max_absolute": 0.0,
+        "rms": 0.0,
+        "relative_l2": 0.0
+      },
+      "routed_output": {
+        "dtype": "float32",
+        "shape": [
+          2560
+        ],
+        "tolerance": null,
+        "different": 0,
+        "first_difference": null,
+        "max_absolute": 0.0,
+        "rms": 0.0,
+        "relative_l2": 0.0
+      },
+      "complete_moe_output": {
+        "dtype": "float32",
+        "shape": [
+          2560
+        ],
+        "tolerance": null,
+        "different": 0,
+        "first_difference": null,
+        "max_absolute": 0.0,
+        "rms": 0.0,
+        "relative_l2": 0.0
+      },
+      "shared_output": {
+        "dtype": "float32",
+        "shape": [
+          2560
+        ],
+        "tolerance": null,
+        "different": 0,
+        "first_difference": null,
+        "max_absolute": 0.0,
+        "rms": 0.0,
+        "relative_l2": 0.0
+      }
+    },
+    {
+      "resident_count": 1,
+      "resident_ids": [
+        5
+      ],
+      "invariants_exact": [
+        "input",
+        "logits",
+        "probabilities",
+        "ids",
+        "weights",
+        "shared"
+      ],
+      "decomposition_exact": true,
+      "individual_expert_difference": {
+        "dtype": "float32",
+        "shape": [
+          10,
+          2560
+        ],
+        "tolerance": null,
+        "different": 2560,
+        "first_difference": {
+          "flat_index": 0,
+          "actual": -0.020203011110424995,
+          "reference": -0.020297681912779808,
+          "absolute_error": 9.467080235481262e-05,
+          "relative_error": 0.004664118925580663
+        },
+        "max_absolute": 0.001136215403676033,
+        "rms": 7.766378553517524e-05,
+        "relative_l2": 0.002668228371407653
+      },
+      "weighted_contributions": {
+        "dtype": "float32",
+        "shape": [
+          10,
+          2560
+        ],
+        "tolerance": null,
+        "different": 2560,
+        "first_difference": {
+          "flat_index": 0,
+          "actual": -0.0005127987824380398,
+          "reference": -0.0005152017693035305,
+          "absolute_error": 2.402986865490675e-06,
+          "relative_error": 0.0046641665628189225
+        },
+        "max_absolute": 2.8839742299169302e-05,
+        "rms": 1.9712852340237755e-06,
+        "relative_l2": 0.00041824880522413365
+      },
+      "routed_output": {
+        "dtype": "float32",
+        "shape": [
+          2560
+        ],
+        "tolerance": null,
+        "different": 2560,
+        "first_difference": {
+          "flat_index": 0,
+          "actual": 0.02009461633861065,
+          "reference": 0.02009221352636814,
+          "absolute_error": 2.4028122425079346e-06,
+          "relative_error": 0.00011958922491813006
+        },
+        "max_absolute": 2.884119749069214e-05,
+        "rms": 6.233773655614149e-06,
+        "relative_l2": 0.0002774047413808081
+      },
+      "complete_moe_output": {
+        "dtype": "float32",
+        "shape": [
+          2560
+        ],
+        "tolerance": null,
+        "different": 2560,
+        "first_difference": {
+          "flat_index": 0,
+          "actual": 0.024322276934981346,
+          "reference": 0.024319874122738838,
+          "absolute_error": 2.4028122425079346e-06,
+          "relative_error": 9.880035687607977e-05
+        },
+        "max_absolute": 2.884119749069214e-05,
+        "rms": 6.233762834838875e-06,
+        "relative_l2": 0.00014633659662052122
+      },
+      "shared_output": {
+        "dtype": "float32",
+        "shape": [
+          2560
+        ],
+        "tolerance": null,
+        "different": 0,
+        "first_difference": null,
+        "max_absolute": 0.0,
+        "rms": 0.0,
+        "relative_l2": 0.0
+      }
+    },
+    {
+      "resident_count": 2,
+      "resident_ids": [
+        5,
+        48
+      ],
+      "invariants_exact": [
+        "input",
+        "logits",
+        "probabilities",
+        "ids",
+        "weights",
+        "shared"
+      ],
+      "decomposition_exact": true,
+      "individual_expert_difference": {
+        "dtype": "float32",
+        "shape": [
+          10,
+          2560
+        ],
+        "tolerance": null,
+        "different": 5120,
+        "first_difference": {
+          "flat_index": 0,
+          "actual": -0.020203011110424995,
+          "reference": -0.020297681912779808,
+          "absolute_error": 9.467080235481262e-05,
+          "relative_error": 0.004664118925580663
+        },
+        "max_absolute": 0.001136215403676033,
+        "rms": 0.00010823617652201026,
+        "relative_l2": 0.003718577906274125
+      },
+      "weighted_contributions": {
+        "dtype": "float32",
+        "shape": [
+          10,
+          2560
+        ],
+        "tolerance": null,
+        "different": 5120,
+        "first_difference": {
+          "flat_index": 0,
+          "actual": -0.0005127987824380398,
+          "reference": -0.0005152017693035305,
+          "absolute_error": 2.402986865490675e-06,
+          "relative_error": 0.0046641665628189225
+        },
+        "max_absolute": 3.5109929740428925e-05,
+        "rms": 3.3968347998049214e-06,
+        "relative_l2": 0.0007207085367662387
+      },
+      "routed_output": {
+        "dtype": "float32",
+        "shape": [
+          2560
+        ],
+        "tolerance": null,
+        "different": 2560,
+        "first_difference": {
+          "flat_index": 0,
+          "actual": 0.02009941264986992,
+          "reference": 0.02009221352636814,
+          "absolute_error": 7.199123501777649e-06,
+          "relative_error": 0.0003583041506268005
+        },
+        "max_absolute": 6.24433159828186e-05,
+        "rms": 1.0643697221347817e-05,
+        "relative_l2": 0.0004736476231158135
+      },
+      "complete_moe_output": {
+        "dtype": "float32",
+        "shape": [
+          2560
+        ],
+        "tolerance": null,
+        "different": 2560,
+        "first_difference": {
+          "flat_index": 0,
+          "actual": 0.024327073246240616,
+          "reference": 0.024319874122738838,
+          "absolute_error": 7.199123501777649e-06,
+          "relative_error": 0.0002960181235085646
+        },
+        "max_absolute": 6.24433159828186e-05,
+        "rms": 1.0643697778176681e-05,
+        "relative_l2": 0.00024985912194332583
+      },
+      "shared_output": {
+        "dtype": "float32",
+        "shape": [
+          2560
+        ],
+        "tolerance": null,
+        "different": 0,
+        "first_difference": null,
+        "max_absolute": 0.0,
+        "rms": 0.0,
+        "relative_l2": 0.0
+      }
+    },
+    {
+      "resident_count": 10,
+      "resident_ids": [
+        5,
+        48,
+        157,
+        199,
+        215,
+        269,
+        329,
+        396,
+        476,
+        480
+      ],
+      "invariants_exact": [
+        "input",
+        "logits",
+        "probabilities",
+        "ids",
+        "weights",
+        "shared"
+      ],
+      "decomposition_exact": true,
+      "individual_expert_difference": {
+        "dtype": "float32",
+        "shape": [
+          10,
+          2560
+        ],
+        "tolerance": null,
+        "different": 25600,
+        "first_difference": {
+          "flat_index": 0,
+          "actual": -0.020203011110424995,
+          "reference": -0.020297681912779808,
+          "absolute_error": 9.467080235481262e-05,
+          "relative_error": 0.004664118925580663
+        },
+        "max_absolute": 0.0020542144775390625,
+        "rms": 0.00032333955094842335,
+        "relative_l2": 0.011108700889271513
+      },
+      "weighted_contributions": {
+        "dtype": "float32",
+        "shape": [
+          10,
+          2560
+        ],
+        "tolerance": null,
+        "different": 25600,
+        "first_difference": {
+          "flat_index": 0,
+          "actual": -0.0005127987824380398,
+          "reference": -0.0005152017693035305,
+          "absolute_error": 2.402986865490675e-06,
+          "relative_error": 0.0046641665628189225
+        },
+        "max_absolute": 0.0004928763955831528,
+        "rms": 4.782734398817961e-05,
+        "relative_l2": 0.010147557103782625
+      },
+      "routed_output": {
+        "dtype": "float32",
+        "shape": [
+          2560
+        ],
+        "tolerance": null,
+        "different": 2560,
+        "first_difference": {
+          "flat_index": 0,
+          "actual": 0.020138904452323914,
+          "reference": 0.02009221352636814,
+          "absolute_error": 4.66909259557724e-05,
+          "relative_error": 0.0023238318612579583
+        },
+        "max_absolute": 0.0005442062392830849,
+        "rms": 0.00014926656220094948,
+        "relative_l2": 0.006642405446797904
+      },
+      "complete_moe_output": {
+        "dtype": "float32",
+        "shape": [
+          2560
+        ],
+        "tolerance": null,
+        "different": 2560,
+        "first_difference": {
+          "flat_index": 0,
+          "actual": 0.02436656504869461,
+          "reference": 0.024319874122738838,
+          "absolute_error": 4.66909259557724e-05,
+          "relative_error": 0.0019198670897772802
+        },
+        "max_absolute": 0.0005442071706056595,
+        "rms": 0.0001492665439995557,
+        "relative_l2": 0.003504008512503323
+      },
+      "shared_output": {
+        "dtype": "float32",
+        "shape": [
+          2560
+        ],
+        "tolerance": null,
+        "different": 0,
+        "first_difference": null,
+        "max_absolute": 0.0,
+        "rms": 0.0,
+        "relative_l2": 0.0
+      }
+    }
+  ],
+  "synthetic": false,
+  "layer": 0,
+  "token": 1,
+  "first_divergence_reproduced_exact": true,
+  "source_capture": "logs/native_validation/placement_trajectory/20261125T194404/parent_replay_token0.npz",
+  "original_weight_identity": [
+    {
+      "name": "blk.0.ffn_gate_shexp.weight",
+      "ggml_shape": [
+        2560,
+        640
+      ],
+      "type_id": 12,
+      "offset": 0,
+      "nbytes": 921600,
+      "sha256": "49827a29188f36738cfe7382f21d2c7d3ec68e4c0a1a91210134adc95eb0ddfa"
+    },
+    {
+      "name": "blk.0.ffn_up_shexp.weight",
+      "ggml_shape": [
+        2560,
+        640
+      ],
+      "type_id": 23,
+      "offset": 0,
+      "nbytes": 870400,
+      "sha256": "b9133ea1a06cbd944bdb592f080812363dd64c2488c2e4e54cdf7fa40ed1dfab"
+    },
+    {
+      "name": "blk.0.ffn_down_shexp.weight",
+      "ggml_shape": [
+        640,
+        2560
+      ],
+      "type_id": 20,
+      "offset": 0,
+      "nbytes": 921600,
+      "sha256": "634c46c6a27728331d5752b5633d0a631901dfea3380db04e45475bae1538fc8"
+    },
+    {
+      "name": "blk.0.ffn_gate_inp.weight",
+      "ggml_shape": [
+        2560,
+        512
+      ],
+      "type_id": 30,
+      "offset": 0,
+      "nbytes": 2621440,
+      "sha256": "966e4d1ca7c18994a9311e82f0074584fe09e65e81eb8ddefe0a4dceebfc6ac6"
+    },
+    {
+      "name": "blk.0.ffn_gate_inp_shexp.weight",
+      "ggml_shape": [
+        2560
+      ],
+      "type_id": 30,
+      "offset": 0,
+      "nbytes": 5120,
+      "sha256": "a43a13457ded04d02a6ff9904c177b383e2d52ea34e3637c84e63dbb59d7dd45"
+    },
+    {
+      "name": "blk.0.ffn_gate_exps.weight",
+      "ggml_shape": [
+        2560,
+        640,
+        512
+      ],
+      "type_id": 18,
+      "offset": 3136000,
+      "nbytes": 627200,
+      "sha256": "b233ea8c5ef6bbfc77408ee398111388ceae34bf5cf30d9ad6e49b2242b55b5b"
+    },
+    {
+      "name": "blk.0.ffn_up_exps.weight",
+      "ggml_shape": [
+        2560,
+        640,
+        512
+      ],
+      "type_id": 18,
+      "offset": 3136000,
+      "nbytes": 627200,
+      "sha256": "862e2de175ae705aaeceb6604f3c321341ab4277fc9a36b539ca6685062e99bc"
+    },
+    {
+      "name": "blk.0.ffn_down_exps.weight",
+      "ggml_shape": [
+        640,
+        2560,
+        512
+      ],
+      "type_id": 20,
+      "offset": 4608000,
+      "nbytes": 921600,
+      "sha256": "2e54b3495a305c99c019ea912276655d0d1330c7ec1eee4214d20036eb863811"
+    },
+    {
+      "name": "blk.0.ffn_gate_exps.weight",
+      "ggml_shape": [
+        2560,
+        640,
+        512
+      ],
+      "type_id": 18,
+      "offset": 30105600,
+      "nbytes": 627200,
+      "sha256": "bd674e30dcd4ba317148333f397d4a491c2d6f3e8a3b27d24066ee34807b9f86"
+    },
+    {
+      "name": "blk.0.ffn_up_exps.weight",
+      "ggml_shape": [
+        2560,
+        640,
+        512
+      ],
+      "type_id": 18,
+      "offset": 30105600,
+      "nbytes": 627200,
+      "sha256": "dcc94008a3223979727867bd466e6a7edf6d430a66f221411463a20012845146"
+    },
+    {
+      "name": "blk.0.ffn_down_exps.weight",
+      "ggml_shape": [
+        640,
+        2560,
+        512
+      ],
+      "type_id": 20,
+      "offset": 44236800,
+      "nbytes": 921600,
+      "sha256": "cc540e92a24e2bb66e0aa0b5a57897c34ebc07d9655d7f7608df473cca343038"
+    },
+    {
+      "name": "blk.0.ffn_gate_exps.weight",
+      "ggml_shape": [
+        2560,
+        640,
+        512
+      ],
+      "type_id": 18,
+      "offset": 98470400,
+      "nbytes": 627200,
+      "sha256": "d68a9954497f1ea8453e330afc07c1e1d0988742b18444ecda1349f31abcfd8a"
+    },
+    {
+      "name": "blk.0.ffn_up_exps.weight",
+      "ggml_shape": [
+        2560,
+        640,
+        512
+      ],
+      "type_id": 18,
+      "offset": 98470400,
+      "nbytes": 627200,
+      "sha256": "59e034a9d706c3bcd0d11e23f3e4aa32f1f4da0387263abfb76e4d18bf690f80"
+    },
+    {
+      "name": "blk.0.ffn_down_exps.weight",
+      "ggml_shape": [
+        640,
+        2560,
+        512
+      ],
+      "type_id": 20,
+      "offset": 144691200,
+      "nbytes": 921600,
+      "sha256": "decbf845d0d4902b1e9a31d2548c05d0bc5ee227cbae2854dbf7b5df832585fe"
+    },
+    {
+      "name": "blk.0.ffn_gate_exps.weight",
+      "ggml_shape": [
+        2560,
+        640,
+        512
+      ],
+      "type_id": 18,
+      "offset": 124812800,
+      "nbytes": 627200,
+      "sha256": "2296655df3f12e864b58914ee80eaad3ca3804f8ebc81f64b10170b975a41fc7"
+    },
+    {
+      "name": "blk.0.ffn_up_exps.weight",
+      "ggml_shape": [
+        2560,
+        640,
+        512
+      ],
+      "type_id": 18,
+      "offset": 124812800,
+      "nbytes": 627200,
+      "sha256": "9c788c2e49d3c498db9dd6d83026d3915db6504157b9b115b3bed90bf600b0ff"
+    },
+    {
+      "name": "blk.0.ffn_down_exps.weight",
+      "ggml_shape": [
+        640,
+        2560,
+        512
+      ],
+      "type_id": 20,
+      "offset": 183398400,
+      "nbytes": 921600,
+      "sha256": "ccd0b423e7b27abf42f5e5562d969034496ccecfc1217cf0b4fefc7bea74a06f"
+    },
+    {
+      "name": "blk.0.ffn_gate_exps.weight",
+      "ggml_shape": [
+        2560,
+        640,
+        512
+      ],
+      "type_id": 18,
+      "offset": 134848000,
+      "nbytes": 627200,
+      "sha256": "fd6f70d60c177b98b30e194c68323a30a4b6c2cb2599ba85f3ab1a73ae6338aa"
+    },
+    {
+      "name": "blk.0.ffn_up_exps.weight",
+      "ggml_shape": [
+        2560,
+        640,
+        512
+      ],
+      "type_id": 18,
+      "offset": 134848000,
+      "nbytes": 627200,
+      "sha256": "228f1c166face5f392c4f52f33dc5c68194c6c2bc12a451d29f58a690d09ffd4"
+    },
+    {
+      "name": "blk.0.ffn_down_exps.weight",
+      "ggml_shape": [
+        640,
+        2560,
+        512
+      ],
+      "type_id": 20,
+      "offset": 198144000,
+      "nbytes": 921600,
+      "sha256": "c02a439a67cca4fe52c303595e8d5aa38ad4734c11d9e95ffe159ad563ff5b75"
+    },
+    {
+      "name": "blk.0.ffn_gate_exps.weight",
+      "ggml_shape": [
+        2560,
+        640,
+        512
+      ],
+      "type_id": 18,
+      "offset": 168716800,
+      "nbytes": 627200,
+      "sha256": "5af6a2f34ea1c47c72f1a47e4650a1e68fb4e17d0fd6563c198be8ffac693c5e"
+    },
+    {
+      "name": "blk.0.ffn_up_exps.weight",
+      "ggml_shape": [
+        2560,
+        640,
+        512
+      ],
+      "type_id": 18,
+      "offset": 168716800,
+      "nbytes": 627200,
+      "sha256": "8c0035002479de8d7c8f45dc8ae85176e4c2752faa6636d4d6bbd553042fe15d"
+    },
+    {
+      "name": "blk.0.ffn_down_exps.weight",
+      "ggml_shape": [
+        640,
+        2560,
+        512
+      ],
+      "type_id": 20,
+      "offset": 247910400,
+      "nbytes": 921600,
+      "sha256": "f7e10067f0c5a2691d972e1331ca36dac92916ceab1e65490a5f486cb0af36ab"
+    },
+    {
+      "name": "blk.0.ffn_gate_exps.weight",
+      "ggml_shape": [
+        2560,
+        640,
+        512
+      ],
+      "type_id": 18,
+      "offset": 206348800,
+      "nbytes": 627200,
+      "sha256": "886a184f81abd23f30bab3f2925a294d032afbc773fdc990a7526c3f9498fe87"
+    },
+    {
+      "name": "blk.0.ffn_up_exps.weight",
+      "ggml_shape": [
+        2560,
+        640,
+        512
+      ],
+      "type_id": 18,
+      "offset": 206348800,
+      "nbytes": 627200,
+      "sha256": "dd2c1bc2a2bf4018e80eb43f88cabfd171dcfce8e0f180a25479afe2668239e8"
+    },
+    {
+      "name": "blk.0.ffn_down_exps.weight",
+      "ggml_shape": [
+        640,
+        2560,
+        512
+      ],
+      "type_id": 20,
+      "offset": 303206400,
+      "nbytes": 921600,
+      "sha256": "39a6705bc36a36672f77ec1f19f67c56b86f73feaf6f4fdd821d8ea59581f4d5"
+    },
+    {
+      "name": "blk.0.ffn_gate_exps.weight",
+      "ggml_shape": [
+        2560,
+        640,
+        512
+      ],
+      "type_id": 18,
+      "offset": 248371200,
+      "nbytes": 627200,
+      "sha256": "156a6e8527e448604cf0a929496e0a209cc542c8852ac81422faac2be2785174"
+    },
+    {
+      "name": "blk.0.ffn_up_exps.weight",
+      "ggml_shape": [
+        2560,
+        640,
+        512
+      ],
+      "type_id": 18,
+      "offset": 248371200,
+      "nbytes": 627200,
+      "sha256": "8e855b72fb9da27d05ec686efbd2f4d75b37695be20deabec6428a067c9f5307"
+    },
+    {
+      "name": "blk.0.ffn_down_exps.weight",
+      "ggml_shape": [
+        640,
+        2560,
+        512
+      ],
+      "type_id": 20,
+      "offset": 364953600,
+      "nbytes": 921600,
+      "sha256": "1980edb044c9c13df5b2b983b30d0a2b78b9b07c0beedbde6ff63dceb849f0a8"
+    },
+    {
+      "name": "blk.0.ffn_gate_exps.weight",
+      "ggml_shape": [
+        2560,
+        640,
+        512
+      ],
+      "type_id": 18,
+      "offset": 298547200,
+      "nbytes": 627200,
+      "sha256": "c551ee9bae981b3b1deee7313b260dd3e05dffce62bc6def7d7e49d914f56cdd"
+    },
+    {
+      "name": "blk.0.ffn_up_exps.weight",
+      "ggml_shape": [
+        2560,
+        640,
+        512
+      ],
+      "type_id": 18,
+      "offset": 298547200,
+      "nbytes": 627200,
+      "sha256": "471b90061f209f6a6e4b15c5d1d9bc9eb0ba245359a147ab9ee78bfbccb5ab0e"
+    },
+    {
+      "name": "blk.0.ffn_down_exps.weight",
+      "ggml_shape": [
+        640,
+        2560,
+        512
+      ],
+      "type_id": 20,
+      "offset": 438681600,
+      "nbytes": 921600,
+      "sha256": "e2b3445a711ce1fc36cf6584ddcf927373747ebd7297ad18dc68e9bedbed30fd"
+    },
+    {
+      "name": "blk.0.ffn_gate_exps.weight",
+      "ggml_shape": [
+        2560,
+        640,
+        512
+      ],
+      "type_id": 18,
+      "offset": 301056000,
+      "nbytes": 627200,
+      "sha256": "245ba057e8091c65772a4aaeaa204f442bf1305813c75f71bd0802309a8e1ecd"
+    },
+    {
+      "name": "blk.0.ffn_up_exps.weight",
+      "ggml_shape": [
+        2560,
+        640,
+        512
+      ],
+      "type_id": 18,
+      "offset": 301056000,
+      "nbytes": 627200,
+      "sha256": "30ca72e41782dc8cf963bca9066c2145c8da56245b39274bbcb80399065b3a97"
+    },
+    {
+      "name": "blk.0.ffn_down_exps.weight",
+      "ggml_shape": [
+        640,
+        2560,
+        512
+      ],
+      "type_id": 20,
+      "offset": 442368000,
+      "nbytes": 921600,
+      "sha256": "0cb45ab2e75ad3ec1da135a9bdb64fa16bdcf08be0a5fa34baa29dc8ccaf4c92"
+    }
+  ],
+  "engine_peak_bytes": 34998624,
+  "full_model_acceptance": false,
+  "performance_benchmark_authorized": false
+}

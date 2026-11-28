@@ -219,6 +219,23 @@ def test_grouped_linear_scalar_cuda(gpu, kind):
 
 
 @pytest.mark.parametrize('kind', FORMATS)
+def test_fused_wave_hidden_exact(gpu, kind):
+    cp, native = gpu
+    n, k = 640, 2560
+    counts, offsets = cp.asarray([0, 17], dtype=cp.int32), cp.asarray([0, 0, 17], dtype=cp.int32)
+    aq = native.quantize_native(cp.asarray(np.random.default_rng(43).normal(size=(17, k)), dtype=cp.float32))
+    gu = [cp.asarray(np.tile(make_weights(kind, n, k, seed), 2)) for seed in (71, 72)]
+    stride = gu[0].size // 2
+    separate = [native.native_linear(aq, w, counts, offsets, N=n, K=k, kind=kind,
+                                     weight_stride=stride, max_rows=17) for w in gu]
+    expected = native.native_swiglu_quantize(*separate)
+    got = native._wave_gateup_quantized(aq, *gu, counts, offsets, N=n, K=k,
+                                        kinds=(kind, kind), strides=(stride, stride), max_rows=17)
+    for field in ('codes', 'scales', 'packed'):
+        exact(cp, getattr(got, field), getattr(expected, field))
+
+
+@pytest.mark.parametrize('kind', FORMATS)
 def test_weight_codes_and_scales(gpu, kind):
     cp, native = gpu
     import triton

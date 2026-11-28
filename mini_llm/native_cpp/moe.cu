@@ -89,6 +89,74 @@ __global__ void route(const float* logits, float scale, float* probs,
         ids[j]=id; weights[j]=w;
     }
 }
+__device__ void route_warp_best(float& value, int& id) {
+    for (int step=16;step;step>>=1) {
+        float other=__shfl_down_sync(0xffffffffu,value,step);
+        int candidate=__shfl_down_sync(0xffffffffu,id,step);
+        if (other>value || (other==value && candidate<id)) {
+            value=other; id=candidate;
+        }
+    }
+}
+__global__ void route_parallel(const float* logits, float scale, float* probs,
+                               int* ids, float* weights, int* status) {
+    // One lane per expert; only ordered FP32 sums remain serial so the full
+    // softmax and selected weights retain the reference accumulation bits.
+    __shared__ float maxima[16], values[512], warp_values[16], total, maximum;
+    __shared__ int warp_ids[16], chosen[10];
+    int e=threadIdx.x, lane=e%32, warp=e/32;
+    float value=checked(logits[e],status), m=value;
+    // Failed outputs are not consumable; do not let NaNs create sentinel IDs
+    // that could index outside the probability array during selection.
+    if (__syncthreads_or(!isfinite(value))) return;
+    for (int step=16;step;step>>=1)
+        m=fmaxf(m,__shfl_down_sync(0xffffffffu,m,step));
+    if (!lane) maxima[warp]=m;
+    __syncthreads();
+    if (!e) {
+        maximum=-INFINITY;
+        for (int i=0;i<16;++i) maximum=fmaxf(maximum,maxima[i]);
+    }
+    __syncthreads();
+    values[e]=expf(value-maximum);
+    __syncthreads();
+    if (!e) {
+        total=0;
+        for (int i=0;i<512;++i) total=__fadd_rn(total,values[i]);
+    }
+    __syncthreads();
+    probs[e]=checked(values[e]/total,status);
+    __syncthreads();
+    int id=e;
+    for (int k=0;k<10;++k) {
+        float best=value; int best_id=id;
+        route_warp_best(best,best_id);
+        if (!lane) { warp_values[warp]=best; warp_ids[warp]=best_id; }
+        __syncthreads();
+        if (warp==0) {
+            best=lane<16?warp_values[lane]:-INFINITY;
+            best_id=lane<16?warp_ids[lane]:512;
+            route_warp_best(best,best_id);
+            if (!lane) chosen[k]=best_id;
+        }
+        __syncthreads();
+        if (id==chosen[k]) { value=-INFINITY; id=512; }
+    }
+    if (!e) {
+        float selected=0;
+        for (int k=0;k<10;++k) selected=__fadd_rn(selected,probs[chosen[k]]);
+        float denominator=fmaxf(selected,0x1p-14f);
+        for (int k=0;k<10;++k) {
+            ids[k]=chosen[k];
+            weights[k]=checked(__fmul_rn(probs[chosen[k]]/denominator,scale),status);
+        }
+        for (int k=1;k<10;++k) {
+            int id=ids[k]; float w=weights[k]; int j=k;
+            while (j && ids[j-1]>id) { ids[j]=ids[j-1]; weights[j]=weights[j-1]; --j; }
+            ids[j]=id; weights[j]=w;
+        }
+    }
+}
 __device__ bool route_ok(const int* ids, int slot, int* status) {
     if (ids[slot]<0 || ids[slot]>=512 || (slot && ids[slot-1]>=ids[slot])) {
         atomicOr(status,2); return false;
@@ -179,7 +247,7 @@ cudaError_t ml_moe_route_launch(cudaStream_t stream,const float* logits,float sc
     float* probabilities,int* ids,float* weights,int* status) {
     if (!logits || !probabilities || !ids || !weights || !status || !std::isfinite(scale) || scale<0)
         return cudaErrorInvalidValue;
-    route<<<1,1,0,stream>>>(logits,scale,probabilities,ids,weights,status);
+    route_parallel<<<1,512,0,stream>>>(logits,scale,probabilities,ids,weights,status);
     return cudaGetLastError();
 }
 cudaError_t ml_moe_experts_launch(cudaStream_t stream,int d,int f,

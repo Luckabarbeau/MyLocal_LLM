@@ -327,6 +327,25 @@ def native_swiglu_quantize(g, u):
     return _quantized(g, u)
 
 
+def _wave_gateup_quantized(aq, gate, up, counts, offsets, *, N, K, kinds, strides, max_rows):
+    """Internal staged-wave path; complete 64-feature tiles own the packed output."""
+    import cupy as cp
+    if N <= 0 or N % 64:
+        raise ValueError('fused hidden width must be a positive multiple of 64')
+    rows = aq.codes.shape[0]
+    out = NativeQuantized(cp.empty((rows, N), cp.int8),
+                          cp.empty((rows, N//32), cp.float32),
+                          cp.empty((rows, N//64, 80), cp.uint8))
+    gf, gk, gb = _FORMATS[kinds[0]]
+    uf, uk, ub = _FORMATS[kinds[1]]
+    _launch(_gateup_quantize, (triton.cdiv(max_rows, 16), N//64, counts.size),
+            tuple(_ptr(v) for v in (aq.codes, aq.scales, gate, up, counts, offsets,
+                                    out.codes, out.scales, out.packed)) + tuple(_codebooks(cp)),
+            dict(GSTRIDE=strides[0], USTRIDE=strides[1], N=N, K=K,
+                 GQK=gk, GQB=gb, GFMT=gf, UQK=uk, UQB=ub, UFMT=uf, BM=16, BN=64), 4, cp)
+    return out
+
+
 def native_linear(quantized, weights, counts, offsets, *, N, K, kind,
                   weight_stride, max_rows):
     """Return float32 [R,N] from contiguous routed rows and packed wave slots.
@@ -373,5 +392,6 @@ def native_linear(quantized, weights, counts, offsets, *, N, K, kind,
         _launch(_linear, (triton.cdiv(max_rows, 16), triton.cdiv(N, 32), experts),
                 (_ptr(quantized.codes), _ptr(quantized.scales), _ptr(weights),
                  _ptr(counts), _ptr(offsets), _ptr(out), *_codebooks(cp)),
-                dict(STRIDE=weight_stride, N=N, K=K, QK=qk, QB=qb, FMT=fmt), 4, cp)
+                dict(STRIDE=weight_stride, N=N, K=K, QK=qk, QB=qb, FMT=fmt,
+                                     BM=16, BN=32), 4, cp)
     return out

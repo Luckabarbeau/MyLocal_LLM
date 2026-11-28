@@ -47,8 +47,18 @@ def parser():
     p.add_argument('--host-state-budget-gib', type=float, default=24)
     p.add_argument('--cache-gib', default='6')
     p.add_argument('--cpu-workers', type=int, default=19)
-    p.add_argument('--prompt-length', type=int, choices=(16, 32, 128, 1024, 4096), default=32)
+    p.add_argument('--prompt-length', type=int, choices=(16, 32, 128, 1023, 1024, 2048, 2053, 4096, 8192), default=32)
     p.add_argument('--chunk-sizes', default='16,64,256,1024')
+    p.add_argument('--compare-kv-residency', action='store_true',
+                   help='Compare host versus active FP32 KV gathers under the same explicit cache budget')
+    p.add_argument('--reference-chunk-size', type=int, default=0,
+                   help='Compare requested chunk sizes against this chunked reference without changing arithmetic')
+    p.add_argument('--compare-q8-rows', action='store_true',
+                   help='Compare Q8 row tile 1 versus 4 at identical chunk partitioning and frozen placement')
+    p.add_argument('--compare-resident-experts', action='store_true',
+                   help='Compare same-size Triton prefill with all weights streamed versus decoder-resident byte reuse; decode and real placement remain unchanged')
+    p.add_argument('--sparse-qsa-candidate', choices=('1', 'batched'), default='1',
+                   help='Explicit sparse policy for --compare-sparse-qsa; default retains legacy experiment')
     p.add_argument('--compare-sparse-qsa', action='store_true',
                    help='Require MINI_LLM_PREFILL_EXPERTS=triton; compare sparse QSA off/on using a chunked reference at the first requested size (no singleton controls)')
     p.add_argument('--decode-tokens', default='1,2,3', help='Fixed IDs, not argmax sampling; 1 to 8 tokens')
@@ -320,6 +330,35 @@ def state_snapshot(model, state, prefix, asnumpy):
     return result
 
 
+@contextmanager
+def streamed_triton_reference(enabled):
+    """Validation-only source-selection view; never hide the real decode cache.
+
+    The copied executor still protects the REAL placement with its bound scope.
+    Only Triton's source lookup sees an empty residency map. No weights or cache
+    slots are copied, evicted, rewritten, or substituted in the real executor.
+    """
+    if not enabled:
+        yield
+        return
+    from copy import copy
+    from mini_llm.ops import triton_prefill_experts as module
+    original = module.try_triton_prefill_experts
+    def streamed(experts, x, routes, ids):
+        view = copy(experts)
+        executor = experts.expert_executor
+        view.expert_executor = copy(executor)
+        view.expert_executor.cache = copy(executor.cache)
+        view.expert_executor.cache.resident = {}
+        view.expert_executor.dispatch_scope = executor.dispatch_scope
+        return original(view, x, routes, ids)
+    module.try_triton_prefill_experts = streamed
+    try:
+        yield
+    finally:
+        module.try_triton_prefill_experts = original
+
+
 def run_case(model, tokens, decode, size, context, xp, asnumpy, trace_layers=0):
     import numpy as np
     from mini_llm.external.qwen4exp_prefill import prefill_chunked
@@ -412,8 +451,15 @@ def main(argv=None):
             raise ValueError('sequential-repeats must be 0..2 and trace-layers 0..4')
         if not chunks or len(chunks) > 8 or len(set(chunks)) != len(chunks) or any(not 1 <= n <= 4096 for n in chunks):
             raise ValueError('chunk sizes must be 1 to 8 distinct integers in [1,4096]')
-        if args.compare_sparse_qsa and os.environ.get('MINI_LLM_PREFILL_EXPERTS', 'decode') != 'triton':
-            raise ValueError('--compare-sparse-qsa requires MINI_LLM_PREFILL_EXPERTS=triton')
+        if (args.compare_sparse_qsa or args.compare_resident_experts) and os.environ.get('MINI_LLM_PREFILL_EXPERTS', 'decode') != 'triton':
+            raise ValueError('Chunked policy comparisons require MINI_LLM_PREFILL_EXPERTS=triton')
+        if args.reference_chunk_size and not 1 <= args.reference_chunk_size <= 4096:
+            raise ValueError('reference-chunk-size must be 1..4096')
+        if sum((args.compare_sparse_qsa, args.compare_resident_experts, args.compare_q8_rows,
+                args.compare_kv_residency, bool(args.reference_chunk_size))) > 1:
+            raise ValueError('Run each controlled comparison separately')
+        if (args.compare_resident_experts or args.compare_q8_rows or args.compare_kv_residency) and len(chunks) != 1:
+            raise ValueError('Controlled comparison requires one chunk size')
         if not 1 <= len(decode) <= 8 or any(t < 0 for t in decode):
             raise ValueError('decode-tokens requires 1 to 8 nonnegative IDs')
         if not args.prompt_length + len(decode) <= args.context <= 262144:
@@ -427,7 +473,13 @@ def main(argv=None):
         p.error(str(exc))
     for key, value in BEST_ENV.items():
         os.environ.setdefault(key, value)
-    comparison_mode = 'sparse_qsa' if args.compare_sparse_qsa else 'singleton_reference'
+    comparison_mode = ('kv_residency' if args.compare_kv_residency else
+                       'chunk_partition' if args.reference_chunk_size else
+                       'q8_rows' if args.compare_q8_rows else
+                       'resident_experts' if args.compare_resident_experts else
+                       'sparse_qsa' if args.compare_sparse_qsa else 'singleton_reference')
+    original_kv_active = os.environ.get('MINI_LLM_QSA_KV_GPU_ACTIVE')
+    original_q8_rows = os.environ.get('MINI_LLM_Q8_ROW_TILE')
     original_sparse_flag = os.environ.get('MINI_LLM_QSA_SPARSE_PREFILL')
     sparse_flag = original_sparse_flag if original_sparse_flag is not None else '0'
     report = dict(status='running', model=args.model, options=options,
@@ -438,11 +490,14 @@ def main(argv=None):
         cuda_visible_devices=os.environ.get('CUDA_VISIBLE_DEVICES'),
         atol=args.atol, rtol=args.rtol, prompt_length=args.prompt_length,
         chunk_sizes=chunks, decode_tokens=decode, trace_layers=args.trace_layers,
-        sequential_repeats=0 if args.compare_sparse_qsa else args.sequential_repeats,
+        sequential_repeats=0 if comparison_mode != 'singleton_reference' else args.sequential_repeats,
         limitations=[f'Only {args.prompt_length} prompt tokens plus {len(decode)} fixed decode tokens are populated; reserved context capacity is not populated-context validation.',
                       'Chunks larger than the prompt do not exercise their advertised row count.',
                       'Scoped captured route-copy instrumentation; timings are not benchmarks.',
                       'No expert page prefetch; production arithmetic/options otherwise retained.'], cases=[])
+    if args.compare_resident_experts:
+        report['limitations'].append(
+            'Same arithmetic and chunk partitioning; reference streams every active expert while real decode placement remains protected. This isolates byte-source reuse, not independent arithmetic or model-quality acceptance.')
     if args.compare_sparse_qsa:
         report['limitations'].extend([
             'Reference uses sparse QSA flag 0 at the first requested chunk size; flag-1 cases compare against that reference, not singleton prefill or an independent checkpoint oracle.',
@@ -489,11 +544,26 @@ def main(argv=None):
             report['frozen_placement'] = frozen
             write_report(args.output, report)
             reference = None
-            sizes = ([chunks[0]] + chunks if args.compare_sparse_qsa else
+            sizes = ([args.reference_chunk_size] + chunks if args.reference_chunk_size else
+                     [chunks[0]] + chunks if args.compare_sparse_qsa or args.compare_resident_experts or args.compare_q8_rows or args.compare_kv_residency else
                      [0] * (1 + args.sequential_repeats) + chunks)
             for ordinal, size in enumerate(sizes):
-                if args.compare_sparse_qsa:
-                    effective_sparse_flag = '0' if ordinal == 0 else '1'
+                if args.compare_kv_residency:
+                    effective_sparse_flag = sparse_flag
+                    os.environ['MINI_LLM_QSA_KV_GPU_ACTIVE'] = '0' if ordinal == 0 else '1'
+                    name = f'kv_{"host" if ordinal == 0 else "resident"}_chunk_{size}'
+                elif args.reference_chunk_size:
+                    effective_sparse_flag = sparse_flag
+                    name = f'{"reference_" if ordinal == 0 else ""}chunk_{size}'
+                elif args.compare_q8_rows:
+                    effective_sparse_flag = sparse_flag
+                    os.environ['MINI_LLM_Q8_ROW_TILE'] = '1' if ordinal == 0 else '4'
+                    name = f'q8_rows_{os.environ["MINI_LLM_Q8_ROW_TILE"]}_chunk_{size}'
+                elif args.compare_resident_experts:
+                    effective_sparse_flag = sparse_flag
+                    name = f'{"all_streamed" if ordinal == 0 else "resident_reuse"}_chunk_{size}'
+                elif args.compare_sparse_qsa:
+                    effective_sparse_flag = '0' if ordinal == 0 else args.sparse_qsa_candidate
                     os.environ['MINI_LLM_QSA_SPARSE_PREFILL'] = effective_sparse_flag
                     name = f'sparse_qsa_{effective_sparse_flag}_chunk_{size}'
                 else:
@@ -507,19 +577,34 @@ def main(argv=None):
                 # quantizers. Its reference must use that same explicit policy,
                 # one token at a time, not claim mixed-CPU arithmetic equivalence.
                 run_size = 1 if size == 0 and report['prefill_experts_mode'] in ('stream', 'triton') else size
-                arrays = run_case(model, tokens, decode, run_size, args.context, xp, asnumpy, args.trace_layers)
+                counters_before = dict(model.expert_executor.counters)
+                with streamed_triton_reference(args.compare_resident_experts and ordinal == 0):
+                    arrays = run_case(model, tokens, decode, run_size, args.context, xp, asnumpy, args.trace_layers)
                 if placement(model.expert_executor) != frozen:
                     raise RuntimeError(f'Frozen residency changed during {name}')
                 file = artifacts / f'{name}.npz'
                 np.savez(file, **arrays)
                 case = dict(name=name, chunk_size=size, comparison_mode=comparison_mode,
+                            expert_counter_delta={key: int(value - counters_before.get(key, 0))
+                                for key, value in model.expert_executor.counters.items()
+                                if key.startswith(('prefill_', 'qsa_prefill_'))},
+                            kv_gpu_active=os.environ.get('MINI_LLM_QSA_KV_GPU_ACTIVE', '1'),
+                            q8_row_tile=os.environ.get('MINI_LLM_Q8_ROW_TILE', '1'),
                             qsa_sparse_prefill=effective_sparse_flag,
                             max_executed_chunk_rows=min(size or 1, len(tokens)),
                             snapshot=str(file), observed_seconds=time.monotonic() - started)
                 if reference is None:
                     reference = arrays
                     case['passed'] = True
-                    case['role'] = ('chunked Triton reference with sparse QSA disabled, not a singleton or independent checkpoint oracle'
+                    case['role'] = ('same-arithmetic host-gather reference with identical reserved KV budget'
+                                    if args.compare_kv_residency else
+                                    'same-arithmetic chunked reference'
+                                    if args.reference_chunk_size else
+                                    'same-size original Q8 row-dot reference; cache and arithmetic unchanged'
+                                    if args.compare_q8_rows else
+                                    'same-size all-streamed Triton reference; real decode cache unchanged'
+                                    if args.compare_resident_experts else
+                                    'chunked Triton reference with sparse QSA disabled, not a singleton or independent checkpoint oracle'
                                     if args.compare_sparse_qsa else
                                     'singleton explicit GPU prefill policy reference, not mixed-CPU arithmetic equivalence'
                                                         if report['prefill_experts_mode'] in ('stream', 'triton') else
@@ -545,6 +630,16 @@ def main(argv=None):
             os.environ.pop('MINI_LLM_QSA_SPARSE_PREFILL', None)
         else:
             os.environ['MINI_LLM_QSA_SPARSE_PREFILL'] = original_sparse_flag
+    if args.compare_kv_residency:
+        if original_kv_active is None:
+            os.environ.pop('MINI_LLM_QSA_KV_GPU_ACTIVE', None)
+        else:
+            os.environ['MINI_LLM_QSA_KV_GPU_ACTIVE'] = original_kv_active
+    if args.compare_q8_rows:
+        if original_q8_rows is None:
+            os.environ.pop('MINI_LLM_Q8_ROW_TILE', None)
+        else:
+            os.environ['MINI_LLM_Q8_ROW_TILE'] = original_q8_rows
     write_report(args.output, report)
     print(json.dumps(dict(status=report['status'], output=str(args.output),
                           largest_error=report.get('largest_error'))), flush=True)

@@ -55,7 +55,9 @@ struct DeviceGuard {
     }
     ~DeviceGuard() noexcept { if (previous >= 0) (void)cudaSetDevice(previous); }
 };
+struct CPUExpertPool;
 struct Engine {
+    std::weak_ptr<CPUExpertPool> moe_cpu;
     int device;
     uint64_t budget, max_sessions, sessions=0, peak=0, device_bytes=0, pinned_bytes=0;
         void admit(uint64_t bytes) const {

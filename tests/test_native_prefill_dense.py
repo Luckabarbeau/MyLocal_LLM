@@ -120,6 +120,71 @@ def reference_gemm(x, w, bf16=False):
     return y
 
 
+def test_source_embedding_exact_duplicate_rows():
+    from mini_llm.ops.quantized_weight import PackedGGUFWeight
+    n, k = 8, 2560
+    raw = packed_bytes('IQ4_XS',n,k).reshape(n,-1)
+    calls = []
+    def rows(name, begin, end):
+        calls.append((name,begin,end))
+        return raw[begin:end]
+    store = SimpleNamespace(tensors={'token_embd.weight':SimpleNamespace(quant_type='IQ4_XS',shape=(n,k))},rows=rows)
+    ids = np.array([7,0,7,3,0],np.int64)
+    got = dense.embedding_chunk(store,ids)
+    reference = PackedGGUFWeight(raw.ravel(),(n,k),'IQ4_XS').dequantize_reference()[ids]
+    np.testing.assert_array_equal(cp.asnumpy(got), np.repeat(reference[:,None,:],4,axis=1))
+    assert len(calls) == len(np.unique(ids))
+    with pytest.raises(ValueError,match='out of range'):
+        dense.embedding_chunk(store,np.array([n],np.int64))
+
+
+def test_source_bf16_callback_projects_the_whole_chunk(monkeypatch):
+    from collections import Counter
+    from mini_llm.external.qwen4exp_prefill import _project_singletons
+    rng = np.random.default_rng(1035)
+    x = cp.asarray(rng.normal(0,.1,(19,256)).astype(np.float32))
+    w = dense.consumer_images(cp.asarray(rng.normal(0,.1,(128,256)).astype(np.float32))).bf16
+    name = 'blk.3.indexer.q_proj.weight'
+    raw = w.view(cp.uint8).ravel().get()
+    store = SimpleNamespace(tensors={name: SimpleNamespace(quant_type='BF16',shape=(128,256))},
+                            tensor_bytes=lambda key: raw)
+    monkeypatch.setenv('MINI_LLM_PREFILL_BF16_BATCH','1')
+    with dense.projection_workspace(x.size) as owner:
+        model = SimpleNamespace(weights=SimpleNamespace(device={},store=store),
+            expert_executor=SimpleNamespace(counters=Counter()), _source_prefill_dense_workspace=owner)
+        def singleton(_):
+            raise AssertionError('Source projection must not invoke the singleton callback')
+        expected = owner.image_product(dense.consumer_images(x).bf16,w,bf16=True)
+        actual = _project_singletons(model,singleton,name,x)
+        bits_equal(actual,expected)
+        bits_equal(_project_singletons(model,singleton,name,-x),-expected)
+        assert model.expert_executor.counters['prefill_source_bf16_products'] == 2
+        assert len(owner.bf16_packed) == 1
+
+
+def test_source_router_random_and_lower_index_ties():
+    from mini_llm.ops.router_inference import RouterInference
+    router = RouterInference(256,512,10,renormalize_selected=True,normalization_floor=2**-14)
+    rng = np.random.default_rng(926)
+    router.W_router = cp.asarray(rng.normal(0,.01,(256,512)).astype(np.float32))
+    # The production checkpoint's router weights are BF16.
+    bits = dense.consumer_images(cp.ascontiguousarray(router.W_router)).bf16
+    router.W_router = (bits.astype(cp.uint32)<<cp.uint32(16)).view(cp.float32)
+    router.b_router = cp.zeros(512,cp.float32)
+    x = cp.asarray(rng.normal(0,.1,(11,256)).astype(np.float32))
+    with dense.projection_workspace(x.size) as workspace:
+        weights, ids = dense.route_chunk(router,x,workspace)
+        logits = workspace.image_product(dense.consumer_images(x).bf16,
+            cp.ascontiguousarray(bits.T),bf16=True).get()
+        expected = np.argsort(-logits,axis=1,kind='stable')[:,:10]
+        np.testing.assert_array_equal(ids[0].get(),expected)
+        np.testing.assert_allclose(weights[0].sum(axis=1).get(),1,rtol=2e-6)
+        router.W_router.fill(0)
+        weights, ids = dense.route_chunk(router,x,workspace)
+        np.testing.assert_array_equal(ids[0].get(),np.tile(np.arange(10),(11,1)))
+        np.testing.assert_allclose(weights.get(),.1,rtol=2e-6)
+
+
 @pytest.mark.parametrize('n', [37, 256, 777, 2560])
 def test_hc_boundary_bitwise(n):
     rng=np.random.default_rng(21)
@@ -153,7 +218,8 @@ def test_hc_boundary_bitwise(n):
     oracle('mix_ref')(((y.size+255)//256,),(256,),
         (r,rs,gamma,gate,y,b,h,np.int32(n),np.int32(y.size)))
     oracle('gain_ref')((1,),(256,),(logits,g,np.int32(g.size)))
-    got=dense.hc_read(hc,r)
+    with dense.projection_workspace(r.size) as workspace:
+        got=dense.hc_read(hc,r,workspace=workspace)
     for actual,expected in ((got.hidden,y),(got.gains,g),
                            (got.images.bf16,b),(got.images.fp16,h)):
         bits_equal(actual,expected)
@@ -195,6 +261,12 @@ def test_packed_projection_vs_independent_reference(kind):
     w=cp.asarray(ref.reshape(n,k).astype(np.float16))
     gotw=dense.dequantize_fp16(cp.asarray(raw),kind,(n,k))
     bits_equal(gotw,w)
+    with dense.projection_workspace(19*k) as owner:
+        bits_equal(owner.unpack(cp.asarray(raw), (n,k), kind), w)
+        x = cp.full((19,k), .0625, cp.float32)
+        y = cp.empty((19,n), cp.float32)
+        owner.project_into(x, cp.asarray(raw), kind, y)
+        bits_equal(y, dense.project_matrix(x.astype(cp.float16), w))
     x=cp.asarray(np.random.default_rng(4).normal(size=(3,k)).astype(np.float32))
     imgs=dense.consumer_images(x)
     expected=reference_gemm(imgs.fp16,w)

@@ -583,6 +583,9 @@ class Qwen4ExpGGUFModel:
                             for p in getattr(self.expert_executor,'_device_expert_plans',{}).values()
                             if p.native_handoff is not None and p.native_handoff.graph is not None))
             resident+=self._orphaned_bound_state_bytes()
+            pipeline = getattr(self, '_native_prefill_pipeline', None)
+            if pipeline is not None:
+                resident += pipeline.resident_device_bytes
         return self.weights.memory_plan(length, resident_device_bytes=resident,
                     qsa_state_storage=p.get('qsa_state_storage', 'device'),
                     host_expert_bytes=p.get('host_expert_bytes',0), **{key:p[key] for key in (
@@ -659,6 +662,11 @@ class Qwen4ExpGGUFModel:
                 rec[i] = b.mixer.create_state(1)
             else:
                 qsa[i] = b.mixer.create_state(max_length)
+                rows = plan.get('qsa_gpu_kv_capacity_rows', 0)
+                if rows:
+                    from .qwen4exp_hoststate import GPUKVCache
+                    c = b.mixer.config
+                    qsa[i].gpu_kv = GPUKVCache(rows, (c.n_kv_heads, c.head_dim))
             if b.ple is not None:
                 ple[i] = b.ple.fresh_state()
         state = Qwen4ExpGenerationState(self._owner,int(max_length),rec,qsa,ple,

@@ -66,8 +66,12 @@ def _load_bridge():
     if not compiler:
         raise RuntimeError('GGML CPU bridge needs g++ or clang++; set CXX to a compiler executable')
     flags = ['-O3', '-std=c++17', '-shared', '-fPIC', '-pthread', '-ffp-contract=off']
+    strata_flags = ['-O3', '-std=c++17', '-fPIC', '-fvisibility=hidden',
+                    '-ffp-contract=fast', '-DMYLOCAL_STRATA_Q2_IMPLEMENTATION',
+                    '-x', 'c++', '-c']
     header = source.with_name('q2_cpu_simd.h')
     rows_header = source.with_name('q2_cpu_rows.h')
+    strata_activation_header = source.with_name('strata_q2_activation.h')
     service_header=source.with_name('native_expert_service.h')
     stage_header=source.with_name('native_expert_staging.h')
     iq3_header=source.with_name('iq3_cpu_simd.h')
@@ -76,8 +80,8 @@ def _load_bridge():
     iq4_header=source.with_name('iq4_cpu_vnni.h')
     iq3xxs_header=source.with_name('iq3xxs_cpu_simd.h')
     pair_header=source.with_name('iq3xxs_cpu_pair.h')
-    digest = hashlib.sha256(source.with_suffix('.h').read_bytes() + source.read_bytes() + header.read_bytes() + rows_header.read_bytes() + service_header.read_bytes() + stage_header.read_bytes() + iq3_header.read_bytes() + iq2_header.read_bytes() + codebooks.read_bytes() + iq4_header.read_bytes() + iq3xxs_header.read_bytes() + pair_header.read_bytes() + repr(
-        (compiler, flags, platform.machine(), sys.platform)).encode()).hexdigest()[:20]
+    digest = hashlib.sha256(source.with_suffix('.h').read_bytes() + source.read_bytes() + header.read_bytes() + rows_header.read_bytes() + strata_activation_header.read_bytes() + service_header.read_bytes() + stage_header.read_bytes() + iq3_header.read_bytes() + iq2_header.read_bytes() + codebooks.read_bytes() + iq4_header.read_bytes() + iq3xxs_header.read_bytes() + pair_header.read_bytes() + repr(
+        (compiler, flags, strata_flags, platform.machine(), sys.platform)).encode()).hexdigest()[:20]
     cache = Path(os.environ.get('MINI_LLM_NATIVE_BUILD_DIR',
                               str(Path.home() / '.cache/mylocal_llm/native')))
     library = cache / f'ggml_packed_cpu_{digest}.so'
@@ -85,9 +89,15 @@ def _load_bridge():
         cache.mkdir(parents=True, exist_ok=True)
         if not library.exists():
             temporary = library.with_name(library.name + '.' + uuid.uuid4().hex + '.tmp.so')
+            strata_object = temporary.with_suffix('.strata.o')
             try:
                 try:
-                    result = subprocess.run([compiler, *flags, str(source), '-o', str(temporary)],
+                    result = subprocess.run([compiler, *strata_flags, str(strata_activation_header),
+                                             '-o', str(strata_object)],
+                                            capture_output=True, text=True, timeout=60)
+                    if result.returncode:
+                        raise RuntimeError(f'Strata Q2 row object build failed: {result.stderr[-3000:]}')
+                    result = subprocess.run([compiler, *flags, str(source), str(strata_object), '-o', str(temporary)],
                                             capture_output=True, text=True, timeout=60)
                 except (OSError, subprocess.TimeoutExpired) as exc:
                     raise RuntimeError('GGML CPU bridge compiler failed or exceeded 60s; '
@@ -97,6 +107,7 @@ def _load_bridge():
                 os.replace(temporary, library)
             finally:
                 temporary.unlink(missing_ok=True)
+                strata_object.unlink(missing_ok=True)
     lib = C.CDLL(str(library))
     projection = [C.c_void_p, C.c_size_t, C.c_int, C.c_void_p, C.c_void_p]
     tail = [C.c_int, C.c_int, C.c_void_p, C.c_int, C.c_void_p]
@@ -137,6 +148,9 @@ def _load_bridge():
     lib.mylocal_iq2_gather_available.restype=C.c_int
     lib.mylocal_iq3_gather_available.argtypes=[]
     lib.mylocal_iq3_gather_available.restype=C.c_int
+    lib.mylocal_strata_q2_rows_marker.argtypes = [C.c_int,C.c_void_p,C.c_size_t,
+        C.c_void_p,C.c_size_t,C.c_void_p,C.c_size_t,C.c_int]
+    lib.mylocal_strata_q2_rows_marker.restype = None
     lib.mylocal_q2_rows_available.argtypes = []
     lib.mylocal_q2_rows_available.restype = C.c_int
     lib.mylocal_q2_avx2_available.argtypes = []

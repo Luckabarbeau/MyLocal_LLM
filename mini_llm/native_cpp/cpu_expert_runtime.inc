@@ -38,11 +38,21 @@ struct CPUExpertPool {
     std::array<Functions,6> functions;
     std::vector<std::array<std::shared_ptr<PayloadLease>,3>> sources;
     void* pool=nullptr;
-    int d, f, capacity;
+    int d, f, capacity, threads;
+    std::string bridge_path, ggml_path;
+    uint64_t generation=0;
     bool pending=false, closed=false;
+    const bool strata;
     CPUExpertPool(std::shared_ptr<Engine> e,int width,int ff,int threads,int cap,
-                  const char* bp,const char* gp)
-        : engine(std::move(e)),bridge(bp),ggml(gp,true),d(width),f(ff),capacity(cap) {
+                  const char* bp,const char* gp,bool strata=false)
+        : engine(std::move(e)),bridge(bp),ggml(gp,true),d(width),f(ff),capacity(cap),
+          threads(threads),bridge_path(bp),ggml_path(gp),strata(strata) {
+        Dot strata_q2=nullptr;
+        if(strata) {
+            if(f%64 || !bridge.symbol<int(*)()>("mylocal_q2_rows_available")())
+                fail(ML_INVALID,"Strata CPU Q2 requires AVX2/F16C/FMA and expert width divisible by 64");
+            strata_q2=bridge.symbol<Dot>("mylocal_strata_q2_rows_marker");
+        }
         create=bridge.symbol<decltype(create)>("mylocal_ggml_pool_create");
         reg=bridge.symbol<decltype(reg)>("mylocal_ggml_pool_register");
         submit=bridge.symbol<decltype(submit)>("mylocal_ggml_pool_submit_registered");
@@ -62,12 +72,18 @@ struct CPUExpertPool {
             if(!t || t->vec_dot_type!=activation || !t->vec_dot)
                 fail(ML_INVALID,"incompatible GGML CPU traits");
             functions[i]={types[i],activation,ggml.symbol<Quantize>(
-                activation==15?"quantize_row_q8_K":"quantize_row_q8_0"),ggml.symbol<Dot>(dots[i])};
+                activation==15?"quantize_row_q8_K":"quantize_row_q8_0"),
+                                strata && types[i]==42 ? strata_q2 : ggml.symbol<Dot>(dots[i])};
         }
         pool=create(d,f,capacity,threads);
         if(!pool) fail(ML_CAPACITY,"cannot allocate existing GGML row pool");
     }
+    bool compatible(int width,int ff,int workers,const char* bp,const char* gp,bool strata_mode=false) const {
+        return strata==strata_mode && d==width && f==ff && threads==workers && bp && gp &&
+            bridge_path==bp && ggml_path==gp;
+    }
     void drain() noexcept { if(pending) { wait(pool); pending=false; } }
+    void drain(uint64_t epoch) noexcept { if(epoch==generation) drain(); }
     void close() noexcept { drain(); closed=true; }
     ~CPUExpertPool() { if(pool) { drain(); destroy(pool); } }
     Projection projection(const std::shared_ptr<PayloadLease>& lease,uint64_t offset,int rows,int columns) {
@@ -75,6 +91,8 @@ struct CPUExpertPool {
         const Functions* fn=nullptr;
         for(const auto& v:functions) if(uint32_t(v.type)==t.type_id) fn=&v;
         if(!fn) fail(ML_INVALID,"unsupported GGML expert format");
+        if(strata && t.type_id==42 && (rows!=d || columns!=f))
+            fail(ML_INVALID,"Strata CPU Q2 marker is down-only");
         if((t.rank!=2 && t.rank!=3) || t.ggml_shape[0]!=uint64_t(columns) ||
            t.ggml_shape[1]!=uint64_t(rows) || !t.row_bytes ||
            (fn->activation==15 && columns%256) || (fn->activation==8 && columns%32))
@@ -90,10 +108,13 @@ struct CPUExpertJob {
     std::shared_ptr<CPUExpertPool> owner;
     std::vector<float> input, output;
     bool complete=false, submitted=false;
+    uint64_t generation=0;
     CPUExpertJob(std::shared_ptr<CPUExpertPool> p,const float* x,size_t n)
         : owner(std::move(p)),input(x,x+owner->d),output(n*owner->d) {}
     void finish() noexcept {
-        if(submitted && !complete) { owner->drain(); complete=true; }
+        // A newer submission implies this job was already drained. Its buffers
+        // remain owned here, but finishing it must not wait on the newer epoch.
+        if(submitted && !complete) { owner->drain(generation); complete=true; }
     }
     ~CPUExpertJob() { finish(); }
 };
@@ -153,6 +174,7 @@ extern "C" int ml_cpu_experts_submit(ml_handle id,const int32_t* indices,uint64_
         if(p->submit(p->pool,indices,int(count),job->input.data(),job->output.data())) {
             cpu_expert_jobs.erase(handle); fail(ML_INVALID,"GGML registered submit rejected");
         }
+        job->generation=++p->generation;
         job->submitted=true; p->pending=true; *out=handle;
     });
 }

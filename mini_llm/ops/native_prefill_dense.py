@@ -15,8 +15,10 @@ BF16X2 off, no req8, custom HC down/upmix, old-card emulation, or HIP.
 No environment setting silently changes this contract. GEMM uses default
 math (including the source's permission for reduced-precision reductions),
 COMPUTE_32F, GEMM_DEFAULT; FP16 retries ALGO2 only on status 14, as source.
-A fresh handle with a 32 MiB workspace is private to each GEMM call. This
-is correctness scaffolding, not a performance/capture/residency API.
+Standalone project_matrix uses a fresh handle and 32 MiB workspace per call.
+Production integration uses projection_workspace instead: a private persistent
+handle and bounded source unpack storage for one serialized prefill call.
+The source router and HC can share that owner; decode operators are untouched.
 """
 from dataclasses import dataclass
 from functools import lru_cache
@@ -73,7 +75,7 @@ def _module(device, width):
     from cupy.cuda import compiler, function
     from cupy._core.core import assemble_cupy_compiler_options
     names = ['gr_norm_rs_kernel', 'gr_mix_r_kernel', 'gr_silu_kernel',
-             'images', 'gains'] + [f'unpack<{v[0]}>' for v in FORMATS.values()]
+             'images', 'gains', 'route_kernel<16>', 'embedding_iq4xs'] + [f'unpack<{v[0]}>' for v in FORMATS.values()]
     options = assemble_cupy_compiler_options((
         '--std=c++17', '--ftz=false', '--prec-div=true',
         f'--gpu-architecture=sm_{cp.cuda.Device(device).compute_capability}',
@@ -90,6 +92,30 @@ def _kernel(name, width=1):
     cp = _cp()
     mod, mapping = _module(cp.cuda.runtime.getDevice(), width)
     return mod.get_function(mapping[name])
+
+
+def embedding_chunk(store, tokens):
+    """Source IQ4_XS row decode into FP32 four-stream residuals, selected rows only."""
+    cp = _cp()
+    ids = np.asarray(tokens)
+    if ids.ndim != 1 or ids.dtype.kind not in 'iu' or not ids.size:
+        raise ValueError('Embedding tokens must be a nonempty integer vector')
+    desc = store.tensors['token_embd.weight']
+    if desc.quant_type != 'IQ4_XS' or len(desc.shape) != 2 or desc.shape[1] % 256:
+        raise ValueError('Source embedding requires IQ4_XS with complete blocks')
+    if np.any(ids < 0) or np.any(ids >= desc.shape[0]):
+        raise ValueError('Embedding token is out of range')
+    selected, inverse = np.unique(ids, return_inverse=True)
+    width = desc.shape[1]
+    raw = np.empty((len(selected), width//256*136), np.uint8)
+    for i, token in enumerate(selected):
+        raw[i] = np.asarray(store.rows('token_embd.weight', int(token), int(token)+1)).reshape(-1)
+    payload, mapping = cp.asarray(raw), cp.asarray(inverse, dtype=cp.int32)
+    out = cp.empty((len(ids),4,width), cp.float32)
+    groups = len(ids)*width//32
+    _kernel('embedding_iq4xs')(((groups+255)//256,), (256,),
+        (payload, mapping, out, np.int64(len(ids)), np.int32(width)))
+    return out
 
 
 def consumer_images(hidden):
@@ -170,6 +196,48 @@ def project_matrix(x, weight, *, bf16=False):
     return y
 
 
+def projection_workspace(activation_elements):
+    """Bounded port of source unpack/GEMM; one owner for the current prefill call."""
+    from .packed_prefill_gemm import PackedPrefillGemm
+
+    class SourceWorkspace(PackedPrefillGemm):
+        def image_product(self, x, weight, *, bf16=False):
+            self._check()
+            cp = self.cp
+            self._array(x, np.uint16 if bf16 else np.float16)
+            self._array(weight, np.uint16 if bf16 else np.float16)
+            if x.ndim != 2 or weight.ndim != 2 or x.shape[1] != weight.shape[1]:
+                raise ValueError('Mismatched source projection images')
+            t, k = x.shape
+            n = weight.shape[0]
+            y = cp.empty((t,n), cp.float32)
+            if t:
+                typ = 14 if bf16 else 2
+                self.blas.gemmEx(self.handle, 1, 0, n, t, k, self.one.ctypes.data,
+                    weight.data.ptr, typ, k, x.data.ptr, typ, k,
+                    self.zero.ctypes.data, y.data.ptr, 0, n, self.blas.CUBLAS_COMPUTE_32F,
+                    self.blas.CUBLAS_GEMM_DEFAULT)
+            return y
+
+        def unpack(self, raw, shape, kind):
+            self._check()
+            self._array(raw, np.uint8)
+            if kind not in FORMATS:
+                raise ValueError(f'Unsupported source dense format: {kind}')
+            n, k = shape
+            t, qk, qb = FORMATS[kind]
+            if min(n, k) <= 0 or k % qk or raw.size != n*(k//qk)*qb:
+                raise ValueError('Invalid source packed matrix')
+            if n*k > self.weight.size:
+                raise ValueError('Source matrix exceeds bounded scratch')
+            groups = n*k//32
+            _kernel(f'unpack<{t}>')(((groups+255)//256,), (256,),
+                (raw, np.int64(k//qk*qb), np.int64(n), np.int64(k), self.weight))
+            return self.weight[:n*k].reshape(n, k)
+
+    return SourceWorkspace(activation_elements=activation_elements)
+
+
 def native_project(model, projectionname, hidden):
     """Project a model.weights.store tensor, using FP16 native or BF16 resident IO.
 
@@ -199,6 +267,24 @@ def native_project(model, projectionname, hidden):
     return y.reshape(x.shape[:-1] + (desc.shape[0],))
 
 
+def route_chunk(router, hidden, workspace):
+    """Source BF16 prompt projection and warp-per-token normalized top-10."""
+    cp = _cp()
+    if router.n_experts != 512 or router.k != 10 or not router.renormalize_selected:
+        raise ValueError('Source router requires 512 experts and normalized top-10')
+    if router.normalization_floor != 2**-14:
+        raise ValueError('Source router requires its declared normalization floor')
+    x = cp.ascontiguousarray(hidden.reshape(-1, hidden.shape[-1]))
+    image = consumer_images(x).bf16
+    w = _bf16_weight(cp.ascontiguousarray(router.W_router.T), (512,x.shape[1]), 'router')
+    logits = workspace.image_product(image, w, bf16=True) + router.b_router
+    ids = cp.empty((len(x),10), cp.int32)
+    weights = cp.empty((len(x),10), cp.float32)
+    _kernel('route_kernel<16>')(((len(x)+7)//8,), (256,),
+        (logits, ids, weights, np.int64(len(x))))
+    return weights[None], ids[None]
+
+
 def _bf16_weight(w, shape, name):
     """HC constructors may retain exact BF16 widened to float32."""
     cp = _cp()
@@ -211,7 +297,7 @@ def _bf16_weight(w, shape, name):
     return w
 
 
-def hc_read(hc, streams, mode='bf16'):
+def hc_read(hc, streams, mode='bf16', *, workspace=None):
     """Return HCRead(hidden, gains, images) for [...,4,N] FP32 streams.
 
     mode='bf16' is the pinned CUDA default. Low images are deliberately absent.
@@ -243,15 +329,16 @@ def hc_read(hc, streams, mode='bf16'):
         _kernel('gr_norm_rs_kernel', n)((t*4,), (256,),
             (streams, gamma, np.float32(hc.epsilon), rs, xn, np.uint64(0),
              np.int64(4*n), np.int32(0)))
-    low = project_matrix(xn, down, bf16=True)
+    project = project_matrix if workspace is None else workspace.image_product
+    low = project(xn, down, bf16=True)
     lo16 = cp.empty(low.shape, cp.uint16)
     if low.size:
         _kernel('gr_silu_kernel', n)(((low.size+255)//256,), (256,),
             (low, lo16, np.uint64(0), np.int64(low.size)))
-    gate = project_matrix(lo16, up, bf16=True)
+    gate = project(lo16, up, bf16=True)
     gains = None
     if inj is not None:
-        logits = project_matrix(xn, inj, bf16=True)
+        logits = project(xn, inj, bf16=True)
         gains = cp.empty((t, 4), cp.float32)
         if gains.size:
             _kernel('gains')(((gains.size+255)//256,), (256,),

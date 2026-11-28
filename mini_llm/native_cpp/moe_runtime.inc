@@ -140,7 +140,21 @@ extern "C" int ml_moe_create(ml_handle engine,int d,int f,const ml_handle* weigh
         if((scalar.type_id!=0 && scalar.type_id!=1 && scalar.type_id!=30) || scalar.rank!=1 || scalar.ggml_shape[0]!=uint64_t(d))
             fail(ML_INVALID,"MoE shared scalar gate must be F32/F16/BF16 [D]");
         for(int i=0;i<3;++i) (void)p->bank_matrix(i,0,false);
-        if(gpu_count<512) p->cpu=std::make_shared<CPUExpertPool>(e,d,f,threads,10,bridge,ggml);
+        if(gpu_count<512) {
+            p->cpu=e->moe_cpu.lock();
+            if(p->cpu) {
+                if(!p->cpu->compatible(d,f,threads,bridge,ggml))
+                    fail(ML_INVALID,"incompatible shared MoE CPU service configuration");
+            } else {
+                p->cpu=std::make_shared<CPUExpertPool>(e,d,f,threads,10,bridge,ggml);
+                e->moe_cpu=p->cpu;
+            }
+            if(512-gpu_count>32768-p->cpu->sources.size())
+                fail(ML_CAPACITY,"shared MoE CPU registration capacity exhausted (no per-owner unregister)");
+            // Registration mutates the bridge registry only while idle. Existing
+            // job buffers stay with their jobs, not with the shared service.
+            p->cpu->drain();
+        }
         auto& descriptors=p->host_descriptors;
         for(int id=0;id<512;++id) {
             if(p->resident[id]) {
@@ -153,7 +167,10 @@ extern "C" int ml_moe_create(ml_handle engine,int d,int f,const ml_handle* weigh
                 }
                 p->cpu->sources.push_back(p->banks);
                 PoolExpert expert{projections[0],projections[1],projections[2]};
-                if(p->cpu->reg(p->cpu->pool,&expert,&p->registered[id])) fail(ML_INVALID,"MoE CPU registration rejected");
+                if(p->cpu->reg(p->cpu->pool,&expert,&p->registered[id])) {
+                    p->cpu->sources.pop_back();
+                    fail(ML_INVALID,"MoE CPU registration rejected");
+                }
             }
         }
         p->experts=p->alloc<MLMoeExpert>(512); p->placement=p->alloc<int>(512);
@@ -193,6 +210,10 @@ std::shared_ptr<MoeJob> moe_submit_input(const std::shared_ptr<MoeOwner>& p,
         cuda_check(cudaMemcpyAsync(j->ids.data(),p->ids,40,cudaMemcpyDeviceToHost,e->stream));
         cuda_check(cudaMemcpyAsync(j->weights.data(),p->route_weights,40,cudaMemcpyDeviceToHost,e->stream));
         cuda_check(cudaMemcpyAsync(&status,p->status,4,cudaMemcpyDeviceToHost,e->stream));
+        // The CPU activation is independent of the selected IDs. Transfer it
+        // with route metadata, avoiding a second per-layer host barrier.
+        if(device_input && p->cpu)
+            cuda_check(cudaMemcpyAsync(j->input.data(),p->x,p->d*4,cudaMemcpyDeviceToHost,e->stream));
         cuda_check(cudaStreamSynchronize(e->stream));
         if(status) fail(ML_INVALID,"nonfinite/invalid MoE routing");
         std::array<int,10> indices{}; int n=0;
@@ -200,13 +221,11 @@ std::shared_ptr<MoeJob> moe_submit_input(const std::shared_ptr<MoeOwner>& p,
             j->slots[n]=slot; indices[n++]=p->registered[j->ids[slot]];
         }
         if(n) {
-            if(device_input) {
-                cuda_check(cudaMemcpyAsync(j->input.data(),p->x,p->d*4,cudaMemcpyDeviceToHost,e->stream));
-                cuda_check(cudaStreamSynchronize(e->stream));
-            }
+            p->cpu->drain(); // Bounded single-flight service; no queued work.
             j->cpu=std::make_shared<CPUExpertJob>(p->cpu,j->input.data(),n);
             if(p->cpu->submit(p->cpu->pool,indices.data(),n,j->cpu->input.data(),j->cpu->output.data()))
                 fail(ML_INVALID,"MoE CPU submit rejected");
+            j->cpu->generation=++p->cpu->generation;
             j->cpu->submitted=true; p->cpu->pending=true;
         }
         const auto& scalar=p->weights[4]->descriptor;

@@ -1,0 +1,403 @@
+{
+  "schema_version": 1,
+  "audit_date": "2026-11-27",
+  "scope": "Static audit integrity only; no model execution, numerical parity, benchmark, upstream authentication or reproducible-build verification.",
+  "recorded_revision": "712fec6b4297c9cfd32ab43daaa2979a9aa01edf",
+  "document_sha256": "8c876e400739a66985cdc08839aa51a964d366394080b5500c551ae229d80a77",
+  "source_files": {
+    "src/prefill/prefill.cpp": {
+      "sha256": "38c561e063799c34030fc900c4b703619787e74805783f6fa0e5ea058f1f0d93",
+      "lines": 8025
+    },
+    "src/prefill/moe_fused_iq.cu": {
+      "sha256": "07272ec199e76f8c99cb9f4960e90027a887464db2012a34d406a24d297b7316",
+      "lines": 2264
+    },
+    "src/prefill/gemm.cu": {
+      "sha256": "73556373a10d16ad3440ecb16fee7e992fc28af5df75b7a73c5b3796d0fb045d",
+      "lines": 1511
+    },
+    "src/kernels/cuda/qsa_prompt_attn.cu": {
+      "sha256": "f56e663115c80338d6e35c77491224cc259b1994c1b857e49b3ebe5497be0eca",
+      "lines": 2571
+    },
+    "src/prefill/kernels.cu": {
+      "sha256": "410f9436065015db76271bc3906b3e21dc1392b0d76a658860b69fd85296d590",
+      "lines": 3466
+    },
+    "include/strata/core/pinned_ring.hpp": {
+      "sha256": "47f9cabedf4b4b01ee8f5424695c911b7bfc8e8e17d8fcb33c81bf998de3652d",
+      "lines": 182
+    },
+    "src/core/expert_source.cpp": {
+      "sha256": "e1e695fd6f1dc911af0ffaeb1d08817f0f95e46f9dc71c5efb5db970392da57b",
+      "lines": 6761
+    },
+    "src/core/verify.cpp": {
+      "sha256": "ce39395e90ce7dc726c44da13d1aa941d9f149523811c19be4334c4e45052faf",
+      "lines": 5454
+    },
+    "src/kernels/cpu/pool.cpp": {
+      "sha256": "f4156be6fd07638fa184aa972093d9ab657448be0a830decdb8418391b0a8f5f",
+      "lines": 1476
+    },
+    "src/core/layer.cpp": {
+      "sha256": "86ce7cd55355f140efe8604a21dbb09505923f9432cd74c0418cff9799295f49",
+      "lines": 1652
+    },
+    "src/program/generate.cpp": {
+      "sha256": "5cc12387c3f48306ed2cd7e2d7885164575081a872d0f73ce05206668094f85e",
+      "lines": 21583
+    },
+    "src/kernels/cuda/native_router.cu": {
+      "sha256": "89131c17bb9809e7ed02d08d2e3b03d2a2b0e077885d2f82df9471a7b8bf2256",
+      "lines": 329
+    }
+  },
+  "citation_ranges": [
+    {
+      "path": "src/prefill/prefill.cpp",
+      "start_line": 3748,
+      "end_line": 3807,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/prefill.cpp",
+      "start_line": 3808,
+      "end_line": 3841,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/prefill.cpp",
+      "start_line": 3941,
+      "end_line": 3978,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/prefill.cpp",
+      "start_line": 225,
+      "end_line": 241,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/prefill.cpp",
+      "start_line": 3847,
+      "end_line": 3858,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/prefill.cpp",
+      "start_line": 5657,
+      "end_line": 5685,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/prefill.cpp",
+      "start_line": 1472,
+      "end_line": 1474,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/prefill.cpp",
+      "start_line": 1527,
+      "end_line": 1573,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/prefill.cpp",
+      "start_line": 4729,
+      "end_line": 4747,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/moe_fused_iq.cu",
+      "start_line": 135,
+      "end_line": 156,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/moe_fused_iq.cu",
+      "start_line": 772,
+      "end_line": 812,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/moe_fused_iq.cu",
+      "start_line": 848,
+      "end_line": 874,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/moe_fused_iq.cu",
+      "start_line": 2046,
+      "end_line": 2090,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/prefill.cpp",
+      "start_line": 5960,
+      "end_line": 6021,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/prefill.cpp",
+      "start_line": 469,
+      "end_line": 483,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/gemm.cu",
+      "start_line": 1178,
+      "end_line": 1181,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/prefill.cpp",
+      "start_line": 4408,
+      "end_line": 4445,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/prefill.cpp",
+      "start_line": 4609,
+      "end_line": 4622,
+      "in_bounds": true
+    },
+    {
+      "path": "src/kernels/cuda/qsa_prompt_attn.cu",
+      "start_line": 2515,
+      "end_line": 2568,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/kernels.cu",
+      "start_line": 642,
+      "end_line": 696,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/prefill.cpp",
+      "start_line": 724,
+      "end_line": 755,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/prefill.cpp",
+      "start_line": 800,
+      "end_line": 817,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/prefill.cpp",
+      "start_line": 888,
+      "end_line": 891,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/prefill.cpp",
+      "start_line": 3812,
+      "end_line": 3824,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/prefill.cpp",
+      "start_line": 5775,
+      "end_line": 5795,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/prefill.cpp",
+      "start_line": 5994,
+      "end_line": 6009,
+      "in_bounds": true
+    },
+    {
+      "path": "include/strata/core/pinned_ring.hpp",
+      "start_line": 29,
+      "end_line": 99,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/prefill.cpp",
+      "start_line": 225,
+      "end_line": 229,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/prefill.cpp",
+      "start_line": 395,
+      "end_line": 395,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/prefill.cpp",
+      "start_line": 453,
+      "end_line": 468,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/prefill.cpp",
+      "start_line": 1589,
+      "end_line": 1611,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/prefill.cpp",
+      "start_line": 7958,
+      "end_line": 7974,
+      "in_bounds": true
+    },
+    {
+      "path": "src/core/expert_source.cpp",
+      "start_line": 5140,
+      "end_line": 5147,
+      "in_bounds": true
+    },
+    {
+      "path": "src/core/verify.cpp",
+      "start_line": 2390,
+      "end_line": 2457,
+      "in_bounds": true
+    },
+    {
+      "path": "src/core/verify.cpp",
+      "start_line": 3435,
+      "end_line": 3532,
+      "in_bounds": true
+    },
+    {
+      "path": "src/core/verify.cpp",
+      "start_line": 1257,
+      "end_line": 1282,
+      "in_bounds": true
+    },
+    {
+      "path": "src/kernels/cpu/pool.cpp",
+      "start_line": 923,
+      "end_line": 934,
+      "in_bounds": true
+    },
+    {
+      "path": "src/kernels/cpu/pool.cpp",
+      "start_line": 1365,
+      "end_line": 1386,
+      "in_bounds": true
+    },
+    {
+      "path": "src/core/layer.cpp",
+      "start_line": 738,
+      "end_line": 755,
+      "in_bounds": true
+    },
+    {
+      "path": "src/core/layer.cpp",
+      "start_line": 813,
+      "end_line": 860,
+      "in_bounds": true
+    },
+    {
+      "path": "src/core/layer.cpp",
+      "start_line": 917,
+      "end_line": 935,
+      "in_bounds": true
+    },
+    {
+      "path": "src/core/expert_source.cpp",
+      "start_line": 4876,
+      "end_line": 4886,
+      "in_bounds": true
+    },
+    {
+      "path": "src/program/generate.cpp",
+      "start_line": 12782,
+      "end_line": 12817,
+      "in_bounds": true
+    },
+    {
+      "path": "src/core/verify.cpp",
+      "start_line": 2229,
+      "end_line": 2241,
+      "in_bounds": true
+    },
+    {
+      "path": "src/kernels/cuda/native_router.cu",
+      "start_line": 278,
+      "end_line": 309,
+      "in_bounds": true
+    },
+    {
+      "path": "src/prefill/prefill.cpp",
+      "start_line": 3758,
+      "end_line": 3769,
+      "in_bounds": true
+    }
+  ],
+  "prefill_snapshot_checks": [
+    {
+      "path": "src/prefill/kernels.cu",
+      "snapshot_sha256": "410f9436065015db76271bc3906b3e21dc1392b0d76a658860b69fd85296d590",
+      "tree_sha256": "410f9436065015db76271bc3906b3e21dc1392b0d76a658860b69fd85296d590",
+      "matches_manifest": true
+    },
+    {
+      "path": "src/prefill/moe_fused.cu",
+      "snapshot_sha256": "a9961e10ffc4016ad4e0a86c13e800bdd21ea0b3ba0be9a2d8ee912cd54626fa",
+      "tree_sha256": "a9961e10ffc4016ad4e0a86c13e800bdd21ea0b3ba0be9a2d8ee912cd54626fa",
+      "matches_manifest": true
+    },
+    {
+      "path": "src/prefill/moe_fused_iq.cu",
+      "snapshot_sha256": "07272ec199e76f8c99cb9f4960e90027a887464db2012a34d406a24d297b7316",
+      "tree_sha256": "07272ec199e76f8c99cb9f4960e90027a887464db2012a34d406a24d297b7316",
+      "matches_manifest": true
+    },
+    {
+      "path": "src/prefill/moe_mmq.cu",
+      "snapshot_sha256": "388d3b183b89534017b7dda0aa556fc99dfafc4df53856a65c0711ec967dcb02",
+      "tree_sha256": "388d3b183b89534017b7dda0aa556fc99dfafc4df53856a65c0711ec967dcb02",
+      "matches_manifest": true
+    },
+    {
+      "path": "src/prefill/prefill.cpp",
+      "snapshot_sha256": "38c561e063799c34030fc900c4b703619787e74805783f6fa0e5ea058f1f0d93",
+      "tree_sha256": "38c561e063799c34030fc900c4b703619787e74805783f6fa0e5ea058f1f0d93",
+      "matches_manifest": true
+    }
+  ],
+  "links": [
+    {
+      "target": "STRATA_EXECUTION_EVIDENCE.json",
+      "exists_or_generated_in_this_check": true
+    },
+    {
+      "target": "../native_engine/perf_recovery/STRATA_REFERENCE_IDENTITY.json",
+      "exists_or_generated_in_this_check": true
+    },
+    {
+      "target": "../qwen4exp/0243_strata_benchmark_results.md",
+      "exists_or_generated_in_this_check": true
+    },
+    {
+      "target": "../qwen4exp/0310_0317_strata_comparison.md",
+      "exists_or_generated_in_this_check": true
+    },
+    {
+      "target": "../qwen4exp/0324_0325_strata_residency_report.md",
+      "exists_or_generated_in_this_check": true
+    },
+    {
+      "target": "../qwen4exp/reference_contract.md",
+      "exists_or_generated_in_this_check": true
+    },
+    {
+      "target": "../native_engine/perf_recovery/STRATA_ARITHMETIC_CONTRACT.md",
+      "exists_or_generated_in_this_check": true
+    },
+    {
+      "target": "IMPLEMENTATION_STATUS.md",
+      "exists_or_generated_in_this_check": true
+    }
+  ],
+  "validation_passed": true,
+  "failures": []
+}

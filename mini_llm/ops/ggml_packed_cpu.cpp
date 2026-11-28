@@ -21,6 +21,7 @@
 #endif
 #include "q2_cpu_simd.h"
 #include "q2_cpu_rows.h"
+#include "strata_q2_activation.h"
 #include "iq3_cpu_simd.h"
 #include "iq2_cpu_simd.h"
 #include "iq3xxs_cpu_simd.h"
@@ -29,9 +30,17 @@
 
 #include "ggml_packed_cpu.h"
 
+// Dispatch-only sentinel: it must never be used as an ordinary GGML dot.
+extern "C" void mylocal_strata_q2_rows_marker(int, float* out, size_t,
+    const void*, size_t, const void*, size_t, int) {
+    if (out) *out = std::numeric_limits<float>::quiet_NaN();
+}
+
 static bool valid(const Projection &p, int k) {
     return p.weight && p.quantize && p.dot && p.stride && k > 0 &&
-        ((p.qtype == 15 && k % 256 == 0) || (p.qtype == 8 && k % 32 == 0));
+        ((p.qtype == 15 && k % 256 == 0) || (p.qtype == 8 && k % 32 == 0)) &&
+        (p.dot != mylocal_strata_q2_rows_marker ||
+         (p.qtype == 8 && k % 64 == 0 && mylocal_q2_rows_available()));
 }
 
 // uint64_t storage gives Q8_K float/int16 fields natural alignment.
@@ -115,7 +124,9 @@ public:
         std::lock_guard<std::mutex> lock(mutex);
         if (busy) return 4;
         if (!source || !index || registered.size() >= 32768 ||
-                !valid(source->gate,d) || !valid(source->up,d) || !valid(source->down,f)) return 1;
+                !valid(source->gate,d) || !valid(source->up,d) || !valid(source->down,f) ||
+                source->gate.dot == mylocal_strata_q2_rows_marker ||
+                source->up.dot == mylocal_strata_q2_rows_marker) return 1;
         *index = int(registered.size());
         registered.push_back(*source);
         return 0;
@@ -135,7 +146,9 @@ public:
         Quantize quant_k = nullptr, quant_0 = nullptr;
         for (int i = 0; i < n; ++i) {
             const auto &e = source[i];
-            if (!valid(e.gate, d) || !valid(e.up, d) || !valid(e.down, f)) return 1;
+            if (!valid(e.gate, d) || !valid(e.up, d) || !valid(e.down, f) ||
+                e.gate.dot == mylocal_strata_q2_rows_marker ||
+                e.up.dot == mylocal_strata_q2_rows_marker) return 1;
             for (const auto &p : {e.gate, e.up}) {
                 auto &quant = p.qtype == 15 ? quant_k : quant_0;
                 if (quant && quant != p.quantize) return 1;
@@ -283,13 +296,21 @@ public:
                     }
                     hidden[size_t(e)*f+row] = (g/(1.0f+std::exp(-g)))*u;
                 } else if (p == 1) {
-                    w.down.quantize(hidden.data()+size_t(e)*f, qhidden[e].data(), f);
-                    if (w.down.dot == mylocal_q2_rows_marker || w.down.dot == mylocal_q2_rows_exact_marker)
-                        q2_hidden[e].prepare(qhidden[e].data(), f);
-                } else if (w.down.dot == mylocal_q2_rows_marker || w.down.dot == mylocal_q2_rows_exact_marker) {
+                    if (w.down.dot == mylocal_strata_q2_rows_marker) {
+                        if (!mylocal_strata_q2_quantize(hidden.data()+size_t(e)*f, f, q2_hidden[e]))
+                            std::fill(q2_hidden[e].hx.begin(),q2_hidden[e].hx.end(),
+                                      std::numeric_limits<float>::quiet_NaN());
+                    } else {
+                        w.down.quantize(hidden.data()+size_t(e)*f, qhidden[e].data(), f);
+                        if (w.down.dot == mylocal_q2_rows_marker || w.down.dot == mylocal_q2_rows_exact_marker)
+                            q2_hidden[e].prepare(qhidden[e].data(), f);
+                    }
+                } else if (w.down.dot == mylocal_q2_rows_marker || w.down.dot == mylocal_q2_rows_exact_marker ||
+                           w.down.dot == mylocal_strata_q2_rows_marker) {
                     const size_t last = std::min(end, size_t(e+1)*d);
-                    const auto kernel = w.down.dot == mylocal_q2_rows_exact_marker ?
-                        mylocal_q2_rows_exact : mylocal_q2_rows;
+                    const auto kernel = w.down.dot == mylocal_strata_q2_rows_marker ?
+                        mylocal_strata_q2_rows : (w.down.dot == mylocal_q2_rows_exact_marker ?
+                        mylocal_q2_rows_exact : mylocal_q2_rows);
                     kernel(w.down.weight, w.down.stride, f, &q2_hidden[e],
                            row, int(last-size_t(e)*d), output+size_t(e)*d);
                     task = last-1;

@@ -84,8 +84,29 @@ def _project(model, projection, name, hidden):
         if device is not None:
             from mini_llm.ops.quantized_linear import quantized_linear
             rows = xp.ascontiguousarray(hidden.reshape(-1, hidden.shape[-1]))
-            result = quantized_linear(rows, device)
+            owner = getattr(model, '_source_prefill_dense_workspace', None)
+            if owner is not None:
+                result = xp.empty((rows.shape[0], device.shape[0]), xp.float32)
+                owner.project_into(rows, device.data, device.quant_type, result)
+                model.expert_executor.counters['prefill_source_dense_products'] += 1
+            else:
+                result = quantized_linear(rows, device)
             result = result.reshape(hidden.shape[:-1] + (device.shape[0],))
+        elif (getattr(model, '_source_prefill_dense_workspace', None) is not None
+              and os.environ.get('MINI_LLM_PREFILL_BF16_BATCH') == '1'
+              and name in model.weights.store.tensors
+              and model.weights.store.tensors[name].quant_type == 'BF16'):
+            owner = model._source_prefill_dense_workspace
+            if not hasattr(owner, 'bf16_packed'):
+                owner.bf16_packed = {}
+            if name not in owner.bf16_packed:
+                owner.bf16_packed[name] = xp.asarray(model.weights.store.tensor_bytes(name))
+            desc = model.weights.store.tensors[name]
+            rows = xp.ascontiguousarray(hidden.reshape(-1, hidden.shape[-1]))
+            result = xp.empty((rows.shape[0], desc.shape[0]), xp.float32)
+            owner.project_into(rows, owner.bf16_packed[name], 'BF16', result)
+            result = result.reshape(hidden.shape[:-1] + (desc.shape[0],))
+            model.expert_executor.counters['prefill_source_bf16_products'] += 1
         elif getattr(projection, 'native_gemv', False):
             rows = hidden.reshape(-1, 1, hidden.shape[-1])
             value = projection(rows)
@@ -99,6 +120,9 @@ def _project(model, projection, name, hidden):
 
 
 def _project_singletons(model, projection, name, hidden):
+    if (getattr(model, '_source_prefill_dense_workspace', None) is not None
+            and os.environ.get('MINI_LLM_PREFILL_BF16_BATCH') == '1'):
+        return _project(model, projection, name, hidden)
     rows = hidden.reshape(-1, hidden.shape[-1])
     if getattr(projection, 'native_gemv', False):
         # Broadcast a batch of one-row products: the same Triton GEMV reduction,
@@ -146,22 +170,30 @@ def _recurrent(model, layer, mixer, hidden, state):
 
 def _qsa(model, layer, attention, hidden, state):
     from mini_llm.ops.qsa_prefill_gpu import try_qsa_chunk
-    from mini_llm.ops.qsa_sparse_prefill_gpu import try_sparse_qsa_chunk
+    from mini_llm.ops.qsa_sparse_prefill_gpu import try_sparse_qsa_chunk, _stats
+    counters = _stats(model, attention)
+    def reference(rows):
+        counters['qsa_prefill_reference_calls'] += 1
+        counters['qsa_prefill_reference_rows'] += rows.shape[0]
+        return attention.forward(rows, state, start_position=state.length)
     width = attention.config.index_topk + attention.config.block_size - 1
     prefix = max(0, min(hidden.shape[0], width-state.length))
     if prefix:
         result = try_qsa_chunk(model, layer, attention, hidden[:prefix], state)
-        if result is not None:
-            if prefix == hidden.shape[0]:
-                return result
-            tail = try_sparse_qsa_chunk(model, layer, attention, hidden[prefix:], state)
-            if tail is None:
-                tail = attention.forward(hidden[prefix:], state, start_position=state.length)
-            return xp.concatenate((result, tail), axis=0)
+        if result is None:
+            # A declined all-cell prefix must not force an otherwise eligible
+            # sparse tail back through sequential attention as well.
+            result = reference(hidden[:prefix])
+        if prefix == hidden.shape[0]:
+            return result
+        tail = try_sparse_qsa_chunk(model, layer, attention, hidden[prefix:], state)
+        if tail is None:
+            tail = reference(hidden[prefix:])
+        return xp.concatenate((result, tail), axis=0)
     result = try_sparse_qsa_chunk(model, layer, attention, hidden, state)
     if result is not None:
         return result
-    return attention.forward(hidden, state, start_position=state.length)
+    return reference(hidden)
 
 
 def _routed(experts, x, weights, ids):
@@ -200,7 +232,14 @@ def _routed(experts, x, weights, ids):
 
 def _moe(model, layer, moe, hidden, pipeline=None):
     x = hidden[None]
-    if BACKEND_NAME == 'cupy' and not getattr(moe.router, '_capturable_logits', False):
+    source_owner = getattr(model, '_source_prefill_dense_workspace', None)
+    if source_owner is not None and os.environ.get('MINI_LLM_PREFILL_HC_ROUTER') == 'source':
+        from mini_llm.ops.native_prefill_dense import route_chunk
+        weights, ids = route_chunk(moe.router, hidden, source_owner)
+        if pipeline is None:
+            ids = ids.astype(xp.int64)  # existing expert-dispatch API; native pipeline consumes int32
+        model.expert_executor.counters['prefill_source_router_chunks'] += 1
+    elif BACKEND_NAME == 'cupy' and not getattr(moe.router, '_capturable_logits', False):
         # The remaining CuPy GEMV path must not be substituted by GEMM.
         routes = [moe.router.forward(row[None, None]) for row in hidden]
         weights = xp.concatenate([w for w, _ in routes], axis=1)
@@ -231,6 +270,39 @@ def _moe(model, layer, moe, hidden, pipeline=None):
     return routed + _sigmoid(score)[:, None] * shared
 
 
+def _initialize_chunk(model, tokens):
+    policy = os.environ.get('MINI_LLM_EMBED_PREFILL', 'reference')
+    if policy == 'source':
+        if BACKEND_NAME != 'cupy':
+            raise RuntimeError('Source embedding requires CuPy')
+        from mini_llm.ops.native_prefill_dense import embedding_chunk
+        result = embedding_chunk(model.weights.store, tokens)
+        model.expert_executor.counters['prefill_source_embedding_rows'] += len(tokens)
+        return result
+    if policy != 'reference':
+        raise ValueError('Embedding prefill policy must be reference or source')
+    return model.final_hc.initialize(xp.stack([model.embedding(int(token)) for token in tokens]))
+
+
+def _ple_chunk(model, layer, ple, tokens, streams, state):
+    policy = os.environ.get('MINI_LLM_PLE_PREFILL', 'reference')
+    if policy == 'source':
+        owner = getattr(model, '_source_prefill_dense_workspace', None)
+        if owner is None:
+            raise ValueError('Source PLE requires the source dense workspace')
+        from mini_llm.ops.source_ple_prefill import ple_chunk
+        result = ple_chunk(model, layer, ple, tokens, streams, state, owner)
+        model.expert_executor.counters['prefill_source_ple_rows'] += len(tokens)
+        return result
+    if policy != 'reference':
+        raise ValueError('PLE prefill policy must be reference or source')
+    rows = []
+    for token, row in zip(tokens, streams):
+        row, state = ple.step(int(token), row, state)
+        rows.append(row)
+    return xp.stack(rows), state
+
+
 def prefill_chunked(model, tokens, state, chunk_size):
     """Return final FP32 [1,vocab] logits and advance the supplied state.
 
@@ -249,7 +321,29 @@ def prefill_chunked(model, tokens, state, chunk_size):
     if not model._call_lock.acquire(blocking=False):
         raise RuntimeError('Calls sharing this model/executor must execute serially')
     pipeline = None
+    dense_owner = None
     try:
+        dense_mode = os.environ.get('MINI_LLM_PREFILL_DENSE', 'reference')
+        if dense_mode not in ('reference', 'source'):
+            raise ValueError('MINI_LLM_PREFILL_DENSE must be reference or source')
+        if dense_mode == 'source':
+            if BACKEND_NAME != 'cupy':
+                raise RuntimeError('Source dense prefill requires CuPy CUDA')
+            from mini_llm.ops.native_prefill_dense import projection_workspace
+            dense_owner = projection_workspace(min(size, len(tokens))*max(10240, model.config.hidden_size))
+            model._source_prefill_dense_workspace = dense_owner
+        hc_router = os.environ.get('MINI_LLM_PREFILL_HC_ROUTER', 'reference')
+        if hc_router not in ('reference', 'source') or (hc_router == 'source' and dense_owner is None):
+            raise ValueError('Source HC/router requires the source dense policy')
+
+        def read_hc(hc, residual):
+            if hc_router == 'source':
+                from mini_llm.ops.native_prefill_dense import hc_read
+                value = hc_read(hc, residual, workspace=dense_owner)
+                model.expert_executor.counters['prefill_source_hc_reads'] += 1
+                return value.hidden, value.gains
+            return _hc_read(hc, residual)
+
         model._validate(state)
         if not state.has_capacity(tokens.size):
             raise ValueError('Generation state capacity exceeded')
@@ -266,21 +360,28 @@ def prefill_chunked(model, tokens, state, chunk_size):
                         if pipeline is None:
                             pipeline = NativePrefillPipeline()
                             model._native_prefill_pipeline = pipeline
+                        # begin_chunk rebuilds source pointers under the model call lock.
+                        # The prior chunk's readers were fenced by end_chunk.
+                        pipeline.host_mode = os.environ.get('MINI_LLM_NATIVE_PREFILL_HOST', 'python')
+                        if pipeline.host_mode not in ('python', 'native'):
+                            raise ValueError('Native prefill host must be python or native')
+                        pipeline.device_ring_bytes = integer(int(os.environ.get('MINI_LLM_NATIVE_PREFILL_RING_MIB', '128')), 'native ring MiB', 1) * 1024**2
+                        pipeline.ring_slots = integer(int(os.environ.get('MINI_LLM_NATIVE_PREFILL_RING_SLOTS', '128')), 'native ring slots', 2)
+                        pipeline.direct_host = os.environ.get('MINI_LLM_NATIVE_PREFILL_DIRECT_HOST', '0') == '1'
+                        pipeline.routed_stream = os.environ.get('MINI_LLM_NATIVE_PREFILL_ROUTED_STREAM', '0') == '1'
+                        pipeline.selective_unpinned = os.environ.get('MINI_LLM_NATIVE_PREFILL_SELECTIVE_UNPINNED', '0') == '1'
+                        if pipeline.selective_unpinned and not pipeline.routed_stream:
+                            raise ValueError('Selective unpinned uploads require routed streaming')
                         pipeline.begin_chunk(model, len(chunk), topk=model.blocks[0].moe.router.k)
                     else:
                         # Explicitly reported compatibility path, not a claim
                         # that the source's short CPU/MMQ branch is reproduced.
                         executor.counters['native_prefill_short_reference_chunks'] += 1
-                streams = model.final_hc.initialize(xp.stack([
-                    model.embedding(int(token)) for token in chunk]))
+                streams = _initialize_chunk(model, chunk)
                 for i, b in enumerate(model.blocks):
                     if b.ple is not None:
-                        rows = []
-                        for token, row in zip(chunk, streams):
-                            row, state.ple[i] = b.ple.step(int(token), row, state.ple[i])
-                            rows.append(row)
-                        streams = xp.stack(rows)
-                    hidden, gains = _hc_read(b.attention_hc, streams)
+                        streams, state.ple[i] = _ple_chunk(model, i, b.ple, chunk, streams, state.ple[i])
+                    hidden, gains = read_hc(b.attention_hc, streams)
                     model._diagnostic(i, 'hc_attention_read', hidden)
                     if b.recurrent:
                         mixed = _recurrent(model, i, b.mixer, hidden, state.recurrent[i])
@@ -288,7 +389,7 @@ def prefill_chunked(model, tokens, state, chunk_size):
                         mixed = _qsa(model, i, b.mixer, hidden, state.qsa[i])
                     streams = b.attention_hc.write(streams, mixed, gains)
                     model._diagnostic(i, 'post_mixer', streams)
-                    hidden, gains = _hc_read(b.ffn_hc, streams)
+                    hidden, gains = read_hc(b.ffn_hc, streams)
                     model._diagnostic(i, 'hc_ffn_read', hidden)
                     streams = b.ffn_hc.write(streams, _moe(model, i, b.moe, hidden, pipeline), gains)
                     model._diagnostic(i, 'post_moe', streams)
@@ -299,7 +400,7 @@ def prefill_chunked(model, tokens, state, chunk_size):
                         model.expert_executor.counters['native_prefill_' + name] = value
                     pipeline = None
                 if first + len(chunk) == len(tokens):
-                    hidden = _hc_read(model.final_hc, streams[-1])[0]
+                    hidden = read_hc(model.final_hc, streams[-1])[0]
                     model._diagnostic(-1, 'hc_output_read', hidden)
                     logits = model.output(hidden).reshape(1, -1)
                     if logits.shape != (1, model.config.vocab_size) or logits.dtype != xp.float32:
@@ -318,4 +419,9 @@ def prefill_chunked(model, tokens, state, chunk_size):
             if pipeline is not None:
                 pipeline.end_chunk()
         finally:
-            model._call_lock.release()
+            try:
+                if dense_owner is not None:
+                    dense_owner.close()
+                    model._source_prefill_dense_workspace = None
+            finally:
+                model._call_lock.release()

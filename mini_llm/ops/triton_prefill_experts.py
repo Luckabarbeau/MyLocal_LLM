@@ -1,6 +1,7 @@
 """Explicit Triton prompt-expert policy for Qwen4Exp chunked prefill.
 
-Every active routed expert executes on tensor cores.  Packed GGUF expert bytes
+Every active routed expert executes on tensor cores. Resident decoder packed
+bytes copy device->device into bounded wave slots; only missing expert bytes
 stream host->device through a pinned multi-slot ring (GIL-free ctypes.memmove
 fill, asynchronous H2D on a copy stream, prefetch one wave ahead) and dequantize
 *on device* into FP16 tiles whose per-block scales are baked in.  The GEMMs are
@@ -245,6 +246,16 @@ def _combine_native_kernel(VALUES, OUT, TOKROW, TOKW,
     tl.store(OUT + t.to(tl.int64) * D + dc, acc, dc < D)
 
 
+def _launch(kernel, grid, *args, **constants):
+    # Triton 3.8 JIT launches use its driver stream, not CuPy's caller stream.
+    # Use CompiledKernel's explicit stream, retaining the FP16 policy's default
+    # compiler/fusion options (native_int8 deliberately uses different options).
+    # Unlike JITFunction, CompiledKernel indexes all three grid dimensions.
+    grid = tuple(grid) + (1,) * (3 - len(grid))
+    compiled = kernel.warmup(*args, **constants, grid=grid)
+    compiled[grid](*args, *constants.values(), stream=xp.cuda.get_current_stream().ptr)
+
+
 class _StageRing:
     """Pinned multi-slot ring; fill on worker threads, H2D on a copy stream."""
 
@@ -265,6 +276,9 @@ class _StageRing:
         self.filled = [False] * self.slots
         self.consumed = [xp.cuda.Event(disable_timing=True) for _ in range(self.slots)]
         self.device_used = [False] * self.slots
+        # None retains the full-slot upload contract for standalone ring users.
+        # Dispatch supplies only the nonresident byte ranges for each wave.
+        self.upload_ranges = [None] * self.slots
 
     def memmove(self, slot, src_addr, nbytes, dst_off):
         ctypes.memmove(ctypes.c_void_p(self.host_addr + slot * self.total + dst_off),
@@ -273,9 +287,11 @@ class _StageRing:
     def upload(self, slot):
         if self.device_used[slot]:
             self.device_stream.wait_event(self.consumed[slot])
-        view = self.host[slot * self.total:(slot + 1) * self.total]
-        self.device[slot * self.total:(slot + 1) * self.total].set(view,
-                                                                   stream=self.device_stream)
+        base = slot * self.total
+        ranges = self.upload_ranges[slot]
+        for start, stop in ([(0, self.total)] if ranges is None else ranges):
+            self.device[base + start:base + stop].set(
+                self.host[base + start:base + stop], stream=self.device_stream)
         self.h2d[slot].record(self.device_stream)
 
     def record_consumed(self, slot, stream):
@@ -294,8 +310,10 @@ def try_triton_prefill_experts(experts, x, routes, ids):
     if arithmetic not in ('fp16', 'native_int8'):
         raise ValueError('MINI_LLM_TRITON_ARITHMETIC must be fp16 or native_int8')
     native_int8 = arithmetic == 'native_int8'
+    fused_native_gu = native_int8 and os.environ.get('MINI_LLM_TRITON_INT8_FUSED_GU') == '1'
     from .expert_residency import HeterogeneousExpertExecutor, ExpertKey
     from .quantized_weight import PackedGGUFWeight
+    from .quantized_linear import DevicePackedGGUFWeight, PackedExpertFFNInference
 
     if triton is None or BACKEND_NAME != 'cupy':
         return None
@@ -321,16 +339,30 @@ def try_triton_prefill_experts(experts, x, routes, ids):
         raise ValueError('Chunk routes must be unique valid experts per token')
     host_routes = np.ascontiguousarray(asnumpy(routes[0]))
 
-    # Resolve all host source weights before any device work is submitted.
+    # Resolve packed layouts before submitting work. Decoder cache entries use
+    # canonical GGUF bytes too, but are separate allocations rather than the
+    # contiguous expert strides expected by the wave kernels.
     active = np.nonzero(np.bincount(host_ids.ravel(),
                                     minlength=experts.n_experts))[0]
     weights = {}
+    resident_ids = set()
     formats = None
     for expert_id in active:
         key = ExpertKey(executor.model_id, experts.layer_id, int(expert_id))
-        trio = executor.cpu_source_weights(key)
-        if not all(isinstance(w, PackedGGUFWeight) for w in trio):
-            return None
+        entry = getattr(executor.cache, 'resident', {}).get(key)
+        if entry is not None:
+            expert = entry[0]
+            if not isinstance(expert, PackedExpertFFNInference):
+                return None
+            trio = (expert.gate, expert.up, expert.down)
+            if not all(isinstance(w, DevicePackedGGUFWeight)
+                       and w.data.device.id == x.device.id for w in trio):
+                return None
+            resident_ids.add(int(expert_id))
+        else:
+            trio = executor.cpu_source_weights(key)
+            if not all(isinstance(w, PackedGGUFWeight) for w in trio):
+                return None
         if formats is None:
             formats = tuple(w.quant_type for w in trio)
             if any(t not in _FORMAT_ID for t in formats):
@@ -401,13 +433,14 @@ def try_triton_prefill_experts(experts, x, routes, ids):
                 tiles_slot.append(slot)
             slot += 1
         wave_tiles.append((wave_tile0, len(tiles_start), lo, hi))
-    n_active_wave_max = max(1, max(e1 - e0 for (_, _, e0, e1) in wave_tiles))
+    n_active_wave_max = max(sum(int(e) in active_set for e in range(lo, hi))
+                            for _, _, lo, hi in wave_tiles)
 
     seg_max = [0, 0, 0]
     for trio in weights.values():
         for m, w in enumerate(trio):
             seg_max[m] = max(seg_max[m], w.nbytes)
-    ring = _StageRing(seg_max, wave_experts, slots=3)
+    ring = _StageRing(seg_max, n_active_wave_max, slots=3)
     offg = 0
 
     # --- device buffers -----------------------------------------------------
@@ -431,14 +464,28 @@ def try_triton_prefill_experts(experts, x, routes, ids):
     dev_tokrow = xp.asarray(np.ascontiguousarray(tok_row, np.int32))
     dev_tokw = xp.asarray(tok_w)
     G2S, G3S, G3X, KSG, KV = _codebooks()
-    wave_members = []
+    wave_members, wave_uploads = [], []
     for w, (_, _, lo, hi) in enumerate(wave_tiles):
-        members, s = [], 0
+        members, spans, s = [], [], 0
         for e in range(lo, hi):
             if int(e) in active_set:
-                members.append((s, weights[int(e)]))
+                resident = int(e) in resident_ids
+                trio = weights[int(e)]
+                members.append((s, trio, resident))
+                if not resident:
+                    for m, weight in enumerate(trio):
+                        start = (offg, ring.offu, ring.offd)[m] + s * seg_max[m]
+                        spans.append((start, start + weight.nbytes))
                 s += 1
+        # Coalesce adjacent misses; never upload across resident slots/padding.
+        ranges = []
+        for start, stop in sorted(spans):
+            if ranges and ranges[-1][1] == start:
+                ranges[-1] = (ranges[-1][0], stop)
+            else:
+                ranges.append((start, stop))
         wave_members.append(members)
+        wave_uploads.append(ranges)
     # References retain mapping lifetimes, not physical page residency.
 
     def fill_part(wave_index, part):
@@ -448,7 +495,9 @@ def try_triton_prefill_experts(experts, x, routes, ids):
             ring.h2d[slot].synchronize()
         members = wave_members[wave_index]
         for i in range(part, len(members), threads):
-            s, trio = members[i]
+            s, trio, resident = members[i]
+            if resident:
+                continue
             for m, w in enumerate(trio):
                 ring.memmove(slot, int(w.data.ctypes.data), w.nbytes,
                              [offg, ring.offu, ring.offd][m] + s * seg_max[m])
@@ -476,8 +525,26 @@ def try_triton_prefill_experts(experts, x, routes, ids):
                     pending = submit_wave(w + 1)
                 slot = w % ring.slots
                 ring.filled[slot] = True
+                ring.upload_ranges[slot] = wave_uploads[w]
                 ring.upload(slot)
                 stream.wait_event(ring.h2d[slot])
+                # Repack only this bounded wave on the compute stream, after
+                # the previous slot consumer and this wave's H2D have finished.
+                # dispatch_scope protects cache ownership through completion.
+                for s, trio, resident in wave_members[w]:
+                    if not resident:
+                        continue
+                    for m, weight in enumerate(trio):
+                        destination = (slot * ring.total +
+                            (offg, ring.offu, ring.offd)[m] + s * seg_max[m])
+                        xp.cuda.runtime.memcpyAsync(
+                            ring.device.data.ptr + destination, weight.data.data.ptr,
+                            weight.nbytes, xp.cuda.runtime.memcpyDeviceToDevice,
+                            stream.ptr)
+                    counters['prefill_triton_resident_experts'] += 1
+                    counters['prefill_triton_resident_rows'] += int(counts[lo:hi][counts[lo:hi] > 0][s])
+                    counters['prefill_triton_avoided_h2d_bytes'] += sum(weight.nbytes for weight in trio)
+                    counters['prefill_triton_avoided_weight_transfers'] += 3
                 e_w = len(wave_members[w])
                 if not e_w:
                     continue
@@ -493,7 +560,7 @@ def try_triton_prefill_experts(experts, x, routes, ids):
                     N, K = ((gate_n, gate_k) if m == 0 else
                            (up_n, up_k) if m == 1 else (down_n, down_k))
                     tile = 128 if K % 128 == 0 else 32
-                    _dequant_kernel[(N, K // tile, e_w)](
+                    _launch(_dequant_kernel, (N, K // tile, e_w),
                         _ptr(ring.device, slot * ring.total + stage_off),
                         _ptr(fp_out), G2S, G3S, G3X, KSG, KV,
                         seg_max[m], N=N, K=K, QK=qk, QB=qb, FMT=fmt, TILE=tile)
@@ -512,14 +579,20 @@ def try_triton_prefill_experts(experts, x, routes, ids):
                     dev_counts = xp.asarray(wave_counts)
                     dev_offsets = xp.asarray(wave_offsets)
                     base = slot * ring.total
-                    products = []
-                    for m, stage_off in enumerate((offg, ring.offu)):
-                        staged = ring.device[base+stage_off:base+stage_off+e_w*seg_max[m]]
-                        products.append(native.native_linear(
+                    gu = [ring.device[base+off:base+off+e_w*seg_max[m]]
+                          for m, off in enumerate((offg, ring.offu))]
+                    max_rows = int(wave_counts.max())
+                    if fused_native_gu and gate_n % 64 == 0:
+                        hq = native._wave_gateup_quantized(
+                            aq, *gu, dev_counts, dev_offsets, N=gate_n, K=gate_k,
+                            kinds=formats, strides=seg_max, max_rows=max_rows)
+                        counters['prefill_triton_fused_int8_gu_waves'] += 1
+                    else:
+                        products = [native.native_linear(
                             aq, staged, dev_counts, dev_offsets, N=gate_n, K=gate_k,
-                            kind=formats[m], weight_stride=seg_max[m],
-                            max_rows=int(wave_counts.max())))
-                    hq = native.native_swiglu_quantize(*products)
+                            kind=formats[m], weight_stride=seg_max[m], max_rows=max_rows)
+                            for m, staged in enumerate(gu)]
+                        hq = native.native_swiglu_quantize(*products)
                     staged = ring.device[base+ring.offd:base+ring.offd+e_w*seg_max[2]]
                     values[row0:row1] = native.native_linear(
                         hq, staged, dev_counts, dev_offsets, N=width, K=gate_n,
@@ -528,25 +601,25 @@ def try_triton_prefill_experts(experts, x, routes, ids):
                 elif ntiles and fused_dequant:
                     from .triton_packed_prefill import gateup_packed, down_packed
                     base = slot * ring.total
-                    gateup_packed[(ntiles, gate_n // 64)](
+                    _launch(gateup_packed, (ntiles, gate_n // 64),
                         _ptr(a16), _ptr(ring.device,base), _ptr(ring.device,base+ring.offu),
                         _ptr(hbuf), _ptr(dev_row), _ptr(dev_ts,tw0), _ptr(dev_tc,tw0),
                         _ptr(dev_tslot,tw0), G2S,G3S,G3X,KSG,KV,seg_max[0],seg_max[1],
                         N=gate_n,K=gate_k,BM=bm,BN=64,BK=64,
                         GQK=bf[formats[0]][0],GQB=bf[formats[0]][1],GFMT=_FORMAT_ID[formats[0]],
                         UQK=bf[formats[1]][0],UQB=bf[formats[1]][1],UFMT=_FORMAT_ID[formats[1]])
-                    down_packed[(ntiles,width//64)](
+                    _launch(down_packed, (ntiles,width//64),
                         _ptr(hbuf),_ptr(ring.device,base+ring.offd),_ptr(values),
                         _ptr(dev_ts,tw0),_ptr(dev_tc,tw0),_ptr(dev_tslot,tw0),
                         G2S,G3S,G3X,KSG,KV,seg_max[2],N=width,K=gate_n,BM=bm,BN=64,BK=64,
                         DQK=bf[formats[2]][0],DQB=bf[formats[2]][1],DFMT=_FORMAT_ID[formats[2]])
                 elif ntiles:
-                    _gateup_kernel[(ntiles, (gate_n + 63) // 64)](
+                    _launch(_gateup_kernel, (ntiles, (gate_n + 63) // 64),
                         _ptr(a16), _ptr(g16), _ptr(u16), _ptr(hbuf),
                         _ptr(dev_row), _ptr(dev_ts, tw0), _ptr(dev_tc, tw0),
                         _ptr(dev_tslot, tw0), N=gate_n, K=gate_k, BM=bm, BN=64,
                         BK=64)
-                    _down_kernel[(ntiles, (width + 63) // 64)](
+                    _launch(_down_kernel, (ntiles, (width + 63) // 64),
                         _ptr(hbuf), _ptr(d16), _ptr(values),
                         _ptr(dev_ts, tw0), _ptr(dev_tc, tw0),
                         _ptr(dev_tslot, tw0), 0,
@@ -555,14 +628,15 @@ def try_triton_prefill_experts(experts, x, routes, ids):
                 if ntiles and not native_int8:
                     mask = xp.asarray(np.ascontiguousarray(
                         (tok_id >= lo) & (tok_id < hi), np.uint8))
-                    _combine_kernel[(tokens, width // 256)](
+                    _launch(_combine_kernel, (tokens, width // 256),
                         _ptr(values), _ptr(out), _ptr(dev_tokrow), _ptr(dev_tokw),
                         _ptr(mask), D=width, K=topk, DC=256)
                 if ntiles:
                     counters['prefill_triton_rows'] += int(counts[lo:hi].sum())
                     counters['prefill_triton_waves'] += 1
                 counters['prefill_triton_streamed_bytes'] += sum(
-                    w.nbytes for _, trio in wave_members[w] for w in trio)
+                    stop - start for start, stop in wave_uploads[w])
+                counters['prefill_triton_h2d_transfers'] += len(wave_uploads[w])
             if native_int8:
                 native._launch(
                     _combine_native_kernel, (tokens, triton.cdiv(width, 256), 1),

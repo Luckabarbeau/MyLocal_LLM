@@ -1,0 +1,42 @@
+{
+  "date": "2026-11-25",
+  "authority": "Pinned Strata 712fec6b4297c9cfd32ab43daaa2979a9aa01edf; installed binary manifest associates build 712fec6b4297+cuda13.0 with SHA256 0ba914b28df1c8e09c0b5209c2ca6040c75fb650a7408ff3d9ef3ad159a13eb9. Reproducible source-to-binary proof and historical complete kernel environment remain unverified.",
+  "engineering_decision": "Strata operations supersede the previous proposal to accept an independently chosen placement-dependent policy. Existing FP32 GPU and CPU-only paths remain diagnostic/regression paths, not established Strata equivalence.",
+  "statuses": {
+    "CPU_STRATA_PARITY": {"status": "UNVERIFIED", "reason": "Source audit finds Q2_0 ActQ versus local GGML Q8_0 mismatch plus format/group/ISA-dependent dispatch. No direct Strata CPU comparison executed in this iteration."},
+    "GPU_STRATA_PARITY": {"status": "BLOCKED", "reason": "New Q8_1 integer-dot primitive and separate pinned-source oracle compile; retest fails on ctypes signature before any parity kernels execute."},
+    "STREAMED_GPU_STRATA_PARITY": {"status": "UNVERIFIED", "reason": "Not implemented; original source uses same grouped API with dispatch exceptions for striding and resident nibble conversion."},
+    "HETEROGENEOUS_STRATA_PARITY": {"status": "UNVERIFIED", "reason": "CPU, routing, shared branch and combination alignment not established; no heterogeneous reference fixture executed."},
+    "FULL_MODEL_STRATA_PARITY": {"status": "UNVERIFIED", "reason": "Component parity prerequisite not satisfied; no full-model Strata comparison performed."},
+    "PRODUCTION_PERFORMANCE_VALIDATED": {"status": "UNVERIFIED", "reason": "No Strata-aligned runtime integrated or benchmarked. Prior 100.61 ms native sample preserved as historical evidence only."}
+  },
+  "implementation": {
+    "status": "STATIC_ONLY",
+    "files": ["mini_llm/native_cpp/moe_q8.h", "mini_llm/native_cpp/moe_q8.cu", "mini_llm/native_cpp/moe_q8_formats.cuh"],
+    "contract": "Prospective grouped CUDA mode0 SM120 D2560 F640, raw GU18/21/22/23 and down20/42, 1-10 selected IDs, resident mask, unweighted output rows. Input and hidden Q8_1; format-specific integer dot and non-fast-math grouped quantizer, explicit exp intrinsic SwiGLU.",
+    "runtime_integrated": false,
+    "cmake_integrated": false,
+    "existing_reference_kernels_preserved": true,
+    "normal_workspace_bytes": 35680,
+    "diagnostic_workspace_bytes": 86880,
+    "workspace_measurement": "Layout arithmetic, not validated GPU allocation/resource measurements; unweighted output rows separate.",
+    "scope_exclusions": ["router", "shared expert", "routed weighting", "expert accumulation", "CPU arithmetic", "streaming", "full-model operation order"],
+    "compilation": "Native and separate pinned-source oracle nvcc 13.4 SM120 shared shims compiled successfully; no runtime linkage to Strata. New primitive is deliberately excluded from current native runtime/CMake."
+  },
+  "verification_failure": {
+    "command": "CUDA_VISIBLE_DEVICES=0 .venv/bin/python -m pytest -q tests/test_native_moe_strata_gpu.py -x",
+    "initial_failure": "ValueError: substring not found in oracle source extractor; swiglu_q8_1_entries_kernel has __launch_bounds__(256) between void and function name.",
+    "localized_correction": "tests/native_strata_expert_oracle.py: search function name then find preceding __global__/__device__ qualifier, preserving __launch_bounds__ in extraction.",
+    "retest": "TypeError: this function takes at least 17 arguments (16 given), tests/test_native_moe_strata_gpu.py:122, before GPU execution.",
+    "supported_cause": "native.run.argtypes declares 12 trailing pointers although wrapper has 11. oracle_expert.argtypes similarly declares 9 trailing pointers where wrapper has 8.",
+    "expected": "ctypes signatures must exactly match wrappers before any numerical comparison is meaningful.",
+    "next_localized_change_to_investigate": "Correct the two pointer counts in tests/test_native_moe_strata_gpu.py:68-71, then rerun the exact same test. No kernel math change is justified by this failure.",
+    "stopped": true,
+    "reason": "Preserved user stop-after-single-correction-and-retest limit. No second corrective cycle performed.",
+    "numerical_errors": null,
+    "gpu_parity_execution_occurred": false
+  },
+  "evidence": ["STRATA_REFERENCE_IDENTITY.json", "STRATA_ARITHMETIC_CONTRACT.md", "STRATA_DISPATCH_AUDIT.json"],
+  "unchanged": ["production runtime selection", "current compiled native library", "shared CPU service", "parallel router", "old FP32 expert kernel", "original CPU-only tests", "numerical tolerances", "existing performance/placement-divergence evidence", "user edits/deletions"],
+  "no_new_speedup_claim": true
+}

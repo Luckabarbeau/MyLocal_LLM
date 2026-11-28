@@ -2,6 +2,268 @@
 
 Updated 2026-11-24. The user-supplied WP0–WP11 specification is authoritative. Existing Python Qwen and Model B/C infrastructure are unchanged by native-engine work. No production backend selection changed. The experimental engine now executes the full native model, but strict whole-model numerical acceptance remains OPEN. All current GPU validation uses physical GPU 1 only, exposed as device 0 through `CUDA_VISIBLE_DEVICES=GPU-e961516f-d77d-813c-98e9-2f5403f71631`; GPU 0 and running training jobs must not be used or stopped.
 
+## Strata-aligned arithmetic — authoritative contract, 2026-11-25
+
+The latest engineering decision supersedes the earlier proposal to accept an
+independently chosen placement-dependent policy. **Pinned Strata operations are
+now authoritative**, not the existing all-CPU or FP32-GPU graph. Prior diagnostic
+results remain valid evidence but are not Strata acceptance. The optimized
+existing runtime, shared CPU service, parallel router and all prior regression
+and performance evidence are preserved; no runtime arithmetic changed here.
+
+### Reference identity and operation audit
+
+- Installed engine **0.1.59**, manifest build **712fec6b4297+cuda13.0**, executable
+  SHA256 `0ba914b28df1c8e09c0b5209c2ca6040c75fb650a7408ff3d9ef3ad159a13eb9`:
+  current hash matches retained manifest/benchmark identity. Requested source
+  `712fec6b4297c9cfd32ab43daaa2979a9aa01edf` is the supported pin. Independent
+  reproducible-build proof and complete historical launch environments remain
+  **UNVERIFIED**; this is not a claim to have reconstructed the shipped build.
+- The external Strata Git checkout is clean at `c775728...`, a DIFFERENT version;
+  it was NOT used for arithmetic. The pinned snapshot in
+  `native_cpp/third_party/strata-712fec6b4297` was used. All 23 files cited by the
+  audit match their recorded per-file provenance hashes; 65 citation bounds
+  checked. No runtime linking/delegation to Strata was introduced.
+- Checkpoint full SHA256 records: shard1
+  `4c1eb2ceb4915e1192f4f386021897bde56a97f40a0bb78bb86465e0f7d2aca3`,
+  shard2 `316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113`.
+  Current device/inode/size/mtime/ctime match those recorded after full hashing;
+  83.6 GB was not rehashed in this investigation.
+- Controlled historical `0310` full-routing/no-drafting evidence is distinct
+  from speculative/tail-omitting `0243/0324` emitted-token benchmarks. The retained
+  production HTTP bundle failed preflight and completed zero requests. Do not
+  mix these configurations or infer unrecorded expert dispatch environments.
+
+Reference/config/placement/omission details:
+[`perf_recovery/STRATA_REFERENCE_IDENTITY.json`](perf_recovery/STRATA_REFERENCE_IDENTITY.json).
+Per-format operation contract with source/function/commit, exact producer and
+format dispatch, routing/combination/shared differences, kernel geometry and TU
+flags:
+[`perf_recovery/STRATA_ARITHMETIC_CONTRACT.md`](perf_recovery/STRATA_ARITHMETIC_CONTRACT.md).
+Source-level verification is NOT GPU or CPU numerical parity.
+
+Confirmed mismatches: local FP32 resident experts omit Strata Q8_1 activation
+and hidden quantization and integer IQ dots; local ID-sorted separately rounded
+combination differs from native Strata rank-order FMA; native router reductions
+and shared expert arithmetic differ; CPU Q2_0 down uses Strata FP32-scale ActQ,
+not our GGML half-scale Q8_0. Resident/streamed source calls share the grouped API
+but striding can force mode0, and optional resident nibble conversion differs.
+Those distinctions and per-TU fast-math flags must be preserved explicitly.
+
+### New implementation and concrete verification blocker
+
+`STATIC_ONLY`: new `native_cpp/moe_q8.{h,cu}` and `moe_q8_formats.cuh` implement a
+bounded independent Q8_1 expert primitive for the prospective grouped-CUDA mode0
+SM120 D2560/F640 raw-GGUF contract. GU types 18/21/22/23, down20/42; no full FP32
+matrix expansion; diagnostics expose input Q8 bytes, gate/up, SwiGLU, hidden Q8
+and unweighted expert rows. Normal workspace 35,680 bytes, diagnostics 86,880
+bytes (layout arithmetic, not GPU high-water measurements; outputs separate).
+The original FP32 kernel remains intact. **The new primitive is NOT added to
+CMake/runtime/bindings or selected for inference.** Router/shared/combine/CPU
+changes are not part of this primitive and are still required for integration.
+
+New test-only standalone original-source oracle:
+`tests/native_strata_expert_oracle.py`; comparison:
+`tests/test_native_moe_strata_gpu.py`. Native primitive and independent pinned
+oracle compiled successfully with nvcc13.4, SM120, fmad=true and precise grouped
+quantizer division (not globally applied fast math). Runtime does not include or
+link Strata; only the separate test oracle extracts pinned functions.
+
+Command:
+
+```sh
+CUDA_VISIBLE_DEVICES=0 .venv/bin/python -m pytest -q tests/test_native_moe_strata_gpu.py -x
+```
+
+Initial failure was oracle extraction `ValueError: substring not found`: the
+pinned SwiGLU kernel declaration inserts `__launch_bounds__(256)` between `void`
+and the function name. One localized extractor correction preserved the qualifier
+and fixed that defect. Retest compiled both libraries, then **FAILED before GPU
+execution**: `TypeError: this function takes at least 17 arguments (16 given)`
+at test line122. Its `native.run.argtypes` declares 12 trailing pointers, but the
+wrapper takes 11; the oracle declaration likewise declares 9 rather than 8.
+**Stopped after that correction/retest, per the user's execution limit.** No
+kernel math change is justified by this API failure. Next single localized
+change to investigate: correct those two ctypes counts (test lines68-71), then
+rerun the exact same test. No numerical differences, resource timings, parity,
+Compute Sanitizer results or speedup are claimed for the unexecuted new path.
+
+| Acceptance status | Current result |
+|---|---|
+| `CPU_STRATA_PARITY` | UNVERIFIED; source-level Q2 mismatch identified, direct CPU comparison not run |
+| `GPU_STRATA_PARITY` | BLOCKED on test-harness ctypes signature before parity execution |
+| `STREAMED_GPU_STRATA_PARITY` | UNVERIFIED / not implemented |
+| `HETEROGENEOUS_STRATA_PARITY` | UNVERIFIED / not executed |
+| `FULL_MODEL_STRATA_PARITY` | UNVERIFIED / component prerequisite not met |
+| `PRODUCTION_PERFORMANCE_VALIDATED` | UNVERIFIED; no new Strata-aligned runtime benchmark |
+
+Machine-readable handoff:
+[`perf_recovery/STRATA_PARITY_STATUS.json`](perf_recovery/STRATA_PARITY_STATUS.json).
+No new production speedup or accepted placement-dependent policy. CPU-only
+regressions and previous 100.61 ms measurement retain their original scope, not
+Strata parity. Streaming/KV/QSA/graph work remains gated behind arithmetic.
+
+## GPU-resident MoE numerical investigation — 2026-11-25
+
+**Current priority result: supported diagnosis; numerical acceptance remains
+`BLOCKED`.** This section supersedes the recovery section's earlier pending
+identical-input experiment. Production arithmetic, shared CPU workers, parallel
+routing and earlier performance evidence were preserved unchanged.
+
+Full diagnosis, exact commands and the proposed (not adopted) acceptance
+procedure: [`perf_recovery/MOE_PLACEMENT_DIAGNOSIS.md`](perf_recovery/MOE_PLACEMENT_DIAGNOSIS.md).
+
+| Scope | Status | Evidence |
+|---|---|---|
+| Expert arithmetic boundaries | `IMPLEMENTED`, `GPU_COMPONENT_VALIDATED` | New test-only `tests/native_moe_arithmetic_probe.py` and test. Seven production-size format triples. Input is identical; CPU inserts Q8_K before gate/up and Q8_0 before down, GPU does not quantize activations. First differing projection is gate. CPU decomposition equals actual bridge/native pool exactly; GPU probe hidden equals native gate_up exactly. |
+| Controlled mixed placement | `IMPLEMENTED`, `GPU_COMPONENT_VALIDATED` | `tests/native_moe_placement_probe.py`, `test_native_moe_placement_probe.py`: identical activations, router and weights, 0/1/2/10 selected experts resident across seven triples. Every weighted term, routed sum and complete MoE output reconstructs exactly from path-specific expert rows. No combination/order/weighting defect found in tested cases. |
+| Actual first divergence | `GPU_COMPONENT_VALIDATED`, `PRODUCTION_VALIDATION_PENDING` | `tests/test_native_actual_placement_probe.py`: real layer-0 weights and captured hidden reproduce both full-model first-boundary outputs exactly. Expert 5 gate maxabs=0.0075854808; down=0.0011362154. Reconstructing actual CPU Q8 input on GPU reduces gate discrepancy to 2.38418579e-7. Complete MoE difference for one promoted expert=2.88411975e-5; shared/router/IDs/weights unchanged. |
+| 48-layer placement trajectory | `IMPLEMENTED`, `PRODUCTION_VALIDATION_PENDING` | `scripts/diagnose_native_placement_trajectory.py`, `tests/test_native_placement_trajectory.py`. Token 1 first trace difference L0 post_moe; first tolerance failure L2 hc_attention_read; first route change L15 (290 -> 200; CPU rank10/11 logit margin=0.0001373291). Later positions' first route changes L31/L10/L3. Both configurations reset/replay exactly. |
+| Full-model placement acceptance | `BLOCKED` | Declared cpu_ggml_q8_gpu_reference_fp32 policy evaluates placement-dependent arithmetic. Existing rtol=atol=2e-4 is unchanged and still fails. Primitive correctness and deterministic replay do not establish placement equivalence or quality acceptance. No specific production defect identified, so no unsupported correction. |
+| GPU-residency rebenchmark / subsequent roadmap | `BLOCKED` on acceptance | No new performance claim against the validated 100.61 ms sample. No streaming, graph, KV/QSA or further scheduling/tuning work started. |
+
+New evidence: `perf_recovery/{EXPERT_ARITHMETIC,CONTROLLED_PLACEMENT,ACTUAL_FIRST_PLACEMENT_DIVERGENCE,PLACEMENT_TRAJECTORY}.json`.
+The latter's original parent-replay flags record the capture stage; actual layer-0
+replay is now executed and proven by `ACTUAL_FIRST_PLACEMENT_DIVERGENCE.json`.
+Raw activations/quantization bytes/scales remain gitignored under
+`logs/native_validation/placement_trajectory/20261125T194404/`.
+
+Validation: unchanged native C++/CUDA build passed; **400 component tests passed,
+1 optional benchmark skipped**; **24 tests passed under Compute Sanitizer with
+zero errors**; complete original-SM120-native baseline regression **passed with
+468 arrays exactly equal and exact reset/replay**; **102 CPU-only tests passed**.
+Actual standalone probe uses <=34,998,624 engine bytes. Full capture RSS peaks
+6.69/8.15 GiB and sampled global VRAM 9.11/10.73 GiB for CPU/static placement;
+major faults 0/437. These are correctness/resource measurements, not benchmarks.
+
+**Next actionable decision, not a speculative edit:** retain strict all-CPU
+compatibility (requiring a separately declared compatible GPU Q8/dot mode), or
+explicitly evaluate the current placement-dependent policy against a same-
+placement Python reference plus independently justified model-quality criteria.
+The diagnosis document proposes this review procedure, not relaxed thresholds.
+Neither contract change nor production acceptance was introduced. Reconstructing
+Q8 inputs alone is not proof of strict compatibility because residual rounding
+and threshold sensitivity remain.
+
+## Performance recovery — 2026-11-25
+
+This section is the current recovery status; earlier work-package entries below
+are retained as historical evidence. The user's current authorization supersedes
+the old GPU0 restriction and 25 GiB host-RAM assumption: resource detection found
+62 GiB physical RAM, **54 GiB available**, GPU0 RTX 5080 with 14593 MiB free,
+and GPU1 RTX 5070 Ti with 15822 MiB free. Tests here used **GPU0 only**; no other
+processes were stopped and no page-cache/swap configuration was changed.
+
+### Implemented and verified
+
+| Scope | Status | Correction and evidence |
+|---|---|---|
+| A: packed placement/factory | `IMPLEMENTED`, `CPU_VALIDATED`, `GPU_COMPONENT_VALIDATED` | `native/placement.py`, `native/decoder.py`. Exact gate/up/down packed costs, explicit none/static/profile/explicit placement and preflight integrated into the full factory. Fixed profile fallback stopping prematurely on already-selected candidates. 71 planner CPU tests pass, including actual descriptor budgets 256/512/1024/2048 MiB. |
+| A: production-size resident experts | `GPU_COMPONENT_VALIDATED` | `tests/test_native_moe_residency.py`: D=2560, F=640, all seven packed triples, 1/5/10 resident experts. Sparse mmap-backed synthetic banks, mixed CPU/GPU references, repeat/reset/destruction/allocation-failure rollback. 21 passed. Worst maxabs 9.536743e-7, relL2 2.4250e-7. Native allocation peak <=66,997,336 bytes, CuPy reservation <=34,823,168 bytes; combined tracked allocations <98 MiB. |
+| B1: routing | `IMPLEMENTED`, `GPU_COMPONENT_VALIDATED` | `native_cpp/moe.cu`: 512-lane CUDA routing, warp/block top-10, lower-ID ties; full softmax and selected sums retain serial FP32 order. Original serial kernel retained as test oracle. 176 finite routing/scale cases compare output bits exactly; nonfinite and sticky-status cases pass. Event batches initially measured 284.75 us serial vs 8.20 us parallel on RTX 5080; includes submission gaps, not an isolated launch-free throughput claim. |
+| C: shared CPU workers | `IMPLEMENTED`, `GPU_COMPONENT_VALIDATED` | `runtime.cpp`, `cpu_expert_runtime.inc`, `moe_runtime.inc`: one compatible MoE worker service per engine, global descriptor registrations, bounded single-flight execution and job generations. No packed-weight copies. Six tests cover multiple owners/banks, output association, reverse completion, reset/close/error/mmap lifetimes, configuration rejection and bounded worker count. Standalone CPU pools keep their existing API/semantics. |
+| D: readback barrier | `IMPLEMENTED`, `GPU_COMPONENT_VALIDATED` (partial phase) | `moe_runtime.inc`: device activation readback joins route-metadata readback, removing the second explicit routing/input stream synchronization per eligible layer. Existing CPU/GPU overlap and status barriers remain. Additional streams, compact pinned route metadata and event scheduling are NOT implemented here. |
+| Validation reporting | `IMPLEMENTED`, `CPU_VALIDATED` | `scripts/validate_native_resource_bounded.py`, `tests/test_native_resource_validation.py`: unchanged rtol=2e-4/atol=2e-4 enforced on logits and requested boundaries, finite/shape checks, failed-stage nonzero exit, safe smoke cleanup, step timing excludes diagnostics. Unimplemented residency stage reports BLOCKED instead of success. 28 CPU tests pass. |
+| Native baseline regression | `IMPLEMENTED`, `PRODUCTION_VALIDATION_PENDING` | `tests/test_native_recovery_checkpoint.py`: original 48-layer checkpoint, CPU expert placement, tokens (1,7,1,7), both builds reset/replay exactly. All **468 captured arrays exactly equal**, maxabs=0: logits, five sampled layers' four boundaries, and every layer's route IDs/weights. This is NOT Python-reference or GPU-placement acceptance. |
+| I: Python/full-placement numerical acceptance | `BLOCKED` | Existing WP7 failure remains open. Initial CPU/static full-model smoke also showed logit relL2 0.0133–0.1475; same top1 is insufficient. Arithmetic-path differences are a hypothesis, not a completed diagnosis. Tolerances unchanged. |
+
+The old `/tmp/baseline_libmini_llm_native.so` was inspected with `cuobjdump` and
+contains SM75 cubins: it is **not** the validated SM120 baseline. A clean baseline
+was rebuilt from commit `546cb2a` in `logs/native_recovery_baseline/`, leaving all
+working-tree/user changes intact. Both compared builds target SM120 with the same
+precise CUDA arithmetic flags. The retained serial oracle causes an expected
+unused-function warning in the production build; no kernel was deleted.
+
+### Commands and results
+
+Run from the repository root. These commands also form the workstation regression
+package; checkpoint location is read from `WP2_GGUF_INVENTORY.json` and must exist.
+The checkpoint is never downloaded or overwritten.
+
+```sh
+cmake -S mini_llm/native_cpp -B /tmp/mini-llm-native-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=120
+cmake --build /tmp/mini-llm-native-build -j 4
+export MINI_LLM_NATIVE_LIBRARY=/tmp/mini-llm-native-build/libmini_llm_native.so
+export MINI_LLM_GGML_CPU_LIBRARY=/home/lucka/Documents/my_local_LLM/qwen4exp-references/llama-no-prefetch/build-cpu/bin/libggml-cpu.so
+export CUDA_VISIBLE_DEVICES=0 MINI_LLM_BACKEND=cupy
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 NVIDIA_TF32_OVERRIDE=0
+export PYTHONPATH=.:tests PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
+MINI_LLM_ROUTE_BENCHMARK=1 .venv/bin/python -m pytest -q -s tests/test_native_moe_parallel_route.py tests/test_native_moe_residency.py tests/test_native_moe_shared_workers.py tests/test_native_expert_placement.py tests/test_native_resource_validation.py tests/test_native_engine_moe.py tests/test_native_engine_cpu_experts.py tests/test_native_engine_moe_chaining.py
+MINI_LLM_MOE_CHECKPOINT=1 .venv/bin/python -m pytest -q tests/test_native_engine_moe.py tests/test_native_engine_cpu_experts.py tests/test_native_engine_moe_chaining.py tests/test_native_moe_shared_workers.py tests/test_native_engine_chaining.py
+compute-sanitizer --tool memcheck --error-exitcode 99 .venv/bin/python -m pytest -q tests/test_native_moe_parallel_route.py tests/test_native_moe_shared_workers.py
+MINI_LLM_BACKEND=numpy .venv/bin/python -m pytest -q tests/test_native_expert_placement.py tests/test_native_resource_validation.py
+```
+
+Results respectively: **build passed; 374 passed/22 skipped (10.02s);
+98 passed (19.23s); 198 passed/1 optional benchmark skipped with zero sanitizer
+errors (54.24s); 99 CPU-only passed (0.23s)**. Checkpoint-gated tests were enabled
+in the 98-test run; the 22 skips in the combined run were explicit opt-in cases.
+
+Rebuild the untouched baseline and run the opt-in complete native regression:
+
+```sh
+mkdir -p logs/native_recovery_baseline
+git --no-pager archive 546cb2a mini_llm/native_cpp mini_llm/ops/ggml_packed_cpu.h | tar -x -C logs/native_recovery_baseline
+cmake -S logs/native_recovery_baseline/mini_llm/native_cpp -B logs/native_recovery_baseline/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=120
+cmake --build logs/native_recovery_baseline/build -j 4
+MINI_LLM_DECODER_CHECKPOINT=1 MINI_LLM_NATIVE_BASELINE=logs/native_recovery_baseline/build/libmini_llm_native.so MINI_LLM_RECOVERY_WARMUPS=3 MINI_LLM_RECOVERY_REPORT=docs/native_engine/perf_recovery/NATIVE_WARM_BENCHMARK.json .venv/bin/python -m pytest -q -s tests/test_native_recovery_checkpoint.py
+```
+
+Full regression: **1 passed**, initially 9.02s and warmed 10.42s. Reports:
+`perf_recovery/NATIVE_BASELINE_REGRESSION.json` and
+`perf_recovery/NATIVE_WARM_BENCHMARK.json`. Three warmup trajectories preceded
+four measured forwards. Baseline: 121.88/135.90/125.71/128.53 ms;
+candidate: 99.95/96.91/100.81/104.78 ms. Baseline measured-step major faults=1,
+candidate=0. Mean forward latency: 128.00 -> 100.61 ms (21.4% lower in this
+four-forward sample). This is a **short, fixed-trajectory, CPU-placement native comparison**,
+not production/HTTP throughput or a Strata comparison. Separate ablations are
+still required to attribute the combined routing/worker/barrier effect.
+
+Process threads: **196 -> 8** while open (four workers instead of 48 x four);
+both return to four after close. Warm process peak RSS ~6.68 GiB for both.
+Device-global sampled used VRAM ~8.88 GiB, including context/other processes;
+this is not a measured application allocation high-water mark. The requested
+engine allocation budget was 10 GiB; source files remain mmap-backed (77.88 GiB
+virtual file size does not imply that much RSS). Resource measurements belong to
+this actual machine, not the earlier 25 GiB-constrained environment.
+
+### Remaining limitations and next work
+
+- `PRODUCTION_VALIDATION_PENDING`: no accepted Python parity, Strata comparison,
+  HTTP performance, 262K complete-model trajectory or general quality result.
+- Shared CPU registration is metadata-only but has **no per-owner unregister**.
+  Leases live until the final service owner/job releases them; repeated owner
+  recreation can exhaust 32768 registrations and fails explicitly. Fixed 48-layer
+  construction fits (24576 registrations). No unbounded execution queue.
+- Worker geometry/thread/library-path mismatches fail explicitly; path aliases
+  are not canonicalized. Runtime calls retain existing serialized API ownership.
+- Placement budgets use exact packed sizes plus conservative workspace preflight,
+  but automatic global RAM/VRAM headroom admission and complete pinned/graph/
+  staging/KV shared planning are not yet implemented. Do not treat the validation
+  entry point as an enforced resident-memory watchdog.
+- B2/B3 expert arithmetic tuning, remaining D event/multi-stream scheduling,
+  E streamed experts, F KV residency/asynchronous paging/pool-prefix copying,
+  G parallel QSA selection and H graph segments remain pending. Inspected QSA
+  source is unchanged. Next concrete scheduling work is bounded pinned route
+  metadata and event-ordered transfers, after adding synchronization counters.
+- Strict placement gate was rerun on the corrected validation entry point:
+  `--stages full-model-compare --placement static --expert-budget 1610612736
+  --tokens 1 --trace-layers 0 6 23 --allow-full-model` (the explicit local GGUF
+  checkpoint and output directory were supplied). **Exit 1, accepted=false**:
+  logits maxabs=0.2430346012, relL2=0.01331383796; layer 6 post-MoE
+  maxabs=0.0009658337, relL2=0.00132472577. FP32, rtol=atol=2e-4,
+  no finite differences. Report: `perf_recovery/PLACEMENT_STRICT_GATE.json`.
+  This matches the earlier placement discrepancy; the new gate no longer
+  reports it as success. No evidence-supported production arithmetic correction
+  has been identified. Numerical edits stopped without tolerance relaxation.
+  Next diagnostic experiment: capture the first differing routed contribution
+  and compare CPU and GPU expert paths on identical hidden input, separating
+  activation quantization from router/combination arithmetic.
+- Strict numerical diagnosis must use identical-input boundaries and unchanged
+  tolerance; do not infer a defect merely from lineage-amplified Q8 differences.
+- No Strata execution/dependency was introduced. Existing user edits/deletions
+  remain untouched. No commits or branches were created.
+
 ## Work packages
 
 | Package | Status | Evidence / remaining gate |

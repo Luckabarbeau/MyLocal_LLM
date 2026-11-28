@@ -25,6 +25,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 #include <cuda_fp16.h>
+
 typedef unsigned char uint8_t;
 typedef signed char int8_t;
 typedef unsigned short uint16_t;
@@ -41,6 +42,47 @@ __device__ __forceinline__ float warp_max(float v) {
     for (int o = 16; o > 0; o >>= 1) v = fmaxf(v, __shfl_xor_sync(0xffffffffu, v, o));
     return v;
 }
+// src/prefill/kernels.cu:2234-2273, top-10 specialization (KU=10).
+template <int REG>
+__global__ void route_kernel(const float* __restrict__ logits, int* __restrict__ ids,
+                             float* __restrict__ wout, int64_t T) {
+    const int64_t t = (int64_t) blockIdx.x * (blockDim.x >> 5) + (threadIdx.x >> 5);
+    if (t >= T) return;
+    const int lane = threadIdx.x & 31;
+    const float* lg = logits + t * (REG * 32);
+    float v[REG];
+#pragma unroll
+    for (int i = 0; i < REG; ++i) v[i] = lg[lane + i * 32];
+    float mx = -__int_as_float(0x7f800000);
+#pragma unroll
+    for (int i = 0; i < REG; ++i) mx = fmaxf(mx, v[i]);
+    mx = warp_max(mx);
+    float sum = 0.0f;
+#pragma unroll
+    for (int i = 0; i < REG; ++i) { v[i] = expf(v[i] - mx); sum += v[i]; }
+    const float rcp = 1.0f / warp_sum(sum);
+#pragma unroll
+    for (int i = 0; i < REG; ++i) { v[i] *= rcp; if (isnan(v[i])) v[i] = -3.402823466e38f; }
+    float selected = 0.0f, selected_sum = 0.0f;
+    for (int rank = 0; rank < 10; ++rank) {
+        float best = v[0];
+        int ex = lane;
+#pragma unroll
+        for (int i = 1; i < REG; ++i) if (v[i] > best) { best = v[i]; ex = lane + i * 32; }
+#pragma unroll
+        for (int m = 16; m; m >>= 1) {
+            const float ob = __shfl_xor_sync(0xffffffffu, best, m);
+            const int oi = __shfl_xor_sync(0xffffffffu, ex, m);
+            if (ob > best || (ob == best && oi < ex)) { best = ob; ex = oi; }
+        }
+        if ((ex & 31) == lane) { v[ex / 32] = -__int_as_float(0x7f800000); selected_sum += best; }
+        if (lane == 0) ids[t * 10 + rank] = ex;
+        if (rank == lane) selected = best;
+    }
+    selected_sum = fmaxf(warp_sum(selected_sum), 6.103515625e-5f);
+    if (lane < 10) wout[t * 10 + lane] = selected / selected_sum;
+}
+
 __device__ __forceinline__ uint16_t bf(float f) {
     uint32_t u = __float_as_uint(f);
     u += 0x7fffu + ((u >> 16) & 1u);
@@ -309,6 +351,21 @@ __global__ void gr_silu_kernel(const float* __restrict__ lo, uint16_t* __restric
     const uint16_t h = act16(v);
     lo16[i] = h;
     if (lo16_lo) lo16_lo[i] = bf_lo(v, h);
+}
+
+__global__ void embedding_iq4xs(const uint8_t* raw, const int* row_ids, float* streams,
+                               int64_t rows, int width) {
+    const int64_t g = (int64_t)blockIdx.x * blockDim.x + threadIdx.x;
+    const int groups = width / 32;
+    if (g >= rows * groups) return;
+    const int64_t token = g / groups;
+    const int group = g % groups;
+    const uint8_t* row = raw + (int64_t)row_ids[token] * (width / 256) * 136;
+    float values[32];
+    group32<23>(row, group, values);
+    for (int c=0; c<4; ++c)
+        for (int i=0; i<32; ++i)
+            streams[(token*4+c)*width+group*32+i] = values[i];
 }
 
 template<int TYPE> __global__ void unpack(const uint8_t* raw, int64_t rb, int64_t rows, int64_t k, H16* out) { int64_t g=(int64_t)blockIdx.x*blockDim.x+threadIdx.x; if(g<rows*(k/32)) group32<TYPE>(raw+(g/(k/32))*rb,g%(k/32),out+g*32); }

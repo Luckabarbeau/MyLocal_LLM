@@ -90,6 +90,8 @@ class PromptCheckpoint:
             # Host gather currently overwrites staging on every call. Incremental
             # staging must honor this invalidation marker when that optimization lands.
             state.qsa[i].staged_prefix_length = 0
+            from .qwen4exp_hoststate import gpu_kv_invalidate
+            gpu_kv_invalidate(state.qsa[i])
         state.length = self.length
         logits = xp.asarray(self.logits).copy()
         _fence()  # Host copies may be released/replaced as soon as we return.

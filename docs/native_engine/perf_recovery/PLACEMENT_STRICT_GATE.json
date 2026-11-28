@@ -1,0 +1,118 @@
+{
+ "resources": {
+  "cpu_count": 24,
+  "machine": "x86_64",
+  "mem_total_bytes": 66850373632,
+  "mem_available_bytes": 57210740736,
+  "cgroup_limit_bytes": null,
+  "torch": null,
+  "gpus": [
+   {
+    "index": 0,
+    "name": " NVIDIA GeForce RTX 5080",
+    "total_mib": 16303,
+    "used_mib": 1536,
+    "free_mib": 14296,
+    "driver": " 580.178.04"
+   },
+   {
+    "index": 1,
+    "name": " NVIDIA GeForce RTX 5070 Ti",
+    "total_mib": 16303,
+    "used_mib": 18,
+    "free_mib": 15822,
+    "driver": " 580.178.04"
+   }
+  ]
+ },
+ "stages": [
+  {
+   "stage": "full-model-compare",
+   "native_library": "/tmp/mini-llm-native-build/libmini_llm_native.so",
+   "gpu": {
+    "index": 0,
+    "name": " NVIDIA GeForce RTX 5080",
+    "total_mib": 16303,
+    "used_mib": 1266,
+    "free_mib": 14566,
+    "driver": " 580.178.04"
+   },
+   "run_order": [
+    "none",
+    "static"
+   ],
+   "none": {
+    "open_seconds": 0.9286421239958145,
+    "resident_experts": 0,
+    "resident_bytes": 0,
+    "peak_rss_bytes": 5798408192,
+    "major_faults": 0
+   },
+   "candidate": {
+    "open_seconds": 1.7966833129758015,
+    "resident_experts": 788,
+    "resident_bytes": 1610342400,
+    "peak_rss_bytes": 7402979328,
+    "major_faults": 2231
+   },
+   "none_steps": [
+    {
+     "token": 1,
+     "seconds": 0.12938361096894369,
+     "top1": 271
+    }
+   ],
+   "candidate_steps": [
+    {
+     "token": 1,
+     "seconds": 0.13479391898727044,
+     "top1": 271
+    }
+   ],
+   "logit_diffs": [
+    {
+     "token": 1,
+     "top1_equal": true,
+     "maxabs": 0.24303460121154785,
+     "relL2": 0.01331383795707796,
+     "finite": true,
+     "same_shape": true,
+     "rtol": 0.0002,
+     "atol": 0.0002,
+     "accepted": false,
+     "layer0_post_moe": {
+      "maxabs": 1.2272968888282776e-05,
+      "relL2": 0.00010113204839245315,
+      "finite": true,
+      "same_shape": true,
+      "rtol": 0.0002,
+      "atol": 0.0002,
+      "accepted": true
+     },
+     "layer6_post_moe": {
+      "maxabs": 0.0009658336639404297,
+      "relL2": 0.0013247257691727642,
+      "finite": true,
+      "same_shape": true,
+      "rtol": 0.0002,
+      "atol": 0.0002,
+      "accepted": false
+     },
+     "layer23_post_moe": {
+      "maxabs": 0.0019598007202148438,
+      "relL2": 0.0031839624381166773,
+      "finite": true,
+      "same_shape": true,
+      "rtol": 0.0002,
+      "atol": 0.0002,
+      "accepted": false
+     },
+     "step_accepted": false
+    }
+   ],
+   "accepted": false,
+   "ok": false
+  }
+ ],
+ "peak_rss_bytes": 7402979328
+}

@@ -127,6 +127,48 @@ def select_cells(scores, width, policy="ggml_cpu"):
     return xp.asarray(np.sort(ids), dtype=xp.int64)
 
 
+def _decode_select_policy(config):
+    policy = os.environ.get('MINI_LLM_QSA_DECODE_SELECT', 'ggml_cpu')
+    if policy not in ('ggml_cpu', 'source'):
+        raise ValueError('MINI_LLM_QSA_DECODE_SELECT must be ggml_cpu or source')
+    if policy == 'source':
+        if BACKEND_NAME != 'cupy' or xp.cuda.runtime.is_hip:
+            raise NotImplementedError('Source decode selection requires CUDA/CuPy')
+        if config.block_size != 4 or config.index_topk != 2048:
+            raise ValueError('Source decode selection requires block_size=4 and index_topk=2048')
+    return policy
+
+
+def _source_select_cells(block_scores, n, config):
+    """Select a singleton's causal cells without downloading its scores.
+
+    Explicit source policy: descending FP32 score, lower CELL index on ties,
+    then ascending IDs. Retains the existing +1e9 incomplete-tail score rule;
+    it does not force a tail cell above an arbitrarily larger completed score.
+    Only selection changes: pooling, scoring, KV precision and attention do not.
+    A scalar NaN validation fence remains, but no score/ID CPU round trip.
+    """
+    _decode_select_policy(config)
+    n = _integer(n, 'causal cell count')
+    if n > np.iinfo(np.int32).max:
+        raise ValueError('Source decode selection requires INT32 causal cell count')
+    _fp32('block scores', block_scores)
+    completed, tail = divmod(n, 4)
+    if block_scores.shape != (completed + bool(tail),):
+        raise ValueError('block scores must cover exactly the causal blocks')
+    if bool(xp.any(xp.isnan(block_scores))):
+        raise ValueError('block scores must not contain NaNs')
+    from ..ops.native_qsa_prefill import block_select
+    # The source ABI includes a tail slot even when its cell weight is zero.
+    scores = xp.zeros((1, completed + 1), dtype=xp.float32)
+    scores[0, :block_scores.size] = block_scores
+    if tail:
+        scores[0, completed] += xp.float32(1e9)
+    width = min(n, 2051)
+    steps = xp.asarray([[n - 1, n, completed, width]], dtype=xp.int32)
+    return block_select(scores, steps, cap=width)[0]
+
+
 @dataclass
 class QSAState:
     """Mutable caller-owned state; do not share across concurrent calls/streams."""
@@ -298,6 +340,7 @@ class Qwen4ExpAttention:
         speculatively and that failed request must not be resumed.
         """
         c = self.config
+        select_policy = _decode_select_policy(c)
         self._state(state)
         t = _integer(position, "scalar text position", 0)
         if t != state.length:
@@ -373,11 +416,14 @@ class Qwen4ExpAttention:
                 block_scores[b] = score
             if host:
                 block_scores = hoststate.block_scores(iq, state.pooled, completed, tail, dead, new_pool)
-            scores = xp.repeat(block_scores, c.block_size)[:n]
-            scores[completed*c.block_size:] += xp.float32(1e9)
-            # Only [0,t] exists in sequential prefill: the original causal mask is
-            # enforced by construction, independently of the selection mask.
-            ids = select_cells(scores, min(n, c.index_topk + c.block_size - 1), c.tie_policy)
+            # Only [0,t] exists: both policies retain the original causal mask.
+            if select_policy == 'source':
+                ids = _source_select_cells(block_scores, n, c)
+            if select_policy != 'source' or diagnostics:
+                scores = xp.repeat(block_scores, c.block_size)[:n]
+                scores[completed*c.block_size:] += xp.float32(1e9)
+            if select_policy != 'source':
+                ids = select_cells(scores, min(n, c.index_topk + c.block_size - 1), c.tie_policy)
             old_ids = ids[ids < t]
             has_current = bool(xp.any(ids == t))
             if host:

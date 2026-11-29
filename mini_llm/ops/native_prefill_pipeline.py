@@ -24,7 +24,7 @@ using another stream during a chunk is unsupported and checked at run seams.
 from collections import Counter
 from contextlib import ExitStack
 import ctypes
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import os
 import threading
 
@@ -63,6 +63,15 @@ class _Layer:
     counts_event: object = None
     counts_submitted: bool = False
     counts_ready: bool = False
+    submission: object = None
+    compute_to_original: tuple = ()
+    original_to_compute_host: object = None
+    original_to_compute: object = None
+    mapped_ids: object = None
+    order_mode: str = 'identity'
+    route_ids: object = None
+    route_workspace: object = None
+    routes_prepared: bool = False
 
 
 class NativePrefillPipeline:
@@ -83,12 +92,34 @@ class NativePrefillPipeline:
     host_mode='native' opts into a lazily built C++ host issuer (Linux CUDA0
     primary context). GPU kernels and borrowed buffer/source lifetimes are shared
     with the default Python mode. Native counters merge at chunk retirement.
+    native_submit=True requires host_mode='native' and submits whole layers via
+    Driver API GU/down launches; Python still quantizes, groups and combines.
+    prioritize_registered partitions each layer's internal compute IDs into
+    resident/fully registered first, then unregistered, stable in original ID
+    order within each partition. No registered host bundle means identity order
+    (including a warm chunk before source preparation). Router IDs, rank order,
+    source/cache keys, and exported route profiles always use original IDs.
+    prepare_routes(experts, ids) optionally groups/publishes before shared work;
+    run must consume the same ID buffer next, without mutating it in between.
+    Pending tables and ID owners are retained until chunk retirement.
+    MINI_LLM_NATIVE_PREFILL_WAVE_FENCES=1 opts native host mode into one release
+    record per consumed wave and generation-safe copy-stream wait deduplication.
+    It is sampled at begin_chunk; Python host mode retains per-slot fences.
+    MINI_LLM_NATIVE_PREFILL_METADATA_CACHE=1 reuses static preparation metadata
+    only after checking current source resolutions, layouts, DMA attestations,
+    placement and configuration. Counts, scratch and native plan state stay fresh.
+    MINI_LLM_NATIVE_PREFILL_SOURCE_SNAPSHOT=1 requires metadata caching and binds
+    immutable canonical GGUF tuples/owners. Valid guards skip host resolution and
+    host-layout rebuilding. Exported canonical/resident-source bytes and array
+    headers must remain immutable while bound; replace sources or explicitly
+    invalidate the index before setup changes. Custom providers/resolvers,
+    including instance-level instrumentation wrappers, keep the conservative path.
     """
 
     def __init__(self, *, device_ring_bytes=128 * 1024**2, ring_slots=128,
                  host_depth=16, workers=None, stream_min=3072, direct_host=False,
                  routed_stream=False, routed_stream_depth=16, selective_unpinned=False,
-                 host_mode='python'):
+                 host_mode='python', native_submit=False, prioritize_registered=False):
         workers = max(2, min(4, (os.cpu_count() or 1) // 4)) if workers is None else workers
         for name, value in (('device_ring_bytes', device_ring_bytes),
                             ('ring_slots', ring_slots), ('host_depth', host_depth),
@@ -108,8 +139,21 @@ class NativePrefillPipeline:
             raise ValueError('selective_unpinned requires routed_stream=True')
         if host_mode not in ('python', 'native'):
             raise ValueError("host_mode must be 'python' or 'native'")
+        if not isinstance(native_submit, bool):
+            raise TypeError('native_submit must be bool')
+        if native_submit and host_mode != 'native':
+            raise ValueError("native_submit requires host_mode='native'")
+        if not isinstance(prioritize_registered, bool):
+            raise TypeError('prioritize_registered must be bool')
+        self.prioritize_registered = prioritize_registered
+        self.native_submit = native_submit
         self.host_mode = host_mode
         self._native_issuer = None
+        self.wave_fences = False
+        self.metadata_cache = False
+        self.source_snapshot = False
+        self._metadata_cache = None
+        self._metadata_cache_hit = False
         self.selective_unpinned = selective_unpinned
         self.direct_host = direct_host
         self.routed_stream, self.routed_stream_depth = routed_stream, routed_stream_depth
@@ -117,6 +161,8 @@ class NativePrefillPipeline:
         self.host_depth, self.workers, self.stream_min = host_depth, workers, stream_min
         self.counters = Counter()
         self._model = None
+        self.last_route_counts = None
+        self._prefill_source = self._prefill_executor = None
         self._active = self._closed = False
         self._buffers_key = self._workspace_key = None
         self._device = self._host_owner = self._host = None
@@ -124,6 +170,67 @@ class NativePrefillPipeline:
         self._copy = self._combine = None
         self._threads = []
         self._cv = threading.Condition()
+
+    def prepare_profiled_host_source(self, executor, keys, *, budget_bytes,
+                                     pin=True, reserve_bytes=6 * 1024**3):
+        """Copy an explicit prior-warm-route selection for this pipeline only.
+
+        Call between requests, outside the model call lock; setup acquires that
+        lock non-blockingly. GPU-resident keys are excluded. Budget may cover
+        only a subset; inspect returned coverage. This never installs an executor
+        source or changes canonical/decode registrations. Results are conditioned
+        on the supplied warm-route selection, not general prefill coverage.
+        """
+        if self._closed or self._active or self._model is None:
+            raise RuntimeError('profiled source requires an inactive, open, model-bound pipeline')
+        if self._prefill_source is not None:
+            raise RuntimeError('pipeline already owns a profiled prefill source')
+        lock = getattr(self._model, '_call_lock', None)
+        if lock is None or not lock.acquire(blocking=False):
+            raise RuntimeError('profiled source setup requires the model call lock')
+        try:
+            from .expert_residency import ExpertKey
+            from .resident_expert_source import ResidentPackedExpertSource
+            experts = [b.moe.experts for b in self._model.blocks]
+            owned = [ex for ex in experts if ex.expert_executor is executor]
+            if not owned:
+                raise ValueError('executor does not belong to the bound model')
+            if any(ex.expert_executor.cache._admission_limit != 0 for ex in experts):
+                raise ValueError('profiled source requires frozen admission')
+            keys = tuple(keys)
+            if len(keys) > 32768 or len(set(keys)) != len(keys):
+                raise ValueError('profiled source keys must be unique and bounded')
+            valid = {ExpertKey(executor.model_id, ex.layer_id, e)
+                     for ex in owned for e in range(ex.n_experts)}
+            if any(not isinstance(key, ExpertKey) or key not in valid for key in keys):
+                raise ValueError('profiled source key does not belong to this executor/model')
+            selected = tuple(key for key in keys if key not in executor.cache.resident)
+            if not selected:
+                raise ValueError('profiled source selection has no missing experts')
+            with ExitStack() as scopes:
+                for ex in owned:
+                    scopes.enter_context(executor.dispatch_scope(ex.layer_id, range(ex.n_experts)))
+                candidate = ResidentPackedExpertSource(executor.cpu_source_weights, selected,
+                    budget_bytes=budget_bytes, pin=pin, reserve_bytes=reserve_bytes)
+            self._metadata_cache = None
+            self._prefill_source, self._prefill_executor = candidate, executor
+            return self.profiled_host_source_statistics()
+        finally:
+            lock.release()
+
+    def profiled_host_source_statistics(self):
+        """Owned selection coverage, or None; complete_complement is selection-local."""
+        source = self._prefill_source
+        if source is None:
+            return None
+        stats = source.statistics()
+        pinned = [(start, end) for start, end in source.offsets.values()
+                  if end <= source.pinned_bytes]
+        stats.update(scope='profile_conditioned_prefill_only',
+            prepared_experts=len(source.bundles),
+            prepared_weight_bytes=sum(end-start for start, end in source.offsets.values()),
+            pinned_experts=len(pinned), pinned_weight_bytes=sum(end-start for start, end in pinned))
+        return stats
 
     @property
     def resident_device_bytes(self):
@@ -166,6 +273,210 @@ class NativePrefillPipeline:
             raise ValueError('unsupported gate/up or down formats')
         return kinds[0], kinds[2]
 
+    def _metadata_key(self, moes):
+        # Strong owners are retained separately; scalar identity keys avoid array
+        # equality and cannot alias recycled objects while a cache entry is live.
+        layers = tuple((id(m.experts), id(m.experts.expert_executor),
+            m.experts.expert_executor.model_id, m.experts.layer_id,
+            m.experts.n_experts, m.experts.d_model, m.experts.d_ff,
+            id(getattr(m.experts.expert_executor, 'host_provider', None)),
+            id(getattr(m.experts.expert_executor, '_resident_source', None))) for m in moes)
+        return (layers, id(self._prefill_source), id(self._prefill_executor),
+            self._T, self._K, self.host_mode, self.native_submit, self.direct_host, self.source_snapshot,
+            self.prioritize_registered, self.routed_stream, self.selective_unpinned,
+            self.device_ring_bytes, self.ring_slots, self.host_depth,
+            id(self._device), 0 if self._device is None else self._device.data.ptr,
+            self._compute.ptr)
+
+    def _metadata_signatures(self, layers, *, resolve):
+        """Fingerprint metadata, not weight contents; canonical bytes are immutable.
+
+        Unknown providers are deliberately called on every hit check. There is
+        no provider generation contract that would justify caching their lookup.
+        """
+        from .expert_residency import ExpertKey
+        signatures, resolved = [], []
+        for layer in layers:
+            ex = layer.experts
+            executor = ex.expert_executor
+            snapshot = next(s for e, s in self._snapshots if e is executor)
+            bundles = []
+            for original in range(ex.n_experts):
+                key = ExpertKey(executor.model_id, ex.layer_id, original)
+                entry = snapshot.get(key)
+                source = None
+                if entry is not None:
+                    handle = entry[0]
+                    weights = (handle.gate, handle.up, handle.down)
+                else:
+                    source = (self._prefill_source if executor is self._prefill_executor and
+                              key in self._prefill_source.bundles else None)
+                    if resolve:
+                        weights = tuple(source.weights(key) if source is not None else
+                                        executor.cpu_source_weights(key))
+                    else:
+                        weights = layer.weights[layer.original_to_compute_host[original]]
+                    source = source if source is not None else getattr(executor, '_resident_source', None)
+                pointer = (source.dma_pointer(key) if source is not None and
+                           (self.direct_host or self.prioritize_registered) else 0)
+                packed = tuple((type(w), tuple(w.shape), w.quant_type, type(w.data),
+                    w.data.dtype.str, w.data.shape, w.data.strides, w.data.nbytes,
+                    w.data.data.ptr if entry is not None else w.data.ctypes.data,
+                    w.data.device.id if entry is not None else None) for w in weights)
+                signatures.append((id(entry[0]) if entry is not None else None,
+                                   id(source), type(pointer), pointer, packed))
+                bundles.append(weights)
+            resolved.append(bundles)
+        return tuple(signatures), resolved
+
+    def _source_snapshot_guard(self, layers):
+        from ..external.qwen4exp_gguf import Qwen4ExpGGUFIndex
+        from .expert_residency import HeterogeneousExpertExecutor
+        from .resident_expert_source import ResidentPackedExpertSource
+        tokens, owners, seen = [], [], set()
+        for layer in layers:
+            executor = layer.experts.expert_executor
+            if id(executor) in seen:
+                continue
+            seen.add(id(executor))
+            provider = getattr(executor, 'host_provider', None)
+            index = getattr(provider, '__self__', None)
+            if (type(executor) is not HeterogeneousExpertExecutor or
+                    getattr(executor.cpu_source_weights, '__func__', None) is not
+                    HeterogeneousExpertExecutor.cpu_source_weights or
+                    getattr(executor._host_weights, '__func__', None) is not
+                    HeterogeneousExpertExecutor._host_weights or
+                    type(index) is not Qwen4ExpGGUFIndex or
+                    getattr(provider, '__func__', None) is not Qwen4ExpGGUFIndex.provider):
+                return None
+            token = index.source_snapshot_token()
+            if token is None:
+                return None
+            tokens.append((id(executor), token))
+            owners.extend((index, index.store, index.descriptors, *index.store._owners))
+            sources = (self._prefill_source if executor is self._prefill_executor else None,
+                       executor._resident_source)
+            for source in sources:
+                if source is None:
+                    tokens.append(None)
+                    continue
+                if type(source) is not ResidentPackedExpertSource:
+                    return None
+                if source.closed:
+                    raise RuntimeError('source snapshot host source is closed')
+                # These sources export frozen packed bundles. Inspect table and
+                # registration changes, not every projection's array header.
+                tokens.append((id(source), id(source.mapping), source.raw.ctypes.data,
+                    source.raw.nbytes, source.pinned_bytes, tuple(source.registered),
+                    tuple(source.offsets.items()),
+                    tuple((key, id(bundle.weights)) for key, bundle in source.bundles.items())))
+                owners.append(source)
+            snapshot = next(s for e, s in self._snapshots if e is executor)
+            residents = []
+            for key, entry in snapshot.items():
+                handle = entry[0]
+                packed = tuple((id(w), tuple(w.shape), w.quant_type, type(w.data),
+                    w.data.dtype.str, w.data.shape, w.data.strides, w.data.nbytes,
+                    w.data.data.ptr, w.data.device.id) for w in (handle.gate, handle.up, handle.down))
+                residents.append((key, id(handle), packed))
+                owners.append(handle)
+            tokens.append(tuple(residents))
+        return tuple(tokens), tuple(owners)
+
+    def _bind_source_snapshot(self, cached):
+        from .expert_residency import ExpertKey
+        if not self.source_snapshot:
+            return
+        guarded = self._source_snapshot_guard(cached['layers'])
+        if guarded is None:
+            self.counters['source_snapshot_fallbacks'] += 1
+            return
+        host_bundles = lookups = 0
+        for layer in cached['layers']:
+            executor = layer.experts.expert_executor
+            for original, compute in enumerate(layer.original_to_compute_host):
+                if layer.sequences[compute] is None:
+                    continue
+                key = ExpertKey(executor.model_id, layer.experts.layer_id, original)
+                host_bundles += 1
+                if executor is self._prefill_executor and key in self._prefill_source.bundles:
+                    continue
+                if executor._resident_source is not None and key in executor._resident_source.bundles:
+                    continue
+                lookups += 1
+        cached['source_snapshot'] = dict(token=guarded[0], owners=guarded[1],
+            host_bundles=host_bundles, provider_lookups=lookups)
+        self.counters['source_snapshot_binds'] += 1
+
+    def _restore_metadata(self, moes):
+        cached = self._metadata_cache
+        if cached is None or cached['key'] != self._metadata_key(moes):
+            if cached is not None and cached['source_snapshot'] is not None:
+                self.counters['source_snapshot_invalidations'] += 1
+            self._metadata_cache = None
+            return None
+        bound = cached['source_snapshot']
+        if self.source_snapshot and bound is not None:
+            try:
+                guarded = self._source_snapshot_guard(cached['layers'])
+            except BaseException:
+                self.counters['source_snapshot_invalidations'] += 1
+                raise
+            if guarded is None or guarded[0] != bound['token']:
+                self.counters['source_snapshot_invalidations'] += 1
+                self._metadata_cache = None
+                return None
+            resolved = [None] * len(cached['layers'])
+            self.counters['source_snapshot_hits'] += 1
+            self.counters['source_snapshot_host_layouts_avoided'] += bound['host_bundles']
+            self.counters['source_snapshot_provider_lookups_avoided'] += bound['provider_lookups']
+        else:
+            if self.source_snapshot:
+                self.counters['source_snapshot_fallbacks'] += 1
+            signatures, resolved = self._metadata_signatures(cached['layers'], resolve=True)
+            if signatures != cached['signatures']:
+                self._metadata_cache = None
+                return None
+        for template, bundles in zip(cached['layers'], resolved):
+            # The template contains only immutable placement/pointer metadata.
+            # Every route/count/event/launch record starts empty for this chunk.
+            layer = replace(template, weights=template.weights if bundles is None else
+                            [bundles[e] for e in template.compute_to_original])
+            if layer.original_to_compute is not None:
+                layer.mapped_ids = self._cp.empty((self._T, self._K), self._cp.int32)
+            if self.routed_stream:
+                layer.counts_owner = self._cp.cuda.alloc_pinned_memory(layer.experts.n_experts * 4)
+                layer.counts = np.frombuffer(layer.counts_owner, np.int32, count=layer.experts.n_experts)
+                layer.counts_event = self._cp.cuda.Event(disable_timing=True)
+            self._layers.append(layer)
+            self._seq.extend(weights for weights, seq in zip(layer.weights, layer.sequences) if seq is not None)
+        self._direct = list(cached['direct'])
+        self._seq_routes = list(cached['seq_routes'])
+        self._source_owners = list(cached['source_owners'])
+        self._metadata_cache_hit = True
+        self.counters['metadata_cache_hits'] += 1
+        return cached['largest']
+
+    def _save_metadata(self, moes, largest):
+        templates = tuple(_Layer(layer.experts, layer.weights, tuple(layer.sequences),
+            layer.gu_kind, layer.down_kind, ptrs=layer.ptrs, host_ptrs=layer.host_ptrs,
+            compute_to_original=layer.compute_to_original,
+            original_to_compute_host=layer.original_to_compute_host,
+            original_to_compute=layer.original_to_compute, order_mode=layer.order_mode)
+            for layer in self._layers)
+        signatures, _ = self._metadata_signatures(templates, resolve=False)
+        owners = [self._prefill_source]
+        for m in moes:
+            executor = m.experts.expert_executor
+            owners.extend((executor, getattr(executor, 'host_provider', None),
+                           getattr(executor, '_resident_source', None)))
+        self._metadata_cache = dict(key=self._metadata_key(moes), layers=templates,
+            signatures=signatures, direct=tuple(self._direct), seq_routes=tuple(self._seq_routes),
+            source_owners=tuple(self._source_owners), owners=owners,
+            largest=largest, entries=None, source_snapshot=None)
+        self._bind_source_snapshot(self._metadata_cache)
+        self.counters['metadata_cache_misses'] += 1
+
     def begin_chunk(self, model, token_count, topk=None):
         """Snapshot/protect all layers and start staging before the layer loop.
 
@@ -176,6 +487,7 @@ class NativePrefillPipeline:
         """
         if self._closed or self._active:
             raise RuntimeError('pipeline is closed or already has an active chunk')
+        self.last_route_counts = None
         if self._model is not None and self._model is not model:
             raise RuntimeError('pipeline belongs to a different model')
         if isinstance(token_count, bool) or not isinstance(token_count, int) or token_count < self.stream_min:
@@ -196,6 +508,16 @@ class NativePrefillPipeline:
             raise RuntimeError('native pipeline requires CUDA device 0')
         if self.host_mode == 'native' and cp.cuda.runtime.is_hip:
             raise RuntimeError('native host issuer requires CUDA, not HIP')
+        self.wave_fences = (self.host_mode == 'native' and
+                            os.getenv('MINI_LLM_NATIVE_PREFILL_WAVE_FENCES', '0') == '1')
+        self.metadata_cache = os.getenv('MINI_LLM_NATIVE_PREFILL_METADATA_CACHE', '0') == '1'
+        self.source_snapshot = os.getenv('MINI_LLM_NATIVE_PREFILL_SOURCE_SNAPSHOT', '0') == '1'
+        if self.source_snapshot and not self.metadata_cache:
+            self._metadata_cache = None
+            raise ValueError('source snapshots require MINI_LLM_NATIVE_PREFILL_METADATA_CACHE=1')
+        self._metadata_cache_hit = False
+        if not self.metadata_cache:
+            self._metadata_cache = None
         self._cp, self._parent = cp, threading.get_ident()
         self._compute = cp.cuda.get_current_stream()
         self._scopes = ExitStack()
@@ -207,6 +529,7 @@ class NativePrefillPipeline:
         self._stop, self._error = False, None
         self._issued = self._consumed = self._next_job = self._next_layer = 0
         self._active = True
+        self._chunk_failed = False
         self._T, self._K = token_count, topk
         try:
             executors = {}
@@ -226,9 +549,12 @@ class NativePrefillPipeline:
                 executors[id(executor)] = executor
             for executor in executors.values():
                 self._snapshots.append((executor, dict(executor.cache.resident)))
-            largest = 0
-            for m in moes:
+            restored = self._restore_metadata(moes) if self.metadata_cache else None
+            largest = 0 if restored is None else restored
+            for m in (moes if restored is None else ()):
                 ex, bundles, sequences, formats = m.experts, [], [], set()
+                first_sequence = len(self._seq)
+                registered = [False] * ex.n_experts
                 executor = ex.expert_executor
                 snapshot = next(s for e, s in self._snapshots if e is executor)
                 for e in range(ex.n_experts):
@@ -239,13 +565,18 @@ class NativePrefillPipeline:
                         weights = (handle.gate, handle.up, handle.down)
                         seq = None
                     else:
-                        weights = tuple(executor.cpu_source_weights(key))
+                        source = (self._prefill_source if executor is self._prefill_executor and
+                                  key in self._prefill_source.bundles else None)
+                        weights = tuple(source.weights(key) if source is not None else
+                                        executor.cpu_source_weights(key))
                         seq = len(self._seq)
                         self._seq.append(weights)
                     formats.add(self._validate_weights(weights, ex, cp, entry is not None))
                     if entry is None:
                         pointer = 0
-                        source = getattr(executor, '_resident_source', None) if self.direct_host else None
+                        source = (source if source is not None else
+                                  getattr(executor, '_resident_source', None)) if (
+                                      self.direct_host or self.prioritize_registered) else None
                         if source is not None:
                             # dma_pointer attests that the COMPLETE blob is registered.
                             # Validate against the exact views captured above, not a
@@ -261,7 +592,8 @@ class NativePrefillPipeline:
                                     offset += w.data.nbytes
                                 if not any(owner is source for owner in self._source_owners):
                                     self._source_owners.append(source)
-                        self._direct.append(pointer)
+                        registered[e] = bool(pointer)
+                        self._direct.append(pointer if self.direct_host else 0)
                         self._seq_routes.append((len(self._layers), e))
                     bundles.append(weights)
                     sequences.append(seq)
@@ -269,7 +601,35 @@ class NativePrefillPipeline:
                 if len(formats) != 1:
                     raise ValueError('each layer requires homogeneous packed formats')
                 gu, down = formats.pop()
-                layer = _Layer(ex, bundles, sequences, gu, down)
+                order = tuple(range(ex.n_experts))
+                if self.prioritize_registered and any(registered):
+                    order = tuple(sorted(order, key=lambda e:
+                        (sequences[e] is not None and not registered[e], e)))
+                inverse = np.empty(ex.n_experts, np.int32)
+                inverse[list(order)] = np.arange(ex.n_experts, dtype=np.int32)
+                layer = _Layer(ex, bundles, sequences, gu, down,
+                    compute_to_original=order, original_to_compute_host=inverse)
+                if order != tuple(range(ex.n_experts)):
+                    # Source resolution/protection used original keys above. Only
+                    # the chunk's internal walk and count indices are permuted.
+                    direct = [0 if seq is None else self._direct[seq] for seq in sequences]
+                    del self._seq[first_sequence:]
+                    del self._direct[first_sequence:]
+                    del self._seq_routes[first_sequence:]
+                    layer.weights, layer.sequences = [], []
+                    for compute, original in enumerate(order):
+                        weights = bundles[original]
+                        seq = None
+                        if sequences[original] is not None:
+                            seq = len(self._seq)
+                            self._seq.append(weights)
+                            self._direct.append(direct[original])
+                            self._seq_routes.append((len(self._layers), compute))
+                        layer.weights.append(weights)
+                        layer.sequences.append(seq)
+                    layer.original_to_compute = cp.asarray(inverse)
+                    layer.mapped_ids = cp.empty((token_count, topk), cp.int32)
+                    layer.order_mode = 'registered_first'
                 if self.routed_stream:
                     layer.counts_owner = cp.cuda.alloc_pinned_memory(ex.n_experts * 4)
                     layer.counts = np.frombuffer(layer.counts_owner, np.int32, count=ex.n_experts)
@@ -298,7 +658,7 @@ class NativePrefillPipeline:
                 self._queue_done = [cp.cuda.Event(disable_timing=True)
                                     for _ in range(self.routed_stream_depth)]
             self._ready = [-1] * self.host_depth
-            for layer in self._layers:
+            for layer in (() if self._metadata_cache_hit else self._layers):
                 table = np.empty((layer.experts.n_experts, 3), np.int64)
                 for e, (weights, seq) in enumerate(zip(layer.weights, layer.sequences)):
                     offset = 0
@@ -308,6 +668,8 @@ class NativePrefillPipeline:
                         offset += w.data.nbytes
                 layer.host_ptrs = table  # Retain async upload owner until the fence.
                 layer.ptrs = cp.asarray(table)
+            if self.metadata_cache and not self._metadata_cache_hit:
+                self._save_metadata(moes, largest)
             self._copy.wait_event(self._compute.record())
             self._model = model
             if self.host_mode == 'native':
@@ -321,6 +683,7 @@ class NativePrefillPipeline:
                 thread.start()
             return self
         except BaseException:
+            self._metadata_cache = None
             self.end_chunk()
             raise
 
@@ -488,7 +851,59 @@ class NativePrefillPipeline:
             self._workspace_key = key
         return self._workspace
 
+    def _group_routes(self, layer, ids, tb):
+        grouped_ids = ids
+        if layer.original_to_compute is not None:
+            self._cp.take(layer.original_to_compute, ids, out=layer.mapped_ids)
+            grouped_ids = layer.mapped_ids
+        native.group(grouped_ids, layer.experts.n_experts, out=tb)
+        if self.routed_stream:
+            self._publish_counts(layer, tb.counts)
+
+    def prepare_routes(self, experts, ids):
+        """Group/publish the next layer once, before independent shared work.
+
+        No activation quantization or expert launch occurs here. The caller must
+        pass the same contiguous ID buffer to run and must not mutate it between
+        preparation and execution. Any preparation failure aborts this chunk;
+        end_chunk still drains all consumers and releases the pending owners.
+        """
+        try:
+            if not self._active:
+                raise RuntimeError('begin_chunk is required')
+            self._check_parent()
+            self._raise_error()
+            self._check_snapshot()
+            if (self._next_layer >= len(self._layers) or
+                    self._layers[self._next_layer].experts is not experts):
+                raise ValueError('prepare_routes must follow the chunk layer order exactly')
+            native._array(ids, np.int32, 'ids', (self._T, self._K))
+            layer = self._layers[self._next_layer]
+            if layer.route_workspace is not None or layer.counts_submitted:
+                raise RuntimeError('routes already prepared for this layer')
+            layer.route_ids = ids
+            layer.route_workspace = self._get_workspace(experts)
+            self._group_routes(layer, ids, layer.route_workspace[0])
+            layer.routes_prepared = True
+            self.counters['early_route_preparations'] += 1
+            if self.routed_stream:
+                self.counters['early_route_publications'] += 1
+        except BaseException as error:
+            self.last_route_counts = None
+            self._chunk_failed = True
+            if self._active:
+                self._fail(error)
+            raise
+
     def run(self, experts, x, routes, ids):
+        try:
+            return self._run(experts, x, routes, ids)
+        except BaseException:
+            self.last_route_counts = None
+            self._chunk_failed = True
+            raise
+
+    def _run(self, experts, x, routes, ids):
         """Quantize once, group on GPU, execute ordered waves, rank-order fmaf.
 
         x: contiguous CUDA0 FP32 [T,D]; routes: FP32 [T,K]; ids: INT32 [T,K].
@@ -507,12 +922,32 @@ class NativePrefillPipeline:
         native._array(ids, np.int32, 'ids', (self._T, self._K))
         layer = self._layers[self._next_layer]
         cp, stream = self._cp, self._compute
-        tb, xa, H, Dm = self._get_workspace(experts)
+        if layer.routes_prepared and ids.data.ptr != layer.route_ids.data.ptr:
+            raise ValueError('run must use the same ID buffer as prepare_routes')
+        tb, xa, H, Dm = (layer.route_workspace if layer.routes_prepared else
+                         self._get_workspace(experts))
         native.quantize(x, out=xa)
-        native.group(ids, experts.n_experts, out=tb)
-        if self.routed_stream:
-            self._publish_counts(layer, tb.counts)
+        if not layer.routes_prepared:
+            self._group_routes(layer, ids, tb)
         e0 = 0
+        if self.native_submit:
+            try:
+                from .native_prefill_issuer import LayerSubmission
+                plan = native.prepare_execute(self._T * self._K, experts.n_experts,
+                    layer.ptrs, xa, tb, embd=experts.d_model, ff=experts.d_ff,
+                    gu_kind=layer.gu_kind, down_kind=layer.down_kind, H=H, Dm=Dm)
+                layer.submission = LayerSubmission(plan, layer.sequences, stream.ptr, self._next_layer)
+                result = self._native_issuer.run_layer(layer.submission)
+                self._issued, self._consumed = result.issued, result.consumed
+                self.counters['batches'] += result.batches
+                for weights, seq in zip(layer.weights, layer.sequences):
+                    if seq is None:
+                        self.counters['resident_reads'] += 1
+                        self.counters['resident_weight_bytes'] += sum(w.data.nbytes for w in weights)
+                e0 = experts.n_experts
+            except BaseException as error:
+                self._fail(error)
+                self._raise_error()
         while e0 < experts.n_experts:
             e1, streamed = e0, []
             while e1 < experts.n_experts and e1 - e0 < 128:
@@ -570,6 +1005,7 @@ class NativePrefillPipeline:
         if not self._active:
             return
         self._check_parent()
+        self.last_route_counts = None
         with self._cv:
             self._stop = True
             self._cv.notify_all()
@@ -588,7 +1024,20 @@ class NativePrefillPipeline:
             if self._copy is not None:
                 self._compute.wait_event(self._copy.record())
             self._compute.synchronize()
+            if (self.routed_stream and self._error is None and not self._chunk_failed and
+                    self._next_layer == len(self._layers) and
+                    all(layer.counts_submitted and layer.counts_event.done for layer in self._layers)):
+                self.last_route_counts = tuple(
+                    (layer.experts.layer_id, original, int(layer.counts[compute]))
+                    for layer in self._layers
+                    for original, compute in enumerate(layer.original_to_compute_host))
+        except BaseException:
+            self._metadata_cache = None
+            raise
         finally:
+            if (self._error is not None or self._chunk_failed or
+                    self._next_layer != len(self._layers)):
+                self._metadata_cache = None
             if self._native_issuer is not None:
                 self._native_issuer.close()
                 self._native_issuer = None
@@ -609,3 +1058,7 @@ class NativePrefillPipeline:
             self._copy = self._combine = None
             self._copied = self._used = self._dma = None
             self._closed = True
+            self._metadata_cache = None
+            if self._prefill_source is not None:
+                self._prefill_source.close()
+                self._prefill_source = self._prefill_executor = None

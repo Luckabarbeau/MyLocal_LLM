@@ -31,13 +31,42 @@ class _Config(C.Structure):
     _fields_ = [(name, C.c_uint64) for name in
         ('entries', 'layers', 'nentries', 'nlayers', 'host', 'device', 'stride',
          'stream', 'copied', 'used', 'dma', 'queue')] + [(name, C.c_uint32) for name in
-        ('capacity', 'host_depth', 'workers', 'queue_depth', 'routed', 'selective')]
+        ('capacity', 'host_depth', 'workers', 'queue_depth', 'routed', 'selective',
+         'wave_fences', 'reserved')]
+
+
+class _Execution(C.Structure):
+    _fields_ = [(name, C.c_uint64) for name in
+        ('gu', 'down', 'ptrs', 'gu_row', 'd_row', 'scratch', 'xa', 'src', 'H', 'Dm',
+         'sequences', 'stream', 'routes')] + [(name, C.c_uint32) for name in
+        ('experts', 'persistent', 'gu_columns', 'down_columns', 'gu_smem', 'down_smem',
+         'layer', 'reserved')]
+
+
+class _Result(C.Structure):
+    _fields_ = [(name, C.c_uint64) for name in ('batches', 'issued', 'consumed')]
+
+
+class LayerSubmission:
+    """Chunk-owned descriptor; retain the plan, modules and sequence array to fence."""
+    def __init__(self, plan, sequences, stream, layer):
+        self.plan = plan
+        self.sequences = (C.c_int64 * len(sequences))(
+            *(-1 if seq is None else seq for seq in sequences))
+        gu, down = plan.kernels
+        self.descriptor = _Execution(gu[0].kernel.ptr, down[0].kernel.ptr,
+            plan.ptrs.data.ptr, plan.gu_row, plan.d_row, plan.grouped.scratch.data.ptr,
+            plan.xa.data.ptr, plan.grouped.src.data.ptr, plan.H.data.ptr, plan.Dm.data.ptr,
+            C.addressof(self.sequences), stream, plan.total_routes, plan.total_experts,
+            plan.persistent, gu[2], down[2], gu[1], down[1], layer, 0)
 
 
 _COUNTERS = ('weight_bytes_streamed', 'experts_streamed', 'direct_dma_bytes', 'direct_dma_copies',
     'bounce_dma_bytes', 'bounce_dma_copies', 'host_copy_bytes', 'host_copies',
     'skipped_bytes', 'skipped_copies', 'native_host_copy_ns', 'native_issue_ns',
-    'native_wait_issued_ns', 'native_route_wait_ns', 'native_copied_records', 'native_used_records')
+    'native_wait_issued_ns', 'native_route_wait_ns', 'native_copied_records', 'native_used_records',
+    'native_used_slots', 'native_wave_records', 'native_used_waits',
+    'native_used_waits_deduplicated', 'native_wave_fence_reuses')
 _PROGRESS = ('issued', 'consumed', 'next_job', 'live_threads')
 
 
@@ -87,6 +116,7 @@ def _load():
             'npi_publish': ([C.c_void_p, C.c_uint64], C.c_int),
             'npi_wait': ([C.c_void_p, C.c_uint64, C.c_uint64, C.POINTER(C.c_uint64)], C.c_int),
             'npi_consume': ([C.c_void_p, C.c_uint64, C.c_uint64], C.c_int),
+            'npi_run_layer': ([C.c_void_p, C.POINTER(_Execution), C.POINTER(_Result)], C.c_int),
             'npi_fail': ([C.c_void_p, C.c_char_p], None),
             'npi_error': ([C.c_void_p, C.c_char_p, C.c_size_t], C.c_int),
             'npi_stats': ([C.c_void_p, C.POINTER(_Stats)], None),
@@ -96,7 +126,7 @@ def _load():
         for name, (args, result) in signatures.items():
             fn = getattr(lib, name)
             fn.argtypes, fn.restype = args, result
-        if lib.npi_abi() != 1:
+        if lib.npi_abi() != 2:
             raise RuntimeError('native prefill issuer ABI mismatch')
         _LIB = lib
         return lib
@@ -108,18 +138,29 @@ class NativePrefillIssuer:
     No Python callback is invoked by either native worker path. Statistics are
     snapshots (nanosecond host timings, not CUDA kernel timings); the pipeline
     merges the final native counters once, after joining threads.
+    native_used_records counts actual release event records; native_used_slots
+    counts retired entries (including skips). native_used_waits and
+    native_used_waits_deduplicated count copy-stream slot-reuse waits performed
+    and elided. native_wave_fence_reuses counts pool event re-recordings, whose
+    distinct generations must never be confused by wait deduplication.
     """
     def __init__(self, pipeline):
         self._lib = _load()
         self._handle = None
         self._owner = pipeline
-        self._entries = (_Blob * len(pipeline._seq))()
-        for idx, weights in enumerate(pipeline._seq):
-            blob = self._entries[idx]
-            blob.host[:] = [w.data.ctypes.data for w in weights]
-            blob.sizes[:] = [w.data.nbytes for w in weights]
-            blob.direct = pipeline._direct[idx]
-            blob.layer, blob.expert = pipeline._seq_routes[idx]
+        cached = pipeline._metadata_cache if pipeline.metadata_cache else None
+        entries = None if cached is None else cached['entries']
+        if entries is None:
+            entries = (_Blob * len(pipeline._seq))()
+            for idx, weights in enumerate(pipeline._seq):
+                blob = entries[idx]
+                blob.host[:] = [w.data.ctypes.data for w in weights]
+                blob.sizes[:] = [w.data.nbytes for w in weights]
+                blob.direct = pipeline._direct[idx]
+                blob.layer, blob.expert = pipeline._seq_routes[idx]
+        else:
+            pipeline.counters['metadata_blob_cache_hits'] += 1
+        self._entries = entries
         self._layers = (_Layer * len(pipeline._layers))()
         for i, layer in enumerate(pipeline._layers):
             self._layers[i] = _Layer(
@@ -133,12 +174,14 @@ class NativePrefillIssuer:
             pipeline._device.data.ptr, pipeline.slot_bytes, pipeline._copy.ptr,
             *(C.addressof(events) for events in self._events),
             pipeline.capacity, pipeline.host_depth, pipeline.workers, pipeline.routed_stream_depth,
-            pipeline.routed_stream, pipeline.selective_unpinned)
+            pipeline.routed_stream, pipeline.selective_unpinned, pipeline.wave_fences, 0)
         error = C.create_string_buffer(2048)
         self._handle = self._lib.npi_create(C.byref(config), error, len(error))
         if not self._handle:
             self._owner = None
             raise RuntimeError('native prefill issuer creation failed: ' + error.value.decode(errors='replace'))
+        if cached is not None:
+            cached['entries'] = entries
 
     @property
     def _plan(self):
@@ -166,6 +209,12 @@ class NativePrefillIssuer:
 
     def consume(self, end, stream):
         self._result(self._lib.npi_consume(self._plan, end, stream))
+
+    def run_layer(self, submission):
+        result = _Result()
+        self._result(self._lib.npi_run_layer(self._plan,
+            C.byref(submission.descriptor), C.byref(result)))
+        return result
 
     def fail(self, reason):
         self._lib.npi_fail(self._plan, str(reason).encode())

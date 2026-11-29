@@ -169,6 +169,18 @@ def _recurrent(model, layer, mixer, hidden, state):
 
 
 def _qsa(model, layer, attention, hidden, state):
+    source_policy = os.environ.get('MINI_LLM_QSA_SOURCE_CHUNK', '0')
+    if source_policy not in ('0', '1'):
+        raise ValueError('MINI_LLM_QSA_SOURCE_CHUNK must be 0 or 1')
+    if source_policy == '1':
+        # Explicit source precision: no legacy prefix/sparse split or fallback.
+        from mini_llm.ops.source_qsa_chunk import source_chunk
+        from mini_llm.ops.qsa_sparse_prefill_gpu import _stats
+        result = source_chunk(model, layer, attention, hidden, state)
+        counters = _stats(model, attention)
+        counters['qsa_prefill_source_chunk_calls'] += 1
+        counters['qsa_prefill_source_chunk_rows'] += hidden.shape[0]
+        return result
     from mini_llm.ops.qsa_prefill_gpu import try_qsa_chunk
     from mini_llm.ops.qsa_sparse_prefill_gpu import try_sparse_qsa_chunk, _stats
     counters = _stats(model, attention)
@@ -246,8 +258,13 @@ def _moe(model, layer, moe, hidden, pipeline=None):
         ids = xp.concatenate([i for _, i in routes], axis=1)
     else:
         weights, ids = moe.router.forward(x)
-    # In the streamed source path, shared work is queued while the independent
-    # issuer continues H2D, before routed expert kernels on the compute stream.
+    pipeline_ids = None
+    if pipeline is not None and os.environ.get('MINI_LLM_NATIVE_PREFILL_EARLY_ROUTES', '0') == '1':
+        # Release selective host staging before shared kernels occupy the compute
+        # stream. Retain and reuse this exact ID buffer when consuming the tables.
+        pipeline_ids = xp.ascontiguousarray(ids[0], dtype=xp.int32)
+        pipeline.prepare_routes(moe.experts, pipeline_ids)
+    # Shared work precedes routed kernels, overlapping any available staging/H2D.
     routed = None if pipeline is not None else _routed(moe.experts, x, weights * moe.scale, ids)[0]
     stem = f'blk.{layer}.ffn_'
     gate = _project(model, moe.gate, stem + 'gate_shexp.weight', hidden)
@@ -266,6 +283,7 @@ def _moe(model, layer, moe, hidden, pipeline=None):
     if pipeline is not None:
         routed = pipeline.run(moe.experts, xp.ascontiguousarray(hidden),
                               xp.ascontiguousarray(weights[0] * moe.scale),
+                              pipeline_ids if pipeline_ids is not None else
                               xp.ascontiguousarray(ids[0], dtype=xp.int32))
     return routed + _sigmoid(score)[:, None] * shared
 
@@ -365,8 +383,12 @@ def prefill_chunked(model, tokens, state, chunk_size):
                         pipeline.host_mode = os.environ.get('MINI_LLM_NATIVE_PREFILL_HOST', 'python')
                         if pipeline.host_mode not in ('python', 'native'):
                             raise ValueError('Native prefill host must be python or native')
+                        pipeline.native_submit = os.environ.get('MINI_LLM_NATIVE_PREFILL_SUBMIT', '0') == '1'
+                        if pipeline.native_submit and pipeline.host_mode != 'native':
+                            raise ValueError('Native expert submission requires the native host issuer')
                         pipeline.device_ring_bytes = integer(int(os.environ.get('MINI_LLM_NATIVE_PREFILL_RING_MIB', '128')), 'native ring MiB', 1) * 1024**2
                         pipeline.ring_slots = integer(int(os.environ.get('MINI_LLM_NATIVE_PREFILL_RING_SLOTS', '128')), 'native ring slots', 2)
+                        pipeline.prioritize_registered = os.environ.get('MINI_LLM_NATIVE_PREFILL_REGISTERED_FIRST', '0') == '1'
                         pipeline.direct_host = os.environ.get('MINI_LLM_NATIVE_PREFILL_DIRECT_HOST', '0') == '1'
                         pipeline.routed_stream = os.environ.get('MINI_LLM_NATIVE_PREFILL_ROUTED_STREAM', '0') == '1'
                         pipeline.selective_unpinned = os.environ.get('MINI_LLM_NATIVE_PREFILL_SELECTIVE_UNPINNED', '0') == '1'

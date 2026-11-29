@@ -43,6 +43,57 @@ def test_source_identity_zero_copy_and_explicit_retirement(tmp_path, monkeypatch
     index.clear_source_cache()
 
 
+def test_immutable_source_snapshot_token_liveness_layout_and_invalidation(tmp_path):
+    from types import MappingProxyType
+    store = sparse_store(tmp_path)
+    index = Qwen4ExpGGUFIndex(store)
+    try:
+        initial = index.source_snapshot_token()
+        assert initial is not None
+        key = ExpertKey(index.model_id, 0, 0)
+        weights = index.provider(key)
+        assert index.source_snapshot_token() == initial
+        owner = weakref.ref(weights[0].data)
+        index.clear_source_cache()
+        after_clear = index.source_snapshot_token()
+        assert after_clear != initial and owner() is not None
+        assert index.provider(key) is not weights
+        index.invalidate_source_snapshots()
+        assert index.source_snapshot_token() != after_clear
+        before_layout = index.source_snapshot_token()
+        index.descriptors = MappingProxyType(dict(index.descriptors))
+        assert index.source_snapshot_token() != before_layout
+        store.close()
+        with pytest.raises(RuntimeError, match='closed'):
+            index.source_snapshot_token()
+        assert weights[0].data.nbytes > 0
+    finally:
+        store.close()
+
+
+def test_immutable_snapshot_declines_custom_provider_store_or_mutable_backing(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    with sparse_store(tmp_path) as store:
+        index = Qwen4ExpGGUFIndex(store)
+        assert index.source_snapshot_token() is not None
+        with monkeypatch.context() as patch:
+            patch.setattr(index, 'provider', lambda key: ())
+            assert index.source_snapshot_token() is None
+        with monkeypatch.context() as patch:
+            patch.setattr(store, 'rows', lambda *args, **kwargs: None)
+            assert index.source_snapshot_token() is None
+        original = store._owners
+        mutable = np.zeros(1, np.uint8)
+        with monkeypatch.context() as patch:
+            patch.setattr(store, '_owners', [mutable])
+            assert index.source_snapshot_token() is None
+        assert store._owners is original
+        custom = SimpleNamespace(closed=False)
+        with monkeypatch.context() as patch:
+            patch.setattr(index, 'store', custom)
+            assert index.source_snapshot_token() is None
+
+
 def test_opt_out_and_namespace_validation(tmp_path):
     with sparse_store(tmp_path) as store:
         index = Qwen4ExpGGUFIndex(store, cache_source_handles=False)

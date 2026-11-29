@@ -3,7 +3,7 @@
 from numbers import Integral
 from types import MappingProxyType
 
-from .gguf_store import MultiShardTensorStore
+from .gguf_store import MultiShardTensorStore, TensorDescriptor
 from mini_llm.ops.expert_residency import ExpertKey
 from mini_llm.ops.expert_source import ExpertBundle
 from mini_llm.ops.quantized_weight import BLOCK_FORMATS, PackedGGUFWeight
@@ -15,6 +15,7 @@ class Qwen4ExpGGUFIndex:
             raise TypeError('cache_source_handles must be bool')
         self.cache_source_handles = cache_source_handles
         self._sources = {}  # At most n_layers*n_experts immutable zero-copy bundles.
+        self._source_snapshot_revision = 0
         if store.closed:
             raise RuntimeError("GGUF store is closed")
         if not model_id:
@@ -81,8 +82,42 @@ class Qwen4ExpGGUFIndex:
             self._sources[key] = bundle
         return bundle
 
+    def source_snapshot_token(self):
+        """Guard an immutable canonical tuple snapshot, or decline custom stores.
+
+        While bound, backing bytes and exported array headers must not be
+        mutated. Layout/store replacement changes the token; close rejects use.
+        Custom provider/store implementations do not inherit this promise.
+        Consumers retain the tuples and backing owners, and check this token
+        between serialized requests. Explicit invalidation also covers setup
+        changes that cannot be represented by the guarded identities below.
+        """
+        if type(self) is not Qwen4ExpGGUFIndex or type(self.store) is not MultiShardTensorStore:
+            return None
+        if self.store.closed:
+            raise RuntimeError('GGUF store is closed')
+        if 'source' in self.__dict__ or 'provider' in self.__dict__ or 'rows' in self.store.__dict__:
+            return None
+        if not all(type(desc) is TensorDescriptor for desc in self.descriptors.values()):
+            return None
+        owners = tuple(self.store._owners)
+        if not owners or any(owner.flags.writeable for owner in owners):
+            return None
+        layout = tuple((name, id(desc), id(self.store.tensors[name]))
+                       for name, desc in self.descriptors.items())
+        backing = tuple((id(owner), owner.ctypes.data, owner.shape, owner.strides,
+                         owner.dtype.str, owner.nbytes) for owner in owners)
+        return (self._source_snapshot_revision, id(self.store), id(self.descriptors),
+                self.model_id, self.n_layers, self.n_experts, self.d_model, self.d_ff,
+                self.top_k, self.cache_source_handles, layout, backing)
+
+    def invalidate_source_snapshots(self):
+        """Invalidate detached metadata snapshots before serialized source setup changes."""
+        self._source_snapshot_revision += 1
+
     def clear_source_cache(self):
-        """Release metadata/views; outstanding native batches retain their owners."""
+        """Release metadata/views and invalidate snapshots; exported owners remain live."""
+        self.invalidate_source_snapshots()
         self._sources.clear()
 
     def provider(self, key):

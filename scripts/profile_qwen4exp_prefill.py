@@ -396,6 +396,124 @@ def run_trial(model, tokens, chunk_size, cp, asnumpy, decode_count, context, pro
             retire(model, cp)
 
 
+def configure_source_qsa():
+    """Common native orchestration and source attention/score/radix policies."""
+    os.environ.update({
+        'MINI_LLM_NATIVE_PREFILL_PIPELINE': '1',
+        'MINI_LLM_NATIVE_PREFILL_HOST': 'native',
+        'MINI_LLM_QSA_SPARSE_PREFILL': 'batched',
+        'MINI_LLM_QSA_PROMPT_ATTN': 'source',
+        'MINI_LLM_QSA_SOURCE_SCORES': '1',
+        'MINI_LLM_QSA_SOURCE_SELECT': '1',
+    })
+
+
+def configure_source_slabs(variant):
+    """Scheduling-only A/B: fixed source arithmetic, 128 versus 512 query rows."""
+    configure_source_qsa()
+    os.environ['MINI_LLM_QSA_SOURCE_SLAB_ROWS'] = '512' if variant else '128'
+
+
+def configure_source_chunk(variant):
+    """Arithmetic A/B: whole source helper off/on, fixed caller slab setting."""
+    configure_source_qsa()
+    os.environ['MINI_LLM_QSA_SOURCE_CHUNK'] = str(variant)
+
+
+def configure_source_early_routes(variant):
+    """Scheduling-only A/B; preserve fixed source chunk/slabs and arithmetic."""
+    os.environ['MINI_LLM_NATIVE_PREFILL_PIPELINE'] = '1'
+    os.environ['MINI_LLM_NATIVE_PREFILL_HOST'] = 'native'
+    os.environ['MINI_LLM_NATIVE_PREFILL_EARLY_ROUTES'] = str(variant)
+
+
+def configure_source_wave_fences(variant):
+    """Scheduling-only A/B; caller owns submit, early routes and source policies."""
+    os.environ['MINI_LLM_NATIVE_PREFILL_PIPELINE'] = '1'
+    os.environ['MINI_LLM_NATIVE_PREFILL_HOST'] = 'native'
+    os.environ['MINI_LLM_NATIVE_PREFILL_WAVE_FENCES'] = str(variant)
+
+
+def configure_source_metadata(variant):
+    """Metadata-cache A/B; preserve caller source chunk, wave fences and submit."""
+    os.environ['MINI_LLM_NATIVE_PREFILL_PIPELINE'] = '1'
+    os.environ['MINI_LLM_NATIVE_PREFILL_HOST'] = 'native'
+    os.environ['MINI_LLM_NATIVE_PREFILL_METADATA_CACHE'] = str(variant)
+
+
+def configure_source_snapshot(variant):
+    """Source snapshot A/B with metadata caching enabled in both arms."""
+    configure_source_metadata(1)
+    os.environ['MINI_LLM_NATIVE_PREFILL_SOURCE_SNAPSHOT'] = str(variant)
+
+
+def recorded_trial_priming_enabled(comparison, requested=False):
+    return requested or comparison in ('source_metadata', 'source_snapshot')
+
+
+def run_metadata_trial(model, tokens, chunk_size, cp, asnumpy, decode_count, context,
+                       *, deadline, references, profile=False):
+    """Profile-conditioned repeated request, not prefix reuse: two fresh states.
+
+    The prime is outside the recorded trial's timing and instrumentation, in BOTH
+    arms. Call run_trial directly so priming never recursively primes itself.
+    """
+    if time.monotonic() >= deadline:
+        raise TimeoutError('bounded experiment deadline reached before metadata prime')
+    started = time.perf_counter()
+    prime = run_trial(model, tokens, chunk_size, cp, asnumpy, decode_count, context, profile=False)
+    prime_seconds = time.perf_counter()-started
+    enforce_scheduling_hashes(references, prime)
+    if time.monotonic() >= deadline:
+        raise TimeoutError('bounded experiment deadline reached after metadata prime')
+    value = run_trial(model, tokens, chunk_size, cp, asnumpy, decode_count, context, profile=profile)
+    enforce_scheduling_hashes(references, value)
+    if profile and os.environ.get('MINI_LLM_NATIVE_PREFILL_SOURCE_SNAPSHOT', '0') == '1':
+        value['source_snapshot_profile_caveat'] = (
+            'PrefillTrace wraps executor.cpu_source_weights; the snapshot guard intentionally '
+            'falls back. Profile timings do not measure the source snapshot hit path.')
+    value['metadata_condition'] = 'immediate_same_policy_prime'
+    value['metadata_prime_seconds'] = prime_seconds
+    value['metadata_prime_hashes'] = dict(logits_sha256=prime['logits_sha256'],
+        decode_windows=[dict(forwards=w['forwards'], logits_sha256=w['logits_sha256'])
+                        for w in prime['decode_windows']])
+    return value
+
+
+def enforce_scheduling_hashes(references, value):
+    """Check every run, including warmups/profiles and profiles-only captures."""
+    size = value['tokens']
+    hashes = (value['logits_sha256'], tuple(
+        (window['forwards'], window['logits_sha256']) for window in value['decode_windows']))
+    reference = references.setdefault(size, hashes)
+    if hashes[0] != reference[0]:
+        raise RuntimeError(f'Prefill logits differ across scheduling trials at {size} tokens')
+    if hashes[1] != reference[1]:
+        raise RuntimeError(f'Decode continuation differs across scheduling trials at {size} tokens')
+
+
+def enforce_source_chunk_hashes(references, value):
+    """Different arithmetic may differ across policies, never within a policy."""
+    variant = value['variant']
+    try:
+        enforce_scheduling_hashes(references.setdefault(variant, {}), value)
+    except RuntimeError as exc:
+        raise RuntimeError(f'Source chunk policy {variant} is not repeatable: {exc}') from exc
+
+
+def validate_profiled_host_source(args, parser):
+    if not args.profiled_host_source_gib:
+        return
+    allowed = ('source_dma', 'source_priority', 'source_ring', 'source_slabs', 'source_chunk', 'source_early_routes', 'source_wave_fences', 'source_metadata', 'source_snapshot')
+    if args.host_source_gib or len(args.sizes.split(',')) != 1 or args.comparison not in allowed:
+        parser.error('profiled source requires source_dma/source_priority/source_ring/source_slabs/source_chunk/source_early_routes/source_wave_fences/source_metadata/source_snapshot, '
+                     'one size and no initial source')
+    if args.chunk_size < int(args.sizes) or not args.pin_host_source:
+        parser.error('profiled source requires one full prompt chunk and pin-host-source')
+    if args.profiles_only and not args.warm_profiles:
+        parser.error('profiled source requires full warmup')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--model', default=MODEL)
@@ -409,6 +527,8 @@ def main():
     parser.add_argument('--host-source-gib', type=float, default=0,
                         help='Setup-only anonymous packed expert source, included in host budget')
     parser.add_argument('--pin-host-source', action='store_true')
+    parser.add_argument('--profiled-host-source-gib', type=float, default=0,
+                        help='Prepare only the preceding full warm chunk routes; profile-conditioned results')
     parser.add_argument('--host-reserve-gib', type=float, default=6)
     parser.add_argument('--qsa-state-storage', default='host', choices=['host'])
     parser.add_argument('--repeats', type=int, default=3)
@@ -418,24 +538,46 @@ def main():
     parser.add_argument('--warm-profiles', action='store_true',
                         help='Warm both full-length variants before a profiles-only capture')
     parser.add_argument('--skip-profiles', action='store_true')
-    parser.add_argument('--comparison', choices=['workers', 'q8_rows', 'qsa', 'residency', 'chunks', 'int8_gu', 'wide_select', 'source_dense', 'source_pipeline', 'source_hc_router', 'source_qsa', 'source_bf16', 'source_scores', 'source_gdn', 'source_dma', 'source_routed', 'source_selective', 'source_ring', 'source_host', 'source_ple', 'source_embedding'], default='q8_rows')
+    parser.add_argument('--prime-recorded-trials', action='store_true',
+                        help='Prime both arms immediately before each recorded trial/profile with a fresh state; '
+                             'require exact scheduling hashes including primes (default: off; '
+                             'metadata/snapshot comparisons always prime)')
+    parser.add_argument('--comparison', choices=['workers', 'q8_rows', 'qsa', 'residency', 'chunks', 'int8_gu', 'wide_select', 'source_dense', 'source_pipeline', 'source_hc_router', 'source_qsa', 'source_bf16', 'source_scores', 'source_gdn', 'source_dma', 'source_routed', 'source_selective', 'source_ring', 'source_host', 'source_ple', 'source_embedding', 'source_radix', 'source_submit', 'source_priority', 'source_slabs', 'source_chunk', 'source_early_routes', 'source_wave_fences', 'source_metadata', 'source_snapshot'], default='q8_rows',
+                            help='source_slabs compares source score/radix/attention slabs: 128 vs 512 rows; '
+                                 'source_chunk compares whole source helper off/on at fixed slabs (arithmetic A/B); '
+                                 'source_early_routes compares early route preparation off/on (scheduling A/B); '
+                                 'source_wave_fences compares wave fences off/on (caller supplies native submit); '
+                                 'source_metadata compares metadata cache off/on with an immediate same-policy prime '
+                                 '(profile-conditioned repeated request, fresh state); '
+                                 'source_snapshot compares source snapshot off/on with metadata cache on '
+                                 'and an immediate same-policy prime (use --skip-profiles for snapshot hit timings)')
     parser.add_argument('--candidate-chunk-size', type=int, default=2048,
                         help='Candidate for --comparison chunks; --chunk-size is the reference')
     parser.add_argument('--kv-cache-mib', type=int, default=0,
                         help='Explicit bounded FP32 KV cache budget; required for residency comparison')
     parser.add_argument('--profile-variant', type=int, choices=[0, 1], default=0)
+    parser.add_argument('--candidate-native-ring-mib', type=int, default=256)
+    parser.add_argument('--candidate-native-ring-slots', type=int, default=96)
     args = parser.parse_args()
+    prime_recorded_trials = recorded_trial_priming_enabled(args.comparison, args.prime_recorded_trials)
     if not 0 <= args.host_source_gib <= 40 or not 4 <= args.host_reserve_gib <= 32:
         parser.error('host source must be 0..40 GiB and reserve 4..32 GiB')
-    if args.pin_host_source and not args.host_source_gib:
+    if not 0 <= args.profiled_host_source_gib <= 40:
+        parser.error('profiled host source must be 0..40 GiB')
+    validate_profiled_host_source(args, parser)
+    if args.pin_host_source and not (args.host_source_gib or args.profiled_host_source_gib):
         parser.error('pin-host-source requires a positive source budget')
     if args.comparison in ('source_dma', 'source_routed', 'source_selective') and not args.pin_host_source:
         parser.error('source_dma comparison requires a pinned host source')
+    if args.comparison == 'source_priority' and not args.profiled_host_source_gib:
+        parser.error('source_priority requires a profiled host source budget')
     if args.comparison == 'int8_gu' and os.environ.get('MINI_LLM_TRITON_ARITHMETIC') != 'native_int8':
         parser.error('int8_gu comparison requires MINI_LLM_TRITON_ARITHMETIC=native_int8')
     sizes = [int(s) for s in args.sizes.split(',')]
     if not sizes or min(sizes) < 1 or max(sizes)+16+args.decode_forwards > args.context:
         parser.error('context must fit each prompt and decode windows')
+    if not 1 <= args.candidate_native_ring_mib <= 1024 or not 2 <= args.candidate_native_ring_slots <= 512:
+        parser.error('candidate ring must be 1..1024 MiB and 2..512 slots')
     if args.repeats < 1 or args.chunk_size < 1:
         parser.error('positive repeats and chunk-size required')
     if not 1 <= args.candidate_chunk_size <= 4096 or args.chunk_size > 4096:
@@ -462,6 +604,7 @@ def main():
         source_sha256={name:digest((ROOT/name).read_bytes()) for name in
             ('mini_llm/ops/mixed_q8_gpu.py', 'mini_llm/ops/triton_prefill_experts.py',
              'mini_llm/external/qwen4exp_prefill.py', 'mini_llm/ops/qsa_sparse_prefill_gpu.py',
+             'mini_llm/external/qwen4exp_gguf.py',
              'mini_llm/external/qwen4exp_attention.py', 'mini_llm/external/qwen4exp_hoststate.py',
              'mini_llm/external/qwen4exp_weights.py', 'mini_llm/ops/qsa_prefill_gpu.py',
              'mini_llm/ops/native_prefill_dense.py', 'mini_llm/ops/native_prefill_pipeline.py',
@@ -469,6 +612,7 @@ def main():
              'mini_llm/ops/native_prefill_issuer.py', 'mini_llm/ops/native_prefill_issuer.cpp',
              'mini_llm/ops/source_ple_prefill.py', 'mini_llm/ops/source_ple_prefill.cu',
              'mini_llm/ops/native_qsa_prefill.py', 'mini_llm/ops/native_qsa_prefill.cu',
+             'mini_llm/ops/source_qsa_chunk.py',
              'mini_llm/ops/gated_delta_prefill.py', 'mini_llm/ops/gated_delta_source_tc.py',
              'mini_llm/ops/gated_delta_source_tc.cu',
              'mini_llm/ops/gated_delta_source_tc.cuh',
@@ -477,15 +621,21 @@ def main():
              'mini_llm/ops/triton_native_prefill.py', 'scripts/profile_qwen4exp_prefill.py')},
         profiles=[], trials=[])
     report['arguments']['output'] = str(args.output)
+    if prime_recorded_trials:
+        report['metadata_condition'] = 'immediate_same_policy_prime'
     write_report(args.output, report)
     fixed_q8_rows = os.environ.get('MINI_LLM_Q8_ROW_TILE', '1')
+    fixed_ring_mib = os.environ.get('MINI_LLM_NATIVE_PREFILL_RING_MIB', '128')
+    fixed_ring_slots = os.environ.get('MINI_LLM_NATIVE_PREFILL_RING_SLOTS', '128')
     deadline = time.monotonic()+args.max_seconds
+    scheduling_hashes = {}
+    source_chunk_hashes = {}
     try:
         chunk_sizes = [args.chunk_size]
         if args.comparison == 'chunks':
             chunk_sizes.append(args.candidate_chunk_size)
         options = production_options(args, chunk_sizes)
-        options['host_expert_bytes'] = int(args.host_source_gib * 1024**3)
+        options['host_expert_bytes'] = int(max(args.host_source_gib, args.profiled_host_source_gib) * 1024**3)
         with Qwen4ExpGGUFModel.open(args.model, **options) as model:
             model.expert_executor.reserve_device_slots()
             if args.host_source_gib:
@@ -521,12 +671,36 @@ def main():
             report['hardware'] = dict(device=cp.cuda.runtime.getDeviceProperties(0)['name'].decode(),
                                       compute_capability=cp.cuda.Device(0).compute_capability,
                                       total_memory=cp.cuda.runtime.memGetInfo()[1])
-            def trial(size, reuse, profiled):
+            def trial(size, reuse, profiled, measured=False):
                 if time.monotonic() >= deadline:
                     raise TimeoutError('bounded experiment deadline reached')
                 os.environ['MINI_LLM_TRITON_REUSE_WORKERS'] = str(reuse if args.comparison == 'workers' else 0)
                 os.environ['MINI_LLM_Q8_ROW_TILE'] = (str(4 if reuse else 1)
                     if args.comparison == 'q8_rows' else fixed_q8_rows)
+                if args.comparison == 'source_slabs':
+                    configure_source_slabs(reuse)
+                if args.comparison == 'source_chunk':
+                    configure_source_chunk(reuse)
+                if args.comparison == 'source_early_routes':
+                    configure_source_early_routes(reuse)
+                if args.comparison == 'source_wave_fences':
+                    configure_source_wave_fences(reuse)
+                if args.comparison == 'source_metadata':
+                    configure_source_metadata(reuse)
+                if args.comparison == 'source_snapshot':
+                    configure_source_snapshot(reuse)
+                if args.comparison == 'source_priority':
+                    os.environ['MINI_LLM_NATIVE_PREFILL_PIPELINE'] = '1'
+                    os.environ['MINI_LLM_NATIVE_PREFILL_HOST'] = 'native'
+                    os.environ['MINI_LLM_NATIVE_PREFILL_DIRECT_HOST'] = '1'
+                    os.environ['MINI_LLM_NATIVE_PREFILL_REGISTERED_FIRST'] = str(reuse)
+                if args.comparison in ('source_radix', 'source_submit'):
+                    os.environ['MINI_LLM_NATIVE_PREFILL_PIPELINE'] = '1'
+                    os.environ['MINI_LLM_NATIVE_PREFILL_HOST'] = 'native'
+                if args.comparison == 'source_radix':
+                    os.environ['MINI_LLM_QSA_SOURCE_SELECT'] = str(reuse)
+                if args.comparison == 'source_submit':
+                    os.environ['MINI_LLM_NATIVE_PREFILL_SUBMIT'] = str(reuse)
                 if args.comparison == 'source_embedding':
                     os.environ['MINI_LLM_EMBED_PREFILL'] = 'source' if reuse else 'reference'
                     os.environ['MINI_LLM_NATIVE_PREFILL_PIPELINE'] = '1'
@@ -540,8 +714,8 @@ def main():
                     os.environ['MINI_LLM_NATIVE_PREFILL_HOST'] = 'native' if reuse else 'python'
                 if args.comparison == 'source_ring':
                     os.environ['MINI_LLM_NATIVE_PREFILL_PIPELINE'] = '1'
-                    os.environ['MINI_LLM_NATIVE_PREFILL_RING_MIB'] = '256' if reuse else '128'
-                    os.environ['MINI_LLM_NATIVE_PREFILL_RING_SLOTS'] = '96' if reuse else '128'
+                    os.environ['MINI_LLM_NATIVE_PREFILL_RING_MIB'] = str(args.candidate_native_ring_mib) if reuse else fixed_ring_mib
+                    os.environ['MINI_LLM_NATIVE_PREFILL_RING_SLOTS'] = str(args.candidate_native_ring_slots) if reuse else fixed_ring_slots
                 if args.comparison == 'source_selective':
                     os.environ['MINI_LLM_NATIVE_PREFILL_PIPELINE'] = '1'
                     os.environ['MINI_LLM_NATIVE_PREFILL_DIRECT_HOST'] = '1'
@@ -578,13 +752,27 @@ def main():
                     os.environ['MINI_LLM_QSA_KV_GPU_ACTIVE'] = str(reuse)
                 chunk_size = (args.candidate_chunk_size if reuse else args.chunk_size) if args.comparison == 'chunks' else args.chunk_size
                 print(f'{"PROFILE" if profiled else "TRIAL"} tokens={size} {args.comparison} variant={reuse}', flush=True)
-                value = run_trial(model, tokens[:size], chunk_size, cp, asnumpy,
-                                  args.decode_forwards, args.context, profile=profiled)
+                if prime_recorded_trials and (measured or profiled):
+                    value = run_metadata_trial(model, tokens[:size], chunk_size, cp, asnumpy,
+                        args.decode_forwards, args.context, deadline=deadline,
+                        references=scheduling_hashes, profile=profiled)
+                else:
+                    value = run_trial(model, tokens[:size], chunk_size, cp, asnumpy,
+                                      args.decode_forwards, args.context, profile=profiled)
                 native_pipeline = getattr(model, '_native_prefill_pipeline', None)
                 if native_pipeline is not None:
                     value['pipeline_config'] = dict(host_mode=native_pipeline.host_mode, capacity=native_pipeline.capacity,
                         slot_bytes=native_pipeline.slot_bytes, device_ring_bytes=native_pipeline.device_ring_bytes,
                         host_depth=native_pipeline.host_depth, workers=native_pipeline.workers)
+                value['registered_first'] = os.environ.get('MINI_LLM_NATIVE_PREFILL_REGISTERED_FIRST', '0')
+                value['native_submit'] = os.environ.get('MINI_LLM_NATIVE_PREFILL_SUBMIT', '0')
+                value['source_radix'] = os.environ.get('MINI_LLM_QSA_SOURCE_SELECT', '0')
+                value['source_slab_rows'] = int(os.environ.get('MINI_LLM_QSA_SOURCE_SLAB_ROWS', '128'))
+                value['source_chunk'] = os.environ.get('MINI_LLM_QSA_SOURCE_CHUNK', '0')
+                value['early_routes'] = os.environ.get('MINI_LLM_NATIVE_PREFILL_EARLY_ROUTES', '0')
+                value['wave_fences'] = os.environ.get('MINI_LLM_NATIVE_PREFILL_WAVE_FENCES', '0')
+                value['metadata_cache'] = os.environ.get('MINI_LLM_NATIVE_PREFILL_METADATA_CACHE', '0')
+                value['source_snapshot'] = os.environ.get('MINI_LLM_NATIVE_PREFILL_SOURCE_SNAPSHOT', '0')
                 value['embedding_policy'] = os.environ.get('MINI_LLM_EMBED_PREFILL', 'reference')
                 value['ple_policy'] = os.environ.get('MINI_LLM_PLE_PREFILL', 'reference')
                 value['selective_unpinned'] = os.environ.get('MINI_LLM_NATIVE_PREFILL_SELECTIVE_UNPINNED', '0')
@@ -604,6 +792,10 @@ def main():
                 value['qsa_sparse_policy'] = os.environ.get('MINI_LLM_QSA_SPARSE_PREFILL', '0')
                 value['kv_gpu_active'] = os.environ.get('MINI_LLM_QSA_KV_GPU_ACTIVE', '1')
                 value['kv_cache_mib'] = os.environ.get('MINI_LLM_QSA_KV_GPU_MIB', '0')
+                if args.prime_recorded_trials or args.comparison in ('source_slabs', 'source_early_routes', 'source_wave_fences', 'source_metadata', 'source_snapshot'):
+                    enforce_scheduling_hashes(scheduling_hashes, value)
+                if args.comparison == 'source_chunk':
+                    enforce_source_chunk_hashes(source_chunk_hashes, value)
                 print(json.dumps(dict(seconds=value['prefill_seconds'], faults=value['major_fault_delta'],
                                       decode=[w['forwards_per_second'] for w in value['decode_windows']])), flush=True)
                 return value
@@ -616,6 +808,23 @@ def main():
                     # or measurements; never count graph construction as a win.
                     for reuse in (1, 0):
                         trial(size, reuse, False)
+                if args.profiled_host_source_gib:
+                    from mini_llm.ops.expert_residency import ExpertKey
+                    owner = getattr(model, '_native_prefill_pipeline', None)
+                    if owner is None or owner.last_route_counts is None:
+                        raise RuntimeError('No completed native full-chunk profile for host preparation')
+                    executor = model.expert_executor
+                    keys = tuple(ExpertKey(executor.model_id, layer, expert)
+                                 for layer, expert, count in owner.last_route_counts if count > 0)
+                    print('PREPARE profiled host source (outside timed trials)', flush=True)
+                    report['profiled_host_source'] = owner.prepare_profiled_host_source(
+                        executor, keys, budget_bytes=int(args.profiled_host_source_gib * 1024**3),
+                        pin=True, reserve_bytes=int(args.host_reserve_gib * 1024**3))
+                    write_report(args.output, report)
+                    if report['profiled_host_source']['pin_error'] is not None:
+                        raise RuntimeError('Profiled source pinning was incomplete')
+                    for reuse in (1, 0):
+                        trial(size, reuse, False)
                 if not args.skip_profiles:
                     report['profiles'].append(trial(size, args.profile_variant, True))
                     write_report(args.output, report)
@@ -623,13 +832,13 @@ def main():
                     # Both policies now touched the same selected mmap pages.
                     for repetition in range(args.repeats):
                         for reuse in ((0, 1) if repetition % 2 == 0 else (1, 0)):
-                            value = trial(size, reuse, False)
+                            value = trial(size, reuse, False, measured=True)
                             value['repetition'] = repetition
                             report['trials'].append(value)
                             write_report(args.output, report)
             for size in sizes:
                 group = [value for value in report['trials'] if value['tokens'] == size]
-                if args.comparison in ('source_dense', 'source_pipeline', 'source_hc_router', 'source_qsa', 'source_bf16', 'source_scores', 'source_gdn', 'source_ple'):
+                if args.comparison in ('source_dense', 'source_pipeline', 'source_hc_router', 'source_qsa', 'source_bf16', 'source_scores', 'source_gdn', 'source_ple', 'source_radix', 'source_chunk'):
                     # Precision policies differ; require repeatability within each
                     # policy, not byte parity against a different evaluator.
                     report.setdefault('arithmetic_comparison', {})[str(size)] = dict(

@@ -10,8 +10,9 @@ MINI_LLM_QSA_PROMPT_ATTN=source requires batched mode and source geometry.
 It keeps the existing causal selector but replaces FP32 attention with pinned
 INT8 prompt attention + FP16 gate (then FP32 for the output projection). Each
 history cell is quantized once per chunk; selected IDs read Q8 pages directly.
-Source attention launches once per selection slab (up to 128 queries), independent
-of the FP32 gathered-K/V workspace; score computation retains its bounded tiles.
+Source attention launches once per selection slab (normally up to 128 queries),
+independent of the FP32 gathered-K/V workspace; score computation retains its
+bounded tiles.
 MINI_LLM_QSA_SOURCE_SCORES=1 additionally opts into native 3xTF32 batch scores
 at that same query-group width. No score scaling or source indexer re-pooling
 is applied; existing ggml_cpu/strata selection and tie policy are preserved
@@ -20,6 +21,11 @@ selector (requires source scores AND attention). It emits ascending causal cell
 IDs, width 2051, with lower-cell-index threshold ties, including partial blocks.
 This policy is independent of old ggml heap ties and does not mutate decoder
 configuration; next decode still uses its configured policy. No heap/sort fallback.
+Only that full source combination supports MINI_LLM_QSA_SOURCE_SLAB_ROWS=128
+(default), 256 or 512. Score FP32 + unsorted INT32 IDs are bounded to 8 MiB;
+attention temporaries have a separate conservative 64 MiB allocation bound
+(512*6144*(4+2+4) = 30 MiB for FP32 attention, FP16 gate, FP32 cast). These are
+per-slab allocation bounds, not a total chunk/cache or allocator-pool bound.
 Score arithmetic can change selected membership relative to FP32 GEMV.
 The Q8 snapshot is ephemeral: committed host K/V and current decode stay FP32.
 Source mode raises rather than falling back when the FP32 history snapshot
@@ -361,6 +367,20 @@ def _source_select_batch(scores, start):
     return native.block_select(scores, native.make_steps_device(start, len(scores)), cap=2051)
 
 
+def _source_slab_rows(score_columns, width):
+    """Validated source-only request, clamped to selection/attention allocations."""
+    requested = int(os.environ.get('MINI_LLM_QSA_SOURCE_SLAB_ROWS', '128'))
+    # Include both native spare score columns; radix has INT32 IDs and no sort.
+    selection_per_row = score_columns*4 + width*4
+    # Conservative allocation bound, separate from chunk projections/Q8 history.
+    attention_per_row = 24*256*(4+2+4)
+    limit = min(requested, (8 << 20)//selection_per_row,
+                (64 << 20)//attention_per_row)
+    if limit < 1:
+        raise ValueError('source QSA slab cannot fit selection/attention allocation bounds')
+    return limit
+
+
 def gather_batch(keys, values, ids):
     """Gather causal selections for all query rows without host ID readback."""
     return (xp.ascontiguousarray(keys[ids].transpose(0, 2, 1, 3)),
@@ -457,7 +477,9 @@ def _try_batched(model, layer, attention, hidden, state, counters):
     # Each heap owns one query. Its launch need not be limited to the few
     # queries whose full selected K/V rows fit in the attention workspace.
     selection_rows = batch_rows
-    if source_prompt or os.environ.get('MINI_LLM_QSA_WIDE_SELECT') == '1':
+    if source_prompt and source_scores and source_select:
+        selection_rows = _source_slab_rows(score_state.pooled.shape[0], width)
+    elif source_prompt or os.environ.get('MINI_LLM_QSA_WIDE_SELECT') == '1':
         bytes_per_row = (blocks.shape[0]+1)*4 + width*16  # scores, IDs and sorted IDs
         limit = min(128, (8 << 20)//bytes_per_row)
         selection_rows = (max(1, limit) if source_prompt else

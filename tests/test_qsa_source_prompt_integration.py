@@ -21,6 +21,7 @@ def policy(monkeypatch):
     monkeypatch.setenv('MINI_LLM_QSA_PROMPT_ATTN', '0')
     monkeypatch.setenv('MINI_LLM_QSA_SOURCE_SCORES', '0')
     monkeypatch.setenv('MINI_LLM_QSA_SOURCE_SELECT', '0')
+    monkeypatch.delenv('MINI_LLM_QSA_SOURCE_SLAB_ROWS', raising=False)
     monkeypatch.setenv('MINI_LLM_QSA_SPARSE_PREFILL', 'batched')
     monkeypatch.setenv('MINI_LLM_QSA_WARP_DOTS', '1')
     monkeypatch.setenv('MINI_LLM_LINEAR_GPU_Q8', '1')
@@ -491,3 +492,151 @@ def test_source_radix_failure_preserves_committed_state(monkeypatch):
         _qsa(SimpleNamespace(weights=None), 0, attention, xp.zeros((1, 256), xp.float32), b)
     _assert_state_exact(a, b)
     assert attention.config.tie_policy == 'ggml_cpu'
+
+
+@pytest.mark.parametrize('slab', [256, 512])
+@pytest.mark.parametrize('rows', [129, 257, 513])
+@pytest.mark.parametrize('start', [4093, 4094])
+@pytest.mark.parametrize('tie_policy', ['ggml_cpu', 'strata'])
+def test_source_slab_bitexact_vs_128(monkeypatch, slab, rows, start, tie_policy):
+    monkeypatch.setenv('MINI_LLM_QSA_PROMPT_ATTN', 'source')
+    monkeypatch.setenv('MINI_LLM_QSA_SOURCE_SCORES', '1')
+    monkeypatch.setenv('MINI_LLM_QSA_SOURCE_SELECT', '1')
+    attention = _packed_attention(256, 24, tie_policy)
+    config = attention.config
+    a, b = _seed_states(attention, start, start+rows+1)
+    hidden = xp.asarray(np.random.default_rng(779).normal(0, .1, (rows+1, 256)), dtype=xp.float32)
+    model = SimpleNamespace(weights=None)
+    score, select, attend = (sparse._source_score_batch, sparse._source_select_batch,
+                             sparse._source_prompt_attention)
+    score_calls, select_calls, attention_calls, selected_ids = [], [], [], []
+
+    def scored(iq, state, pos):
+        score_calls.append((pos, len(iq)))
+        return score(iq, state, pos)
+
+    def selected(scores, pos):
+        ids = select(scores, pos)
+        select_calls.append((pos, len(ids)))
+        selected_ids.extend(asnumpy(ids))
+        return ids
+
+    def attended(q, qg, cache, ids, pos):
+        attention_calls.append((pos, len(q)))
+        return attend(q, qg, cache, ids, pos)
+
+    monkeypatch.setattr(sparse, '_source_score_batch', scored)
+    monkeypatch.setattr(sparse, '_source_select_batch', selected)
+    monkeypatch.setattr(sparse, '_source_prompt_attention', attended)
+    # Unset is the 128-row reference, not an implicitly widened default.
+    expected = _qsa(model, 0, attention, hidden[:rows], a)
+    reference_calls = [(start+i, min(128, rows-i)) for i in range(0, rows, 128)]
+    assert score_calls == select_calls == attention_calls == reference_calls
+    expected_ids = np.asarray(selected_ids)
+    score_calls.clear()
+    select_calls.clear()
+    attention_calls.clear()
+    selected_ids.clear()
+    monkeypatch.setenv('MINI_LLM_QSA_SOURCE_SLAB_ROWS', str(slab))
+    before = attention.prefill_counters.copy()
+    actual = _qsa(model, 0, attention, hidden[:rows], b)
+    expected_calls = [(start+i, min(slab, rows-i)) for i in range(0, rows, slab)]
+    assert score_calls == select_calls == attention_calls == expected_calls
+    np.testing.assert_array_equal(selected_ids, expected_ids)
+    np.testing.assert_array_equal(asnumpy(actual), asnumpy(expected))
+    _assert_state_exact(a, b)
+    assert attention.config is config and config.tie_policy == tie_policy
+    counters = attention.prefill_counters
+    for name in ('score', 'selection', 'attention'):
+        key = f'qsa_prefill_source_{name}_batches'
+        assert counters[key] - before[key] == len(expected_calls)
+    # Starts and ends both have partial blocks; inspect both causal endpoints.
+    assert start % 4 and (start+rows) % 4
+    for row in (0, rows-1):
+        n = start+row+1
+        ids = expected_ids[row]
+        assert np.all(np.diff(ids) > 0) and ids[0] >= 0 and ids[-1] < n
+        tail = n % 4
+        np.testing.assert_array_equal(ids[-tail:] if tail else [], np.arange(n-tail, n))
+    expected_next = attention.step(hidden[-1], a, position=a.length)
+    actual_next = attention.step(hidden[-1], b, position=b.length)
+    np.testing.assert_array_equal(asnumpy(actual_next), asnumpy(expected_next))
+    _assert_state_exact(a, b)
+
+
+@pytest.mark.parametrize('slab', [128, 256, 512])
+@pytest.mark.parametrize('columns', [1154, 4098, 100000])
+def test_source_slab_allocation_budget(monkeypatch, slab, columns):
+    monkeypatch.setenv('MINI_LLM_QSA_SOURCE_SLAB_ROWS', str(slab))
+    width = 2051
+    actual = sparse._source_slab_rows(columns, width)
+    assert actual == min(slab, (8 << 20)//(columns*4+width*4))
+    assert actual*(columns*4+width*4) <= 8 << 20
+    assert actual*6144*(4+2+4) <= 64 << 20
+    # Native spare columns are included. A 16K history clamps 512 to 341,
+    # whereas 256 still fits; ordinary ~4K histories can use all 512 rows.
+    if columns == 4098 and slab == 512:
+        assert actual == 341
+    if columns == 1154:
+        assert actual == slab
+
+
+@pytest.mark.parametrize('value', ['', '0', '129', '1024', 'typo'])
+def test_source_slab_invalid_value(monkeypatch, value):
+    monkeypatch.setenv('MINI_LLM_QSA_SOURCE_SLAB_ROWS', value)
+    with pytest.raises(ValueError, match='MINI_LLM_QSA_SOURCE_SLAB_ROWS must be 128, 256, or 512'):
+        dense._source_prompt_enabled()
+
+
+@pytest.mark.parametrize('slab', ['256', '512'])
+@pytest.mark.parametrize('source,scores,select', [('0', '0', '0'),
+                                                ('source', '0', '0'),
+                                                ('source', '1', '0')])
+def test_source_slab_requires_full_source_combo(monkeypatch, slab, source, scores, select):
+    monkeypatch.setenv('MINI_LLM_QSA_PROMPT_ATTN', source)
+    monkeypatch.setenv('MINI_LLM_QSA_SOURCE_SCORES', scores)
+    monkeypatch.setenv('MINI_LLM_QSA_SOURCE_SELECT', select)
+    monkeypatch.setenv('MINI_LLM_QSA_SOURCE_SLAB_ROWS', slab)
+    attention = _packed_attention(256, 24, 'ggml_cpu')
+    a, b = _seed_states(attention, 2052, 2056)
+    with pytest.raises(ValueError, match='MINI_LLM_QSA_SOURCE_SLAB_ROWS=256 or 512 requires'):
+        _qsa(SimpleNamespace(weights=None), 0, attention, xp.zeros((1, 256), xp.float32), b)
+    _assert_state_exact(a, b)
+
+
+@pytest.mark.parametrize('source,scores', [('0', '0'), ('source', '0'), ('source', '1')])
+def test_source_slab_128_does_not_change_heap_path(monkeypatch, source, scores):
+    monkeypatch.setenv('MINI_LLM_QSA_PROMPT_ATTN', source)
+    monkeypatch.setenv('MINI_LLM_QSA_SOURCE_SCORES', scores)
+    monkeypatch.setenv('MINI_LLM_QSA_WIDE_SELECT', '1')
+    attention = _packed_attention(256, 24, 'ggml_cpu')
+    start, rows = 4093, 129
+    a, b = _seed_states(attention, start, start+rows+1)
+    hidden = xp.asarray(np.random.default_rng(780).normal(0, .1, (rows, 256)), dtype=xp.float32)
+    model = SimpleNamespace(weights=None)
+    select = sparse.select_batch
+    calls, ids = [], []
+
+    def selected(*args):
+        result = select(*args)
+        calls.append((args[1], len(result), args[-1]))
+        ids.extend(asnumpy(result))
+        return result
+
+    def forbidden(*args):
+        pytest.fail('heap paths must not use source-radix slab sizing or selection')
+
+    monkeypatch.setattr(sparse, 'select_batch', selected)
+    monkeypatch.setattr(sparse, '_source_slab_rows', forbidden)
+    monkeypatch.setattr(sparse, '_source_select_batch', forbidden)
+    expected = _qsa(model, 0, attention, hidden, a)
+    expected_ids, expected_calls = np.asarray(ids), calls.copy()
+    calls.clear()
+    ids.clear()
+    monkeypatch.setenv('MINI_LLM_QSA_SOURCE_SLAB_ROWS', '128')
+    actual = _qsa(model, 0, attention, hidden, b)
+    assert calls == expected_calls and all(policy == 'ggml_cpu' for _, _, policy in calls)
+    assert all(count <= 128 for _, count, _ in calls)
+    np.testing.assert_array_equal(ids, expected_ids)
+    np.testing.assert_array_equal(asnumpy(actual), asnumpy(expected))
+    _assert_state_exact(a, b)

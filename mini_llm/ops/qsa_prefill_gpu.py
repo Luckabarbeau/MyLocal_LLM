@@ -9,7 +9,9 @@ attention and FP16 gate, not FP32-equivalent arithmetic. This bypasses the
 warp-dots switch, requires source geometry, and leaves canonical host K/V FP32.
 MINI_LLM_QSA_SOURCE_SELECT=1 additionally requires source scores and opts into
 native radix selection with lower-cell-index ties, independently of decoder
-configuration. Unset/0 preserves existing dispatch. No external Strata runtime link.
+configuration. MINI_LLM_QSA_SOURCE_SLAB_ROWS=128 (default), 256 or 512 controls
+score/radix/attention slabs only for that full source combination, budget-clamped.
+Unset/0 preserves existing dispatch. No external Strata runtime link.
 """
 from functools import lru_cache
 import math
@@ -58,6 +60,13 @@ def _source_prompt_enabled():
     if select == '1' and (scores != '1' or policy != 'source'):
         raise ValueError('MINI_LLM_QSA_SOURCE_SELECT=1 requires '
                          'MINI_LLM_QSA_SOURCE_SCORES=1 and MINI_LLM_QSA_PROMPT_ATTN=source')
+    slab = os.environ.get('MINI_LLM_QSA_SOURCE_SLAB_ROWS', '128')
+    if slab not in ('128', '256', '512'):
+        raise ValueError('MINI_LLM_QSA_SOURCE_SLAB_ROWS must be 128, 256, or 512')
+    if slab != '128' and (policy != 'source' or scores != '1' or select != '1'):
+        raise ValueError('MINI_LLM_QSA_SOURCE_SLAB_ROWS=256 or 512 requires '
+                         'MINI_LLM_QSA_PROMPT_ATTN=source, MINI_LLM_QSA_SOURCE_SCORES=1 '
+                         'and MINI_LLM_QSA_SOURCE_SELECT=1')
     return policy == 'source'
 
 

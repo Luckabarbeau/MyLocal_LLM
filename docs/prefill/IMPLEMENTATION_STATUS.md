@@ -1,8 +1,153 @@
 # Python/CuPy prefill implementation status
 
-Updated: 2026-11-26.
+Updated: 2026-11-28.
 
-## Native issuance + source PLE/embedding — 1223–1237 tok/s at fresh 4K
+## Latest verified state — 1938–1964 tok/s, conditioned 4K prefill
+
+**The 2000–3000 tok/s target remains unmet.** Latest complete-model artifact:
+[`source_ring384_snapshot_profiled31_4096_ab_v1.json`](../../benchmarks/source_ring384_snapshot_profiled31_4096_ab_v1.json).
+RTX 5080, actual IQ3_S checkpoint, 4096 fresh token IDs, context8192, one4096
+chunk, frozen2.5GiB GPU expert cache,512MiB GPU KV prefix. All ten routed
+contributions execute. No Strata engine/server/library is used as the runtime;
+source-derived kernels and scheduling are integrated into this framework.
+
+### Operating condition and timing boundary
+
+This is **route-profile-conditioned**, not unseen-prompt acceptance. A prior full
+request determines which missing experts to copy into a prefill-only registered
+host source. The31GiB cap prepares16264 of16897 selected missing experts:
+33,247,590,400 payload bytes /33,284,771,840 page-rounded pinned bytes. Preparation
+took36.66s outside timing. Uncovered experts retain the mmap/bounce path. The
+source neither changes decoder expert placement nor substitutes resident experts.
+
+Both arms receive an **untimed immediate same-policy prime** before each recorded
+trial, to measure valid static-metadata cache hits fairly. Prime duration and
+prompt/continuation hashes are retained in the artifact. Each prime and recorded
+request starts with fresh generation state and recomputes the entire prompt:
+this is weight/metadata warmth, **not prefix reuse**. Rates below divide4096 by
+complete prompt-prefill wall time, not kernel-only time or request-plus-setup time.
+
+| Ring | Timed prefill seconds | tok/s | Major faults |
+|---|---:|---:|---:|
+|192slots /512MiB A|2.11823|1933.69|0|
+|384slots /1024MiB B|2.11361|1937.91|0|
+|384slots /1024MiB B|2.08531|1964.22|0|
+|192slots /512MiB A|2.12280|1929.53|0|
+
+Prompt logits and both forced continuation-window end logits are byte-exact
+across arms, primes, and warmups. Candidate continuation is22.18/23.25 forwards/s
+for the first window and24.12/23.85 for the next; these are forced complete
+forwards, not sampled-output-quality results or short-context decode rates.
+Sampled minimum available RAM stayed about7GiB, with the6GiB reserve retained.
+The best time is37.31ms (1.82% in time) above the2.048s threshold for2000tok/s.
+Do not round this to a demonstrated2K result, or equate this memory policy with
+Strata's historical fully registered complement.
+
+### Implemented paths and their contracts
+
+All remain explicit opt-ins; serving defaults are unchanged.
+
+- `MINI_LLM_NATIVE_PREFILL_SUBMIT=1`: C++ whole-layer wave submission using the
+  existing GU/down kernels, with descriptor/array ownership through retirement.
+- `prepare_profiled_host_source()` and `last_route_counts`: a pipeline-owned,
+  bounded prefill-only packed source; original layer/expert IDs are retained.
+- `MINI_LLM_NATIVE_PREFILL_REGISTERED_FIRST=1`: registered/resident-first compute
+  permutation, original router IDs mapped explicitly, rank-order combine intact.
+- `MINI_LLM_QSA_SOURCE_SELECT=1`: source radix selection with lower-cell-index ties.
+  This is an explicit membership policy, not old `ggml_cpu` tie parity.
+- `MINI_LLM_QSA_SOURCE_SLAB_ROWS=128|256|512`: bounded legacy source score/selection
+  slabs. Larger slabs alone have not shown a clear full-pipeline gain.
+- `MINI_LLM_QSA_SOURCE_CHUNK=1`: `source_qsa_chunk.py` bypasses the legacy2051-cell
+  prefix/sparse split. Six whole-chunk dense products feed source norm/RoPE,
+  FP16-rounded raw index pooling,3xTF32/radix selection,INT8 attention,FP16 gate,
+  and source output projection. Canonical FP32 host history and next-decode state
+  remain supported; validation/projection failure does not commit state. Restricted
+  text geometry and the16384-cell/64MiB history bound raise explicitly, not fall
+  back silently. This arithmetic differs from the old FP32/reference policy.
+- `MINI_LLM_NATIVE_PREFILL_EARLY_ROUTES=1`: publishes grouped counts before shared
+  work, reusing preparation once. Correctness tests pass, but no clear paired
+  speedup was measured; latest candidate keeps this off.
+- `MINI_LLM_NATIVE_PREFILL_WAVE_FENCES=1`: one consumed-wave release event,
+  generation-safe pool reuse, deduplicated stream waits. Exact wrap/failure tests
+  pass. Event-record reduction is real, but end-to-end gain was not clearly
+  isolated; between-session speed changes must not be attributed to this flag.
+- `MINI_LLM_NATIVE_PREFILL_METADATA_CACHE=1`: guarded static pointer/layout/blob
+  descriptor reuse; route counts, events, scratch and native plan state stay fresh.
+- `MINI_LLM_NATIVE_PREFILL_SOURCE_SNAPSHOT=1`: requires metadata caching. Restricts
+  source-layout reuse to the canonical immutable GGUF provider/read-only store
+  and known source owners. Identity, liveness, placement, layout, registration and
+  explicit snapshot-token guards invalidate reuse. Custom/overridden providers
+  retain conservative lookup. `clear_source_cache()` invalidates snapshot tokens;
+  `invalidate_source_snapshots()` is available for explicit setup changes.
+  Instrumented resolver wrappers intentionally disable this fast path, so its
+  performance experiment uses uninstrumented trials and verifies hit counters.
+
+### Retained paired experiments
+
+All artifacts below are in `benchmarks/`. A/B within a row is the comparison;
+**do not add gains across rows or treat separate sessions as controlled pairs**.
+
+| Artifact stem | A to B timed seconds | Evidence/limit |
+|---|---|---|
+|`source_submit_4096_ab_v1`|3.05–3.10 to2.87–2.95|Native submission; some faults, exact hashes|
+|`source_profiled_dma_4096_ab_v1`|2.78–2.82 to2.691|Full conditioned source, bounce to direct DMA; zero timed faults|
+|`source_priority_4096_ab_v1`|2.68–2.69 to2.494–2.506|Registered-first;0–2faults, exact hashes|
+|`source_ring192_profiled_4096_ab_v1`|2.522–2.558 to2.380–2.396|96 to192slots, conditioned full source; zero faults|
+|`source_slabs512_mmap_4096_ab_v1`|3.483/2.831 to2.886/2.819|128 to512rows; fault imbalance, no clear gain|
+|`source_chunk_mmap_4096_ab_v1`|2.829 to2.766–2.791|Whole source QSA;11–69faults; changed arithmetic, not cross-policy parity|
+|`source_early_routes_profiled28_4096_ab_v1`|2.343–2.371 to2.337–2.351|28GiB source; no clear early-publication gain|
+|`source_wave_fences_profiled28_4096_ab_v1`|2.140–2.155 to2.130–2.148|No clear fence gain; both arms faster than preceding session|
+|`source_metadata_profiled28_4096_ab_v1`|2.142–2.188 to2.123–2.135|Verified cache hits;0–871faults confound attribution|
+|`source_snapshot_profiled28_4096_ab_v1`|2.406–2.408 to2.284–2.289|Zero faults, exact hashes; repeatable~5% gain|
+|`source_ring384_snapshot_profiled31_4096_ab_v1`|2.118–2.123 to2.085–2.114|Latest controlled ring pair; zero faults, exact hashes|
+
+Snapshot B avoided23264 host-layout reconstructions and8437 canonical-provider
+lookups per timed request; both metadata/blob-cache and snapshot hit counters
+were checked. The slower absolute snapshot session is retained, not discarded.
+
+Guard failures are retained as failures, not performance evidence:
+`source_slabs512_profiled_4096_ab_v1` and
+`source_early_routes_profiled_cache35_4096_ab_v1` could not prepare the full
+conditioned pinned source within the6GiB reserve.
+`source_early_routes_mmap_cache35_4096_ab_v1` hit device admission before profiling
+(need4217100272B, free4213964800B). No reserve/admission guard was bypassed.
+
+### Reproduction and validation
+
+Use the exact `environment` and `arguments` dictionaries plus source hashes in
+the latest artifact; GPU UUID is`GPU-bea264b4-9e76-3be5-5883-7bde3fe9f82d`.
+Profiler additions are `source_slabs`, `source_chunk`, `source_early_routes`,
+`source_wave_fences`, `source_metadata`, `source_snapshot`, and
+`--prime-recorded-trials`. Metadata/snapshot comparisons always prime both arms;
+other comparisons prime only when requested. Scheduling comparisons require
+exact hashes, including primes; arithmetic comparisons require per-policy
+repeatability and explicitly do not establish cross-policy numerical parity.
+
+Latest combined CUDA command (CuPy backend, single visible5080):
+
+```sh
+.venv/bin/python -m pytest -q tests/test_native_prefill_pipeline.py \
+ tests/test_native_prefill_cuda.py tests/test_native_prefill_dense.py \
+ tests/test_gated_delta_source_tc.py tests/test_qsa_source_prompt_integration.py \
+ tests/test_source_qsa_chunk.py tests/test_source_qsa_dispatch.py \
+ tests/test_source_ple_prefill.py tests/test_qwen4exp_chunked_prefill.py \
+ tests/test_prefill_profile_instrumentation.py \
+ tests/test_0264_canonical_source_handles.py --maxfail=1 -rs
+```
+
+**829passed /32skipped**. CPU (`MINI_LLM_BACKEND=numpy`) chunked-prefill,
+profile-instrumentation, canonical-source-handle and sparse-IQ suites:
+**151passed /31skipped**. `git diff --check` passed. Skips are not passes.
+These establish a regression-tested implementation state, not independent
+full-model quality acceptance of the changed source arithmetic.
+
+Remaining acceptance work: demonstrate≤2.048s repeatedly; isolate residual
+submission/setup costs without invalidating snapshot guards; validate unseen
+prompts/source coverage and16K history; establish independent full-model
+numerical/quality acceptance. Current snapshot bounds do not support a16K prompt
+plus additional continuation beyond16384cells. No broader-context or3K claim.
+
+## Earlier baseline: native issuance + source PLE/embedding — 1223–1237 tok/s at fresh 4K
 
 Latest complete-model interleaved A/B:
 `benchmarks/source_embedding_4096_ab_v1.json` — identical 4096 token IDs,

@@ -195,9 +195,35 @@ def quantize(x, *, out=None):
     return out
 
 
-def execute_batch(e0, e1, total_routes, total_experts, ptrs, xa, grouped, *,
-                  embd, ff, gu_kind, down_kind, H=None, Dm=None):
-    """Execute expert wave [e0,e1); return packed H and FP32 grouped Dm.
+@dataclass(frozen=True)
+class ExecutePlan:
+    """Validated layer-local launch state; retains all borrowed CUDA owners."""
+    total_routes: int
+    total_experts: int
+    ptrs: object
+    xa: object
+    grouped: object
+    H: object
+    Dm: object
+    gu_row: int
+    d_row: int
+    persistent: int
+    kernels: tuple  # (RawKernel, dynamic shared bytes, column tiles)
+
+    def launch_unchecked(self, e0, e1):
+        if not self.total_routes or e0 == e1:
+            return
+        tiles = (self.total_routes + 63) // 64 + e1 - e0
+        for (kernel, smem, columns), act in zip(self.kernels, (self.xa, self.H)):
+            kernel((min(tiles * columns, self.persistent),), (512,),
+                (np.int32(e0), np.int32(e1), self.ptrs, np.uint64(self.gu_row),
+                 np.uint64(self.d_row), self.grouped.scratch, np.int32(self.total_experts),
+                 act, self.grouped.src, self.H, self.Dm), shared_mem=smem)
+
+
+def prepare_execute(total_routes, total_experts, ptrs, xa, grouped, *,
+                    embd, ff, gu_kind, down_kind, H=None, Dm=None):
+    """Validate a complete layer and prepare its packed H / grouped FP32 Dm launches.
 
     ptrs: int64 [ALL experts,3], xa: quantize(x), grouped: group(ids,E).
     H: uint8 [ALL routes,ff/64,80], Dm: float32 [ALL routes,embd].
@@ -208,8 +234,7 @@ def execute_batch(e0, e1, total_routes, total_experts, ptrs, xa, grouped, *,
     """
     cp = _cp()
     ww = pick_ww(total_routes, total_experts)
-    if not 0 <= e0 <= e1 <= total_experts:
-        raise ValueError('invalid expert wave bounds')
+
     if embd <= 0 or embd % 256 or ff <= 0 or ff % 128:
         raise ValueError('source geometry requires embd divisible by 256 and ff by 128')
     if gu_kind not in GU_FORMATS or down_kind not in DOWN_FORMATS:
@@ -224,21 +249,30 @@ def execute_batch(e0, e1, total_routes, total_experts, ptrs, xa, grouped, *,
     Dm = cp.empty((total_routes, embd), cp.float32) if Dm is None else Dm
     _array(H, np.uint8, 'H', (total_routes, ff//64, 80))
     _array(Dm, np.float32, 'Dm', (total_routes, embd))
-    if not total_routes or e0 == e1:
-        return H, Dm
-    mod = _module(embd, ff)
-    props = cp.cuda.runtime.getDeviceProperties(cp.cuda.runtime.getDevice())
-    persistent = props['multiProcessorCount'] * _OCCUPANCY[(cp.cuda.runtime.getDevice(), embd, ff)]
-    tiles = (total_routes+63)//64 + e1-e0
-    gu_row = embd//FORMATS[gu_kind][1]*FORMATS[gu_kind][2]
-    d_row = ff//FORMATS[down_kind][1]*FORMATS[down_kind][2]
-    for gu, kind, act, nrows in ((True, gu_kind, xa, 2*ff), (False, down_kind, H, embd)):
-        kernel = mod.get_function(f'native_kernel<{FORMATS[kind][0]},{str(gu).lower()},{ww}>')
-        grid = min(tiles*(nrows//(64*ww)), persistent)
-        kernel((grid,), (512,), (np.int32(e0), np.int32(e1), ptrs,
-            np.uint64(gu_row), np.uint64(d_row), grouped.scratch, np.int32(total_experts),
-            act, grouped.src, H, Dm), shared_mem=shared_bytes(kind, ww))
-    return H, Dm
+    kernels, persistent = [], 0
+    if total_routes:
+        mod = _module(embd, ff)
+        dev = cp.cuda.runtime.getDevice()
+        props = cp.cuda.runtime.getDeviceProperties(dev)
+        persistent = props['multiProcessorCount'] * _OCCUPANCY[(dev, embd, ff)]
+        for gu, kind, nrows in ((True, gu_kind, 2*ff), (False, down_kind, embd)):
+            kernel = mod.get_function(f'native_kernel<{FORMATS[kind][0]},{str(gu).lower()},{ww}>')
+            kernels.append((kernel, shared_bytes(kind, ww), nrows//(64*ww)))
+    return ExecutePlan(total_routes, total_experts, ptrs, xa, grouped, H, Dm,
+        embd//FORMATS[gu_kind][1]*FORMATS[gu_kind][2],
+        ff//FORMATS[down_kind][1]*FORMATS[down_kind][2], persistent, tuple(kernels))
+
+
+def execute_batch(e0, e1, total_routes, total_experts, ptrs, xa, grouped, *,
+                  embd, ff, gu_kind, down_kind, H=None, Dm=None):
+    """Validate and launch a wave; prepare_execute supports validation once per layer."""
+    pick_ww(total_routes, total_experts)
+    if not 0 <= e0 <= e1 <= total_experts:
+        raise ValueError('invalid expert wave bounds')
+    plan = prepare_execute(total_routes, total_experts, ptrs, xa, grouped,
+        embd=embd, ff=ff, gu_kind=gu_kind, down_kind=down_kind, H=H, Dm=Dm)
+    plan.launch_unchecked(e0, e1)
+    return plan.H, plan.Dm
 
 
 def decode_weights(raw, kind, n, k):

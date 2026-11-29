@@ -1,4 +1,4 @@
-// Bounded host-only prefill issuer. No kernels, callbacks, CUDA headers, or weight ownership.
+// Bounded prefill issuer and optional prepared kernel submission. No CUDA headers or callbacks.
 #include <algorithm>
 #include <chrono>
 #include <condition_variable>
@@ -35,6 +35,7 @@ struct Driver {
     int (*record)(void*,void*);
     int (*wait)(void*,void*,unsigned);
     int (*copy)(uint64_t,const void*,size_t,void*);
+    int (*launch)(void*,unsigned,unsigned,unsigned,unsigned,unsigned,unsigned,unsigned,void*,void**,void**);
     int (*error_name)(int,const char**);
     int (*error_string)(int,const char**);
     template<class T> T symbol(const char* name) {
@@ -51,6 +52,7 @@ struct Driver {
         LOAD(current,"cuCtxGetCurrent"); LOAD(set_current,"cuCtxSetCurrent");
         LOAD(query,"cuEventQuery"); LOAD(record,"cuEventRecord");
         LOAD(wait,"cuStreamWaitEvent"); LOAD(copy,"cuMemcpyHtoDAsync_v2");
+        LOAD(launch,"cuLaunchKernel");
         LOAD(error_name,"cuGetErrorName"); LOAD(error_string,"cuGetErrorString");
 #undef LOAD
         check(init(0),"cuInit");
@@ -76,21 +78,29 @@ struct Driver {
 };
 Driver& driver() { static Driver d; return d; }
 
-// ABI v1: matching ctypes declarations live in native_prefill_issuer.py.
+// ABI v2: matching ctypes declarations live in native_prefill_issuer.py.
 struct Blob { uint64_t host[3], sizes[3], direct; uint32_t layer,expert; };
 struct Layer { uint64_t counts,event; uint32_t experts,reserved; };
 struct Config {
     uint64_t entries,layers,nentries,nlayers,host,device,stride,stream,copied,used,dma,queue;
-    uint32_t capacity,host_depth,workers,queue_depth,routed,selective;
+    uint32_t capacity,host_depth,workers,queue_depth,routed,selective,wave_fences,reserved;
 };
+struct Execution {
+    uint64_t gu,down,ptrs,gu_row,d_row,scratch,xa,src,H,Dm,sequences,stream,routes;
+    uint32_t experts,persistent,gu_columns,down_columns,gu_smem,down_smem,layer,reserved;
+};
+struct Result { uint64_t batches=0,issued=0,consumed=0; };
+static_assert(sizeof(Execution)==136 && sizeof(Result)==24,"execution ABI layout");
 struct Stats {
     uint64_t weight_bytes_streamed=0,experts_streamed=0,direct_dma_bytes=0,direct_dma_copies=0;
     uint64_t bounce_dma_bytes=0,bounce_dma_copies=0,host_copy_bytes=0,host_copies=0;
     uint64_t skipped_bytes=0,skipped_copies=0,native_host_copy_ns=0,native_issue_ns=0;
     uint64_t native_wait_issued_ns=0,native_route_wait_ns=0,native_copied_records=0,native_used_records=0;
+    uint64_t native_used_slots=0,native_wave_records=0,native_used_waits=0,native_used_waits_deduplicated=0;
+    uint64_t native_wave_fence_reuses=0;
     uint64_t issued=0,consumed=0,next_job=0,live_threads=0;
 };
-static_assert(sizeof(Blob)==64 && sizeof(Layer)==24 && sizeof(Config)==120,"ABI layout");
+static_assert(sizeof(Blob)==64 && sizeof(Layer)==24 && sizeof(Config)==128,"ABI layout");
 
 struct Plan {
     Driver& cuda;
@@ -99,6 +109,12 @@ struct Plan {
     std::vector<Layer> layers;
     std::vector<uint64_t> copied,used,dma,queue,ready;
     std::vector<uint8_t> submitted,counts_ready;
+    // A pool event can be re-recorded only after all references have captured
+    // that generation in cuStreamWaitEvent. Pending references are host-side,
+    // not GPU completion counts; previously enqueued waits keep their snapshot.
+    std::vector<uint64_t> release_fence,release_generation,release_sequence;
+    std::vector<uint64_t> fence_generation,fence_pending;
+    uint64_t next_fence=0;
     std::vector<std::thread> threads;
     std::mutex mutex;
     std::condition_variable cv;
@@ -145,6 +161,11 @@ struct Plan {
         }
         copied=handles(cfg.copied,cfg.capacity); used=handles(cfg.used,cfg.capacity);
         dma=handles(cfg.dma,cfg.host_depth); queue=handles(cfg.queue,cfg.routed?cfg.queue_depth:0);
+        if (cfg.wave_fences) {
+            release_fence.resize(cfg.capacity); release_generation.resize(cfg.capacity);
+            release_sequence.assign(cfg.capacity,0);
+            fence_generation.assign(cfg.capacity,0); fence_pending.assign(cfg.capacity,0);
+        }
         ready.assign(cfg.host_depth,std::numeric_limits<uint64_t>::max());
         submitted.assign(layers.size(),0); counts_ready.assign(layers.size(),0);
         cuda.check(cuda.device_get(&device,0),"cuDeviceGet(0)");
@@ -223,6 +244,7 @@ struct Plan {
         }
     }
     void issue() {
+        uint64_t last_fence=std::numeric_limits<uint64_t>::max(),last_generation=0;
         for (uint64_t idx=0;idx<blobs.size();++idx) {
             const auto& b=blobs[idx]; auto sl=idx%cfg.capacity,hs=idx%cfg.host_depth;
             bool skip;
@@ -235,7 +257,27 @@ struct Plan {
                 skip=route(idx)==0;
             }
             auto begin=Clock::now();
-            if (idx>=cfg.capacity) cuda.wait_event(cfg.stream,used[sl]);
+            if (idx>=cfg.capacity) {
+                if (cfg.wave_fences) {
+                    std::lock_guard<std::mutex> lock(mutex);
+                    const auto fence=release_fence[sl],generation=release_generation[sl];
+                    if (release_sequence[sl]!=idx-cfg.capacity+1 || !generation ||
+                        generation!=fence_generation[fence] || !fence_pending[fence])
+                        throw std::runtime_error("invalid wave release generation");
+                    if (last_fence==fence && last_generation==generation) {
+                        ++stats.native_used_waits_deduplicated;
+                    } else {
+                        // Keep the lock until the driver captures this record;
+                        // consume cannot recycle the pool event in the meantime.
+                        cuda.wait_event(cfg.stream,used[fence]);
+                        ++stats.native_used_waits;
+                        last_fence=fence; last_generation=generation;
+                    }
+                    --fence_pending[fence];
+                } else {
+                    cuda.wait_event(cfg.stream,used[sl]);
+                }
+            }
             auto size=b.sizes[0]+b.sizes[1]+b.sizes[2];
             if (!skip) {
                 cuda.check(cuda.copy(cfg.device+sl*cfg.stride,
@@ -256,6 +298,7 @@ struct Plan {
                     if (b.direct) { stats.direct_dma_bytes+=size; ++stats.direct_dma_copies; }
                     else { stats.bounce_dma_bytes+=size; ++stats.bounce_dma_copies; }
                 }
+                if (!cfg.wave_fences && idx>=cfg.capacity) ++stats.native_used_waits;
                 stats.native_issue_ns+=ns(begin); ++stats.native_copied_records;
                 stats.issued=idx+1; cv.notify_all();
             }
@@ -286,10 +329,88 @@ struct Plan {
         std::lock_guard<std::mutex> lock(mutex);
         check_locked();
         if (end<=stats.consumed || end>stats.issued) throw std::invalid_argument("invalid consumed generation");
-        for (auto idx=stats.consumed;idx<end;++idx) {
-            cuda.record_event(used[idx%cfg.capacity],stream); ++stats.native_used_records;
+        if (cfg.wave_fences) {
+            // Consumed slots have already dropped their previous references on
+            // issuance. Therefore at least one of capacity pool events is free,
+            // even for a whole-ring consume or a wave crossing a ring boundary.
+            uint64_t fence=next_fence,scanned=0;
+            while (fence_pending[fence] && scanned<cfg.capacity) {
+                fence=(fence+1)%cfg.capacity; ++scanned;
+            }
+            if (scanned==cfg.capacity) throw std::runtime_error("no free wave release fence");
+            cuda.record_event(used[fence],stream);
+            ++stats.native_used_records; ++stats.native_wave_records;
+            if (fence_generation[fence]) ++stats.native_wave_fence_reuses;
+            const auto generation=++fence_generation[fence];
+            fence_pending[fence]=end-stats.consumed;
+            for (auto idx=stats.consumed;idx<end;++idx) {
+                const auto slot=idx%cfg.capacity;
+                release_fence[slot]=fence; release_generation[slot]=generation;
+                release_sequence[slot]=idx+1;
+            }
+            next_fence=(fence+1)%cfg.capacity;
+        } else {
+            for (auto idx=stats.consumed;idx<end;++idx) {
+                cuda.record_event(used[idx%cfg.capacity],stream); ++stats.native_used_records;
+            }
         }
+        stats.native_used_slots+=end-stats.consumed;
         stats.consumed=end; cv.notify_all();
+    }
+    void run_layer(const Execution& x,Result& result) {
+        if (!x.gu || !x.down || !x.ptrs || !x.scratch || !x.xa || !x.src || !x.H || !x.Dm ||
+            !x.sequences || !x.routes || !x.experts || x.experts>1024 || !x.persistent ||
+            !x.gu_columns || !x.down_columns || !x.gu_row || !x.d_row ||
+            x.layer>=layers.size() || x.experts!=layers[x.layer].experts)
+            throw std::invalid_argument("invalid layer execution descriptor");
+        const auto* sequences=reinterpret_cast<const int64_t*>(x.sequences);
+        uint64_t next;
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            check_locked(); next=stats.consumed;
+        }
+        // Validate the complete mapping before issuing any kernel or waiting.
+        for (uint32_t e=0;e<x.experts;++e) {
+            auto seq=sequences[e];
+            if (seq==-1) continue;
+            if (seq<0 || uint64_t(seq)!=next || next>=blobs.size() ||
+                blobs[next].layer!=x.layer || blobs[next].expert!=e)
+                throw std::invalid_argument("invalid layer expert sequence");
+            ++next;
+        }
+        for (int32_t e0=0;e0<int32_t(x.experts);) {
+            int32_t e1=e0;
+            uint32_t streamed=0;
+            uint64_t end=0;
+            while (e1<int32_t(x.experts) && e1-e0<128) {
+                auto seq=sequences[e1];
+                if (seq!=-1) {
+                    if (streamed==std::max(1u,cfg.capacity/3)) break;
+                    ++streamed; end=uint64_t(seq)+1;
+                }
+                ++e1;
+            }
+            if (end) wait_issued(end,x.stream);
+            // cuLaunchKernel copies argument VALUES before returning. Never pass
+            // addresses into a temporary Python argument pack or a device table.
+            uint64_t ptrs=x.ptrs,gr=x.gu_row,dr=x.d_row,scratch=x.scratch;
+            uint64_t act=x.xa,src=x.src,h=x.H,dm=x.Dm;
+            int32_t experts=x.experts;
+            void* args[]={&e0,&e1,&ptrs,&gr,&dr,&scratch,&experts,&act,&src,&h,&dm};
+            uint64_t tiles=(x.routes+63)/64+e1-e0;
+            auto launch=[&](uint64_t function,uint32_t columns,uint32_t smem) {
+                auto grid=std::min<uint64_t>(tiles*columns,x.persistent);
+                cuda.check(cuda.launch(reinterpret_cast<void*>(function),unsigned(grid),1,1,
+                    512,1,1,smem,reinterpret_cast<void*>(x.stream),args,nullptr),"cuLaunchKernel");
+            };
+            launch(x.gu,x.gu_columns,x.gu_smem);
+            act=x.H;
+            launch(x.down,x.down_columns,x.down_smem);
+            if (end) consume(end,x.stream);
+            ++result.batches; e0=e1;
+        }
+        std::lock_guard<std::mutex> lock(mutex);
+        result.issued=stats.issued; result.consumed=stats.consumed;
     }
     void stop_join() noexcept {
         { std::lock_guard<std::mutex> lock(mutex); stop=true; cv.notify_all(); }
@@ -305,7 +426,7 @@ template<class F> int invoke(Plan* p,F f) noexcept {
 } // namespace
 
 extern "C" {
-int npi_abi() { return 1; }
+int npi_abi() { return 2; }
 void* npi_create(const Config* config,char* error,size_t size) noexcept {
     try {
         if (!config) throw std::invalid_argument("null issuer config");
@@ -318,6 +439,12 @@ int npi_wait(Plan* p,uint64_t end,uint64_t stream,uint64_t* issued) {
     return invoke(p,[&]{*issued=p->wait_issued(end,stream);});
 }
 int npi_consume(Plan* p,uint64_t end,uint64_t stream) { return invoke(p,[&]{p->consume(end,stream);}); }
+int npi_run_layer(Plan* p,const Execution* execution,Result* result) {
+    return invoke(p,[&]{
+        if (!execution || !result) throw std::invalid_argument("null layer execution/result");
+        *result=Result{}; p->run_layer(*execution,*result);
+    });
+}
 void npi_fail(Plan* p,const char* reason) { p->fail(reason?reason:"external native issuer failure"); }
 int npi_error(Plan* p,char* out,size_t size) {
     std::lock_guard<std::mutex> lock(p->mutex); message(out,size,p->error); return !p->error.empty();

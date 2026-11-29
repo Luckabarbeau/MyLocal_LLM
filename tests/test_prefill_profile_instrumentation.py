@@ -329,6 +329,288 @@ def test_ring_both_arms_immediate_prime_with_fixed_metadata_snapshot(monkeypatch
                      for instrumented in (False, profile)]
 
 
+@pytest.fixture
+def phase_trial(monkeypatch):
+    h = SimpleNamespace(clock=0., events=[], states=[], callback_error=None, decode_error=None,
+                        restore_error=None, restore_bad=False, prefill_drift=False, decode_drift=False)
+    executor = SimpleNamespace(counters={}, cache_name='prefill', statistics=lambda: {'device': {}},
+                               cache=SimpleNamespace(device_budget_bytes=1024),
+                               resident_device_bytes=2048)
+    logits = SimpleNamespace(tobytes=lambda: b'fixed logits')
+
+    def create(max_length):
+        state = SimpleNamespace(length=0)
+        h.states.append(state)
+        return state
+
+    def prefill(tokens, state, chunk_size):
+        h.events.append('prefill')
+        h.clock += 2
+        state.length = len(tokens)
+        if h.prefill_drift:
+            executor.cache_name = 'unexpected'
+        return logits
+
+    def decode(tokens, state):
+        h.events.append('decode')
+        h.clock += 1
+        if h.decode_error is not None:
+            raise h.decode_error
+        if h.decode_drift:
+            executor.cache_name = 'unexpected'
+        state.length += 1
+        return logits
+
+    def restore(state):
+        assert state is h.states[-1]
+        h.events.append('restore')
+        h.clock += 50
+        if h.restore_error is not None:
+            raise h.restore_error
+        if not h.restore_bad:
+            executor.cache_name = 'prefill'
+        return {'restored': True}
+
+    def callback(model, state):
+        assert model is h.model and state is h.states[-1]
+        assert state.length == 2
+        h.events.append('phase')
+        h.clock += 100
+        executor.cache_name = 'decode'
+        if h.callback_error is not None:
+            raise h.callback_error
+        return {'phase': 'decode'}
+
+    class Sampler:
+        def __enter__(self):
+            h.events.append('sample_enter')
+            return self
+        def __exit__(self, *args):
+            h.events.append('sample_exit')
+        def summary(self):
+            h.events.append('sample_summary')
+            return {}
+
+    class Trace:
+        def __init__(self, *args):
+            pass
+        def installed(self):
+            return module.ExitStack()
+        def summary(self, seconds):
+            h.events.append('trace_summary')
+            assert seconds == 2
+            return {'cuda_event_span_ms': {}}
+
+    def retire(model, cp):
+        assert executor.cache_name == 'prefill'
+        h.events.append('retire')
+
+    h.model = SimpleNamespace(expert_executor=executor, create_generation_state=create,
+                              prefill=prefill, decode_one=decode, enter_prefill_phase=restore)
+    h.cp = SimpleNamespace(cuda=SimpleNamespace(
+        get_current_stream=lambda: SimpleNamespace(synchronize=lambda: None),
+        runtime=SimpleNamespace(memGetInfo=lambda: (100, 200))))
+    h.callback = callback
+    h.args = (h.model, [1, 2], 4096, h.cp, lambda x: x, 2, 8192)
+    monkeypatch.setattr(module.time, 'perf_counter', lambda: h.clock)
+    monkeypatch.setattr(module, 'MemorySampler', lambda cp: Sampler())
+    monkeypatch.setattr(module, 'PrefillTrace', Trace)
+    monkeypatch.setattr(module, 'resources', lambda: {'major_faults': 0, 'minor_faults': 0})
+    monkeypatch.setattr(module, 'placement', lambda executor: dict(
+        cache=executor.cache_name, admission_limit=0, promotions=0, evictions=0,
+        residents=[[executor.cache_name, 64, [1, 2, 3]]]))
+    monkeypatch.setattr(module, 'retire', retire)
+    return h
+
+
+@pytest.mark.parametrize('profile', [False, True])
+def test_decode_phase_outside_timing_and_restore_before_retire(phase_trial, profile):
+    h = phase_trial
+    value = module.run_trial(*h.args, profile=profile, decode_phase=h.callback)
+    assert value['prefill_seconds'] == 2
+    assert [w['seconds'] for w in value['decode_windows']] == [16, 2]
+    assert value['decode_phase'] == {'phase': 'decode'}
+    assert value['cache_before'] == value['cache_after_prefill'] == value['cache_after_restore']
+    assert value['cache_after_restore']['cache'] == 'prefill'
+    assert value['cache_after_phase']['cache'] == 'decode'
+    assert value['prefill_phase_restore_diff'] == {}
+    assert all(w['cache'] == value['cache_after_phase'] for w in value['decode_windows'])
+    assert value['phase_placement_validated'] is True
+    assert value['placement_unchanged'] is False
+    assert value['prefill_phase_restore'] == {'restored': True}
+    assert h.events.count('phase') == h.events.count('restore') == 1
+    assert h.events.index('sample_exit') < h.events.index('sample_summary') < h.events.index('phase')
+    if profile:
+        assert h.events.index('trace_summary') < h.events.index('phase')
+    assert h.events[-2:] == ['restore', 'retire']
+
+
+def test_no_decode_phase_preserves_default_behavior(phase_trial):
+    h = phase_trial
+    value = module.run_trial(*h.args)
+    assert value['placement_unchanged'] is True
+    assert 'phase_placement_validated' not in value and 'decode_phase' not in value
+    assert 'prefill_phase_restore' not in value
+    assert 'phase' not in h.events and 'restore' not in h.events
+    assert h.events[-1] == 'retire'
+
+
+@pytest.mark.parametrize('failure', ['callback', 'decode'])
+@pytest.mark.parametrize('restore_fails', [False, True])
+def test_decode_phase_original_error_preserved_and_restoration_attempted(phase_trial, failure, restore_fails):
+    h = phase_trial
+    error = ValueError(f'original {failure} failure')
+    setattr(h, f'{failure}_error', error)
+    if restore_fails:
+        h.restore_error = RuntimeError('restore failure')
+    with pytest.raises(ValueError) as caught:
+        module.run_trial(*h.args, decode_phase=h.callback)
+    assert caught.value is error
+    assert h.events.count('phase') == h.events.count('restore') == 1
+    assert 'retire' not in h.events
+
+
+@pytest.mark.parametrize('failure', ['exception', 'placement'])
+def test_decode_phase_restoration_failure_is_fatal_on_success(phase_trial, failure):
+    h = phase_trial
+    if failure == 'exception':
+        h.restore_error = RuntimeError('restore failure')
+    else:
+        h.restore_bad = True
+    with pytest.raises(RuntimeError, match='restore failure|did not restore baseline placement'):
+        module.run_trial(*h.args, decode_phase=h.callback)
+    assert h.events.count('restore') == 1 and 'retire' not in h.events
+
+
+@pytest.mark.parametrize('phase', ['prefill', 'decode'])
+def test_decode_phase_does_not_permit_within_phase_placement_drift(phase_trial, phase):
+    h = phase_trial
+    setattr(h, f'{phase}_drift', True)
+    with pytest.raises(RuntimeError, match='Frozen.*placement changed'):
+        module.run_trial(*h.args, decode_phase=h.callback)
+    assert h.events.count('phase') == h.events.count('restore') == (phase == 'decode')
+
+
+def test_decode_phase_with_no_decode_windows_still_restores(phase_trial):
+    h = phase_trial
+    value = module.run_trial(*h.args[:5], 0, 8192, decode_phase=h.callback)
+    assert value['decode_windows'] == [] and value['phase_placement_validated'] is True
+    assert value['placement_unchanged'] is False
+    assert h.events[-2:] == ['restore', 'retire']
+
+
+@pytest.mark.parametrize('profile', [False, True])
+def test_metadata_forwards_decode_phase_to_prime_and_recorded_fresh_states(phase_trial, profile):
+    h = phase_trial
+    value = module.run_metadata_trial(*h.args, deadline=float('inf'), references={},
+                                       profile=profile, decode_phase=h.callback)
+    assert len(h.states) == 2 and h.states[0] is not h.states[1]
+    assert h.events.count('phase') == h.events.count('restore') == h.events.count('retire') == 2
+    assert value['metadata_prime_seconds'] == 2+100+16+2+50
+    assert value['prefill_seconds'] == 2
+    assert value['phase_placement_validated'] is True
+    assert value['metadata_prime_hashes']['logits_sha256'] == value['logits_sha256']
+
+
+def test_phase_restore_accepts_cumulative_counter_growth_across_cycles(phase_trial, monkeypatch):
+    h = phase_trial
+    executor = h.model.expert_executor
+    counters = {'promotions': 1, 'evictions': 0}
+    original_restore = h.model.enter_prefill_phase
+
+    def place(executor):
+        return dict(admission_limit=0, **counters,
+                    residents=[[executor.cache_name, 64, [100, 200, 300]]])
+
+    def phase(model, state):
+        report = h.callback(model, state)
+        executor.cache.device_budget_bytes = 4096
+        executor.resident_device_bytes = 8192
+        counters['promotions'] += 1
+        return report
+
+    def restore(state):
+        report = original_restore(state)
+        executor.cache.device_budget_bytes = 1024
+        executor.resident_device_bytes = 2048
+        counters['evictions'] += 1
+        return report
+
+    monkeypatch.setattr(module, 'placement', place)
+    monkeypatch.setattr(h.model, 'enter_prefill_phase', restore)
+    for cycle in range(3):
+        value = module.run_trial(*h.args, decode_phase=phase)
+        assert value['cache_before']['promotions'] == cycle+1
+        assert value['cache_after_restore']['promotions'] == cycle+2
+        assert value['cache_after_restore']['evictions'] == cycle+1
+        for key in ('admission_limit', 'residents'):
+            assert value['cache_before'][key] == value['cache_after_restore'][key]
+        assert value['prefill_phase_restore_diff'] == {}
+        assert value['phase_placement_validated'] is True
+        assert value['placement_unchanged'] is False
+    assert counters == {'promotions': 4, 'evictions': 3}
+    assert h.events.count('retire') == 3
+
+
+@pytest.mark.parametrize('field', ['admission_limit', 'residents', 'pointers',
+                                  'device_budget_bytes', 'resident_device_bytes'])
+def test_phase_restore_rejects_real_state_drift_with_bounded_diff(phase_trial, monkeypatch, field):
+    h = phase_trial
+    executor = h.model.expert_executor
+    restored = [False]
+    original_restore = h.model.enter_prefill_phase
+
+    def place(executor):
+        residents = [[i, 64, [100+i, 200+i, 300+i]] for i in range(100)]
+        if executor.cache_name != 'prefill':
+            residents.append([100, 64, [400, 500, 600]])
+        if restored[0] and field == 'residents':
+            residents = [[i+1000, 64, [100+i, 200+i, 300+i]] for i in range(100)]
+        if restored[0] and field == 'pointers':
+            residents[-1][-1][-1] += 1
+        return dict(admission_limit=1 if restored[0] and field == 'admission_limit' else 0,
+                    residents=residents, promotions=int(restored[0]), evictions=int(restored[0]))
+
+    def restore(state):
+        report = original_restore(state)
+        restored[0] = True
+        if field in ('device_budget_bytes', 'resident_device_bytes'):
+            owner = executor.cache if field == 'device_budget_bytes' else executor
+            setattr(owner, field, getattr(owner, field)+1)
+        return report
+
+    monkeypatch.setattr(module, 'placement', place)
+    monkeypatch.setattr(h.model, 'enter_prefill_phase', restore)
+    with pytest.raises(RuntimeError, match='did not restore baseline placement') as caught:
+        module.run_trial(*h.args, decode_phase=h.callback)
+    diff = caught.value.restoration_diff
+    assert set(diff) == {'residents' if field == 'pointers' else field}
+    if field in ('residents', 'pointers'):
+        assert len(diff['residents']['first_differences']) <= 3
+        if field == 'pointers':
+            assert diff['residents']['first_differences'][0]['index'] == 99
+    assert len(str(caught.value)) < 2500
+    assert 'retire' not in h.events
+
+
+@pytest.mark.parametrize('phase', ['prefill', 'decode'])
+def test_whole_placement_counter_check_stays_strict_within_phase(phase_trial, monkeypatch, phase):
+    h = phase_trial
+    counter = [0]
+    monkeypatch.setattr(module, 'placement', lambda executor: dict(
+        admission_limit=0, residents=[[executor.cache_name, 64, [1, 2, 3]]], promotions=counter[0]))
+    original = h.model.prefill if phase == 'prefill' else h.model.decode_one
+
+    def drift(*args, **kwargs):
+        value = original(*args, **kwargs)
+        counter[0] += 1
+        return value
+
+    monkeypatch.setattr(h.model, 'prefill' if phase == 'prefill' else 'decode_one', drift)
+    with pytest.raises(RuntimeError, match='Frozen.*placement changed'):
+        module.run_trial(*h.args, decode_phase=h.callback)
+
+
 def scheduling_trial(size=4096, prompt='prompt', continuation='decode', variant=0):
     return dict(tokens=size, logits_sha256=prompt, variant=variant,
                 source_slab_rows=512 if variant else 128,

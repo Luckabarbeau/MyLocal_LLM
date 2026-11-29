@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import threading
 import weakref
 import os
+import time
 
 import numpy as np
 
@@ -519,6 +520,10 @@ class Qwen4ExpGGUFModel:
     def _open(self):
         if self._closed:
             raise RuntimeError('Model is closed')
+        if getattr(self, '_host_source_adoption_failed', False):
+            raise RuntimeError('Host source adoption retirement failed; close and reload the model')
+        if getattr(self, '_phase_transition_failed', False):
+            raise RuntimeError('Placement borrower retirement failed; close and reload the model')
 
     def _orphaned_bound_state_bytes(self):
         # A graph can outlive the request object while retaining its GPU arrays.
@@ -617,6 +622,239 @@ class Qwen4ExpGGUFModel:
         finally:
             self._call_lock.release()
 
+    def adopt_prefill_host_source(self):
+        """Share the existing profiled copy with decode, without copying weights.
+
+        Call between serialized requests, outside the model call lock and capture.
+        Requires an inactive owning pipeline, an approved host budget and frozen
+        GPU placement. Retires graph borrowers before plans and registry IDs;
+        subsequent normal dispatch lazily rebuilds plans/graphs on the same stream.
+        Routing (including every top-k term), GPU placement and canonical fallback
+        are unchanged. The executor becomes the sole source close/unregister owner.
+
+        Preflight errors leave the model usable. A destructive retirement/reset
+        failure leaves the pipeline owning its source, forbids further execution,
+        and requires close/reload; registration reset is never attempted after a
+        borrower/plan retirement failure. Callers must not dispatch the executor
+        directly or mutate sources concurrently with this model-locked operation.
+        """
+        self._open()
+        if not self._call_lock.acquire(blocking=False):
+            raise RuntimeError('Host source adoption cannot race model execution')
+        try:
+            pipeline = getattr(self, '_native_prefill_pipeline', None)
+            executor = self.expert_executor
+            if (pipeline is None or pipeline._model is not self or pipeline._closed or
+                    pipeline._active or pipeline._prefill_source is None or
+                    pipeline._prefill_executor is not executor):
+                raise RuntimeError('Host source adoption requires an inactive owning pipeline')
+            source = pipeline._prefill_source
+            if not self.plan or source.nbytes > self.plan.get('host_expert_bytes', 0):
+                raise ValueError('Host source adoption requires an approved host_expert_bytes budget')
+            from ..ops.expert_residency import ExpertKey
+            valid = set()
+            for block in self.blocks:
+                ex = block.moe.experts
+                if ex.expert_executor is not executor:
+                    raise ValueError('Host source adoption requires one model expert executor')
+                valid.update(ExpertKey(executor.model_id, ex.layer_id, i) for i in range(ex.n_experts))
+            if not source.bundles.keys() <= valid:
+                raise ValueError('Host source keys do not belong to this model')
+            executor._validate_host_source_adoption(source)
+            stats = source.statistics()
+            stats.update(scope='shared_prefill_decode', additional_weight_copy_bytes=0,
+                         retired_device_plans=len(executor._device_expert_plans),
+                         rebuild='lazy_normal_dispatch')
+            try:
+                self._retire_expert_placement_consumers()
+            except Exception:
+                if getattr(self, '_phase_transition_failed', False):
+                    self._host_source_adoption_failed = True
+                raise
+            try:
+                pipeline._adopt_profiled_host_source(executor)
+            except Exception:
+                self._host_source_adoption_failed = True
+                raise
+            return stats
+        finally:
+            self._call_lock.release()
+
+    def _retire_expert_placement_consumers(self):
+        """Shared model-lock seam: whole-block borrowers before expert plans.
+
+        Keep bound session arrays and unrelated attention/HC graph pools intact.
+        A destructive retirement failure forbids further execution, not unload.
+        """
+        executor = self.expert_executor
+        if BACKEND_NAME == 'cupy':
+            stream = xp.cuda.get_current_stream()
+            if stream.is_capturing():
+                raise RuntimeError('Placement retirement cannot run during capture')
+            if any(p.stream_ptr != stream.ptr or p.device != xp.cuda.runtime.getDevice()
+                   for p in executor._device_expert_plans.values()):
+                raise RuntimeError('Placement retirement must reuse the decode plan stream/device')
+            xp.cuda.runtime.deviceSynchronize()
+        executor.check_native_service()
+        from .qwen4exp_pre_moe_graph import Qwen4ExpPreMoEGraph
+        segments = getattr(self, '_pre_moe_segments', {})
+        replacements, chains, borrowers = {}, [], {}
+        for segment in segments.values():
+            if not getattr(segment, 'complete_block', False):
+                continue
+            members = getattr(segment, 'members', (segment,))
+            if hasattr(segment, 'members'):
+                chains.append(segment)
+            for member in members:
+                if id(member) in borrowers:
+                    continue
+                borrowers[id(member)] = member
+                base = Qwen4ExpPreMoEGraph(member.attention_hc, member.mixer,
+                                          member.ffn_hc, member.router)
+                base.bind_state = member.bind_state
+                replacements[member.plan.layer] = base
+        for segment in getattr(self, '_qsa_block_segments', {}).values():
+            borrowers[id(segment)] = segment
+        token_graph = getattr(self, '_token_graph', None)
+        try:
+            if token_graph is not None:
+                token_graph.close()
+            for chain in chains:
+                chain.close()
+            for borrower in borrowers.values():
+                borrower.close()
+            for plan in executor._device_expert_plans.values():
+                plan.close()
+            executor._device_expert_plans.clear()
+        except Exception:
+            self._phase_transition_failed = True
+            raise
+        self._token_graph = None
+        segments.update(replacements)
+        self._qsa_block_segments = {}
+
+    @staticmethod
+    def _phase_memory_snapshot():
+        pool = xp.get_default_memory_pool()
+        free, total = xp.cuda.runtime.memGetInfo()
+        return dict(driver_free_bytes=int(free), driver_total_bytes=int(total),
+                    pool_used_bytes=int(pool.used_bytes()), pool_total_bytes=int(pool.total_bytes()))
+
+    def _phase_preflight(self, state):
+        self._validate(state)
+        if BACKEND_NAME != 'cupy':
+            raise RuntimeError('Phase memory lending requires CuPy CUDA')
+        if xp.cuda.get_current_stream().is_capturing():
+            raise RuntimeError('Phase memory lending cannot run during capture')
+        executor = self.expert_executor
+        executor.validate_phase_transition()
+        pipeline = getattr(self, '_native_prefill_pipeline', None)
+        if pipeline is not None and (pipeline._model is not self or pipeline._closed or pipeline._active):
+            raise RuntimeError('Phase transition requires an inactive owning pipeline')
+        if getattr(self, '_source_prefill_dense_workspace', None) is not None:
+            raise RuntimeError('Dense prefill workspace is still active')
+        return executor, pipeline
+
+    def enter_decode_phase(self, state, *, target_cache_bytes=5*1024**3,
+                           reserve_bytes=512*1024**2, observed_counts=None):
+        """Lend prompt storage to frozen decode placement at a serialized boundary.
+
+        Target is a ceiling, not a promised allocation. Added experts use the
+        existing GPU arithmetic rather than CPU arithmetic: cross-placement
+        logits need numerical validation, not bitwise equality. No routes change.
+        Call enter_prefill_phase before another prompt or state admission.
+        """
+        target = integer(target_cache_bytes, 'target_cache_bytes')
+        reserve = integer(reserve_bytes, 'reserve_bytes')
+        self._open()
+        if not self._call_lock.acquire(blocking=False):
+            raise RuntimeError('Phase transition cannot race model execution')
+        started = time.perf_counter()
+        try:
+            executor, pipeline = self._phase_preflight(state)
+            if executor._decode_segment is not None:
+                raise RuntimeError('Already in decode phase; enter prefill phase first')
+            from ..ops.expert_residency import ExpertKey
+            if observed_counts is None:
+                routes = None if pipeline is None else pipeline.last_route_counts
+                observed_counts = ({ExpertKey(executor.model_id, l, e): n for l, e, n in routes}
+                    if routes is not None else {k: u.hits for k, u in executor.cache._usage.items()})
+            from ..ops.expert_profile import _validated_counts
+            counts = _validated_counts(observed_counts, model_id=executor.model_id)
+            valid = {ExpertKey(executor.model_id, b.moe.experts.layer_id, e)
+                     for b in self.blocks for e in range(b.moe.experts.n_experts)
+                     if b.moe.experts.expert_executor is executor}
+            if not counts.keys() <= valid:
+                raise ValueError('Observed routes do not belong to this model')
+            if any(b.moe.experts.expert_executor is not executor for b in self.blocks):
+                raise ValueError('Phase lending requires one model expert executor')
+            candidates = executor.prepare_decode_growth(counts)
+            before = self._phase_memory_snapshot()
+            old_budget, old_physical = executor.cache.device_budget_bytes, executor.resident_device_bytes
+            self._retire_expert_placement_consumers()
+            ring = 0 if pipeline is None or pipeline._device is None else pipeline._device.nbytes
+            released = 0 if pipeline is None else pipeline.release_device_workspace()
+            from ..ops.gated_delta_decode import retire_completed_scratch
+            retired = retire_completed_scratch()
+            xp.get_default_memory_pool().free_all_blocks()
+            available = self._phase_memory_snapshot()
+            # Charge all currently occupied driver memory conservatively, including
+            # other users of the device. No credit for guessed cached/free blocks.
+            device_budget = (self.plan or {}).get('device_budget_bytes', available['driver_total_bytes'])
+            extra = max(0, min(target-old_budget, available['driver_free_bytes']-reserve,
+                device_budget-(available['driver_total_bytes']-available['driver_free_bytes'])-reserve))
+            # CuPy rounds the segment allocation; leave a rounding allowance.
+            extra = max(0, extra-512)
+            growth = executor.grow_decode_cache(candidates, extra_bytes=int(extra))
+            after = self._phase_memory_snapshot()
+            if growth['added_slot_bytes'] and after['driver_free_bytes'] < reserve:
+                executor.release_decode_cache()
+                xp.get_default_memory_pool().free_all_blocks()
+                raise MemoryError('Decode growth could not preserve the requested driver reserve')
+            return dict(phase='decode', target_cache_bytes=target, reserve_bytes=reserve,
+                before=before, after_release=available, after=after,
+                released_bytes=dict(pipeline_ring=int(ring), pipeline_workspace=int(released-ring)),
+                retired_scratch_launches=retired, old_cache_bytes=old_budget,
+                new_cache_bytes=executor.cache.device_budget_bytes,
+                old_physical_cache_bytes=old_physical, new_physical_cache_bytes=executor.resident_device_bytes,
+                arithmetic_change='Added experts move from CPU to existing GPU arithmetic; not bitwise equivalent',
+                routing_change=False, seconds=time.perf_counter()-started, **growth)
+        finally:
+            self._call_lock.release()
+
+    def enter_prefill_phase(self, state):
+        """Retire decode borrowers, restore original placement before prompt malloc.
+
+        External projection leases may block release; backing remains owned and
+        this operation can be retried after those references are dropped.
+        """
+        self._open()
+        if not self._call_lock.acquire(blocking=False):
+            raise RuntimeError('Phase transition cannot race model execution')
+        started = time.perf_counter()
+        try:
+            executor, pipeline = self._phase_preflight(state)
+            before = self._phase_memory_snapshot()
+            old_budget, old_physical = executor.cache.device_budget_bytes, executor.resident_device_bytes
+            growth = executor.decode_cache_statistics()
+            if executor._decode_segment is not None:
+                self._retire_expert_placement_consumers()
+                if pipeline is not None:
+                    pipeline.release_device_workspace()
+                released = executor.release_decode_cache()
+            else:
+                released = 0
+            xp.get_default_memory_pool().free_all_blocks()
+            return dict(phase='prefill', before=before, after=self._phase_memory_snapshot(),
+                released_bytes=dict(decode_segment=released), old_cache_bytes=old_budget,
+                new_cache_bytes=executor.cache.device_budget_bytes,
+                old_physical_cache_bytes=old_physical, new_physical_cache_bytes=executor.resident_device_bytes,
+                removed_expert_ids=growth['added_expert_ids'], copied_bytes=0,
+                arithmetic_change='Original CPU/GPU placement restored', routing_change=False,
+                seconds=time.perf_counter()-started)
+        finally:
+            self._call_lock.release()
+
     def _retire_orphaned_state_graphs(self):
         if BACKEND_NAME != 'cupy' or self._states:
             return
@@ -645,6 +883,8 @@ class Qwen4ExpGGUFModel:
 
     def create_generation_state(self, batch_size=1, max_length=None):
         self._open()
+        if getattr(self.expert_executor, '_decode_segment', None) is not None:
+            raise RuntimeError('Enter prefill phase before admitting another generation state')
         if max_length is None:
             raise ValueError('Explicit max_length is required; metadata context is not allocated by default')
         self._retire_orphaned_state_graphs()
@@ -865,6 +1105,8 @@ class Qwen4ExpGGUFModel:
 
     def prefill(self, sequence, state, *, chunk_size=0):
         size = integer(chunk_size, 'chunk_size')
+        if getattr(self.expert_executor, '_decode_segment', None) is not None:
+            self.enter_prefill_phase(state)
         if size:
             from .qwen4exp_prefill import prefill_chunked
             return prefill_chunked(self, sequence, state, size)

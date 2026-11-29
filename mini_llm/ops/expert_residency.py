@@ -487,6 +487,7 @@ class HeterogeneousExpertExecutor:
             raise ValueError('Invalid bounded expert slot sizes')
         self.slot_staging_budget_bytes = slot_staging_budget_bytes
         self._slot_arena = None
+        self._decode_segment = None
         self._resident_source = None
         if routing_profiler is not None and routing_profiler.identity["model_id"] != model_id:
             raise ValueError("Routing trace model identity does not match executor")
@@ -622,6 +623,42 @@ class HeterogeneousExpertExecutor:
         self._resident_source=candidate
         return candidate.statistics()
 
+    def _validate_host_source_adoption(self, source):
+        """Model-lock preflight; existing plans may still own resident leases."""
+        from .resident_expert_source import ResidentPackedExpertSource
+        if self._resident_source is not None or self._dispatch_depth:
+            raise RuntimeError('Host source adoption requires an idle executor without a host source')
+        if self.cache._admission_limit != 0 or self.cache.idle_eviction_requests:
+            raise ValueError('Host source adoption requires frozen placement without idle eviction')
+        if ((self._ggml_row_pool is not None and self._ggml_row_pool._pending is not None) or
+                any(not future.done() for future in self._cpu_futures)):
+            raise RuntimeError('Host source adoption cannot race pending CPU work')
+        if not isinstance(source, ResidentPackedExpertSource) or source.closed or not source.bundles:
+            raise ValueError('Host source adoption requires an open populated packed source')
+        expected = ((self.d_ff, self.d_model), (self.d_ff, self.d_model),
+                    (self.d_model, self.d_ff))
+        for key, bundle in source.bundles.items():
+            if (key.model_id != self.model_id or key in self.cache.resident or
+                    tuple(w.shape for w in bundle.weights) != expected):
+                raise ValueError('Host source does not match the frozen executor complement')
+        if BACKEND_NAME == 'cupy' and xp.cuda.get_current_stream().is_capturing():
+            raise RuntimeError('Host source adoption cannot run during capture')
+
+    def _adopt_resident_host_source(self, source):
+        """Borrower-free, model-locked ownership transfer; never copy/register bytes."""
+        self._validate_host_source_adoption(source)
+        pool = self._ggml_row_pool
+        service = getattr(pool, '_native_service', None)
+        if self._device_expert_plans or (service is not None and service.clients):
+            raise RuntimeError('Retire all native plans before host source adoption')
+        if self.cache._busy_keys():
+            raise RuntimeError('Host source adoption requires retired expert consumers')
+        stats = source.statistics()
+        if pool is not None:
+            pool.clear_registrations()
+        self._resident_source = source
+        return stats
+
     def cpu_source_weights(self,key,weights=None):
         source=self._resident_source
         if source is not None and key in source.bundles:
@@ -741,10 +778,126 @@ class HeterogeneousExpertExecutor:
             selected_slot_bytes=sum(sizes.values()),retained_slot_bytes=sum(sizes[k] for k in kept),
             evicted_slot_bytes=evicted_slot_bytes,class_occupancy=occupancy)
 
+    def validate_phase_transition(self):
+        """Preflight only; model lock and graph retirement remain model-owned."""
+        if (BACKEND_NAME != 'cupy' or self._slot_arena is None or
+                self.cache._admission_limit != 0 or self.cache.idle_eviction_requests):
+            raise ValueError('Phase lending requires allocated GPU slots and frozen admission without idle eviction')
+        if (xp.cuda.runtime.is_hip or xp.cuda.runtime.getDevice() != self._slot_arena.device_id or
+                xp.cuda.get_current_stream().is_capturing()):
+            raise RuntimeError('Phase lending requires the arena CUDA device outside capture')
+        if (self._dispatch_depth or
+                (self._ggml_row_pool is not None and self._ggml_row_pool._pending is not None) or
+                any(not f.done() for f in self._cpu_futures)):
+            raise RuntimeError('Phase transition cannot race expert dispatch or CPU work')
+
+    def prepare_decode_growth(self, counts):
+        """Validate observed routes/sources without changing placement or heat."""
+        from .expert_profile import _validated_counts
+        counts = _validated_counts(counts, model_id=self.model_id)
+        from .quantized_linear import supports_packed_gpu_type
+        candidates = []
+        for key in sorted((k for k, n in counts.items() if n > 0 and k not in self.cache.resident),
+                          key=lambda k: (-counts[k], k.layer_id, k.expert_id)):
+            weights = self.cpu_source_weights(key)
+            if (len(weights) != 3 or not all(isinstance(w, PackedGGUFWeight) and
+                    supports_packed_gpu_type(w.quant_type) for w in weights)):
+                raise ValueError('Decode lending requires supported complete packed expert bundles')
+            expected = ((self.d_ff, self.d_model), (self.d_ff, self.d_model),
+                        (self.d_model, self.d_ff))
+            if tuple(w.shape for w in weights) != expected:
+                raise ValueError('Decode lending source dimensions do not match executor')
+            payload = sum(w.nbytes for w in weights)
+            size = (payload + 255) // 256 * 256
+            if size > self.expert_slot_stride_bytes:
+                raise ValueError('Decode lending source exceeds approved slot stride')
+            candidates.append((key, weights, size, payload))
+        return candidates
+
+    def grow_decode_cache(self, candidates, *, extra_bytes):
+        """Fenced/model-locked: add a removable arena, never move base handles.
+
+        On a copy failure only complete bundles have been published. The segment
+        remains owned and reversible with release_decode_cache(); admission stays
+        frozen. Callers must not directly dispatch this executor concurrently.
+        """
+        self.validate_phase_transition()
+        if self._decode_segment is not None:
+            raise RuntimeError('Decode cache segment is already installed')
+        if self._device_expert_plans or self.cache._busy_keys():
+            raise RuntimeError('Retire expert consumers before growing decode cache')
+        if isinstance(extra_bytes, bool) or not isinstance(extra_bytes, int) or extra_bytes < 0:
+            raise ValueError('extra_bytes must be a nonnegative integer')
+        keys = [candidate[0] for candidate in candidates]
+        if len(set(keys)) != len(keys) or any(key in self.cache.resident for key in keys):
+            raise ValueError('Decode growth cannot replace or duplicate existing resident handles')
+        selected, used = [], 0
+        for candidate in candidates:
+            if used + candidate[2] <= extra_bytes:
+                selected.append(candidate)
+                used += candidate[2]
+        original = dict(self.cache.resident)
+        segment = None
+        if selected:
+            from .packed_expert_slots import PackedExpertSlotArena
+            segment = PackedExpertSlotArena(used, self.expert_slot_stride_bytes
+                if used >= self.expert_slot_stride_bytes else max(c[2] for c in selected),
+                staging_budget_bytes=self.slot_staging_budget_bytes,
+                slot_sizes=tuple(c[2] for c in selected))
+        self._decode_segment = dict(arena=segment, original=original,
+            budget=self.cache.device_budget_bytes, added=[], copied_bytes=0)
+        self.cache.device_budget_bytes += used
+        for key, weights, size, payload in selected:
+            handle = segment.materialize(weights)
+            self.cache.resident[key] = (handle, size)
+            self.cache.used_bytes += size
+            usage = self.cache._usage.setdefault(key, _Usage(score=1.0, last_step=self.cache._step))
+            if self.cache._victim_index is not None:
+                self.cache._victim_index.update(key, usage.score, size, usage.last_step)
+            self.cache.counters['promotions'] += 1
+            self._decode_segment['added'].append(key)
+            self._decode_segment['copied_bytes'] += payload
+        return self.decode_cache_statistics()
+
+    def decode_cache_statistics(self):
+        segment = self._decode_segment
+        return dict(added_expert_ids=[] if segment is None else [
+                        [k.layer_id, k.expert_id] for k in segment['added']],
+                    copied_bytes=0 if segment is None else segment['copied_bytes'],
+                    added_slot_bytes=0 if segment is None or segment['arena'] is None
+                        else segment['arena'].nbytes)
+
+    def release_decode_cache(self):
+        """Restore original keys/handles; never free an externally leased segment.
+
+        If an external view still holds a lease, additions are unadmitted but
+        backing/budget remain owned. Drop that view and retry this idle seam.
+        """
+        self.validate_phase_transition()
+        segment = self._decode_segment
+        if segment is None:
+            return 0
+        if self._device_expert_plans or self.cache._busy_keys():
+            raise RuntimeError('Retire expert consumers before releasing decode cache')
+        original = segment['original']
+        if any(k not in self.cache.resident or self.cache.resident[k][0] is not v[0] or
+                self.cache.resident[k][1] != v[1] for k, v in original.items()):
+            raise RuntimeError('Original expert placement changed during frozen decode')
+        self.cache.retain_only(original)
+        # Native plan/Q8 owners can form cycles after their explicit close.
+        import gc
+        gc.collect()
+        released = 0 if segment['arena'] is None else segment['arena'].release_unused()
+        self.cache.device_budget_bytes = segment['budget']
+        self._decode_segment = None
+        return released
+
     @property
     def resident_device_bytes(self):
-        """Physical expert storage; a slot arena owns even its unused slots."""
-        return self.cache.used_bytes if self._slot_arena is None else self._slot_arena.nbytes
+        """Physical expert storage, including unused removable decode slots."""
+        base = self.cache.used_bytes if self._slot_arena is None else self._slot_arena.nbytes
+        segment = self._decode_segment
+        return base + (0 if segment is None or segment['arena'] is None else segment['arena'].nbytes)
 
     def statistics(self):
         for plan in self._device_expert_plans.values():
@@ -761,6 +914,7 @@ class HeterogeneousExpertExecutor:
             "native_handoffs": [p.native_handoff.statistics() for p in self._device_expert_plans.values()
                                 if p.native_handoff is not None],
             "slots": None if self._slot_arena is None else self._slot_arena.statistics(),
+            "decode_segment": self.decode_cache_statistics(),
             "host_source": None if self._resident_source is None else self._resident_source.statistics(),
         }
 

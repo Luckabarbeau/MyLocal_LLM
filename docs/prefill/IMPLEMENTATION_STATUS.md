@@ -1,8 +1,22 @@
 # Python/CuPy prefill implementation status
 
-Updated: 2026-11-28.
+Updated: 2026-11-29.
 
-## Latest verified state — 1938–1964 tok/s, conditioned 4K prefill
+## Context scaling and decode follow-up
+
+Full-pipeline8K/16K and advancing continuation runs are now retained in
+[CONTEXT_SCALING_AND_DECODE.md](CONTEXT_SCALING_AND_DECODE.md). The fixed-cache
+source candidate measured1854–1933tok/s at8K and1950–1952tok/s at16K,
+with roughly31–32 complete decode forwards/s in the later64-forward windows.
+This uses a complete observed warm-route source, not unseen-prompt acceptance.
+GPU source selection, direct INT8 attention, batched validation, sparse frontend
+capture and shared expert-source ownership remain explicit opt-ins. The40–50/s
+decode target remains unmet. Experimental cache lending restores placement but
+regresses prefill and is not recommended. Larger8K prompt chunks hit admission
+guards and remain unverified. Combined CUDA regression:1241passed/39skipped;
+CPU:246passed/32skipped; explicit-library adoption/lending/slot CUDA:50passed.
+
+## Earlier verified state — 1938–1964 tok/s, conditioned 4K prefill
 
 **The 2000–3000 tok/s target remains unmet.** Latest complete-model artifact:
 [`source_ring384_snapshot_profiled31_4096_ab_v1.json`](../../benchmarks/source_ring384_snapshot_profiled31_4096_ab_v1.json).

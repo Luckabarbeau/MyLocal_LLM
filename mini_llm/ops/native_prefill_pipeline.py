@@ -218,6 +218,17 @@ class NativePrefillPipeline:
         finally:
             lock.release()
 
+    def _adopt_profiled_host_source(self, executor):
+        """Transfer to executor under the model lock, after all borrowers retire."""
+        if (self._closed or self._active or self._prefill_source is None or
+                self._prefill_executor is not executor):
+            raise RuntimeError('Host source transfer requires an inactive owning pipeline')
+        stats = executor._adopt_resident_host_source(self._prefill_source)
+        # No fallible work after executor publication: exactly one close owner.
+        self._prefill_source = self._prefill_executor = None
+        self._metadata_cache = None
+        return stats
+
     def profiled_host_source_statistics(self):
         """Owned selection coverage, or None; complete_complement is selection-local."""
         source = self._prefill_source
@@ -493,6 +504,8 @@ class NativePrefillPipeline:
         if isinstance(token_count, bool) or not isinstance(token_count, int) or token_count < self.stream_min:
             raise ValueError(f'long native path requires token_count >= {self.stream_min}; CPU/MMQ is not implemented')
         moes = [b.moe for b in model.blocks]
+        if any(getattr(m.experts.expert_executor, '_decode_segment', None) is not None for m in moes):
+            raise RuntimeError('Enter prefill phase before allocating pipeline buffers')
         if not moes:
             raise ValueError('model has no MoE layers')
         if topk is None:
@@ -1048,6 +1061,21 @@ class NativePrefillPipeline:
             self._seq_routes, self._queue_done = [], []
             self._active = False
         self._raise_error()
+
+    def release_device_workspace(self):
+        """Model-lock phase seam after fencing; keep the host source and config."""
+        if self._closed or self._active:
+            raise RuntimeError('Workspace release requires an inactive open pipeline')
+        if getattr(self, '_compute', None) is not None:
+            self._check_parent()
+        released = self.resident_device_bytes
+        self._metadata_cache = None
+        self._metadata_cache_hit = False
+        self._device = self._workspace = None
+        self._buffers_key = self._workspace_key = None
+        self._host = self._host_owner = None
+        self._copied = self._used = self._dma = None
+        return released
 
     def close(self):
         """Retire any chunk and release persistent allocations, even on failure."""

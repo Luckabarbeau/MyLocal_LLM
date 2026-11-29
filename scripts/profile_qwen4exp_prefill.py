@@ -332,10 +332,44 @@ class PrefillTrace:
                            'host_memmove_worker_seconds is summed overlapping worker time, not wall latency.'])
 
 
-def run_trial(model, tokens, chunk_size, cp, asnumpy, decode_count, context, profile=False):
+def _phase_restore_state(executor, cache_placement):
+    """Restorable ownership, excluding cumulative promotion/eviction counters."""
+    return dict(admission_limit=cache_placement['admission_limit'],
+                residents=cache_placement['residents'],
+                device_budget_bytes=int(executor.cache.device_budget_bytes),
+                resident_device_bytes=int(executor.resident_device_bytes))
+
+
+def _phase_restore_diff(expected, actual):
+    diff = {}
+    for key in expected:
+        if expected[key] == actual[key]:
+            continue
+        if key == 'residents':
+            before, after = expected[key], actual[key]
+            entries = []
+            for index in range(max(len(before), len(after))):
+                a = before[index] if index < len(before) else None
+                b = after[index] if index < len(after) else None
+                if a != b:
+                    entries.append(dict(index=index, expected=repr(a)[:256], actual=repr(b)[:256]))
+                    if len(entries) == 3:
+                        break
+            diff[key] = dict(expected_count=len(before), actual_count=len(after), first_differences=entries)
+        else:
+            diff[key] = dict(expected=expected[key], actual=actual[key])
+    return diff
+
+
+def run_trial(model, tokens, chunk_size, cp, asnumpy, decode_count, context, profile=False,
+              *, decode_phase=None):
+    """Fresh-state trial; optional phase transition is outside measured intervals."""
     state = None
+    phase_entered = False
+    result = None
     executor = model.expert_executor
     before_place = placement(executor)
+    before_restore = _phase_restore_state(executor, before_place) if decode_phase is not None else None
     before = resources()
     counters = dict(executor.counters)
     trace = PrefillTrace(model, cp) if profile else None
@@ -365,6 +399,16 @@ def run_trial(model, tokens, chunk_size, cp, asnumpy, decode_count, context, pro
             transferred = result['counter_delta'].get('prefill_triton_streamed_bytes', 0)
             result['h2d_effective_gb_per_second'] = transferred/(copy_ms*1e6) if copy_ms else None
             result['end_to_end_expert_payload_gb_per_second'] = transferred/(seconds*1e9)
+        decode_place = before_place
+        if decode_phase is not None:
+            if result['cache_after_prefill'] != before_place:
+                raise RuntimeError('Frozen prefill placement changed before decode phase')
+            # Mark entry before calling: a partially failed transition also needs restoration.
+            phase_entered = True
+            result['decode_phase'] = decode_phase(model, state)
+            cp.cuda.get_current_stream().synchronize()
+            decode_place = placement(executor)
+            result['cache_after_phase'] = decode_place
         result['decode_windows'] = []
         for count in ([16, decode_count] if decode_count else []):
             prior = dict(executor.counters)
@@ -380,20 +424,55 @@ def run_trial(model, tokens, chunk_size, cp, asnumpy, decode_count, context, pro
                 logits_sha256=digest(asnumpy(logits).tobytes()),
                 cache=placement(executor), device_statistics=statistics['device'],
                 execution_delta={k:int(v-prior.get(k,0)) for k,v in executor.counters.items()}))
-        result['placement_unchanged'] = all(p == before_place for p in
-            [result['cache_after_prefill']]+[window['cache'] for window in result['decode_windows']])
-        if not result['placement_unchanged']:
-            raise RuntimeError('Frozen placement changed during trial')
+        if decode_phase is not None:
+            result['phase_placement_validated'] = (
+                result['cache_after_prefill'] == before_place and
+                all(window['cache'] == decode_place for window in result['decode_windows']))
+            result['placement_unchanged'] = (
+                result['phase_placement_validated'] and decode_place == before_place)
+            if not result['phase_placement_validated']:
+                raise RuntimeError('Frozen placement changed within trial phase')
+        else:
+            result['placement_unchanged'] = all(p == before_place for p in
+                [result['cache_after_prefill']]+[window['cache'] for window in result['decode_windows']])
+            if not result['placement_unchanged']:
+                raise RuntimeError('Frozen placement changed during trial')
         return result
     finally:
         failed = sys.exc_info()[0] is not None
+        restore_error = None
+        if state is not None and phase_entered:
+            try:
+                result['prefill_phase_restore'] = model.enter_prefill_phase(state)
+                cp.cuda.get_current_stream().synchronize()
+                result['cache_after_restore'] = placement(executor)
+                restored = _phase_restore_state(executor, result['cache_after_restore'])
+                diff = _phase_restore_diff(before_restore, restored)
+                result['prefill_phase_restore_diff'] = diff
+                if diff:
+                    error = RuntimeError(f'Prefill phase restoration did not restore baseline placement: {diff}')
+                    error.restoration_diff = diff
+                    raise error
+            except Exception as exc:
+                result['prefill_phase_restore_error'] = dict(type=type(exc).__name__, message=str(exc))
+                if not failed:
+                    restore_error = exc
+                failed = True
         state = None
         if failed:
             # A failing operator's traceback can still retain this poisoned
             # state. Do not mask its error with a second-state admission check.
-            cp.cuda.get_current_stream().synchronize()
+            if phase_entered:
+                try:
+                    cp.cuda.get_current_stream().synchronize()
+                except Exception:
+                    pass  # Preserve the original trial/restore error, even on a poisoned stream.
+            else:
+                cp.cuda.get_current_stream().synchronize()
         else:
             retire(model, cp)
+        if restore_error is not None:
+            raise restore_error
 
 
 def configure_source_qsa():
@@ -452,7 +531,7 @@ def recorded_trial_priming_enabled(comparison, requested=False):
 
 
 def run_metadata_trial(model, tokens, chunk_size, cp, asnumpy, decode_count, context,
-                       *, deadline, references, profile=False):
+                       *, deadline, references, profile=False, decode_phase=None):
     """Profile-conditioned repeated request, not prefix reuse: two fresh states.
 
     The prime is outside the recorded trial's timing and instrumentation, in BOTH
@@ -460,13 +539,16 @@ def run_metadata_trial(model, tokens, chunk_size, cp, asnumpy, decode_count, con
     """
     if time.monotonic() >= deadline:
         raise TimeoutError('bounded experiment deadline reached before metadata prime')
+    phase_kwargs = {} if decode_phase is None else dict(decode_phase=decode_phase)
     started = time.perf_counter()
-    prime = run_trial(model, tokens, chunk_size, cp, asnumpy, decode_count, context, profile=False)
+    prime = run_trial(model, tokens, chunk_size, cp, asnumpy, decode_count, context,
+                      profile=False, **phase_kwargs)
     prime_seconds = time.perf_counter()-started
     enforce_scheduling_hashes(references, prime)
     if time.monotonic() >= deadline:
         raise TimeoutError('bounded experiment deadline reached after metadata prime')
-    value = run_trial(model, tokens, chunk_size, cp, asnumpy, decode_count, context, profile=profile)
+    value = run_trial(model, tokens, chunk_size, cp, asnumpy, decode_count, context,
+                      profile=profile, **phase_kwargs)
     enforce_scheduling_hashes(references, value)
     if profile and os.environ.get('MINI_LLM_NATIVE_PREFILL_SOURCE_SNAPSHOT', '0') == '1':
         value['source_snapshot_profile_caveat'] = (

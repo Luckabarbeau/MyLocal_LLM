@@ -62,6 +62,10 @@ def chunk(mixer, qkv, gate, log_decay, beta, state, *, capture_owned=False):
     heads, time, channels = mixer.rule.n_value_heads, qkv.shape[1], mixer.channels
     tc = _kernels(device, heads)
     base = prefill._kernels(device)
+    # Retire completed owners before reserving the next chunk's large scratch.
+    pending = decode._PENDING.setdefault((device, stream.ptr), deque())
+    while pending and pending[0][0].done:
+        pending.popleft()
     # All compilation/allocation happens before any caller state mutation.
     convolved, readout, output = xp.empty_like(qkv), xp.empty_like(gate), xp.empty_like(gate)
     projected = xp.empty((time, 3*heads*128), dtype=xp.float32)
@@ -74,9 +78,6 @@ def chunk(mixer, qkv, gate, log_decay, beta, state, *, capture_owned=False):
     pi = xp.empty_like(ti)
     conv, rule = mixer.conv, mixer.rule
     bias = conv.weight if conv.bias is None else conv.bias
-    pending = decode._PENDING.setdefault((device, stream.ptr), deque())
-    while pending and pending[0][0].done:
-        pending.popleft()
     event = xp.cuda.Event(disable_timing=True)
     refs = (qkv, gate, log_decay, beta, state.conv.history, state.delta.memory,
             conv.weight, bias, rule._head_indices, mixer.norm.norm.gamma,

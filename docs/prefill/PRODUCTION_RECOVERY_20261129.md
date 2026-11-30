@@ -2,6 +2,12 @@
 
 ## Status
 
+Follow-up: [2026-11-30 weighted-down experiment](WEIGHTED_DOWN_EXPERIMENT_20261130.md)
+records the newer 262K-capacity/8K-chunk resident comparison, opt-in memory
+reduction, and unresolved 16K production allocation failure. It demonstrates
+no throughput gain; the earlier mmap comparison below is not the current
+resident performance authority.
+
 **Production targets remain unmet:** roughly2000–3000 fresh prefill tok/s and
 40–50 complete decode forwards/s. Full top-10 is retained; no drafting, expert
 tail omission, checkpoint replacement, or Strata-runtime linkage was introduced.

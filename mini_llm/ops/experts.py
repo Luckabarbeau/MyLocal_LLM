@@ -785,6 +785,9 @@ class ExpertFFN:
                 "return_route_dweights=True requires route_weights"
             )
 
+        # The down-projection and optional router gradients are done with H.
+        # Release both views before allocating the full-size SwiGLU gradients.
+        del h_2d, h
         with moe_detail_scope("moe.expert.swiglu_bwd"):
             fused_grads = (
                 _fused_swiglu_backward(

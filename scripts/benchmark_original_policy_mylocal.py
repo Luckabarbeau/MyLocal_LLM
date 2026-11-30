@@ -19,6 +19,8 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--deadline',type=int,default=450)
+    parser.add_argument('--resident-host-source-gib',type=float,default=None,
+                        help='Explicit bounded host expert source; omitted retains AUTO')
     args=parser.parse_args()
     if not 30<=args.deadline<=1200:
         parser.error('deadline must be30..1200 seconds')
@@ -35,6 +37,10 @@ def main():
           '--prefill-chunk-size','8192','--qsa-state-storage','host','--cache-gib','auto',
           '--cpu-workers','15','--prefill-experts','triton','--expert-placement','warm-frozen',
           '--ram-reserve-gib','4','--no-thinking']
+    if args.resident_host_source_gib is not None:
+        if not 0 < args.resident_host_source_gib < 64:
+            parser.error('--resident-host-source-gib must be positive and below 64')
+        argv += ['--resident-host-source-gib',str(args.resident_host_source_gib)]
     report=dict(status='running',argv=argv,requests=[],context_capacity=262144,
                 populated_prompts=[4096,16384],prefix_reuse=False,
                 environment={k:v for k,v in env.items() if k.startswith('MINI_LLM_') or k=='CUDA_VISIBLE_DEVICES'})

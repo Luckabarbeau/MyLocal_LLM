@@ -41,6 +41,38 @@ def test_boundaries_nonzero_state(tokens, activation, monkeypatch):
     check(mixer.forward(*nxt, actual_state), mixer.forward(*nxt, expected_state), 'decode-continuation')
 
 
+def test_completed_scratch_retires_before_next_allocation(monkeypatch):
+    import weakref
+    from collections import deque
+    from mini_llm.ops import gated_delta_decode as decode
+    mixer, arrays, initial = fixture(dk=128, dv=128, batch=1, tokens=33)
+    monkeypatch.setenv('MINI_LLM_GDN_PREFILL', 'source_tc')
+    xp.cuda.get_current_stream().synchronize()
+    key = (arrays[0].device.id, xp.cuda.get_current_stream().ptr)
+    pending = decode._PENDING.setdefault(key, deque())
+    while pending and pending[0][0].done:
+        pending.popleft()
+    owner = xp.empty(256, dtype=xp.float32)
+    ref = weakref.ref(owner)
+    event = xp.cuda.Event(disable_timing=True)
+    event.record()
+    event.synchronize()
+    pending.append((event, (owner,)))
+    del owner
+    allocate = xp.empty_like
+    calls = []
+
+    def checked(*args, **kwargs):
+        assert ref() is None, 'completed scratch still live at next allocation'
+        calls.append(1)
+        return allocate(*args, **kwargs)
+
+    monkeypatch.setattr(xp, 'empty_like', checked)
+    prefill.try_chunk(mixer, *arrays, initial.copy())
+    xp.cuda.get_current_stream().synchronize()
+    assert calls
+
+
 def test_partitioned_sequence(monkeypatch):
     mixer, arrays, initial = fixture(dk=128, dv=128, batch=1, tokens=2049)
     monkeypatch.setenv('MINI_LLM_GDN_PREFILL', 'source_tc')

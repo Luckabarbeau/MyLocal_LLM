@@ -3,9 +3,12 @@
 No context-length changes, token dropping, history masking, or stochastic replay:
 only G and U are recomputed from the saved routing plan and MoE input.
 """
+import weakref
+
 import numpy as np
 import pytest
 
+import mini_llm.ops.experts as expert_ops
 from mini_llm.backend import BACKEND_NAME, RandomStream, asnumpy, xp
 from mini_llm.ops.experts import (
     ExpertFFN,
@@ -77,6 +80,47 @@ def test_expert_backward_and_cache_parity(monkeypatch, dtype, packed):
             check_same(a, b)
         for a, b in zip(got[3], base[3]):
             check_same(a, b)
+
+
+@pytest.mark.parametrize("routed", [False, True])
+def test_expert_releases_down_input_before_swiglu_backward(monkeypatch, routed):
+    monkeypatch.setenv("MINI_LLM_MOE_RECOMPUTE_GATE_UP", "1")
+    model = make_expert(77, "float32")
+    x = xp.ones((6, 8), dtype=xp.float32)
+    dy = xp.ones_like(x)
+    _, cache = model.forward(x)
+    kwargs = {"route_weights": xp.full((6,), 0.5, dtype=xp.float32),
+              "return_route_dweights": True} if routed else {}
+    expected = model.backward(dy, cache, **kwargs)
+    expected_grads = [param.grad.copy() for param in model.parameters()]
+    model.zero_grad()
+
+    down_input = None
+    backward_calls = 0
+
+    def track_swiglu(g, u):
+        nonlocal down_input
+        h = expert_ops.silu(g) * u
+        down_input = weakref.ref(h)
+        return h
+
+    def check_lifetime(dh, g, u):
+        nonlocal backward_calls
+        backward_calls += 1
+        assert down_input() is None
+        return None  # Keep the original reference gradient arithmetic.
+
+    monkeypatch.setattr(expert_ops, "_fused_swiglu_forward", track_swiglu)
+    monkeypatch.setattr(expert_ops, "_fused_swiglu_backward", check_lifetime)
+    actual = model.backward(dy, cache, **kwargs)
+    assert backward_calls == 1
+    if routed:
+        for got, want in zip(actual, expected):
+            check_same(got, want)
+    else:
+        check_same(actual, expected)
+    for param, want in zip(model.parameters(), expected_grads):
+        check_same(param.grad, want)
 
 
 @pytest.mark.parametrize("packed", [False, True])

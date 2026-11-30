@@ -145,6 +145,10 @@ def source_chunk(model, layer, attention, hidden, state):
     # _project_singletons deliberately delegates to _project in this mode.
     from mini_llm.external.qwen4exp_prefill import _project, _project_singletons
     _finite(hidden)
+    # Finite validation fences preceding work; release completed recurrent
+    # scratch before building QSA's independent projection/attention peak.
+    from .gated_delta_decode import retire_completed_scratch
+    retire_completed_scratch()
 
     def project(name, x):
         weight = attention.projections[name][0]

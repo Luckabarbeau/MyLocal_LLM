@@ -94,6 +94,9 @@ class GPUKVCache:
             # Prior cache operations are fenced; the blocking gets above also
             # finish before old private allocations are released and replaced.
             self._pool.free_all_blocks()
+        # Private allocations cannot reclaim unused prefill blocks retained by
+        # the default pool. Trim only its free blocks; live arrays stay owned.
+        xp.get_default_memory_pool().free_all_blocks()
         with xp.cuda.using_allocator(self._pool.malloc):
             keys = xp.empty((capacity,) + self.row_shape, dtype=xp.float32)
             values = xp.empty_like(keys)

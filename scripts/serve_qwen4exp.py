@@ -751,6 +751,8 @@ def make_handler(service, args, profile_directory=None):
             except (BrokenPipeError, ConnectionResetError):
                 pass
             except Exception as exc:
+                import traceback
+                traceback.print_exc(file=sys.stderr)
                 with service.lock:
                     service.reset_on_error()
                 if not stats or service.native:

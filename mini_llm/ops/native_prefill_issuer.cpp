@@ -86,11 +86,11 @@ struct Config {
     uint32_t capacity,host_depth,workers,queue_depth,routed,selective,wave_fences,reserved;
 };
 struct Execution {
-    uint64_t gu,down,ptrs,gu_row,d_row,scratch,xa,src,H,Dm,sequences,stream,routes;
+    uint64_t gu,down,ptrs,gu_row,d_row,scratch,xa,src,H,Dm,grouped_weights,output,sequences,stream,routes;
     uint32_t experts,persistent,gu_columns,down_columns,gu_smem,down_smem,layer,reserved;
 };
 struct Result { uint64_t batches=0,issued=0,consumed=0; };
-static_assert(sizeof(Execution)==136 && sizeof(Result)==24,"execution ABI layout");
+static_assert(sizeof(Execution)==152 && sizeof(Result)==24,"execution ABI layout");
 struct Stats {
     uint64_t weight_bytes_streamed=0,experts_streamed=0,direct_dma_bytes=0,direct_dma_copies=0;
     uint64_t bounce_dma_bytes=0,bounce_dma_copies=0,host_copy_bytes=0,host_copies=0;
@@ -358,7 +358,9 @@ struct Plan {
         stats.consumed=end; cv.notify_all();
     }
     void run_layer(const Execution& x,Result& result) {
-        if (!x.gu || !x.down || !x.ptrs || !x.scratch || !x.xa || !x.src || !x.H || !x.Dm ||
+        const bool atomic = x.grouped_weights && x.output;
+        if (bool(x.grouped_weights) != bool(x.output) || (atomic ? bool(x.Dm) : !x.Dm) ||
+            !x.gu || !x.down || !x.ptrs || !x.scratch || !x.xa || !x.src || !x.H ||
             !x.sequences || !x.routes || !x.experts || x.experts>1024 || !x.persistent ||
             !x.gu_columns || !x.down_columns || !x.gu_row || !x.d_row ||
             x.layer>=layers.size() || x.experts!=layers[x.layer].experts)
@@ -395,8 +397,10 @@ struct Plan {
             // addresses into a temporary Python argument pack or a device table.
             uint64_t ptrs=x.ptrs,gr=x.gu_row,dr=x.d_row,scratch=x.scratch;
             uint64_t act=x.xa,src=x.src,h=x.H,dm=x.Dm;
+            uint64_t grouped_weights=x.grouped_weights,output=x.output;
             int32_t experts=x.experts;
-            void* args[]={&e0,&e1,&ptrs,&gr,&dr,&scratch,&experts,&act,&src,&h,&dm};
+            void* args[]={&e0,&e1,&ptrs,&gr,&dr,&scratch,&experts,&act,&src,&h,&dm,
+                          &grouped_weights,&output};
             uint64_t tiles=(x.routes+63)/64+e1-e0;
             auto launch=[&](uint64_t function,uint32_t columns,uint32_t smem) {
                 auto grid=std::min<uint64_t>(tiles*columns,x.persistent);
@@ -426,7 +430,7 @@ template<class F> int invoke(Plan* p,F f) noexcept {
 } // namespace
 
 extern "C" {
-int npi_abi() { return 2; }
+int npi_abi() { return 3; }
 void* npi_create(const Config* config,char* error,size_t size) noexcept {
     try {
         if (!config) throw std::invalid_argument("null issuer config");

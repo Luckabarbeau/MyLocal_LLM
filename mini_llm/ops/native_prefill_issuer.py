@@ -38,7 +38,7 @@ class _Config(C.Structure):
 class _Execution(C.Structure):
     _fields_ = [(name, C.c_uint64) for name in
         ('gu', 'down', 'ptrs', 'gu_row', 'd_row', 'scratch', 'xa', 'src', 'H', 'Dm',
-         'sequences', 'stream', 'routes')] + [(name, C.c_uint32) for name in
+         'grouped_weights', 'output', 'sequences', 'stream', 'routes')] + [(name, C.c_uint32) for name in
         ('experts', 'persistent', 'gu_columns', 'down_columns', 'gu_smem', 'down_smem',
          'layer', 'reserved')]
 
@@ -56,7 +56,10 @@ class LayerSubmission:
         gu, down = plan.kernels
         self.descriptor = _Execution(gu[0].kernel.ptr, down[0].kernel.ptr,
             plan.ptrs.data.ptr, plan.gu_row, plan.d_row, plan.grouped.scratch.data.ptr,
-            plan.xa.data.ptr, plan.grouped.src.data.ptr, plan.H.data.ptr, plan.Dm.data.ptr,
+            plan.xa.data.ptr, plan.grouped.src.data.ptr, plan.H.data.ptr,
+            0 if plan.Dm is None else plan.Dm.data.ptr,
+            0 if plan.grouped_weights is None else plan.grouped_weights.data.ptr,
+            0 if plan.output is None else plan.output.data.ptr,
             C.addressof(self.sequences), stream, plan.total_routes, plan.total_experts,
             plan.persistent, gu[2], down[2], gu[1], down[1], layer, 0)
 
@@ -126,7 +129,7 @@ def _load():
         for name, (args, result) in signatures.items():
             fn = getattr(lib, name)
             fn.argtypes, fn.restype = args, result
-        if lib.npi_abi() != 2:
+        if lib.npi_abi() != 3:
             raise RuntimeError('native prefill issuer ABI mismatch')
         _LIB = lib
         return lib

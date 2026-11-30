@@ -580,12 +580,14 @@ extern "C" __global__ void place_kernel(const int32_t* __restrict__ ids, int64_t
     src[p] = (int32_t) (i / k);
 }
 
-template <int WT, bool GU, int WW, int NT = THREADS, bool F16 = false>
+template <int WT, bool GU, int WW, int NT = THREADS, bool F16 = false, bool ATOMIC_DOWN = false>
 __global__ void __launch_bounds__(NT, NT == THREADS ? 1 : 2)
 native_kernel(int e0, int e1, const int64_t* __restrict__ ptrs,
               size_t gu_row, size_t d_row, uint8_t* scratch, int E,
               const uint8_t* __restrict__ act, const int32_t* __restrict__ src,
-              uint8_t* __restrict__ out, float* __restrict__ dm) {
+              uint8_t* __restrict__ out, float* __restrict__ dm,
+              const float* __restrict__ grouped_weights, float* __restrict__ output) {
+    static_assert(!GU || !ATOMIC_DOWN, "weighted atomics are down-only");
     const Tables tb = tables(scratch, E);
 #if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 750
     constexpr int TR = tile_rows(WW, NT), WR = weight_rows(WW);
@@ -873,7 +875,18 @@ native_kernel(int e0, int e1, const int64_t* __restrict__ ptrs,
 #pragma unroll
                     for (int q = 0; q < 4; ++q) {
                         const int r = nb0 + 8 * n + 2 * tig + (q & 1);
-                        if (r < nrows) dm[(size_t) (row0 + r) * kMoeEmbd + rbase + 64 * wf + 16 * i + 8 * (q >> 1) + g] = acc[i][n][q];
+                        if (r < nrows) {
+                            const int grouped_row = row0 + r;
+                            const int col = rbase + 64 * wf + 16 * i + 8 * (q >> 1) + g;
+                            // Repository opt-in policy: weight only the COMPLETE down
+                            // accumulator. FP32 atomic arrival order is nondeterministic.
+                            if constexpr (ATOMIC_DOWN) {
+                                atomicAdd(output + (size_t) src[grouped_row] * kMoeEmbd + col,
+                                          grouped_weights[grouped_row] * acc[i][n][q]);
+                            } else {
+                                dm[(size_t) grouped_row * kMoeEmbd + col] = acc[i][n][q];
+                            }
+                        }
                     }
                 }
         }

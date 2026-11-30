@@ -57,7 +57,7 @@ def test_import_is_lazy_and_short_path_is_explicit():
     with pytest.raises(RuntimeError, match='closed'):
         p.begin_chunk(None, 3072)
     source = Path(sys.modules[NativePrefillPipeline.__module__].__file__).read_text()
-    assert 'asnumpy' not in source and '.get(' not in source.replace('snapshot.get(', '')
+    assert 'asnumpy' not in source and '.get(' not in source.replace('snapshot.get(', '').replace('os.environ.get(', '')
     assert 'fmaf(weights[j], dm[slot[j] * D + d], v)' in source
 
 
@@ -1548,7 +1548,7 @@ def test_native_host_bridge_import_is_lazy_and_abi_layout():
         'import sys; from mini_llm.ops import native_prefill_issuer as n; '
         'assert "cupy" not in sys.modules; assert n._LIB is None; '
         'assert n.C.sizeof(n._Blob)==64; assert n.C.sizeof(n._Layer)==24; '
-        'assert n.C.sizeof(n._Config)==128; assert n.C.sizeof(n._Execution)==136; '
+        'assert n.C.sizeof(n._Config)==128; assert n.C.sizeof(n._Execution)==152; '
         'assert n.C.sizeof(n._Result)==24'], check=True,
         env=dict(os.environ, MINI_LLM_BACKEND='numpy'))
 

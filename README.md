@@ -172,6 +172,18 @@ from compatible weights. Read
 [`docs/CHECKPOINT_COMPATIBILITY.md`](docs/CHECKPOINT_COMPATIBILITY.md) before
 either operation.
 
+For the NumPy/CuPy trainer, restart settings are resolved from built-in defaults,
+then runtime profile defaults, then checkpoint settings, then explicit CLI flags.
+Older checkpoints can only restore settings they recorded; pass any missing data
+paths or run options explicitly. Startup reports setting sources and changes.
+
+Add `--auto-context-runtime` on a fresh run or restart to use the optimized
+consumer-GPU path at up to 8192 tokens and block activation recomputation with
+lower-memory chunking above 8192. This policy is reapplied after resolving
+`--context-length`; explicit runtime flags such as `--activation-checkpoint`,
+`--lm-head-chunk`, and `--optimizer-offload` win. Use `--no-auto-context-runtime`
+to stop applying the policy on a later restart.
+
 ## Serve native and pretrained models locally
 
 The local OpenAI-compatible server accepts these registry formats:

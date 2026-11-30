@@ -461,6 +461,39 @@ def apply_runtime_defaults(
     return RuntimeProfileResult(requested_profile, resolved, tuple(applied))
 
 
+def context_training_defaults(config, context, backend_name, profile, precision):
+    """Select existing execution controls using the resolved training length.
+
+    Set both sides of the switch so a short run doesn't inherit the memory
+    tradeoffs selected by an earlier automatic long-context run.
+    """
+    long_context = context > 8192
+    values = {
+        "MINI_LLM_ACTIVATION_CHECKPOINT": "block" if long_context else "none",
+        "MINI_LLM_DUAL_RESOLUTION_CHECKPOINT_THRESHOLD": "0",
+    }
+    long_head_chunk = _CONSUMER_TRAINING_DEFAULTS["MINI_LLM_LM_HEAD_CHUNK_TOKENS"]
+    if backend_name != "cupy":
+        values["MINI_LLM_LM_HEAD_CHUNK_TOKENS"] = long_head_chunk if long_context else "0"
+        return values
+    model_b = (profile == "consumer-gpu"
+               and _is_model_b_training_family(config, precision=precision))
+    values.update({
+        "MINI_LLM_LM_HEAD_CHUNK_TOKENS": (
+            long_head_chunk if long_context else _lm_head_chunk_default(config, training=True, precision=precision)
+            or ("1024" if profile == "consumer-gpu" else "0")
+        ),
+        "MINI_LLM_LOCAL_ATTN_QUERY_CHUNK": _local_query_chunk_default(config) or "512",
+        "MINI_LLM_LM_HEAD_CACHE_LOGITS": "1" if model_b and not long_context else "0",
+        "MINI_LLM_MOE_RECOMPUTE_GATE_UP": "1" if long_context else "0",
+        "MINI_LLM_LOCAL_ATTN_RECOMPUTE_PROBS": (
+            "1" if long_context or model_b or
+            _is_validated_historical_training_family(config, precision=precision) else "0"
+        ),
+    })
+    return values
+
+
 def format_runtime_profile(result: RuntimeProfileResult) -> str:
     if result.applied:
         return (

@@ -40,7 +40,8 @@ from pathlib import Path
 def _cli_option_value(name):
     """Return a raw CLI option value before argparse and backend imports."""
     arguments = sys.argv[1:]
-    for index, value in enumerate(arguments):
+    for index in range(len(arguments) - 1, -1, -1):
+        value = arguments[index]
         if value.startswith(name + "="):
             return value.split("=", 1)[1]
         if value == name and index + 1 < len(arguments):
@@ -76,7 +77,10 @@ def _bootstrap_resume_environment_from_cli():
         state.get("training_resume_contract", {}).get("runtime_environment")
     )
     if saved_environment is None:
-        return False
+        backend = (state.get("training_resume_contract") or {}).get("backend")
+        if backend is None:
+            return False
+        saved_environment = {"MINI_LLM_BACKEND": backend}
     if not isinstance(saved_environment, dict) or any(
         not isinstance(key, str) or not key.startswith("MINI_LLM_")
         or not isinstance(value, str)
@@ -139,9 +143,10 @@ from mini_llm.runtime_defaults import (
 )
 
 
-def parse_args():
+def parse_args(argv=None, *, capture_explicit=False):
     parser = argparse.ArgumentParser(
-        description="Train a decoder-only language model on Cosmopedia-v2"
+        description="Train a decoder-only language model on Cosmopedia-v2",
+        allow_abbrev=False,
     )
     
     parser.add_argument(
@@ -218,6 +223,18 @@ def parse_args():
         ),
     )
     
+    parser.add_argument(
+        "--auto-context-runtime", action=argparse.BooleanOptionalAction,
+        default=False, help="Select the memory strategy for the resolved training context.",
+    )
+    parser.add_argument("--activation-checkpoint", choices=("none", "block"))
+    parser.add_argument("--local-query-chunk", type=int)
+    parser.add_argument("--dual-resolution-checkpoint-threshold", type=int)
+    parser.add_argument("--lm-head-chunk", type=int)
+    parser.add_argument("--lm-head-cache-logits", action=argparse.BooleanOptionalAction, default=None)
+    parser.add_argument("--moe-recompute-gate-up", action=argparse.BooleanOptionalAction, default=None)
+    parser.add_argument("--local-attention-recompute-probs", action=argparse.BooleanOptionalAction, default=None)
+
     # 0080N: optional shared production objective. None preserves the original
     # AR CLI; a resumed 0080 checkpoint selects its stored objective by default.
     parser.add_argument("--objective", choices=["ar", "block-proposal"], default=None,
@@ -666,7 +683,144 @@ def parse_args():
         help="Tokenizer backend (default: fast)",
     )
     
-    return parser.parse_args()
+    if not capture_explicit:
+        return parser.parse_args(argv)
+    defaults = {}
+    for action in parser._actions:
+        if action.default != argparse.SUPPRESS:
+            defaults[action.dest] = action.default
+            action.default = argparse.SUPPRESS
+    explicit = vars(parser.parse_args(argv))
+    return argparse.Namespace(**defaults, _explicit=explicit)
+
+
+# These switches act on this invocation, not on the training configuration.
+_ONE_SHOT_OPTIONS = frozenset({
+    "resume_from", "init_from", "block_proposal_init_from_v1", "checkpoint_dir",
+    "log_file", "max_run_steps", "allow_nonexact_resume", "allow_streaming_fork",
+    "reset_remote_cursors", "acknowledge_heterogeneous_fork", "heterogeneous_peer_config",
+    "benchmark_supervised_tokens_offset", "full_history_only_steps",
+})
+_RUNTIME_OPTIONS = {
+    "activation_checkpoint": "MINI_LLM_ACTIVATION_CHECKPOINT",
+    "dual_resolution_checkpoint_threshold": "MINI_LLM_DUAL_RESOLUTION_CHECKPOINT_THRESHOLD",
+    "local_query_chunk": "MINI_LLM_LOCAL_ATTN_QUERY_CHUNK",
+    "lm_head_chunk": "MINI_LLM_LM_HEAD_CHUNK_TOKENS",
+    "lm_head_cache_logits": "MINI_LLM_LM_HEAD_CACHE_LOGITS",
+    "moe_recompute_gate_up": "MINI_LLM_MOE_RECOMPUTE_GATE_UP",
+    "local_attention_recompute_probs": "MINI_LLM_LOCAL_ATTN_RECOMPUTE_PROBS",
+    "optimizer_offload": "MINI_LLM_OPTIMIZER_OFFLOAD",
+}
+
+
+def checkpoint_training_options(state):
+    """Read versioned CLI configuration and fall back to legacy contracts."""
+    contract = state.get("training_resume_contract") or {}
+    saved = {
+        key: state[key] for key in ("total_steps", "gradient_accumulation_weighting",
+                                    "unembedding_lr_ratio", "prediction_objective")
+        if state.get(key) is not None
+    }
+    if "prediction_objective" in saved:
+        saved["objective"] = saved.pop("prediction_objective")
+    for key in ("batch_size", "grad_accum_steps", "grad_clip", "weight_decay",
+                "gradient_accumulation_weighting", "adam_beta1", "adam_beta2",
+                "adam_eps", "unembedding_lr_ratio", "muon_momentum", "muon_ns_steps",
+                "muon_matmul_precision"):
+        if contract.get(key) is not None:
+            saved[key] = contract[key]
+    for key in ("total_steps", "warmup_steps", "peak_lr"):
+        if key in (contract.get("scheduler") or {}):
+            saved[key] = contract["scheduler"][key]
+    for prefix in ("adamw", "muon"):
+        for key, value in (state.get(prefix + "_hyperparameters") or {}).items():
+            dest = ("adam" if prefix == "adamw" else prefix) + "_" + key
+            saved.setdefault(dest, value)
+    for dest, value in {
+        "optimizer": state.get("optimizer_kind", contract.get("optimizer_kind")),
+        "precision": {"bfloat16": "bf16-mixed", "float16": "float16",
+                      "float32": "float32"}.get(contract.get("model_dtype")),
+        "progressive_growth_steps": (",".join(map(str, state["progressive_growth_steps"]))
+                                     if "progressive_growth_steps" in state else None),
+    }.items():
+        if value is not None:
+            saved[dest] = value
+    saved.update({key: value for key, value in (state.get("training_options") or {}).items()
+                  if value is not None})
+    # Sequence length is part of the data/scheduler contract, not the preset.
+    if contract.get("seq_length") is not None:
+        saved["context_length"] = contract["seq_length"]
+    return saved
+
+
+def resolve_training_options(parsed, state):
+    defaults = {key: value for key, value in vars(parsed).items() if key != "_explicit"}
+    explicit = parsed._explicit
+    saved = {key: value for key, value in checkpoint_training_options(state).items()
+             if key in defaults and key not in _ONE_SHOT_OPTIONS and key not in _RUNTIME_OPTIONS}
+    values = defaults | saved | explicit
+    sources = {key: "explicit argument" if key in explicit else
+               "checkpoint" if key in saved else "default" for key in values}
+    return argparse.Namespace(**values), sources, saved
+
+
+def resolve_training_runtime(args, sources, state, config, context, backend):
+    from mini_llm.runtime_defaults import context_training_defaults
+
+    contract = state.get("training_resume_contract") or {}
+    saved = dict(contract.get("runtime_environment") or {})
+    if contract.get("optimizer_offload_mode") is not None:
+        saved.setdefault("MINI_LLM_OPTIMIZER_OFFLOAD", contract["optimizer_offload_mode"])
+    for key, value in saved.items():
+        os.environ[key] = value
+    if sources["backend"] == "explicit argument":
+        os.environ["MINI_LLM_BACKEND"] = args.backend
+    requested = args.runtime_profile
+    if args.auto_context_runtime and sources["runtime_profile"] != "explicit argument":
+        requested = "consumer-gpu" if backend == "cupy" else "reference"
+        sources["runtime_profile"] = "automatic context configuration"
+    profile = apply_runtime_defaults(requested, backend_name=backend, config=config,
+                                     training=True, precision=args.precision)
+    if sources["runtime_profile"] == "default":
+        sources["runtime_profile"] = "profile"
+    args.runtime_profile = profile.resolved
+    runtime_sources = {key: "profile" for key, _ in profile.applied}
+    runtime_sources.update(dict.fromkeys(saved, "checkpoint"))
+    if args.auto_context_runtime:
+        automatic = context_training_defaults(config, context, backend, profile.resolved, args.precision)
+        os.environ.update(automatic)
+        runtime_sources.update(dict.fromkeys(automatic, "automatic context configuration"))
+    for option, env in _RUNTIME_OPTIONS.items():
+        if sources[option] == "explicit argument":
+            value = getattr(args, option)
+            if option == "optimizer_offload" and value in {"false", "off", "0"}:
+                value = "none"
+            os.environ[env] = str(int(value) if isinstance(value, bool) else value)
+            runtime_sources[env] = "explicit argument"
+        elif env in os.environ:
+            setattr(args, option, os.environ[env])
+            sources[option] = runtime_sources.get(env, "explicit environment")
+    if sources["backend"] != "explicit argument":
+        if "MINI_LLM_BACKEND" in saved or "backend" in contract:
+            sources["backend"] = "checkpoint"
+        elif "MINI_LLM_BACKEND" in os.environ:
+            sources["backend"] = "explicit environment"
+    args.backend = backend
+    runtime_sources["MINI_LLM_BACKEND"] = sources["backend"]
+    return profile, runtime_sources, saved
+
+
+def print_training_options(args, sources, saved, runtime_sources, saved_runtime):
+    print("Resolved training configuration:")
+    for key, value in sorted(vars(args).items()):
+        print(f"  {key}={value!r} [{sources[key]}]")
+        if key in saved and saved[key] != value:
+            print(f"    intentional checkpoint change: {saved[key]!r} -> {value!r}")
+    for key, value in sorted(os.environ.items()):
+        if key.startswith("MINI_LLM_"):
+            print(f"  {key}={value!r} [{runtime_sources.get(key, 'explicit environment')}]")
+            if key in saved_runtime and saved_runtime[key] != value:
+                print(f"    intentional checkpoint change: {saved_runtime[key]!r} -> {value!r}")
 
 
 def resolve_adamw_hyperparameters(args, training_state=None):
@@ -1266,7 +1420,19 @@ def build_training_objective(model, args, *, checkpoint_state=None):
 
 
 def main():
-    args = parse_args()
+    parsed = parse_args(capture_explicit=True)
+    resume_from = parsed._explicit.get("resume_from")
+    checkpoint_path = resolve_checkpoint_path(Path(resume_from).expanduser()) if resume_from else None
+    saved_objective_state = None
+    if checkpoint_path is not None:
+        if checkpoint_path != Path(resume_from).expanduser():
+            print(f"Recovered interrupted checkpoint publication from: {checkpoint_path}")
+        resume_metadata = checkpoint_path / "training_state.json"
+        if not resume_metadata.is_file():
+            raise ValueError("checkpoint missing training_state.json")
+        with resume_metadata.open(encoding="utf8") as handle:
+            saved_objective_state = json.load(handle)
+    args, sources, saved_options = resolve_training_options(parsed, saved_objective_state or {})
     if BACKEND_NAME == "pytorch":
         from mini_llm.backends.pytorch.cli import run
         return run(args, config_from_name=model_config_from_name)
@@ -1305,10 +1471,6 @@ def main():
     # when --context-length is omitted.
     saved_attention_branch_mode = None
     if args.resume_from:
-        requested_checkpoint_path = Path(args.resume_from)
-        checkpoint_path = resolve_checkpoint_path(requested_checkpoint_path)
-        if checkpoint_path != requested_checkpoint_path:
-            print(f"Recovered interrupted checkpoint publication from: {checkpoint_path}")
         config_path = checkpoint_path / "config.json"
         if config_path.exists():
             with open(config_path, "r") as f:
@@ -1450,7 +1612,7 @@ def main():
         )
 
     if memory_cfg.enabled:
-        if args.context_length is not None:
+        if sources["context_length"] == "explicit argument":
             raise ValueError(
                 "--context-length is a direct-sequence control and is ambiguous for "
                 "hierarchical-memory models. Use a wide-500m-memory-* preset or "
@@ -1469,13 +1631,15 @@ def main():
             else int(config.context_length)
         )
 
-    runtime_profile = apply_runtime_defaults(
-        args.runtime_profile,
-        backend_name=BACKEND_NAME,
-        config=config,
-        training=True,
-        precision=args.precision,
+    args.context_length = run_context_length
+    if args.resume_from and sources["context_length"] == "default":
+        sources["context_length"] = "checkpoint"
+    runtime_profile, runtime_sources, saved_runtime = resolve_training_runtime(
+        args, sources, saved_objective_state or {}, config, run_context_length, BACKEND_NAME,
     )
+    # Snapshot invocation settings before objective builders fill in derived values.
+    training_options = {key: value for key, value in vars(args).items()
+                        if key not in _ONE_SHOT_OPTIONS and key not in _RUNTIME_OPTIONS}
     print(format_runtime_profile(runtime_profile))
     if runtime_profile.resolved != "reference" and BACKEND_NAME == "cupy":
         print(format_runtime_fast_paths(config))
@@ -1774,13 +1938,6 @@ def main():
     )
 
     model = setup_model(config, dtype=model_dtype)
-    saved_objective_state = None
-    if args.resume_from:
-        resume_metadata = checkpoint_path / "training_state.json"
-        if not resume_metadata.is_file():
-            raise ValueError("checkpoint missing training_state.json")
-        with resume_metadata.open(encoding="utf8") as handle:
-            saved_objective_state = json.load(handle)
     if args.block_proposal_init_from_v1:
         populate_v1_warmstart_options(args)
     training_objective = build_training_objective(
@@ -1946,7 +2103,9 @@ def main():
             tokens_processed = training_state["tokens_processed"]
         elif training_state:
             tokens_processed = (
-                start_step * args.batch_size * run_context_length
+                start_step
+                * int(saved_options.get("batch_size", args.batch_size))
+                * int(saved_options.get("context_length", run_context_length))
             )
         else:
             tokens_processed = 0
@@ -2158,13 +2317,6 @@ def main():
         raise ValueError("--muon-momentum must be finite and in [0,1)")
     if not 1 <= muon_ns_steps <= 20:
         raise ValueError("--muon-ns-steps must lie in [1,20]")
-    if saved_kind == "hybrid-muon" and args.resume_from and (
-        (args.muon_momentum is not None and muon_momentum != saved_muon.get("momentum"))
-        or (args.muon_ns_steps is not None and muon_ns_steps != saved_muon.get("ns_steps"))
-        or (args.muon_matmul_precision is not None and muon_precision != saved_muon.get("matmul_precision"))
-    ):
-        raise ValueError("Muon hyperparameters cannot change on optimizer resume; "
-                         "use --init-from to start new optimizer states")
     print("AdamW: beta1={beta1:g}, beta2={beta2:g}, eps={eps:g}".format(**adamw_hparams))
     if optimizer_kind == "hybrid-muon":
         print(f"Hybrid Muon: momentum={muon_momentum:g}, ns_steps={muon_ns_steps}, "
@@ -2250,6 +2402,17 @@ def main():
                 f"{full_history_only_until_step}; all parameters will update"
             )
 
+    effective = argparse.Namespace(**(vars(args) | {
+        "optimizer": optimizer_kind,
+        "gradient_accumulation_weighting": gradient_weighting,
+        "unembedding_lr_ratio": unembedding_lr_ratio,
+        "objective": training_objective.name if training_objective is not None else "ar",
+        **{f"adam_{key}": value for key, value in adamw_hparams.items()},
+        **({"muon_momentum": muon_momentum, "muon_ns_steps": muon_ns_steps,
+            "muon_matmul_precision": muon_precision} if optimizer_kind == "hybrid-muon" else {}),
+    }))
+    print_training_options(effective, sources, saved_options, runtime_sources, saved_runtime)
+
     trainer = ExtendedTrainer(
         model=model,
         train_shard_paths=[str(p) for p in train_shards],
@@ -2316,6 +2479,7 @@ def main():
         local_mixture_manifest_sha256=mixture_sha,
         training_objective=training_objective,
     )
+    trainer.training_options = training_options
     if args.resume_from:
         trainer.resume_contract_history = list(
             (training_state or {}).get("resume_contract_history", [])

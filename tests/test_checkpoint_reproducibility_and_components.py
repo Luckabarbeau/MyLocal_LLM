@@ -269,3 +269,129 @@ def test_component_monitor_is_bitwise_observational(tmp_path, monkeypatch):
     assert {row["optimizer"] for row in rows} == {"adamw", "muon"}
     assert all(float(row["sample_count"]) > 0 for row in rows)
     assert any(float(row["update_rms"]) > 0 for row in rows)
+
+
+def _resolve_options(argv, state):
+    return train_model.resolve_training_options(
+        train_model.parse_args(argv, capture_explicit=True), state,
+    )
+
+
+def test_context_runtime_round_trip(monkeypatch):
+    # Exercise CuPy policy without allocating GPU model parameters.
+    monkeypatch.setattr(os, "environ", {})
+    config = train_model.model_config_from_name("dual-resolution-matrix-pool-sparse-1024-20l")
+    state = {}
+    for context, options, activation, chunk in (
+        (8192, ["--auto-context-runtime", "--precision", "bf16-mixed"], "none", "8192"),
+        (65536, [], "block", "1024"),
+        (8192, [], "none", "8192"),
+        (65536, ["--activation-checkpoint", "none", "--lm-head-chunk=2048",
+                 "--no-moe-recompute-gate-up"], "none", "2048"),
+    ):
+        args, sources, _ = _resolve_options(["--context-length", str(context), *options], state)
+        _, provenance, _ = train_model.resolve_training_runtime(
+            args, sources, state, config, args.context_length, "cupy",
+        )
+        assert os.environ["MINI_LLM_ACTIVATION_CHECKPOINT"] == activation
+        assert os.environ["MINI_LLM_LM_HEAD_CHUNK_TOKENS"] == chunk
+        assert os.environ["MINI_LLM_LM_HEAD_CACHE_LOGITS"] == ("1" if context == 8192 else "0")
+        assert os.environ["MINI_LLM_MOE_RECOMPUTE_GATE_UP"] == (
+            "1" if context > 8192 and activation == "block" else "0"
+        )
+        assert provenance["MINI_LLM_ACTIVATION_CHECKPOINT"] == (
+            "explicit argument" if "--activation-checkpoint" in options else
+            "automatic context configuration"
+        )
+        state = {
+            "training_options": {"auto_context_runtime": args.auto_context_runtime,
+                                 "precision": args.precision},
+            "training_resume_contract": {"seq_length": context, "runtime_environment": dict(os.environ)},
+        }
+    fresh, sources, _ = _resolve_options(["--auto-context-runtime", "--precision=bf16-mixed"], {})
+    train_model.resolve_training_runtime(fresh, sources, {}, config, 65536, "cupy")
+    assert os.environ["MINI_LLM_ACTIVATION_CHECKPOINT"] == "block"
+
+
+def test_legacy_configuration_inheritance_and_explicit_default():
+    state = {"training_resume_contract": {
+        "seq_length": 8192, "batch_size": 1, "grad_accum_steps": 512,
+        "weight_decay": 0.2, "model_dtype": "bfloat16",
+        "scheduler": {"total_steps": 100_000, "warmup_steps": 750, "peak_lr": 1.5e-4},
+    }}
+    args, sources, _ = _resolve_options([], state)
+    assert (args.context_length, args.batch_size, args.grad_accum_steps) == (8192, 1, 512)
+    assert (args.total_steps, args.warmup_steps, args.peak_lr) == (100_000, 750, 1.5e-4)
+    assert args.precision == "bf16-mixed"
+    assert sources["peak_lr"] == "checkpoint"
+    args, sources, _ = _resolve_options([
+        "--grad-accum-steps=1", "--peak-lr", "0.0003", "--warmup-steps=1000",
+    ], state)
+    assert (args.grad_accum_steps, args.peak_lr, args.warmup_steps) == (1, 3e-4, 1000)
+    assert sources["peak_lr"] == "explicit argument"
+    assert args.weight_decay == 0.2
+
+
+def test_cli_restart_restores_state_before_training(tmp_path, monkeypatch, capsys):
+    from mini_llm.tokenizer.tokenizer import SimpleBPETokenizer
+
+    monkeypatch.setattr(os, "environ", {})
+    tokenizer = SimpleBPETokenizer()
+    tokenizer.train(["abcd " * 50], vocab_size=16)
+    tokenizer.save(str(tmp_path / "tokenizer.json"))
+    ids = np.asarray(([3, 4, 5, 6] * 8 + [tokenizer.token_to_id[tokenizer.eos_token]]) * 4,
+                     dtype=np.uint16)
+    for split in ("train", "val"):
+        ids.tofile(tmp_path / f"{split}_shard_000.bin")
+    monkeypatch.setattr(train_model, "model_config_from_name", lambda _: _model().config)
+    checkpoint = tmp_path / "checkpoint"
+    monkeypatch.setattr(train_model.sys, "argv", [
+        "train_model.py", "--precision=float32", "--optimizer=hybrid-muon",
+        "--muon-matmul-precision=fp32", "--shard-dir", str(tmp_path),
+        "--context-length=16", "--batch-size=1", "--grad-accum-steps=2",
+        "--warmup-steps=2", "--total-steps=8", "--peak-lr=0.00015",
+        "--weight-decay=0.2", "--val-steps=1", "--max-run-steps=1",
+        "--checkpoint-dir", str(checkpoint),
+    ])
+    train_model.main()
+    weights, optimizer, state = load_checkpoint(checkpoint)
+    assert state["step"] == 1
+    assert "max_run_steps" not in state["training_options"]
+    capsys.readouterr()
+
+    captured = []
+
+    def capture(trainer, **kwargs):
+        captured.append(trainer)
+        return [0.0]
+
+    monkeypatch.setattr(ExtendedTrainer, "train", capture)
+    for overrides in ([], ["--context-length=24", "--grad-accum-steps=1", "--peak-lr=0.0003"]):
+        monkeypatch.setattr(train_model.sys, "argv", [
+            "train_model.py", "--resume-from", str(checkpoint), *overrides,
+        ])
+        train_model.main()
+        trainer = captured[-1]
+        assert (trainer.seq_length, trainer.grad_accum_steps) == ((24, 1) if overrides else (16, 2))
+        assert trainer.step == state["step"]
+        assert trainer.tokens_processed == state["tokens_processed"]
+        assert trainer.supervised_tokens_total == state["supervised_tokens_total"]
+        assert trainer.optimizer.step_index == optimizer["step"]
+        assert trainer.optimizer.weight_decay == 0.2
+        assert trainer.scheduler.warmup_steps == 2
+        assert trainer.scheduler.total_steps == 8
+        assert trainer.scheduler(trainer.step) == (3e-4 if overrides else 1.5e-4)
+        assert trainer.train_rng.bit_generator.state == state["train_rng_state"]
+        assert trainer.val_rng.bit_generator.state == state["val_rng_state"]
+        assert trainer.current_train_shard_idx == state["current_train_shard_idx"]
+        for parameter in trainer.model.parameters():
+            np.testing.assert_array_equal(parameter.data, weights[parameter.name])
+        restored = trainer.optimizer.checkpoint_state()
+        for group in ("master_weights", "m", "v", "muon_m"):
+            for name, value in optimizer[group].items():
+                np.testing.assert_array_equal(restored[group][name], value)
+        output = capsys.readouterr().out
+        assert ("peak_lr=0.0003 [explicit argument]" if overrides else
+                "peak_lr=0.00015 [checkpoint]") in output
+        if overrides:
+            assert "intentional checkpoint change: 16 -> 24" in output

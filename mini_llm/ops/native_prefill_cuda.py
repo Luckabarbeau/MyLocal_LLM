@@ -12,9 +12,15 @@ unspecified, as in the source. Invalid expert IDs are ignored (slot is set to 0)
 H and Dm use grouped rows; slot maps original routes to those rows. H's last
 8 bytes per 64 values are unspecified, exactly as in the source GU epilogue.
 
-No orchestration, host staging, residency, route readback, or output combine is
-performed here. Buffers can be allocated once and reused; expert waves write
-only their grouped row ranges. Reuse across streams requires caller events.
+The opt-in direct weighted atomic down epilogue is a repository extension, not
+part of pinned Strata: FP32 atomic accumulation is nondeterministic and need not
+be bitwise equal to materialized rank-order combine. Weighting follows the
+complete down product; GU and H quantization are unchanged.
+
+No orchestration, host staging, residency, or route readback is performed here.
+Buffers can be allocated once and reused; expert waves write their grouped H/Dm
+row ranges or atomically add to shared token output. Reuse across streams
+requires caller events.
 """
 from dataclasses import dataclass
 from pathlib import Path
@@ -97,6 +103,8 @@ def _module(embd=256, ff=128):
         expressions = [f'native_kernel<{FORMATS[t][0]},{str(gu).lower()},{ww}>'
                        for gu, kinds in ((True, GU_FORMATS), (False, DOWN_FORMATS))
                        for t in kinds for ww in (2, 4)]
+        expressions += [f'native_kernel<{FORMATS[t][0]},false,{ww},512,false,true>'
+                        for t in DOWN_FORMATS for ww in (2, 4)]
         expressions += [f'decode_weight<{v[0]}>' for v in FORMATS.values()]
         mod = cp.RawModule(code=Path(__file__).with_suffix('.cu').read_text(),
             options=('--std=c++17', '--prec-div=true', '--ftz=false',
@@ -123,6 +131,17 @@ def _module(embd=256, ff=128):
         if min(occupancy) < 1:
             raise RuntimeError('native prefill shared memory/register footprint does not fit this GPU')
         _OCCUPANCY[key] = min(occupancy)
+        for kind in DOWN_FORMATS:
+            for ww in (2, 4):
+                kernel = mod.get_function(
+                    f'native_kernel<{FORMATS[kind][0]},false,{ww},512,false,true>')
+                smem = shared_bytes(kind, ww)
+                kernel.max_dynamic_shared_size_bytes = smem
+                occupancy.append(cp.cuda.driver.occupancyMaxActiveBlocksPerMultiprocessor(
+                    kernel.kernel.ptr, 512, smem))
+        if min(occupancy) < 1:
+            raise RuntimeError('native atomic down footprint does not fit this GPU')
+        _OCCUPANCY[key + (True,)] = min(occupancy)
         _MODULES[key] = mod
     return _MODULES[key]
 
@@ -205,6 +224,8 @@ class ExecutePlan:
     grouped: object
     H: object
     Dm: object
+    grouped_weights: object
+    output: object
     gu_row: int
     d_row: int
     persistent: int
@@ -218,11 +239,15 @@ class ExecutePlan:
             kernel((min(tiles * columns, self.persistent),), (512,),
                 (np.int32(e0), np.int32(e1), self.ptrs, np.uint64(self.gu_row),
                  np.uint64(self.d_row), self.grouped.scratch, np.int32(self.total_experts),
-                 act, self.grouped.src, self.H, self.Dm), shared_mem=smem)
+                 act, self.grouped.src, self.H,
+                 np.uint64(0) if self.Dm is None else self.Dm,
+                 np.uint64(0) if self.grouped_weights is None else self.grouped_weights,
+                 np.uint64(0) if self.output is None else self.output), shared_mem=smem)
 
 
 def prepare_execute(total_routes, total_experts, ptrs, xa, grouped, *,
-                    embd, ff, gu_kind, down_kind, H=None, Dm=None):
+                    embd, ff, gu_kind, down_kind, H=None, Dm=None,
+                    grouped_weights=None, output=None):
     """Validate a complete layer and prepare its packed H / grouped FP32 Dm launches.
 
     ptrs: int64 [ALL experts,3], xa: quantize(x), grouped: group(ids,E).
@@ -231,6 +256,12 @@ def prepare_execute(total_routes, total_experts, ptrs, xa, grouped, *,
     route output is Dm[grouped.slot]. Caller owns weight lifetimes and streams.
     Geometry must fit BOTH source tile families (embd%256=0, ff%128=0).
     Selection uses ALL routes/experts, never wave-local counts.
+
+    Supplying BOTH grouped_weights (FP32 [ALL routes]) and output (FP32
+    [tokens,embd]) opts into nondeterministic FP32 weighted atomic down.
+    Scatter route weights via grouped_weights[grouped.slot] = route_weights.ravel().
+    Dm must be None and is not allocated. Caller zeroes output ONCE per layer,
+    before all waves; launches only add to it. This is not pinned Strata policy.
     """
     cp = _cp()
     ww = pick_ww(total_routes, total_experts)
@@ -245,32 +276,47 @@ def prepare_execute(total_routes, total_experts, ptrs, xa, grouped, *,
     _array(xa, np.uint8, 'xa', (total_routes//grouped.top_k, embd//64, 80))
     _array(grouped.scratch, np.uint8, 'scratch', (group_bytes(total_routes, total_experts),))
     _array(grouped.src, np.int32, 'src', (total_routes,))
+    if (grouped_weights is None) != (output is None):
+        raise ValueError('grouped_weights and output must be provided together')
+    atomic = grouped_weights is not None
+    if atomic:
+        if Dm is not None:
+            raise ValueError('Dm must be None for weighted atomic down')
+        _array(grouped_weights, np.float32, 'grouped_weights', (total_routes,))
+        _array(output, np.float32, 'output', (total_routes//grouped.top_k, embd))
+    else:
+        Dm = cp.empty((total_routes, embd), cp.float32) if Dm is None else Dm
+        _array(Dm, np.float32, 'Dm', (total_routes, embd))
     H = cp.empty((total_routes, ff//64, 80), cp.uint8) if H is None else H
-    Dm = cp.empty((total_routes, embd), cp.float32) if Dm is None else Dm
     _array(H, np.uint8, 'H', (total_routes, ff//64, 80))
-    _array(Dm, np.float32, 'Dm', (total_routes, embd))
     kernels, persistent = [], 0
     if total_routes:
         mod = _module(embd, ff)
         dev = cp.cuda.runtime.getDevice()
         props = cp.cuda.runtime.getDeviceProperties(dev)
-        persistent = props['multiProcessorCount'] * _OCCUPANCY[(dev, embd, ff)]
+        occupancy_key = (dev, embd, ff) + ((True,) if atomic else ())
+        persistent = props['multiProcessorCount'] * _OCCUPANCY[occupancy_key]
         for gu, kind, nrows in ((True, gu_kind, 2*ff), (False, down_kind, embd)):
-            kernel = mod.get_function(f'native_kernel<{FORMATS[kind][0]},{str(gu).lower()},{ww}>')
+            suffix = ',512,false,true' if atomic and not gu else ''
+            kernel = mod.get_function(
+                f'native_kernel<{FORMATS[kind][0]},{str(gu).lower()},{ww}{suffix}>')
             kernels.append((kernel, shared_bytes(kind, ww), nrows//(64*ww)))
     return ExecutePlan(total_routes, total_experts, ptrs, xa, grouped, H, Dm,
+        grouped_weights, output,
         embd//FORMATS[gu_kind][1]*FORMATS[gu_kind][2],
         ff//FORMATS[down_kind][1]*FORMATS[down_kind][2], persistent, tuple(kernels))
 
 
 def execute_batch(e0, e1, total_routes, total_experts, ptrs, xa, grouped, *,
-                  embd, ff, gu_kind, down_kind, H=None, Dm=None):
+                  embd, ff, gu_kind, down_kind, H=None, Dm=None,
+                  grouped_weights=None, output=None):
     """Validate and launch a wave; prepare_execute supports validation once per layer."""
     pick_ww(total_routes, total_experts)
     if not 0 <= e0 <= e1 <= total_experts:
         raise ValueError('invalid expert wave bounds')
     plan = prepare_execute(total_routes, total_experts, ptrs, xa, grouped,
-        embd=embd, ff=ff, gu_kind=gu_kind, down_kind=down_kind, H=H, Dm=Dm)
+        embd=embd, ff=ff, gu_kind=gu_kind, down_kind=down_kind, H=H, Dm=Dm,
+        grouped_weights=grouped_weights, output=output)
     plan.launch_unchecked(e0, e1)
     return plan.H, plan.Dm
 

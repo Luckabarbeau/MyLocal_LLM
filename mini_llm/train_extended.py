@@ -3985,6 +3985,8 @@ class ExtendedTrainer:
             training_state["heterogeneous_state"] = peer.state_dict(self)
 
         # Issue #12: Include RNG states
+        if hasattr(self, "training_options"):
+            training_state["training_options"] = self.training_options
         training_state["train_rng_state"] = self.train_rng.bit_generator.state
         training_state["val_rng_state"] = self.val_rng.bit_generator.state
         

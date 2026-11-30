@@ -34,6 +34,11 @@ from . import native_prefill_cuda as native
 
 
 _COMBINE = r'''
+extern "C" __global__ void group_weights(const int* slot, const float* weights,
+    float* grouped, int R) {
+    int j = blockIdx.x * blockDim.x + threadIdx.x;
+    if (j < R) grouped[slot[j]] = weights[j];
+}
 extern "C" __global__ void rank_combine(const float* dm, const int* slot,
     const float* weights, float* out, int T, int D, int K) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
@@ -146,6 +151,9 @@ class NativePrefillPipeline:
             raise ValueError("native_submit requires host_mode='native'")
         if not isinstance(prioritize_registered, bool):
             raise TypeError('prioritize_registered must be bool')
+        # Explicit arithmetic policy: complete down products, unordered FP32 atomics.
+        self.weighted_down = os.environ.get('MINI_LLM_NATIVE_PREFILL_WEIGHTED_DOWN', '0') == '1'
+        self._group_weights = None
         self.prioritize_registered = prioritize_registered
         self.native_submit = native_submit
         self.host_mode = host_mode
@@ -675,6 +683,7 @@ class NativePrefillPipeline:
             if self._copy is None:
                 self._copy = cp.cuda.Stream(non_blocking=True)
                 self._combine = cp.RawKernel(_COMBINE, 'rank_combine', options=('--std=c++17',))
+                self._group_weights = cp.RawKernel(_COMBINE, 'group_weights', options=('--std=c++17',))
             if self.routed_stream:
                 self._queue_done = [cp.cuda.Event(disable_timing=True)
                                     for _ in range(self.routed_stream_depth)]
@@ -862,12 +871,13 @@ class NativePrefillPipeline:
                 raise RuntimeError('frozen placement snapshot changed during chunk')
 
     def _get_workspace(self, ex):
-        key = (self._T, self._K, ex.n_experts, ex.d_model, ex.d_ff)
+        key = (self._T, self._K, ex.n_experts, ex.d_model, ex.d_ff, self.weighted_down)
         if self._workspace_key != key:
             cp, r = self._cp, self._T * self._K
             self._workspace = (native.allocate_group(r, ex.n_experts, self._K),
                 cp.empty((self._T, ex.d_model // 64, 80), cp.uint8),
                 cp.empty((r, ex.d_ff // 64, 80), cp.uint8),
+                cp.empty((r,), cp.float32) if self.weighted_down else
                 cp.empty((r, ex.d_model), cp.float32))
             self._workspace_key = key
         return self._workspace
@@ -950,13 +960,24 @@ class NativePrefillPipeline:
         native.quantize(x, out=xa)
         if not layer.routes_prepared:
             self._group_routes(layer, ids, tb)
+        launch_options = {}
+        if self.weighted_down:
+            out = cp.zeros((self._T, experts.d_model), cp.float32)
+            self._group_weights(((routes.size + 255) // 256,), (256,),
+                (tb.slot, routes, Dm, np.int32(routes.size)))
+            launch_options = dict(grouped_weights=Dm, output=out)
+            Dm = None
+            self.counters['weighted_down_layers'] += 1
+            self.counters['weighted_down_materialization_bytes_avoided'] += (
+                self._T * self._K * experts.d_model * 4)
         e0 = 0
         if self.native_submit:
             try:
                 from .native_prefill_issuer import LayerSubmission
                 plan = native.prepare_execute(self._T * self._K, experts.n_experts,
                     layer.ptrs, xa, tb, embd=experts.d_model, ff=experts.d_ff,
-                    gu_kind=layer.gu_kind, down_kind=layer.down_kind, H=H, Dm=Dm)
+                    gu_kind=layer.gu_kind, down_kind=layer.down_kind, H=H, Dm=Dm,
+                    **launch_options)
                 layer.submission = LayerSubmission(plan, layer.sequences, stream.ptr, self._next_layer)
                 result = self._native_issuer.run_layer(layer.submission)
                 self._issued, self._consumed = result.issued, result.consumed
@@ -992,7 +1013,8 @@ class NativePrefillPipeline:
                     stream.wait_event(self._copied[streamed[-1] % self.capacity])
             native.execute_batch(e0, e1, self._T * self._K, experts.n_experts,
                 layer.ptrs, xa, tb, embd=experts.d_model, ff=experts.d_ff,
-                gu_kind=layer.gu_kind, down_kind=layer.down_kind, H=H, Dm=Dm)
+                gu_kind=layer.gu_kind, down_kind=layer.down_kind, H=H, Dm=Dm,
+                **launch_options)
             if self._native_issuer is not None:
                 if streamed:
                     self._native_issuer.consume(streamed[-1] + 1, stream.ptr)
@@ -1010,9 +1032,10 @@ class NativePrefillPipeline:
                     self.counters['resident_weight_bytes'] += sum(w.data.nbytes for w in layer.weights[e])
             self.counters['batches'] += 1
             e0 = e1
-        out = cp.empty((self._T, experts.d_model), cp.float32)
-        self._combine(((out.size + 255) // 256,), (256,),
-            (Dm, tb.slot, routes, out, np.int32(self._T), np.int32(experts.d_model), np.int32(self._K)))
+        if not self.weighted_down:
+            out = cp.empty((self._T, experts.d_model), cp.float32)
+            self._combine(((out.size + 255) // 256,), (256,),
+                (Dm, tb.slot, routes, out, np.int32(self._T), np.int32(experts.d_model), np.int32(self._K)))
         self._next_layer += 1
         self.counters['layers'] += 1
         return out

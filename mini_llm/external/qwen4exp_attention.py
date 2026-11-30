@@ -392,12 +392,27 @@ class Qwen4ExpAttention:
             raise ValueError('MINI_LLM_QSA_SPARSE_FRONTEND_GRAPH must be 0 or 1')
         use_sparse_frontend = (sparse_frontend == '1' and host and batch_validation
                                and not diagnostics)
+        index_frontend = os.environ.get('MINI_LLM_QSA_INDEX_FRONTEND_GRAPH', '0')
+        if index_frontend not in ('0', '1'):
+            raise ValueError('MINI_LLM_QSA_INDEX_FRONTEND_GRAPH must be 0 or 1')
+        captured_index = False
         if self._frontend_graph_enabled and (all_cells or use_sparse_frontend):
+            include_index = use_sparse_frontend and not all_cells and index_frontend == '1'
+            if (self._frontend_graph is not None and
+                    self._frontend_graph.include_index != include_index):
+                if self._frontend_graph.graph is not None:
+                    self._frontend_graph.graph.close()
+                self._frontend_graph = None
             if self._frontend_graph is None:
                 from .qwen4exp_qsa_frontend_graph import QSAFrontendGraph
-                self._frontend_graph = QSAFrontendGraph(self)
-            qg, raw_k, v, raw, q, k = self._frontend_graph.forward(hidden, t)
+                self._frontend_graph = QSAFrontendGraph(self, include_index=include_index)
+            frontend = self._frontend_graph.forward(hidden, t)
+            qg, raw_k, v, raw, q, k = frontend[:6]
             projected = [hidden, qg, raw_k, v, raw]
+            if include_index:
+                raw_iq, iq = frontend[6:]
+                projected.append(raw_iq)
+                captured_index = True
         else:
             qg = self._project("query_gate", hidden, check_finite=not batch_validation).reshape(c.n_q_heads, 2*c.head_dim)
             k = self._project("key", hidden, check_finite=not batch_validation).reshape(c.n_kv_heads, c.head_dim)
@@ -406,7 +421,7 @@ class Qwen4ExpAttention:
             projected = [hidden, qg, k, v, raw] if batch_validation else None
             q = self._rotate(self.norms[0].forward(qg[:, :c.head_dim]), t)
             k = self._rotate(self.norms[1].forward(k), t)
-        if not all_cells:
+        if not all_cells and not captured_index:
             iq = self._project("index_query", hidden, check_finite=not batch_validation).reshape(c.index_heads, c.index_dim)
             if batch_validation:
                 projected.append(iq)
@@ -496,6 +511,14 @@ class Qwen4ExpAttention:
                     status |= finite_status_gpu(*checked[start:start+8])
                 if source_status is not None:
                     status |= source_status
+                from ..ops.qsa_host_commit_batch import current as current_host_batch
+                host_batch = current_host_batch()
+                if host_batch is not None:
+                    if source is None or source_status is None or validation_status is None or diagnostics:
+                        raise ValueError('Batched host commit requires source attention, batched and deferred validation')
+                    host_batch.enqueue(state, k, v, raw, new_pool, t, completed)
+                    state.length = n
+                    return result
                 if int(status.item()):
                     raise ValueError('QSA hidden and projections must be finite and source KV scales representable')
             elif not all(bool(xp.all(xp.isfinite(a))) for a in checked):

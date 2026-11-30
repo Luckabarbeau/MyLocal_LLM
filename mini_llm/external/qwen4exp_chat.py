@@ -7,6 +7,7 @@ Never add system site-packages to the inference interpreter's search path.
 import gc
 import importlib.util
 import json
+import logging
 from pathlib import Path
 import subprocess
 import sys
@@ -51,18 +52,90 @@ def render_chat(tokenizer, messages, *, thinking=True, reasoning_effort=None):
     return result.stdout
 
 
+class _DecodeCachePhase:
+    """Own one response's placement lease, including partial transition failures."""
+    def __init__(self, session):
+        self.session = session
+        self.state = None
+        self.attempted = self.finished = False
+        self.stats = dict(transition_seconds=0.0, restore_seconds=0.0)
+
+    def enter(self, *, reused, tail_tokens):
+        session = self.session
+        self.state = session.state  # Keep valid state alive through generator.close().
+        self.attempted = True
+        pipeline = getattr(session.model, '_native_prefill_pipeline', None)
+        routes = getattr(pipeline, 'last_route_counts', None)
+        self.stats.update(
+            route_counts_source=('pipeline_last_chunk' if routes is not None else 'cache_usage'),
+            route_counts_scope=('last_chunk_only; may exclude reused prefix and earlier chunks'
+                                if routes is not None else 'API default cache-usage fallback'),
+            reused_prefix_tokens=reused, prefill_tail_tokens=tail_tokens,
+            expert_source_change='CPU -> GPU for added resident experts',
+            precision_note='Existing GPU arithmetic replaces CPU arithmetic; not bitwise equivalent',
+            routing_change=False, plans='Placement plans retired/rebuilt cold by existing model APIs')
+        started = time.perf_counter()
+        try:
+            # The model converts current pipeline route tuples to ExpertKeys and
+            # falls back to cache usage; never invent full-prefix counts here.
+            self.stats['transition'] = session.model.enter_decode_phase(
+                self.state, target_cache_bytes=session.decode_cache_target_bytes,
+                reserve_bytes=session.reserve_bytes)
+        finally:
+            self.stats['transition_seconds'] = time.perf_counter() - started
+
+    def finish(self):
+        if self.finished or not self.attempted:
+            return
+        self.finished = True  # Never retry a failed retirement implicitly.
+        session = self.session
+        started = time.perf_counter()
+        try:
+            if (self.state is None or getattr(self.state, 'failed', False) or
+                    getattr(session.model, '_phase_transition_failed', False)):
+                raise RuntimeError('Decode cache abort: state/placement failed; no legal restore')
+            self.stats['restore'] = session.model.enter_prefill_phase(self.state)
+        except BaseException as error:
+            session.model._phase_transition_failed = True
+            session.decode_cache_diagnostic = (
+                f'Decode cache restoration unavailable: {type(error).__name__}: {error}; '
+                'close and reload the model before any further request')
+            self.stats['abort_diagnostic'] = session.decode_cache_diagnostic
+            logging.getLogger(__name__).error(session.decode_cache_diagnostic)
+            raise RuntimeError(session.decode_cache_diagnostic) from error
+        finally:
+            self.stats['restore_seconds'] = time.perf_counter() - started
+
+
 class ChatSession:
     """One serial conversation; keep the model and expert cache warm across turns."""
     def __init__(self, model, tokenizer, context, *, system='', thinking=True, reasoning_effort=None,
-                     prefill_chunk_size=0):
+                     prefill_chunk_size=0, decode_cache_target_bytes=0,
+                     reserve_bytes=512*1024**2):
         self.model, self.tokenizer, self.context = model, tokenizer, context
         self.system, self.thinking, self.reasoning_effort = system, thinking, reasoning_effort
         if isinstance(prefill_chunk_size, bool) or not isinstance(prefill_chunk_size, int) or prefill_chunk_size < 0:
             raise ValueError('prefill_chunk_size must be a nonnegative integer')
         self.prefill_chunk_size = prefill_chunk_size
+        for name, value in (('decode_cache_target_bytes', decode_cache_target_bytes),
+                            ('reserve_bytes', reserve_bytes)):
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise ValueError(f'{name} must be a nonnegative integer')
+        self.decode_cache_target_bytes = decode_cache_target_bytes
+        self.reserve_bytes = reserve_bytes
+        self.decode_cache_diagnostic = None
+        self._decode_cache_active = False
         self.reset(reason='initial_state')
 
+    @property
+    def decode_cache_requires_reload(self):
+        """Readiness signal for callers; reset cannot repair failed placement."""
+        return bool(self.decode_cache_diagnostic or
+                    getattr(self.model, '_phase_transition_failed', False))
+
     def reset(self, *, reason='explicit_reset'):
+        if self._decode_cache_active:
+            raise RuntimeError('Close the active generation before resetting its state')
         self._reset_reason = reason
         self._prompt_checkpoint = None
         self.state = None
@@ -95,6 +168,44 @@ class ChatSession:
 
         Passing None (the terminal default) keeps the argmax path bit-identical.
         """
+        if self.decode_cache_requires_reload:
+            raise RuntimeError('Decode cache placement unavailable; close and reload the model')
+        if not self.decode_cache_target_bytes:
+            yield from self._generate(text, max_new_tokens, sampler=sampler, raw_response=raw_response)
+            return
+        if self._decode_cache_active:
+            raise RuntimeError('A decode-cache generation is already active')
+        self._decode_cache_active = True
+        phase = _DecodeCachePhase(self)
+        started = time.perf_counter()
+        completed, original_error = False, None
+        self.last_stats = {}
+        try:
+            yield from self._generate(text, max_new_tokens, sampler=sampler,
+                                      raw_response=raw_response, phase=phase)
+            completed = True
+        except BaseException as error:
+            original_error = error
+            raise
+        finally:
+            try:
+                phase.finish()
+            except BaseException as restore_error:
+                if original_error is None:
+                    raise
+                original_error.add_note(str(restore_error))
+            finally:
+                self._decode_cache_active = False
+                if not completed and phase.attempted:
+                    # Partial output is not committed history. Retire placement
+                    # before dropping state, even on disconnect/GeneratorExit.
+                    self.reset(reason='decode_cache_generation_aborted')
+                self.last_stats.update(decode_cache_phase=phase.stats,
+                    decode_cache_requires_reload=self.decode_cache_requires_reload,
+                    generation_completed=completed,
+                    total_seconds=time.perf_counter() - started)
+
+    def _generate(self, text, max_new_tokens, *, sampler=None, raw_response=False, phase=None):
         from mini_llm.backend import xp, asnumpy, synchronize
         from .qwen4exp_prompt_checkpoint import PromptCheckpoint
         if not isinstance(text, str) or not text.strip():
@@ -173,6 +284,8 @@ class ChatSession:
         else:
             logits = restored_logits
         prefill_seconds = time.perf_counter()-start
+        if phase is not None:
+            phase.enter(reused=reused, tail_tokens=len(tail))
         generated, emitted, forwards = [], '', 0
         start = time.perf_counter()
         stop = False
@@ -206,6 +319,8 @@ class ChatSession:
             yield final[len(emitted):]
         synchronize()
         decode_seconds = time.perf_counter()-start
+        if phase is not None:
+            phase.finish()
         reasoning, answer = '', final
         if '</think>' in final:
             reasoning, answer = final.split('</think>', 1)

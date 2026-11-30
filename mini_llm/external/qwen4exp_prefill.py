@@ -340,7 +340,12 @@ def prefill_chunked(model, tokens, state, chunk_size):
         raise RuntimeError('Calls sharing this model/executor must execute serially')
     pipeline = None
     dense_owner = None
+    bf16_cache = None
+    bf16_inventory = {}
     try:
+        bf16_mode = os.environ.get('MINI_LLM_PREFILL_BF16_CACHE', 'request')
+        if bf16_mode not in ('request', 'layer'):
+            raise ValueError('MINI_LLM_PREFILL_BF16_CACHE must be layer or request')
         dense_mode = os.environ.get('MINI_LLM_PREFILL_DENSE', 'reference')
         if dense_mode not in ('reference', 'source'):
             raise ValueError('MINI_LLM_PREFILL_DENSE must be reference or source')
@@ -350,6 +355,12 @@ def prefill_chunked(model, tokens, state, chunk_size):
             from mini_llm.ops.native_prefill_dense import projection_workspace
             dense_owner = projection_workspace(min(size, len(tokens))*max(10240, model.config.hidden_size))
             model._source_prefill_dense_workspace = dense_owner
+            from mini_llm.ops.prefill_bf16_cache import PrefillBF16Cache, header_inventory
+            bf16_cache = PrefillBF16Cache(dense_owner.stream,
+                lambda: xp.cuda.Event(disable_timing=True), mode=bf16_mode)
+            dense_owner.bf16_packed = bf16_cache
+            bf16_inventory = header_inventory(model.weights.store.tensors,
+                                              getattr(model.weights, 'device', {}))
         hc_router = os.environ.get('MINI_LLM_PREFILL_HC_ROUTER', 'reference')
         if hc_router not in ('reference', 'source') or (hc_router == 'source' and dense_owner is None):
             raise ValueError('Source HC/router requires the source dense policy')
@@ -401,6 +412,8 @@ def prefill_chunked(model, tokens, state, chunk_size):
                         executor.counters['native_prefill_short_reference_chunks'] += 1
                 streams = _initialize_chunk(model, chunk)
                 for i, b in enumerate(model.blocks):
+                    if bf16_cache is not None:
+                        bf16_cache.begin_layer(i)
                     if b.ple is not None:
                         streams, state.ple[i] = _ple_chunk(model, i, b.ple, chunk, streams, state.ple[i])
                     hidden, gains = read_hc(b.attention_hc, streams)
@@ -415,12 +428,16 @@ def prefill_chunked(model, tokens, state, chunk_size):
                     model._diagnostic(i, 'hc_ffn_read', hidden)
                     streams = b.ffn_hc.write(streams, _moe(model, i, b.moe, hidden, pipeline), gains)
                     model._diagnostic(i, 'post_moe', streams)
+                    if bf16_cache is not None:
+                        bf16_cache.end_layer()
                 if pipeline is not None:
 
                     pipeline.end_chunk()
                     for name, value in pipeline.counters.items():
                         model.expert_executor.counters['native_prefill_' + name] = value
                     pipeline = None
+                if bf16_cache is not None:
+                    bf16_cache.poll()
                 if first + len(chunk) == len(tokens):
                     hidden = read_hc(model.final_hc, streams[-1])[0]
                     model._diagnostic(-1, 'hc_output_read', hidden)
@@ -443,7 +460,17 @@ def prefill_chunked(model, tokens, state, chunk_size):
         finally:
             try:
                 if dense_owner is not None:
-                    dense_owner.close()
-                    model._source_prefill_dense_workspace = None
+                    try:
+                        if bf16_cache is not None:
+                            bf16_cache.close()
+                    finally:
+                        try:
+                            dense_owner.close()
+                        finally:
+                            if bf16_cache is not None:
+                                counters = model.expert_executor.counters
+                                for name, value in {**bf16_inventory, **bf16_cache.stats()}.items():
+                                    counters['prefill_bf16_cache_' + name] = value
+                            model._source_prefill_dense_workspace = None
             finally:
                 model._call_lock.release()

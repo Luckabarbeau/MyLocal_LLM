@@ -2,6 +2,22 @@
 
 Updated: 2026-11-29.
 
+## Production HTTP recovery and controlled Strata reference
+
+[PRODUCTION_RECOVERY_20261129.md](PRODUCTION_RECOVERY_20261129.md) records the
+latest real-server work. Variable prompt lengths now reuse immutable expert
+metadata without stale token-shaped buffers. An explicit Strata split-K attention
+port is integrated with bounded scratch. Opt-in token-level host-history commit
+batching improved a same-server HTTP A/B from24.2–24.5 to25.8–26.2 complete
+forwards/s, with identical generated responses; expanded index frontend capture
+showed no clear further gain. Separate sessions near30/s are not additive gains.
+The no-drafting/full-routing Strata mmap reference and exact-payload MyLocal replay
+both remained storage-sensitive and below target (~512vs467prefill tok/s at4K;
+~18.3vs19.0emitted decode tok/s). Resident reference startup was RAM-guard blocked.
+Production2–3K prefill/40–50decode remains unmet. Defaults are unchanged and all
+servers stopped. Latest relevant GPU regression792passed/1skipped; CPU123passed,
+13skipped,36subtests passed; exact scope and failed artifacts are in the report.
+
 ## Context scaling and decode follow-up
 
 Full-pipeline8K/16K and advancing continuation runs are now retained in

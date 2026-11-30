@@ -329,8 +329,76 @@ class Service:
                                 self.session.model.expert_executor.statistics())}
 
 
+class MemoryPolicyOption(argparse.Action):
+    """Keep legacy defaults while distinguishing explicit policy overrides."""
+    def __call__(self, parser, namespace, values, option_string=None):
+        explicit = set(getattr(namespace, '_memory_policy_explicit', ()))
+        explicit.add(self.dest)
+        namespace._memory_policy_explicit = tuple(sorted(explicit))
+        setattr(namespace, self.dest, values)
+
+
+def apply_memory_policy_defaults(args):
+    if args.memory_policy != 'max-resident':
+        return
+    explicit = set(getattr(args, '_memory_policy_explicit', ()))
+    for name, value in dict(context=262144, prefill_chunk_size=8192,
+                            qsa_state_storage='host', ram_reserve_gib=4,
+                            decode_cache_gib='auto').items():
+        if name not in explicit:
+            setattr(args, name, value)
+    if args.backend != 'python' or args.qsa_state_storage != 'host':
+        raise ValueError('--memory-policy max-resident requires python backend and host QSA state')
+    if 'cache_gib' in explicit and args.cache_gib != 'auto':
+        raise ValueError('--memory-policy max-resident requires --cache-gib auto; '
+                         'omit the policy for a fixed cache budget')
+    if args.ram_reserve_gib < 4:
+        raise ValueError('--memory-policy max-resident requires at least 4GiB RAM reserve')
+    args.cache_gib = 'auto'
+    args.pin_host_source = True
+
+
+def resolve_serving_memory_policy(args):
+    """Header-only preflight, closed before opening/admitting model weights."""
+    from mini_llm.backend import BACKEND_NAME, xp
+    from mini_llm.external.gguf_store import MultiShardTensorStore
+    from mini_llm.external.qwen4exp_gguf import Qwen4ExpGGUFIndex
+    from mini_llm.external.qwen4exp_weights import inspect_headers
+    from mini_llm.ops.expert_host_prefetch import memory_info
+    from mini_llm.ops.serving_resource_policy import max_resident_budget
+
+    if BACKEND_NAME != 'cupy':
+        raise ValueError('--memory-policy max-resident requires CuPy; no CPU/cache fallback')
+    with MultiShardTensorStore.open(args.model) as store:
+        index = Qwen4ExpGGUFIndex(store)
+        headers = inspect_headers(index)
+        if index.top_k != 10:
+            raise ValueError('max-resident requires the full top-10 checkpoint')
+        free, total = xp.cuda.runtime.memGetInfo()
+        explicit = set(getattr(args, '_memory_policy_explicit', ()))
+        report = max_resident_budget(
+            headers, context=args.context, cpu_workers=args.cpu_workers, expert_width=index.d_ff,
+            device_total_bytes=int(total), device_free_bytes=int(free),
+            host_available_bytes=memory_info()['MemAvailable'],
+            system_reserve_bytes=int(args.ram_reserve_gib * GiB),
+            host_budget_bytes=(int(args.host_state_budget_gib * GiB)
+                               if 'host_state_budget_gib' in explicit else None),
+            host_expert_bytes=(int(args.resident_host_source_gib * GiB)
+                               if args.resident_host_source_gib else None))
+    report['source_budget_auto'] = args.resident_host_source_gib == 0
+    args.host_state_budget_gib = report['host_budget_bytes'] / GiB
+    args.resident_host_source_gib = report['host_expert_bytes'] / GiB
+    args.memory_policy_report = report
+    print('Resolved memory policy: ' + json.dumps(report), file=sys.stderr, flush=True)
+    return report
+
+
 def argument_parser():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--memory-policy', choices=('preserve', 'max-resident'), default='preserve',
+                        help='Opt-in max-resident: auto GPU cache, dynamic RAM source, '
+                             '262144 context / 8192 chunk / host state unless explicitly set; '
+                             'existing defaults remain unchanged under preserve')
     parser.add_argument('--backend', choices=('python', 'native'), default='python')
     parser.add_argument('--native-library', type=Path)
     parser.add_argument('--native-bridge-library', type=Path)
@@ -348,28 +416,38 @@ def argument_parser():
     parser.add_argument('--host', default='127.0.0.1')
     parser.add_argument('--port', type=int, default=8080)
     parser.add_argument('--api-key', default=os.environ.get('MYLOCAL_LLM_API_KEY'))
-    parser.add_argument('--context', type=int, default=16384,
+    parser.add_argument('--context', type=int, default=16384, action=MemoryPolicyOption,
                         help='Conversation capacity; use --qsa-state-storage host for 262144 '
                              'on a 16GiB GPU (full FP32 history is retained in system RAM)')
-    parser.add_argument('--qsa-state-storage', choices=('device', 'host'), default='device')
-    parser.add_argument('--host-state-budget-gib', type=float, default=24,
-                        help='Aggregate host memory budget in host-state mode (GiB)')
+    parser.add_argument('--qsa-state-storage', choices=('device', 'host'), default='device',
+                        action=MemoryPolicyOption)
+    parser.add_argument('--host-state-budget-gib', type=float, default=24, action=MemoryPolicyOption,
+                        help='Aggregate host memory budget in host-state mode (GiB); '
+                                                     'max-resident derives this from MemAvailable unless explicitly supplied')
     parser.add_argument('--prefill-experts', choices=('decode', 'grouped', 'stream', 'triton'), default='decode',
                         help='grouped retains mixed CPU/GPU arithmetic; stream uploads packed misses '
                              'for GPU Q8 execution; triton runs every prompt expert through '
                              'wave-bounded grouped kernels that dequantize to FP16 tiles and '
                              'compute FP16 products with FP32 accumulation (opt-in; distinct '
                              'prefill arithmetic policies, no bitwise decode parity)')
-    parser.add_argument('--prefill-chunk-size', type=int, default=0,
+    parser.add_argument('--prefill-chunk-size', type=int, default=0, action=MemoryPolicyOption,
                         help='Reference prefill when 0; otherwise forward chunk size to model')
     parser.add_argument('--max-new-tokens', type=int, default=512)
     parser.add_argument('--cpu-workers', type=int, default=19)
-    parser.add_argument('--cache-gib', default='6',
+    parser.add_argument('--cache-gib', default='6', action=MemoryPolicyOption,
                         help='GPU expert cache GiB, or auto. 7 is the measured best but '
-                             'only coexists with a modest context in the 14GiB device plan')
+                             'only coexists with a modest context in the legacy 14GiB device plan; '
+                                                          'max-resident requires auto')
+    parser.add_argument('--decode-cache-gib', default='0', action=MemoryPolicyOption,
+                        help='Response-scoped GPU expert cache ceiling, auto, or0 to disable lending')
+    parser.add_argument('--resident-host-source-gib', type=float, default=0,
+                        help='Opt-in shared packed host expert copy, prepared before decode plans; '
+                             'not conditioned on request routes; 0 means auto under max-resident')
+    parser.add_argument('--pin-host-source', action='store_true',
+                        help='Register the owned host expert copy for direct DMA; requires a source budget')
     parser.add_argument('--host-moe-gib', default='auto',
                         help='Startup packed-expert page warmup GiB, auto, or 0 to disable')
-    parser.add_argument('--ram-reserve-gib', type=float, default=8,
+    parser.add_argument('--ram-reserve-gib', type=float, default=8, action=MemoryPolicyOption,
                         help='Leave this much system RAM available during warmup (minimum 2GiB)')
     parser.add_argument('--profile-directory', type=Path,
                         help='Dump one cProfile .pstats file per POST from its handler thread')
@@ -794,9 +872,74 @@ def run_native(args, profile_directory=None):
         serve_http(Service(session, config), args, profile_directory)
 
 
+def prepare_serving_host_source(model, args):
+    """Setup-only owned source, before any warmup builds native registries/plans."""
+    if not args.resident_host_source_gib:
+        return None
+    report = getattr(args, 'memory_policy_report', {})
+    reserve = (int(args.ram_reserve_gib * GiB) + model.plan.get('host_state_bytes', 0)
+               + report.get('startup_margin_bytes', 0))
+    resolution = None
+    if (getattr(args, 'memory_policy', None) == 'max-resident'
+            and report.get('source_budget_auto', False)):
+        from mini_llm.ops.expert_host_prefetch import memory_info
+        from mini_llm.ops.resident_expert_source import host_available_bytes
+        from mini_llm.ops.serving_resource_policy import post_model_source_budget
+        from mini_llm.ops.expert_residency import ExpertKey
+
+        executor = model.expert_executor
+        if (report.get('host_source_resolution') is not None or
+                executor._resident_source is not None or executor._dispatch_depth or
+                executor._device_expert_plans):
+            raise RuntimeError('Auto host source clamp requires initial setup before source/device plans')
+        index = model.weights.index
+        # Descriptor-only size of the smallest complete GPU-cache complement bundle.
+        sizes = [sum(index.descriptors[f'blk.{layer}.ffn_{part}_exps.weight'].nbytes
+                     // index.n_experts for part in ('gate', 'up', 'down'))
+                 for layer in range(index.n_layers)
+                 if any(ExpertKey(index.model_id, layer, expert) not in executor.cache.resident
+                        for expert in range(index.n_experts))]
+        mem_available = memory_info()['MemAvailable']
+        resolution = post_model_source_budget(
+            approved_bytes=model.plan['host_expert_bytes'],
+            available_bytes=min(mem_available, host_available_bytes()), reserve_bytes=reserve,
+            minimum_bundle_bytes=min(sizes, default=0), page_bytes=os.sysconf('SC_PAGE_SIZE'))
+        resolution.update(mem_available_bytes=mem_available,
+                          available_condition='MemAvailable_cgroup_bounded',
+                          host_state_reserve_bytes=model.plan.get('host_state_bytes', 0),
+                          startup_margin_bytes=report.get('startup_margin_bytes', 0))
+        approved = resolution['initial_approved_source_bytes']
+        resolved = resolution['final_resolved_source_bytes']
+        plans = [model.plan]
+        if model.weights.plan is not model.plan:
+            plans.append(model.weights.plan)
+        # Validate both approved copies before changing either; never expand admission.
+        if any(plan['host_expert_bytes'] != approved or plan['host_reserved_bytes'] < approved
+               for plan in plans):
+            raise RuntimeError('Host source clamp requires consistent approved plan copies')
+        for plan in plans:
+            plan['host_expert_bytes'] = resolved
+            plan['host_reserved_bytes'] -= approved-resolved
+        args.resident_host_source_gib = resolved / GiB
+        report['host_source_resolution'] = resolution
+        print('Post-model host source budget: ' + json.dumps(resolution), file=sys.stderr, flush=True)
+    print('Preparing shared packed host source before decode warmup...', file=sys.stderr, flush=True)
+    stats = model.prepare_host_experts(pin=args.pin_host_source, reserve_bytes=reserve)
+    if args.pin_host_source and (stats.get('pin_error') is not None or
+                                stats['pinned_expert_source_bytes'] != stats['private_weight_copy_bytes']):
+        raise RuntimeError('Requested host-source registration was incomplete; refusing silent fallback')
+    print('Shared host source: ' + json.dumps(stats), file=sys.stderr, flush=True)
+    return dict(stats, scope='shared_prefill_decode', condition='startup_no_request_route_profile',
+                **({'budget_resolution': resolution} if resolution is not None else {}))
+
+
 def main():
     parser = argument_parser()
     args = parser.parse_args()
+    try:
+        apply_memory_policy_defaults(args)
+    except ValueError as exc:
+        parser.error(str(exc))
 
     if args.context < 2 or args.max_new_tokens < 1 or args.cpu_workers < 1:
         parser.error('context, max-new-tokens and cpu-workers must be positive')
@@ -804,11 +947,24 @@ def main():
         parser.error('--host-state-budget-gib must be finite and nonnegative')
     if args.prefill_chunk_size < 0:
         parser.error('--prefill-chunk-size must be nonnegative')
+    if (not math.isfinite(args.resident_host_source_gib) or args.resident_host_source_gib < 0
+            or (args.resident_host_source_gib > 0 and
+                args.resident_host_source_gib >= args.host_state_budget_gib and
+                args.memory_policy == 'preserve')):
+        parser.error('--resident-host-source-gib must be finite, nonnegative and below the host budget')
+    if (args.pin_host_source and not args.resident_host_source_gib
+            and args.memory_policy == 'preserve'):
+        parser.error('--pin-host-source requires --resident-host-source-gib')
+    if args.resident_host_source_gib and (args.backend != 'python' or args.qsa_state_storage != 'host'):
+        parser.error('Shared resident host source requires the python backend and host QSA state')
     if not math.isfinite(args.ram_reserve_gib) or args.ram_reserve_gib < 2:
         parser.error('--ram-reserve-gib must be finite and at least 2GiB')
     if args.host not in ('127.0.0.1', 'localhost', '::1') and not args.api_key:
         parser.error('Binding beyond localhost requires --api-key')
     cache_bytes = byte_budget(args.cache_gib, '--cache-gib')
+    decode_cache_bytes = byte_budget(args.decode_cache_gib, '--decode-cache-gib')
+    if decode_cache_bytes != 0 and (args.backend != 'python' or args.expert_placement != 'warm-frozen'):
+        parser.error('Decode cache lending requires python backend with warm-frozen placement')
     host_bytes = byte_budget(args.host_moe_gib, '--host-moe-gib')
     profile_directory = None
     if args.profile_directory is not None:
@@ -859,7 +1015,7 @@ def main():
         qsa_state_storage=args.qsa_state_storage,
         host_budget_bytes=(int(args.host_state_budget_gib * GiB)
                            if args.qsa_state_storage == 'host' else 8 * GiB),
-        host_expert_bytes=0,
+        host_expert_bytes=int(args.resident_host_source_gib * GiB),
         expert_cpu_backend='ggml_pool',
         group_mixed_decode=False,
         overlap_shared=True,
@@ -869,14 +1025,29 @@ def main():
         shared_graph_decode=True,
         defer_shared=True,
     )
+    policy_report = None
+    if args.memory_policy == 'max-resident':
+        try:
+            policy_report = resolve_serving_memory_policy(args)
+        except (OSError, RuntimeError, ValueError, MemoryError) as exc:
+            parser.error(f'Memory policy unavailable: {exc}')
+        options.update({key: policy_report[key] for key in (
+            'device_budget_bytes', 'static_device_budget_bytes', 'headroom_bytes',
+            'host_budget_bytes', 'host_expert_bytes', 'cache_bytes')})
     with Qwen4ExpGGUFModel.open(args.model, **options) as model:
+        if policy_report is not None:
+            policy_report['admitted_plan'] = {key: model.plan[key] for key in (
+                'cache_bytes', 'device_reserved_bytes', 'host_reserved_bytes',
+                'host_state_bytes', 'device_state_bytes', 'activation_bytes')}
+            print('Admitted memory policy: ' + json.dumps(policy_report), file=sys.stderr, flush=True)
         arena = model.expert_executor.reserve_device_slots()
         if arena is not None:
             print(f"GPU expert arena reserved: {arena['device_reserved_bytes'] / GiB:.2f}GiB, "
                   f"{arena['capacity']} slots", file=sys.stderr, flush=True)
         tokenizer = load_gguf_tokenizer(model.weights.store.metadata,
                                         vocab_size=model.config.vocab_size)
-        if host_bytes != 0:
+        resident_host_source = prepare_serving_host_source(model, args)
+        if host_bytes != 0 and resident_host_source is None:
             from mini_llm.ops.expert_host_prefetch import warm_expert_pages
             last = [0.0]
 
@@ -928,10 +1099,16 @@ def main():
             print('Expert placement frozen: native device plans enabled; all CPU misses still execute.',
                   file=sys.stderr, flush=True)
 
+        session.decode_cache_target_bytes = (options['device_budget_bytes'] if decode_cache_bytes == 'auto'
+                                             else decode_cache_bytes)
         effective_config = dict(options, backend='python', experimental=False,
+                                decode_cache_target_bytes=session.decode_cache_target_bytes,
                                 arithmetic_policy='Python orchestration; mixed GPU Q8 / CPU ggml_q8; '
                                                   'HC BF16 storage; environment overrides reported below',
                                 diagnostic_trajectory_differences=TRAJECTORY_DIAGNOSTICS,
+                                resident_host_source=resident_host_source,
+                                memory_policy=args.memory_policy,
+                                memory_policy_report=policy_report,
                                 prefill_chunk_size=args.prefill_chunk_size,
                                         prefill_experts=args.prefill_experts,
                                         expert_placement=args.expert_placement,

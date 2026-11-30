@@ -438,7 +438,9 @@ class Qwen4ExpGGUFModel:
                         query_gate=qsa_project(p+'attn_q.weight'),key=qsa_project(p+'attn_k.weight'),
                         value=qsa_project(p+'attn_v.weight'),output=(qsa_project(p+'attn_output.weight')
                                                     if qsa_block_graph else project(p+'attn_output.weight')),
-                        index_query=project(p+'indexer.q_proj.weight'),index_key=qsa_project(p+'indexer.k_proj.weight'),
+                        index_query=(qsa_project(p+'indexer.q_proj.weight')
+                            if os.environ.get('MINI_LLM_QSA_INDEX_FRONTEND_GRAPH','0') == '1'
+                            else project(p+'indexer.q_proj.weight')),index_key=qsa_project(p+'indexer.k_proj.weight'),
                         gamma_q=dense(p+'attn_q_norm.weight'),gamma_k=dense(p+'attn_k_norm.weight'),
                         gamma_index_q=dense(p+'indexer.q_norm.weight'),gamma_index_k=dense(p+'indexer.k_norm.weight'),
                         fast_decode=qsa_fast_decode, qsa_state_storage=qsa_state_storage)
@@ -554,6 +556,15 @@ class Qwen4ExpGGUFModel:
         return sum(size for pointer,size in retained-live)
 
     def memory_plan(self, batch_size=1, max_length=None):
+        if not self._call_lock.acquire(blocking=False):
+            raise RuntimeError('Memory planning cannot race model execution or state admission')
+        try:
+            return self._memory_plan(batch_size, max_length)
+        finally:
+            self._call_lock.release()
+
+    def _memory_plan(self, batch_size=1, max_length=None):
+        """Read resident ownership while the caller holds the model lock."""
         self._open()
         if integer(batch_size,'batch_size',1) != 1:
             raise NotImplementedError('Only text batch_size=1 is supported')
@@ -587,6 +598,9 @@ class Qwen4ExpGGUFModel:
                         sum(p.native_handoff.graph.statistics()['pool_reserved_bytes']
                             for p in getattr(self.expert_executor,'_device_expert_plans',{}).values()
                             if p.native_handoff is not None and p.native_handoff.graph is not None))
+            host_commits = getattr(self, '_token_host_commits', None)
+            if host_commits is not None and host_commits.device is not None:
+                resident += host_commits.device.nbytes
             resident+=self._orphaned_bound_state_bytes()
             pipeline = getattr(self, '_native_prefill_pipeline', None)
             if pipeline is not None:
@@ -888,7 +902,26 @@ class Qwen4ExpGGUFModel:
         if max_length is None:
             raise ValueError('Explicit max_length is required; metadata context is not allocated by default')
         self._retire_orphaned_state_graphs()
-        plan = self.memory_plan(batch_size,max_length)
+        if not self._call_lock.acquire(blocking=False):
+            raise RuntimeError('State admission cannot race model execution')
+        try:
+            self._open()
+            if getattr(self.expert_executor, '_decode_segment', None) is not None:
+                raise RuntimeError('Enter prefill phase before admitting another generation state')
+            if BACKEND_NAME == 'cupy' and not self._states:
+                # Cached default-pool blocks are not resident credit. Return only
+                # unused blocks before memGetInfo, even when no graph retired.
+                # NumPy operator-injection fixtures have no device allocator.
+                pool = getattr(xp, 'get_default_memory_pool', None)
+                if pool is not None:
+                    pool().free_all_blocks()
+            return self._create_generation_state(batch_size, max_length)
+        finally:
+            self._call_lock.release()
+
+    def _create_generation_state(self, batch_size, max_length):
+        """Plan, allocate and register atomically under the model call lock."""
+        plan = self._memory_plan(batch_size,max_length)
         # One approved aggregate state reservation. Multiple smaller independent
         # sessions can coexist, but cannot silently exceed that reservation.
         live = sum(s.reserved_bytes for s in self._states)
@@ -954,6 +987,7 @@ class Qwen4ExpGGUFModel:
             raise ValueError('Generation state capacity exceeded')
         if not self._call_lock.acquire(blocking=False):
             raise RuntimeError('Calls sharing this model/executor must execute serially')
+        host_commits = None
         try:
             # Revalidate after acquiring the execution lock.
             self._validate(state)
@@ -964,6 +998,20 @@ class Qwen4ExpGGUFModel:
                     deferred_status.fill(0)
                 mixed_hoststate = any(getattr(q, 'qsa_state_storage', 'device') == 'host'
                                       for q in state.qsa.values())
+                batch_host_mode = os.environ.get('MINI_LLM_QSA_HOST_COMMIT_BATCH', '0')
+                if batch_host_mode not in ('0', '1'):
+                    raise ValueError('MINI_LLM_QSA_HOST_COMMIT_BATCH must be 0 or 1')
+                if batch_host_mode == '1':
+                    if (not mixed_hoststate or deferred_status is None or
+                            os.environ.get('MINI_LLM_QSA_DECODE_ATTN') != 'source' or
+                            os.environ.get('MINI_LLM_QSA_DECODE_BATCH_VALIDATE') != '1'):
+                        raise ValueError('Host commit batching requires host source attention and deferred batched validation')
+                    from ..ops.qsa_host_commit_batch import TokenHostCommits
+                    host_commits = getattr(self, '_token_host_commits', None)
+                    if host_commits is None:
+                        host_commits = TokenHostCommits()
+                        self._token_host_commits = host_commits
+                    host_commits.begin()
                 if (not mixed_hoststate and project_logits and deferred_status is not None and
                         os.environ.get('MINI_LLM_TOKEN_GRAPH','0') == '1'):
                     from .qwen4exp_token_graph import Qwen4ExpTokenGraph
@@ -1083,6 +1131,8 @@ class Qwen4ExpGGUFModel:
                 executor=getattr(self,'expert_executor',None)
                 if isinstance(executor,HeterogeneousExpertExecutor):
                     executor.check_native_service()
+                if host_commits is not None:
+                    host_commits.commit()
             except Exception:
                 # Operators can already have committed recurrent/PLE history.
                 # Never retry or pretend this request remains resumable.
@@ -1091,7 +1141,11 @@ class Qwen4ExpGGUFModel:
             state.length += 1
             return logits
         finally:
-            self._call_lock.release()
+            try:
+                if host_commits is not None:
+                    host_commits.end()
+            finally:
+                self._call_lock.release()
 
     def _tokens(self, sequence):
         tokens = np.asarray(asnumpy(sequence))
@@ -1171,6 +1225,10 @@ class Qwen4ExpGGUFModel:
                                                             getattr(self,'_qsa_validation_status',None) is not None):
                 # Graphs can have run on their bound non-default streams.
                 xp.cuda.runtime.deviceSynchronize()
+            host_commits = getattr(self, '_token_host_commits', None)
+            if host_commits is not None:
+                host_commits.close()
+                self._token_host_commits = None
             for block in self.blocks:
                 if block.ple is not None and hasattr(block.ple, 'close'):
                     block.ple.close()

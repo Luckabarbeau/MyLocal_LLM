@@ -1155,6 +1155,10 @@ def test_metadata_cache_fingerprint_invalidation(gpu, monkeypatch, change):
             p._prefill_source.close()
         elif change == 'geometry':
             x, w, ids, _ = inputs(cp, 8, T=7)
+            warm_profile(p, model, x, w, ids)
+            assert p._metadata_cache_hit and p._metadata_cache is previous
+            # T is chunk-local; K remains a static compatibility boundary.
+            w, ids = w[:, :2].copy(), ids[:, :2].copy()
         elif change == 'ring':
             p.ring_slots = 6
         elif change == 'direct':

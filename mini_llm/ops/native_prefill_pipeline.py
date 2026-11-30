@@ -24,7 +24,7 @@ using another stream during a chunk is unsupported and checked at run seams.
 from collections import Counter
 from contextlib import ExitStack
 import ctypes
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 import os
 import threading
 
@@ -107,7 +107,8 @@ class NativePrefillPipeline:
     It is sampled at begin_chunk; Python host mode retains per-slot fences.
     MINI_LLM_NATIVE_PREFILL_METADATA_CACHE=1 reuses static preparation metadata
     only after checking current source resolutions, layouts, DMA attestations,
-    placement and configuration. Counts, scratch and native plan state stay fresh.
+    placement and configuration. Token count is chunk-local: mapped IDs, counts,
+    scratch and native plan state stay fresh across different prompt lengths.
     MINI_LLM_NATIVE_PREFILL_SOURCE_SNAPSHOT=1 requires metadata caching and binds
     immutable canonical GGUF tuples/owners. Valid guards skip host resolution and
     host-layout rebuilding. Exported canonical/resident-source bytes and array
@@ -292,8 +293,10 @@ class NativePrefillPipeline:
             m.experts.n_experts, m.experts.d_model, m.experts.d_ff,
             id(getattr(m.experts.expert_executor, 'host_provider', None)),
             id(getattr(m.experts.expert_executor, '_resident_source', None))) for m in moes)
+        # Packed layouts, sequence order and ring pointers do not depend on T.
+        # K remains a compatibility boundary; token-shaped state is never cached.
         return (layers, id(self._prefill_source), id(self._prefill_executor),
-            self._T, self._K, self.host_mode, self.native_submit, self.direct_host, self.source_snapshot,
+            self._K, self.host_mode, self.native_submit, self.direct_host, self.source_snapshot,
             self.prioritize_registered, self.routed_stream, self.selective_unpinned,
             self.device_ring_bytes, self.ring_slots, self.host_depth,
             id(self._device), 0 if self._device is None else self._device.data.ptr,
@@ -419,6 +422,22 @@ class NativePrefillPipeline:
             host_bundles=host_bundles, provider_lookups=lookups)
         self.counters['source_snapshot_binds'] += 1
 
+    def _chunk_layer(self, template, weights=None):
+        """Borrow static descriptors, never a previous chunk's routes or plan."""
+        layer = _Layer(template.experts, template.weights if weights is None else weights,
+            template.sequences, template.gu_kind, template.down_kind,
+            ptrs=template.ptrs, host_ptrs=template.host_ptrs,
+            compute_to_original=template.compute_to_original,
+            original_to_compute_host=template.original_to_compute_host,
+            original_to_compute=template.original_to_compute, order_mode=template.order_mode)
+        if layer.original_to_compute is not None:
+            layer.mapped_ids = self._cp.empty((self._T, self._K), self._cp.int32)
+        if self.routed_stream:
+            layer.counts_owner = self._cp.cuda.alloc_pinned_memory(layer.experts.n_experts * 4)
+            layer.counts = np.frombuffer(layer.counts_owner, np.int32, count=layer.experts.n_experts)
+            layer.counts_event = self._cp.cuda.Event(disable_timing=True)
+        return layer
+
     def _restore_metadata(self, moes):
         cached = self._metadata_cache
         if cached is None or cached['key'] != self._metadata_key(moes):
@@ -451,14 +470,8 @@ class NativePrefillPipeline:
         for template, bundles in zip(cached['layers'], resolved):
             # The template contains only immutable placement/pointer metadata.
             # Every route/count/event/launch record starts empty for this chunk.
-            layer = replace(template, weights=template.weights if bundles is None else
-                            [bundles[e] for e in template.compute_to_original])
-            if layer.original_to_compute is not None:
-                layer.mapped_ids = self._cp.empty((self._T, self._K), self._cp.int32)
-            if self.routed_stream:
-                layer.counts_owner = self._cp.cuda.alloc_pinned_memory(layer.experts.n_experts * 4)
-                layer.counts = np.frombuffer(layer.counts_owner, np.int32, count=layer.experts.n_experts)
-                layer.counts_event = self._cp.cuda.Event(disable_timing=True)
+            layer = self._chunk_layer(template, None if bundles is None else
+                                      [bundles[e] for e in template.compute_to_original])
             self._layers.append(layer)
             self._seq.extend(weights for weights, seq in zip(layer.weights, layer.sequences) if seq is not None)
         self._direct = list(cached['direct'])
@@ -641,13 +654,8 @@ class NativePrefillPipeline:
                         layer.weights.append(weights)
                         layer.sequences.append(seq)
                     layer.original_to_compute = cp.asarray(inverse)
-                    layer.mapped_ids = cp.empty((token_count, topk), cp.int32)
                     layer.order_mode = 'registered_first'
-                if self.routed_stream:
-                    layer.counts_owner = cp.cuda.alloc_pinned_memory(ex.n_experts * 4)
-                    layer.counts = np.frombuffer(layer.counts_owner, np.int32, count=ex.n_experts)
-                    layer.counts_event = cp.cuda.Event(disable_timing=True)
-                self._layers.append(layer)
+                self._layers.append(self._chunk_layer(layer))
             # Alignment is ring-slot alignment only, never a change to GGUF blobs.
             stride = (largest + 255) // 256 * 256
             capacity = min(self.ring_slots, self.device_ring_bytes // stride)

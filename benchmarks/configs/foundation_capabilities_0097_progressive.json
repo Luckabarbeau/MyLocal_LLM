@@ -512,7 +512,7 @@
     {
       "id": "natural_standard_v2",
       "type": "natural_long_context_utilization",
-      "enabled": false,
+      "enabled": true,
       "every_supervised_tokens": 500000000,
       "parameters": {
         "manifest": "data/natural_long_context_v2/manifest.json",
@@ -523,8 +523,8 @@
     {
       "id": "natural_full_v2",
       "type": "natural_long_context_utilization",
-      "enabled": false,
-      "every_supervised_tokens": 5000000000,
+      "enabled": true,
+      "every_supervised_tokens": 500000000,
       "parameters": {
         "manifest": "data/natural_long_context_v2/manifest.json",
         "tier": "full_v2",

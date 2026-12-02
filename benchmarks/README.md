@@ -177,7 +177,7 @@ root contains the rebuilt longitudinal `summary.csv`.
 The `natural_long_context_utilization` suite measures paired next-token loss
 across context lengths on complete natural documents, independently of the
 synthetic retrieval suite. See the [legacy corpus and commands](../docs/natural_long_context.md)
-for the unchanged one-minute `natural_standard` cadence, or the [expanded v2 corpus and opt-in suite](../docs/natural_long_context_v2.md).
+for the legacy `natural_standard` tier, and the [expanded v2 corpus and schedule](../docs/natural_long_context_v2.md) for the v2 tiers enabled in the progressive training suite.
 
 ## Model B long-retrieval evaluation
 

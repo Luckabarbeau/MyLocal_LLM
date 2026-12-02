@@ -1,6 +1,6 @@
 # Natural long-context utilization: expanded corpus (v2)
 
-V2 adds a separate corpus and opt-in benchmark suite. The [legacy configuration and results](natural_long_context.md), including `natural_smoke`, `natural_standard`, and `natural_full`, remain unchanged. In particular, the progressive training suite still schedules the legacy one-minute benchmark, not v2. All 20 retained v1 sequences carry over with identical token arrays and target positions.
+V2 adds a separate corpus without changing the [legacy configuration or results](natural_long_context.md). The [progressive training suite](../benchmarks/configs/foundation_capabilities_0097_progressive.json) schedules `natural_standard_v2`, `natural_full_v2`, and the legacy `natural_standard` every 500 million supervised tokens. The standalone v2 suite still supports explicit checkpoint runs. All 20 retained v1 sequences carry over with identical token arrays and target positions.
 
 ## Corpus
 

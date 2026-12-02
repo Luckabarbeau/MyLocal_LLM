@@ -74,6 +74,30 @@ def test_fused_bf16_swiglu_backward_contiguous_and_packed(monkeypatch):
                                        rtol=0.008, atol=0.008)
 
 
+def test_fused_bf16_swiglu_reuses_owned_dh_without_changing_gradients(monkeypatch):
+    if BACKEND_NAME != "cupy":
+        return
+    monkeypatch.setenv("MINI_LLM_FUSED_SWIGLU", "1")
+    monkeypatch.setenv("MINI_LLM_FUSED_SWIGLU_STRICT", "1")
+    random = np.random.default_rng(108)
+    for packed in (False, True):
+        values = xp.asarray(random.normal(size=(8193, 34)), dtype="bfloat16")
+        g, u = values[:, :17], values[:, 17:]
+        if not packed:
+            g, u = xp.ascontiguousarray(g), xp.ascontiguousarray(u)
+        original = values.copy()
+        dh = xp.asarray(random.normal(size=g.shape), dtype="bfloat16")
+        dg_ref, du_ref = _fused_swiglu_backward(dh, g, u)
+        owned = dh.copy()
+        dg, du = _fused_swiglu_backward(owned, g, u, reuse_dh=True)
+        synchronize()
+        assert du is owned
+        assert dg.data.ptr != owned.data.ptr
+        np.testing.assert_array_equal(asnumpy(dg), asnumpy(dg_ref))
+        np.testing.assert_array_equal(asnumpy(du), asnumpy(du_ref))
+        np.testing.assert_array_equal(asnumpy(values), asnumpy(original))
+
+
 def test_swiglu_backward_direction():
     rng = RandomStream(5)
     layer = SwiGLU(4, 7, 0.1, 0.05, rng, dtype="float64")

@@ -1,0 +1,10 @@
+domain,documents,independent_groups,independent_works,repositories,tokens,min_tokens,median_tokens,max_tokens,verified_holdout,probable_holdout,unknown,known_overlap_excluded,standard_v2_documents
+LongCode,20,19,20,19,2775975,72218,138954.0,258635,0,0,20,0,7
+LongScience,9,9,9,0,1736346,116936,158283,302755,0,0,9,0,7
+LongFantasy,8,8,8,0,867657,76012,106745.0,163725,0,0,8,0,7
+LongNovel,11,11,11,0,1727878,81043,139630,324751,0,0,11,0,7
+LongJournal,9,9,9,0,1560552,72067,165952,328772,0,0,9,0,6
+LongTechnical,12,12,12,1,4947933,94155,190929.0,1928713,0,0,12,0,6
+LongEducation,2,2,2,0,569035,169228,284517.5,399807,0,0,2,2,2
+LongHistory,10,10,10,0,2937391,78781,277792.5,903281,0,0,10,0,6
+LongGovernment,9,9,9,0,3679505,73876,386437,735233,0,0,9,0,6

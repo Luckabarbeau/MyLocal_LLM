@@ -756,6 +756,9 @@ def load_or_build_packed_document_index(
     return index
 
 
+DOCUMENT_SPAN_ANCHOR_ATTEMPTS = 32
+
+
 def _sample_document_span(
     document_index: PackedDocumentIndex,
     rng: np.random.Generator,
@@ -763,7 +766,7 @@ def _sample_document_span(
     """Choose a document approximately proportional to its token length."""
     total = int(document_index.token_count)
     # Rejection is only relevant for pathological one-token/empty fragments.
-    for _ in range(32):
+    for _ in range(DOCUMENT_SPAN_ANCHOR_ATTEMPTS):
         anchor = int(rng.integers(0, total))
         doc_idx = document_index.document_for_position(anchor)
         start, end = document_index.span(doc_idx)

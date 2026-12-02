@@ -227,6 +227,10 @@ def parse_args(argv=None, *, capture_explicit=False):
         "--auto-context-runtime", action=argparse.BooleanOptionalAction,
         default=False, help="Select the memory strategy for the resolved training context.",
     )
+    parser.add_argument("--short-batch-window", type=int, default=None,
+                        help="Original source draws available for short-document grouping (default 128; try 512)")
+    parser.add_argument("--short-batch-tokens", type=int, default=None,
+                        help="Group independent short documents toward this padded-row budget (e.g. 8192); 0 disables")
     parser.add_argument("--activation-checkpoint", choices=("none", "block"))
     parser.add_argument("--local-query-chunk", type=int)
     parser.add_argument("--dual-resolution-checkpoint-threshold", type=int)
@@ -324,6 +328,15 @@ def parse_args(argv=None, *, capture_explicit=False):
             "training samples corpora using mixture_manifest.json weights instead "
             "of treating all shards as one uniform pool."
         ),
+    )
+    parser.add_argument(
+        "--source-sampling-weighting", choices=["documents", "supervised_tokens"],
+        default="documents",
+        help="Interpret local mixture weights as source draws (default) or supervised-token shares (packed dual-resolution AR).",
+    )
+    parser.add_argument(
+        "--source-sampling-cache-dir", default=None,
+        help="Exact source-statistics cache; defaults to .source_sampling_stats under the mixed-shard root.",
     )
     # 0077A: optional bounded streaming training sources; never added to validation.
     parser.add_argument(
@@ -494,11 +507,9 @@ def parse_args(argv=None, *, capture_explicit=False):
     )
     parser.add_argument(
         "--allow-nonexact-resume", action="store_true",
-        help=("Accepted for compatibility only. Contract drift is reported as a "
-              "warning and recorded as provenance instead of aborting the resume; "
-              "the saved checkpoint environment is restored for every resume, "
-              "regardless of this flag, so a hyperparameter fork never switches "
-              "the execution backend."),
+        help=("Acknowledge a source-sampling contract change on resume. Other contract drift "
+              "is still warned and recorded; the checkpoint runtime environment is restored "
+              "regardless of this flag."),
     )
     parser.add_argument(
         "--init-from",
@@ -702,6 +713,8 @@ _ONE_SHOT_OPTIONS = frozenset({
     "benchmark_supervised_tokens_offset", "full_history_only_steps",
 })
 _RUNTIME_OPTIONS = {
+    "short_batch_tokens": "MINI_LLM_SHORT_BATCH_TOKENS",
+    "short_batch_window": "MINI_LLM_SHORT_BATCH_WINDOW",
     "activation_checkpoint": "MINI_LLM_ACTIVATION_CHECKPOINT",
     "dual_resolution_checkpoint_threshold": "MINI_LLM_DUAL_RESOLUTION_CHECKPOINT_THRESHOLD",
     "local_query_chunk": "MINI_LLM_LOCAL_ATTN_QUERY_CHUNK",
@@ -745,6 +758,8 @@ def checkpoint_training_options(state):
     }.items():
         if value is not None:
             saved[dest] = value
+    if state.get("source_sampling"):
+        saved["source_sampling_weighting"] = state["source_sampling"]["mode"]
     saved.update({key: value for key, value in (state.get("training_options") or {}).items()
                   if value is not None})
     # Sequence length is part of the data/scheduler contract, not the preset.
@@ -765,7 +780,7 @@ def resolve_training_options(parsed, state):
 
 
 def resolve_training_runtime(args, sources, state, config, context, backend):
-    from mini_llm.runtime_defaults import context_training_defaults
+    from mini_llm.runtime_defaults import SHORT_BATCH_OVERRIDES, context_training_defaults
 
     contract = state.get("training_resume_contract") or {}
     saved = dict(contract.get("runtime_environment") or {})
@@ -797,6 +812,10 @@ def resolve_training_runtime(args, sources, state, config, context, backend):
                 value = "none"
             os.environ[env] = str(int(value) if isinstance(value, bool) else value)
             runtime_sources[env] = "explicit argument"
+            short_option = SHORT_BATCH_OVERRIDES.get(option)
+            if short_option is not None and short_option in os.environ:
+                os.environ[short_option] = "0"
+                runtime_sources[short_option] = "explicit argument"
         elif env in os.environ:
             setattr(args, option, os.environ[env])
             sources[option] = runtime_sources.get(env, "explicit environment")
@@ -1434,6 +1453,8 @@ def main():
             saved_objective_state = json.load(handle)
     args, sources, saved_options = resolve_training_options(parsed, saved_objective_state or {})
     if BACKEND_NAME == "pytorch":
+        if args.source_sampling_weighting != "documents":
+            raise ValueError("supervised-token source sampling requires the native NumPy/CuPy trainer")
         from mini_llm.backends.pytorch.cli import run
         return run(args, config_from_name=model_config_from_name)
     if sum(bool(x) for x in (args.resume_from,args.init_from,args.block_proposal_init_from_v1))>1:
@@ -1769,6 +1790,49 @@ def main():
     if not config.memory_context.enabled:
         replace_kwargs["context_length"] = run_context_length
     config = dataclasses.replace(config, **replace_kwargs)
+
+    import hashlib
+    from mini_llm.data.source_sampling import (
+        calibrate_source_sampling, print_source_sampling_report, validate_source_sampling_resume,
+    )
+    manifest_path = (mixed_shard_root / "mixture_manifest.json") if mixed_shard_root else None
+    mixture_sha = hashlib.sha256(manifest_path.read_bytes()).hexdigest() if manifest_path else None
+    tokenizer_sha = hashlib.sha256(tokenizer_path.read_bytes()).hexdigest()
+    train_source_shards = val_source_shards = source_weights = None
+    if mixed_sources is not None:
+        from mini_llm.data.mixed_shards import source_paths_by_split, source_weight_dict
+        train_source_shards = source_paths_by_split(mixed_sources, "train")
+        val_source_shards = source_paths_by_split(mixed_sources, "val")
+        source_weights = source_weight_dict(mixed_sources)
+
+    source_sampling_stats = None
+    if args.source_sampling_weighting == "supervised_tokens":
+        if (mixed_shard_root is None or args.stream_registry or not config.dual_resolution.enabled
+                or config.memory_context.enabled or args.objective not in (None, "ar")):
+            raise ValueError("supervised-token source sampling requires local mixed packed dual-resolution AR")
+        source_sampling_stats = calibrate_source_sampling(
+            train_source_shards, source_weights, context_length=run_context_length,
+            eos_token_id=eos_token_id, manifest_sha256=mixture_sha, tokenizer_sha256=tokenizer_sha,
+            manifest_eos_token_id=mixed_manifest.get("eos_token_id"),
+            cache_dir=(Path(args.source_sampling_cache_dir).expanduser() if args.source_sampling_cache_dir
+                       else mixed_shard_root / ".source_sampling_stats"),
+        )
+    source_sampling_change = None
+    if args.resume_from:
+        source_sampling_change = validate_source_sampling_resume(
+            (saved_objective_state or {}).get("source_sampling"), source_sampling_stats,
+            allow_changes=args.allow_nonexact_resume,
+        )
+        if source_sampling_change is not None:
+            print("WARNING: nonexact source-sampling transition; keeping sampler cursors and RNG states, "
+                  "but starting a new exposure phase.")
+    if source_sampling_stats is not None:
+        peer_config = (json.loads(Path(args.heterogeneous_peer_config).read_text())
+                       if args.heterogeneous_peer_config else None)
+        print_source_sampling_report(source_sampling_stats, batch_size=args.batch_size,
+                                     grad_accum_steps=args.grad_accum_steps, peer=peer_config)
+    else:
+        print("Source sampling: documents (manifest weights are source-draw weights)")
 
     print("=" * 60)
     print("Extended Training Configuration")
@@ -2125,17 +2189,10 @@ def main():
         rng_states = None
 
     # Data provenance must identify immutable source revisions and tokenizer.
-    import hashlib
     from mini_llm.data.streaming_sources import load_registry
     stream_specs = load_registry(args.stream_registry) if args.stream_registry else []
     if stream_specs and mixed_shard_root is None:
         raise ValueError("--stream-registry requires --mixed-shard-root")
-    manifest_path = (mixed_shard_root / "mixture_manifest.json") if mixed_shard_root else None
-    mixture_sha = (
-        hashlib.sha256(manifest_path.read_bytes()).hexdigest()
-        if manifest_path is not None and manifest_path.is_file() else None
-    )
-    tokenizer_sha = hashlib.sha256(tokenizer_path.read_bytes()).hexdigest()
     stored_provenance = ((training_state or {}).get("data_provenance") or {})
     stored_stream = stored_provenance.get("streaming")
     reasons, resume_stream_exactly = plan_data_mixture_resume(
@@ -2260,19 +2317,6 @@ def main():
                 shutil.copy2(
                     mix_config_path, Path(args.checkpoint_dir) / "mix_config.json"
                 )
-
-    if mixed_sources is not None:
-        from mini_llm.data.mixed_shards import (
-            source_paths_by_split,
-            source_weight_dict,
-        )
-        train_source_shards = source_paths_by_split(mixed_sources, "train")
-        val_source_shards = source_paths_by_split(mixed_sources, "val")
-        source_weights = source_weight_dict(mixed_sources)
-    else:
-        train_source_shards = None
-        val_source_shards = None
-        source_weights = None
 
     if requested_growth_steps is None:
         progressive_growth_steps = (
@@ -2443,6 +2487,7 @@ def main():
         train_source_shards=train_source_shards,
         val_source_shards=val_source_shards,
         source_weights=source_weights,
+        source_sampling_stats=source_sampling_stats,
         eos_token_id=eos_token_id,
         progressive_growth_steps=progressive_growth_steps,
         gradient_convergence_monitor=args.gradient_convergence_monitor,
@@ -2487,6 +2532,10 @@ def main():
         contract_changes = trainer.validate_training_resume_contract(
             training_state or {}, allow_changes=args.allow_nonexact_resume,
         )
+        if source_sampling_change is not None:
+            contract_changes.append(source_sampling_change)
+        elif trainer.source_sampling_metrics is not None and (training_state or {}).get("source_sampling_metrics"):
+            trainer.source_sampling_metrics.load_state_dict(training_state["source_sampling_metrics"])
         if contract_changes:
             trainer.resume_contract_history.append({
                 "step": int(start_step),

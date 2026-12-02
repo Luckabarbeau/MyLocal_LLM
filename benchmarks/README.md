@@ -172,6 +172,13 @@ Depending on benchmark type, the same directory may also contain `report.html`,
 `reference_per_case.csv`, progression CSVs, or `retrieval_by_case.csv`. The suite
 root contains the rebuilt longitudinal `summary.csv`.
 
+## Natural long-context language modeling
+
+The `natural_long_context_utilization` suite measures paired next-token loss
+across context lengths on complete natural documents, independently of the
+synthetic retrieval suite. See the [legacy corpus and commands](../docs/natural_long_context.md)
+for the unchanged one-minute `natural_standard` cadence, or the [expanded v2 corpus and opt-in suite](../docs/natural_long_context_v2.md).
+
 ## Model B long-retrieval evaluation
 
 The current Model B path is selected when `dual_resolution.enabled` is true and

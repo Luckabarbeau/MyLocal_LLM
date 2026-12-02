@@ -62,6 +62,15 @@ def test_dense_forward_backward_preserves_2d_shape():
     assert ffn.backward(dy, cache).shape == x.shape
 
 
+@pytest.mark.skipif(BACKEND_NAME != "numpy", reason="CPU reference fixture")
+def test_dense_recompute_threshold_counts_total_rows(monkeypatch):
+    monkeypatch.setenv("MINI_LLM_MOE_RECOMPUTE_GATE_UP", "1")
+    monkeypatch.setenv("MINI_LLM_DENSE_GATE_UP_RECOMPUTE_THRESHOLD", "6")
+    ffn = DenseFFN(8, 16, 0.1, 0.1, RandomStream(456), dtype="float64")
+    assert "g" in ffn.forward(np.ones((2, 3, 8)))[1]
+    assert ffn.forward(np.ones((2, 4, 8)))[1]["recompute_gate_up"]
+
+
 @pytest.mark.parametrize("recompute", [False, True])
 @pytest.mark.skipif(BACKEND_NAME != "cupy", reason="requires CuPy/CUDA")
 def test_cuda_bf16_dense_ffn_training_and_inference(monkeypatch, recompute):

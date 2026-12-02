@@ -104,8 +104,9 @@ def test_expert_releases_down_input_before_swiglu_backward(monkeypatch, routed):
         down_input = weakref.ref(h)
         return h
 
-    def check_lifetime(dh, g, u):
+    def check_lifetime(dh, g, u, *, reuse_dh=False):
         nonlocal backward_calls
+        assert not reuse_dh
         backward_calls += 1
         assert down_input() is None
         return None  # Keep the original reference gradient arithmetic.
@@ -183,6 +184,42 @@ def test_moe_residual_gate_gradient_parity(monkeypatch):
         check_same(p, q)
     for p, q in zip(a[3], b[3]):
         check_same(p, q)
+
+
+@pytest.mark.skipif(BACKEND_NAME != "cupy", reason="requires RTX/CuPy")
+@pytest.mark.parametrize("rows", [8192, 8193])
+@pytest.mark.parametrize("routed", [False, True])
+@pytest.mark.parametrize("packed", [False, True])
+def test_cuda_long_expert_owned_scratch_preserves_all_gradients(monkeypatch, rows, routed, packed):
+    monkeypatch.setenv("MINI_LLM_FUSED_SWIGLU", "1")
+    monkeypatch.setenv("MINI_LLM_MOE_RECOMPUTE_GATE_UP", "1")
+    monkeypatch.setenv("MINI_LLM_FUSED_EXPERT_GEMM", str(int(packed)))
+    model = make_expert(78, "bfloat16")
+    rng = np.random.default_rng(109)
+    x = xp.asarray(rng.normal(size=(rows, 8)), dtype="bfloat16")
+    dy = xp.asarray(rng.normal(size=x.shape), dtype="bfloat16")
+    kwargs = {"route_weights": xp.full((rows,), 0.5, dtype=xp.float32),
+              "return_route_dweights": True} if routed else {}
+    original = expert_ops._fused_swiglu_backward
+    observed = []
+    enabled = False
+
+    def backward(dh, g, u, *, reuse_dh=False):
+        observed.append(reuse_dh)
+        return original(dh, g, u, reuse_dh=reuse_dh and enabled)
+
+    monkeypatch.setattr(expert_ops, "_fused_swiglu_backward", backward)
+    results = []
+    for enabled in (False, True):
+        model.zero_grad()
+        _, cache = model.forward(x)
+        result = model.backward(dy, cache, **kwargs)
+        result = result if routed else (result,)
+        xp.cuda.Stream.null.synchronize()
+        results.append([asnumpy(value).copy() for value in (*result, *(p.grad for p in model.parameters()))])
+    assert observed == [rows > 8192 and not routed] * 2
+    for actual, reference in zip(results[1], results[0]):
+        np.testing.assert_array_equal(actual, reference)
 
 
 @pytest.mark.skipif(BACKEND_NAME != "cupy", reason="requires RTX/CuPy")

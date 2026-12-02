@@ -170,6 +170,28 @@ def test_shared_update_matches_serial_native_global_token_mean(native, tmp_path,
     assert not list(tmp_path.glob("production-peer-*"))
 
 
+def test_token_budget_peer_counts_original_draws(native, tmp_path, monkeypatch):
+    monkeypatch.setenv("MINI_LLM_SHORT_BATCH_TOKENS", "24")
+    monkeypatch.setenv("MINI_LLM_SHORT_BATCH_WINDOW", "512")
+    from mini_llm.heterogeneous_production import _PeerHooks
+    assert _PeerHooks.short_batch_window_limit == 128
+    config = json.loads(native[2].read_text())
+    config.update(batch_size=1, context_length=9, max_microbatches=4, warmup_microbatches=0)
+    native[2].write_text(json.dumps(config))
+    owner = _trainer(native, tmp_path)
+    owner.grad_accum_steps = 4
+    with _session(owner, native) as session:
+        loss, norm = owner.train_step()
+        assert np.isfinite(loss) and np.isfinite(norm)
+        assert session.last_report["microbatches"] == 4
+        assert session.last_report["supervised_tokens"] == 36
+        assert owner._last_step_supervised_tokens == 72
+        assert owner.tokens_processed == 72
+        assert sum(r["microbatches"] for r in owner.source_metrics.values()) == 8
+        assert sum(r["samples"] for r in owner.source_metrics.values()) == 8
+        assert owner.step == owner.optimizer.step_index == 1
+
+
 def test_checkpoint_restores_peer_membership_and_next_full_update(native, tmp_path):
     from mini_llm.checkpoint import load_checkpoint
     from mini_llm.heterogeneous_production import restore_sampler, sampler_state

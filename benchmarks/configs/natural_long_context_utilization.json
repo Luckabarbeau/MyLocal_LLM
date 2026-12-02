@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "output_root": "benchmarks/results/natural_long_context_utilization",
+  "on_error": "raise",
+  "benchmarks": [
+    {
+      "id": "natural_smoke",
+      "type": "natural_long_context_utilization",
+      "every_optimizer_steps": 1000000,
+      "parameters": {
+        "manifest": "data/natural_long_context/manifest.json",
+        "tier": "smoke",
+        "contexts": [4096, 8192, 65536],
+        "allow_native_context_extension": true
+      }
+    },
+    {
+      "id": "natural_standard",
+      "type": "natural_long_context_utilization",
+      "enabled": false,
+      "parameters": {
+        "manifest": "data/natural_long_context/manifest.json",
+        "tier": "standard",
+        "allow_native_context_extension": true
+      }
+    },
+    {
+      "id": "natural_full",
+      "type": "natural_long_context_utilization",
+      "enabled": false,
+      "parameters": {
+        "manifest": "data/natural_long_context/manifest.json",
+        "tier": "full",
+        "ranks": true,
+        "allow_native_context_extension": true
+      }
+    },
+    {
+      "id": "natural_reference",
+      "type": "natural_long_context_utilization",
+      "enabled": false,
+      "parameters": {
+        "manifest": "data/natural_long_context/manifest.json",
+        "tier": "smoke",
+        "domains": ["LongCode"],
+        "contexts": [8192, 65536],
+        "exact_reference_tokens": 2,
+        "allow_native_context_extension": true
+      }
+    },
+    {
+      "id": "natural_controls",
+      "type": "natural_long_context_utilization",
+      "enabled": false,
+      "parameters": {
+        "manifest": "data/natural_long_context/manifest.json",
+        "tier": "smoke",
+        "domains": ["LongCode", "LongScience"],
+        "contexts": [8192, 32768, 65536],
+        "counterfactual_contexts": [32768, 65536],
+        "allow_native_context_extension": true
+      }
+    }
+  ]
+}

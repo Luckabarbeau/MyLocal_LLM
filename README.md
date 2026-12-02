@@ -179,10 +179,28 @@ paths or run options explicitly. Startup reports setting sources and changes.
 
 Add `--auto-context-runtime` on a fresh run or restart to use the optimized
 consumer-GPU path at up to 8192 tokens and block activation recomputation with
-lower-memory chunking above 8192. This policy is reapplied after resolving
-`--context-length`; explicit runtime flags such as `--activation-checkpoint`,
-`--lm-head-chunk`, and `--optimizer-offload` win. Use `--no-auto-context-runtime`
-to stop applying the policy on a later restart.
+lower-memory chunking above 8192. In a long dual-resolution run, block replay
+is applied only to microbatches whose actual sequence length exceeds 8192.
+`--dual-resolution-checkpoint-threshold 0` replays every microbatch when block
+checkpointing is enabled. BF16 Model B batches with at most 8192 total rows
+also use the short-context LM head and retain dense gate/up activations;
+larger batches keep the low-memory settings. The policy is reapplied after
+resolving `--context-length`; explicit runtime flags win. Use
+`--no-auto-context-runtime` to stop applying the policy on a later restart.
+
+For dense dual-resolution AR with `--batch-size 1` and supervised-token
+accumulation, add `--short-batch-tokens 8192` to group independent short
+documents toward 8192 padded token rows per execution batch. The factor is
+approximately `floor(8192 / padded_document_length)`, bounded by the documents
+available from the same source in each grouping window (default 128 draws).
+`--short-batch-window 512` allows better-filled groups at accumulation 512,
+without increasing the 8192-row execution budget. Long documents stay
+singletons; documents are never concatenated or truncated. Accumulation and
+peer caps still count original source draws, not grouped execution batches.
+Grouping is opt-in, applies on both GPUs, and may change floating-point reduction
+order and timing-dependent peer membership. The peer drains its sampled window
+before exporting. Its lookahead is capped at 128 draws even when the owner's
+window is larger, to bound end-of-update wait time. `--short-batch-tokens 0` disables it.
 
 ## Serve native and pretrained models locally
 

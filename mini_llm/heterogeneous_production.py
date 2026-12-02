@@ -187,8 +187,12 @@ class ProductionPeerSession:
             value = config.get(key, trainer.batch_size if key == "batch_size" else trainer.seq_length if key == "context_length" else None)
             if value is not None and (type(value) is not int or value < 1):
                 raise ValueError(f"peer {key} must be a positive integer")
-        if int(config.get("context_length", trainer.seq_length)) > trainer.model.config.context_length:
+        peer_context = int(config.get("context_length", trainer.seq_length))
+        if peer_context > trainer.model.config.context_length:
             raise ValueError("peer context exceeds checkpoint model capacity")
+        source_sampling = trainer.source_sampling if trainer.source_sampling["mode"] == "supervised_tokens" else None
+        if source_sampling is not None and peer_context != trainer.seq_length:
+            raise ValueError("supervised-token source sampling requires the same owner and peer context")
         warmup_count = config.get("warmup_microbatches", 2)
         if type(warmup_count) is not int or warmup_count < 0:
             raise ValueError("peer warmup_microbatches must be a nonnegative integer")
@@ -198,6 +202,8 @@ class ProductionPeerSession:
             "mixture_sha256": trainer.local_mixture_manifest_sha256,
             "normalization": "global_supervised_tokens", "owner_is_anchor": True,
         }
+        if source_sampling is not None:
+            self.contract["source_sampling_identity"] = source_sampling["identity"]
         saved = training_state.get("heterogeneous_state")
         if saved and saved["contract"] != self.contract:
             print("WARNING: heterogeneous topology/data contract changed; "
@@ -237,7 +243,7 @@ class ProductionPeerSession:
             kwargs = dict(
                 train_shard_paths=trainer.train_shard_paths, val_shard_paths=trainer.val_shard_paths,
                 train_source_shards=trainer.train_source_shards, val_source_shards=trainer.val_source_shards,
-                source_weights=trainer.source_weights,
+                source_weights=trainer.source_weights, source_sampling_stats=source_sampling,
                 batch_size=config.get("batch_size", trainer.batch_size),
                 seq_length=config.get("context_length", trainer.seq_length), grad_accum_steps=1,
                 gradient_accumulation_weighting="supervised_tokens", eos_token_id=trainer.eos_token_id,
@@ -549,6 +555,10 @@ class ProductionPeerSession:
 
 
 class _PeerHooks:
+    # The owner has a fixed draw count, but this peer stops on an asynchronous
+    # finish request. Bound how much already-sampled work must drain afterward.
+    short_batch_window_limit = 128
+
     def __init__(self, channel, setup, buffers):
         self.channel, self.setup, self.buffers = channel, setup, buffers
         self.timeout = float(setup["config"].get("timeout_s", 1800))

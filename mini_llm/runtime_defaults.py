@@ -461,16 +461,30 @@ def apply_runtime_defaults(
     return RuntimeProfileResult(requested_profile, resolved, tuple(applied))
 
 
+SHORT_TRAINING_CONTEXT = 8192
+SHORT_BATCH_OVERRIDES = {
+    "lm_head_chunk": "MINI_LLM_SHORT_BATCH_LM_HEAD_CHUNK_TOKENS",
+    "lm_head_cache_logits": "MINI_LLM_LM_HEAD_CACHE_LOGITS_MAX_ROWS",
+    "moe_recompute_gate_up": "MINI_LLM_DENSE_GATE_UP_RECOMPUTE_THRESHOLD",
+}
+
+
 def context_training_defaults(config, context, backend_name, profile, precision):
     """Select existing execution controls using the resolved training length.
 
     Set both sides of the switch so a short run doesn't inherit the memory
     tradeoffs selected by an earlier automatic long-context run.
     """
-    long_context = context > 8192
+    short_context_limit = SHORT_TRAINING_CONTEXT
+    long_context = context > short_context_limit
+    dual_resolution = getattr(config, "dual_resolution", None)
+    # Document-first sampling can produce short physical batches in a 64K run.
+    checkpoint_threshold = (
+        short_context_limit if long_context and getattr(dual_resolution, "enabled", False) else 0
+    )
     values = {
         "MINI_LLM_ACTIVATION_CHECKPOINT": "block" if long_context else "none",
-        "MINI_LLM_DUAL_RESOLUTION_CHECKPOINT_THRESHOLD": "0",
+        "MINI_LLM_DUAL_RESOLUTION_CHECKPOINT_THRESHOLD": str(checkpoint_threshold),
     }
     long_head_chunk = _CONSUMER_TRAINING_DEFAULTS["MINI_LLM_LM_HEAD_CHUNK_TOKENS"]
     if backend_name != "cupy":
@@ -491,6 +505,10 @@ def context_training_defaults(config, context, backend_name, profile, precision)
             _is_validated_historical_training_family(config, precision=precision) else "0"
         ),
     })
+    # Model B's measured 8K path also fits short batches within a 64K run.
+    # Bound these choices by total batch rows, not just the sequence length.
+    short_profile = str(short_context_limit if model_b and long_context else 0)
+    values.update(dict.fromkeys(SHORT_BATCH_OVERRIDES.values(), short_profile))
     return values
 
 

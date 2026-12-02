@@ -171,6 +171,7 @@ class ExtendedTrainer:
         val_fixed_mixed_seed: int = 78078,
         training_objective=None,
         optimizer_enabled: bool = True,
+        source_sampling_stats: Optional[dict] = None,
     ):
         """
         Initialize the extended trainer.
@@ -355,6 +356,27 @@ class ExtendedTrainer:
             model.config.dual_resolution if model.config.dual_resolution.enabled else None
         )
         self.eos_token_id = None if eos_token_id is None else int(eos_token_id)
+        self.source_sampling = {"mode": "documents"}
+        self.source_sampling_metrics = None
+        if source_sampling_stats is not None:
+            if (self.train_source_shards is None or self.streaming_cache is not None
+                    or not self.dual_document_first or self.memory_context is not None
+                    or self.training_objective is not None):
+                raise ValueError("supervised-token source sampling requires local mixed packed dual-resolution AR")
+            stats = source_sampling_stats
+            if (stats["mode"] != "supervised_tokens" or stats["context_length"] != self.seq_length
+                    or stats["eos_token_id"] != self.eos_token_id
+                    or stats["manifest_sha256"] != self.local_mixture_manifest_sha256
+                    or set(stats["sources"]) != set(self._source_names)
+                    or any(not np.isclose(stats["sources"][name]["weight"], self.source_weights[name],
+                                          rtol=1e-14, atol=0) for name in self._source_names)):
+                raise ValueError("source calibration does not match the trainer's mixture, context, or EOS")
+            self.source_sampling = stats
+            self._train_source_probabilities = np.asarray(
+                [stats["sources"][name]["probability"] for name in self._source_names], dtype=np.float64,
+            )
+            from mini_llm.diagnostics.source_sampling import SourceSamplingMetrics
+            self.source_sampling_metrics = SourceSamplingMetrics(stats)
         raw_growth_steps = [] if progressive_growth_steps is None else list(progressive_growth_steps)
         self.progressive_growth_steps = tuple(int(x) for x in raw_growth_steps)
         if any(x <= 0 for x in self.progressive_growth_steps):
@@ -518,6 +540,26 @@ class ExtendedTrainer:
         self.lm_head_chunk_tokens = max(
             0, int(os.environ.get("MINI_LLM_LM_HEAD_CHUNK_TOKENS", "0"))
         )
+
+        self.short_batch_window = int(os.environ.get("MINI_LLM_SHORT_BATCH_WINDOW", "128"))
+        if not 1 <= self.short_batch_window <= 2048:
+            raise ValueError("short-batch-window must be in [1, 2048]")
+        self.short_batch_tokens = int(os.environ.get("MINI_LLM_SHORT_BATCH_TOKENS", "0"))
+        if self.short_batch_tokens < 0 or self.short_batch_tokens > 8192:
+            raise ValueError("short-batch-tokens must be in [0, 8192]")
+        if self.short_batch_tokens and (
+            self.batch_size != 1 or self.dual_resolution_config is None
+            or self.training_objective is not None
+            or getattr(self.model.config, "ffn_mode", None) != "dense"
+            or self.gradient_accumulation_weighting != "supervised_tokens"
+            or self.ar_accum_length_buckets or self.dual_accum_length_buckets
+            or gradient_noise_monitor or gradient_convergence_monitor
+        ):
+            raise ValueError("short-batch-tokens requires dense dual-resolution AR, batch-size 1, "
+                             "supervised_tokens weighting, and no other bucketing or gradient monitors")
+        self.short_batch_lm_head_chunk_tokens = int(os.environ.get(
+            "MINI_LLM_SHORT_BATCH_LM_HEAD_CHUNK_TOKENS", "0"
+        ))
 
         # 0057: block-level activation checkpoint/recompute.  ``none`` keeps
         # the established full backward caches.  ``block`` stores only each
@@ -763,6 +805,9 @@ class ExtendedTrainer:
                     f"{len(self.val_source_shards[name])} val shards"
                 )
         print(f"  Batch size: {batch_size} (effective: {self.effective_batch_size})")
+        if self.short_batch_tokens:
+            print(f"  Short-document batches: <= {self.short_batch_tokens:,} padded rows, "
+                  f"same-source groups within {self.short_batch_window} draws; long documents stay solo")
         if self.gpu_memory_trim_train_interval:
             print(
                 "  GPU idle-pool trim: every "
@@ -1067,7 +1112,7 @@ class ExtendedTrainer:
         )
 
     def _choose_train_source(self, rng) -> str:
-        if self.streaming_cache is None:
+        if self._train_source_probabilities is self._source_probabilities:
             return self._choose_source(rng)
         index = int(rng.choice(len(self._train_source_names), p=self._train_source_probabilities))
         return self._train_source_names[index]
@@ -1606,9 +1651,16 @@ class ExtendedTrainer:
             index = cache.pop(cache_key)
             cache[cache_key] = index
             return index
-        index = load_or_build_packed_document_index(
-            path, shard_data, self.eos_token_id, write_sidecar=True
-        )
+        if self.source_sampling["mode"] == "supervised_tokens" and cache is self.document_indices:
+            from mini_llm.data.source_sampling import source_sampling_document_index
+            index = source_sampling_document_index(
+                path, shard_data, self.eos_token_id,
+                trust_existing_indices=self.source_sampling["trust_existing_indices"],
+            )
+        else:
+            index = load_or_build_packed_document_index(
+                path, shard_data, self.eos_token_id, write_sidecar=True
+            )
         cache[cache_key] = index
         while len(cache) > self.document_index_cache_size:
             cache.popitem(last=False)
@@ -2184,6 +2236,50 @@ class ExtendedTrainer:
                     f"released reserved peak={_mib('released', 'pool_reserved'):.0f} MiB"
                 )
         print()
+
+    def _token_budget_batches(self, microsteps):
+        """Consume bounded windows of original source draws, with no pending checkpoint state."""
+        from itertools import islice
+        from mini_llm.data.dual_resolution_length_buckets import (
+            regroup_dual_resolution_document_batches,
+        )
+        microsteps = iter(microsteps)
+        peer = getattr(self, "accumulation_peer", None)
+        window = min(self.short_batch_window,
+                     getattr(peer, "short_batch_window_limit", self.short_batch_window))
+        while True:
+            sampled = []
+            for _ in islice(microsteps, window):
+                inputs, targets, metadata = self.get_train_batch(
+                    return_metadata=True, prepare_dual_resolution_metadata=False,
+                )
+                sampled.append((self._last_train_batch_source, inputs, targets, metadata))
+            if not sampled:
+                return
+            grouped, stats = regroup_dual_resolution_document_batches(
+                sampled, batch_size=1, context_length=self.seq_length,
+                eos_token_id=self.eos_token_id, target_batch_tokens=self.short_batch_tokens,
+            )
+            self.tokens_processed += stats["bucketed_rows"] - stats["original_rows"]
+            while grouped:
+                # Rebuilt attention metadata owns device arrays. Do not retain
+                # completed batches in the CPU grouping window across backward.
+                source, inputs, targets, metadata = grouped.pop(0)
+                sampler_mask = metadata["target_loss_mask"]
+                metadata.update(self._dual_resolution_batch_metadata(inputs))
+                metadata["target_loss_mask"] *= sampler_mask
+                dual = metadata["dual_resolution_metadata"]
+                if dual["block_indices"].shape[1]:
+                    ends = dual["block_indices"][:, :, -1]
+                    dual["block_valid"] &= ends < metadata["target_valid_lengths"][:, None]
+                yield source, inputs, targets, metadata
+
+    def _training_lm_head_chunk(self, inputs):
+        base_chunk = self.lm_head_chunk_tokens
+        short_chunk = self.short_batch_lm_head_chunk_tokens
+        if base_chunk > 0 and inputs.shape[0] * inputs.shape[1] <= short_chunk:
+            return short_chunk
+        return base_chunk
 
     def _use_block_activation_checkpoint(self, inputs):
         """Select block replay for this physical microbatch shape."""
@@ -2865,7 +2961,9 @@ class ExtendedTrainer:
                 ]
 
         microsteps = peer.microsteps(self) if peer is not None else range(self.grad_accum_steps)
-        for accum_step in microsteps:
+        budget_batches = self._token_budget_batches(microsteps) if self.short_batch_tokens else None
+        execution_steps = enumerate(budget_batches) if budget_batches is not None else ((step, None) for step in microsteps)
+        for accum_step, budget_batch in execution_steps:
             if diagnostics is not None:
                 diagnostics.microbatch_begin(self, accum_step + 1)
             if expert_collector is not None:
@@ -2878,7 +2976,9 @@ class ExtendedTrainer:
             self.optimizer.lr = lr
             
             # Get batch
-            if prefetched_batches is None:
+            if budget_batch is not None:
+                source, inputs, targets, batch_metadata = budget_batch
+            elif prefetched_batches is None:
                 with performance_scope("train.data_batch"), (diagnostics.stage("sample") if diagnostics else nullcontext()):
                     inputs, targets, batch_metadata = self.get_train_batch(
                         return_metadata=True
@@ -2905,8 +3005,9 @@ class ExtendedTrainer:
             )
             valid_tokens = self._supervised_token_weight(targets, loss_mask)
             supervised_tokens_in_step += valid_tokens
+            sampled_microbatches = int((batch_metadata or {}).get("sampled_microbatches", 1))
             coverage = batch_coverage(
-                batch_size=self.batch_size, source_length=self.seq_length,
+                batch_size=int(inputs.shape[0]), source_length=self.seq_length,
                 target_shape=(self.batch_size, self.target_seq_length)
                 if self.ar_compact_target else targets.shape,
                 loss_mask=loss_mask,
@@ -2914,6 +3015,8 @@ class ExtendedTrainer:
                                if self.memory_context is not None else 0),
                 target_length=self.target_seq_length, metadata=batch_metadata,
             )
+            if budget_batch is not None:
+                coverage["microbatches"] = sampled_microbatches
             if self.gradient_accumulation_weighting == "supervised_tokens":
                 microbatch_weight = valid_tokens / nominal_microbatch_tokens
             else:
@@ -3010,7 +3113,8 @@ class ExtendedTrainer:
                 and self.finite_trace_start <= self.step <= self.finite_trace_end
             )
             finite_trace = [] if trace_active else None
-            chunked_head = self.lm_head_chunk_tokens > 0
+            lm_head_chunk = self._training_lm_head_chunk(inputs)
+            chunked_head = lm_head_chunk > 0
             use_block_checkpoint = self._use_block_activation_checkpoint(inputs)
             if diagnostics is not None:
                 diagnostics.batch_ready(
@@ -3144,7 +3248,7 @@ class ExtendedTrainer:
                     loss_backend, loss_cache = self.model.chunked_lm_head_loss_forward(
                         head_input,
                         targets,
-                        chunk_tokens=self.lm_head_chunk_tokens,
+                        chunk_tokens=lm_head_chunk,
                         loss_mask=loss_mask,
                         return_device_loss=True,
                         finite_trace=finite_trace,
@@ -3222,7 +3326,7 @@ class ExtendedTrainer:
                     "released", snap,
                 )
 
-            actual_completed += 1
+            actual_completed += sampled_microbatches
             if diagnostics is not None:
                 diagnostics.emit("microbatch_complete", source=source, valid_tokens=valid_tokens,
                                  accumulated_supervised_tokens=supervised_tokens_in_step)
@@ -3438,6 +3542,8 @@ class ExtendedTrainer:
             for name, observation in step_source.items():
                 merge_record(self.source_metrics.setdefault(name, empty_record()), observation)
                 merge_record(self._source_metrics_interval.setdefault(name, empty_record()), observation)
+            if self.source_sampling_metrics is not None:
+                self.source_sampling_metrics.observe(self.step + 1, step_source)
 
         if step_routing_modes["microbatches"]:
             if self.routing_modes_since_step is None:
@@ -3894,6 +4000,9 @@ class ExtendedTrainer:
             "gradient_weighting_history": getattr(self, "gradient_weighting_history", []),
             "training_resume_contract": self.training_resume_contract(),
             "resume_contract_history": list(self.resume_contract_history),
+            "source_sampling": self.source_sampling,
+            "source_sampling_metrics": (self.source_sampling_metrics.state_dict()
+                                        if self.source_sampling_metrics is not None else None),
             "total_steps": self.total_steps,
             "current_train_shard_idx": self.current_train_shard_idx,
             "current_val_shard_idx": self.current_val_shard_idx,
@@ -4362,6 +4471,9 @@ class ExtendedTrainer:
                                 "cumulative_since_patch", self.source_metrics_since_step,
                             ))
                         write_source_rows(source_path, rows)
+                        if self.source_sampling_metrics is not None:
+                            sampling_path = self.log_file.with_name(self.log_file.stem + ".source_sampling.csv")
+                            self.source_sampling_metrics.write(sampling_path, self.step)
                     self._source_metrics_interval = {}
 
                 if self._routing_modes_interval["microbatches"]:

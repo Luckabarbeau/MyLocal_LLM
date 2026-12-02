@@ -313,6 +313,56 @@ def test_context_runtime_round_trip(monkeypatch):
     assert os.environ["MINI_LLM_ACTIVATION_CHECKPOINT"] == "block"
 
 
+@pytest.mark.parametrize("context,override,threshold,expected", [
+    (8192, [], 0, (False, False, False, False)),
+    (65536, [], 8192, (False, False, True, True)),
+    (65536, ["--dual-resolution-checkpoint-threshold=0"], 0, (True, True, True, True)),
+    (65536, ["--activation-checkpoint=none"], 8192, (False, False, False, False)),
+])
+def test_auto_context_replay_uses_actual_microbatch_length(monkeypatch, context, override,
+                                                          threshold, expected):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(os, "environ", {})
+    config = train_model.model_config_from_name("dual-resolution-matrix-pool-sparse-1024-20l")
+    state = {"training_resume_contract": {"runtime_environment": {
+        "MINI_LLM_DUAL_RESOLUTION_CHECKPOINT_THRESHOLD": "0",
+    }}}
+    args, sources, _ = _resolve_options([
+        "--auto-context-runtime", "--precision=bf16-mixed", f"--context-length={context}",
+        *override,
+    ], state)
+    train_model.resolve_training_runtime(args, sources, state, config, context, "cupy")
+    trainer = ExtendedTrainer.__new__(ExtendedTrainer)
+    trainer.activation_checkpoint = os.environ["MINI_LLM_ACTIVATION_CHECKPOINT"]
+    trainer.dual_resolution_checkpoint_threshold = int(
+        os.environ["MINI_LLM_DUAL_RESOLUTION_CHECKPOINT_THRESHOLD"]
+    )
+    trainer.dual_resolution_config = config.dual_resolution
+    assert trainer.dual_resolution_checkpoint_threshold == threshold
+    assert tuple(trainer._use_block_activation_checkpoint(SimpleNamespace(shape=(1, length)))
+                 for length in (704, 8192, 8193, 65536)) == expected
+
+
+def test_auto_context_short_fast_paths_and_explicit_overrides(monkeypatch):
+    from types import SimpleNamespace
+    from mini_llm.runtime_defaults import SHORT_BATCH_OVERRIDES
+
+    monkeypatch.setattr(os, "environ", {})
+    config = train_model.model_config_from_name("dual-resolution-matrix-pool-sparse-1024-20l")
+    cli = ["--auto-context-runtime", "--precision=bf16-mixed", "--context-length=65536"]
+    for overrides, value in (([], "8192"), (["--lm-head-chunk=1024",
+        "--no-lm-head-cache-logits", "--moe-recompute-gate-up"], "0")):
+        args, sources, _ = _resolve_options([*cli, *overrides], {})
+        train_model.resolve_training_runtime(args, sources, {}, config, 65536, "cupy")
+        assert all(os.environ[env] == value for env in SHORT_BATCH_OVERRIDES.values())
+        trainer = ExtendedTrainer.__new__(ExtendedTrainer)
+        trainer.lm_head_chunk_tokens = 1024
+        trainer.short_batch_lm_head_chunk_tokens = int(os.environ[SHORT_BATCH_OVERRIDES["lm_head_chunk"]])
+        assert trainer._training_lm_head_chunk(SimpleNamespace(shape=(2, 4096))) == (8192 if not overrides else 1024)
+        assert trainer._training_lm_head_chunk(SimpleNamespace(shape=(2, 4097))) == 1024
+
+
 def test_legacy_configuration_inheritance_and_explicit_default():
     state = {"training_resume_contract": {
         "seq_length": 8192, "batch_size": 1, "grad_accum_steps": 512,

@@ -15,7 +15,7 @@ from .token_shards import (
 
 
 def regroup_dual_resolution_document_batches(
-    batches, *, batch_size, context_length, eos_token_id,
+    batches, *, batch_size, context_length, eos_token_id, target_batch_tokens=0,
 ):
     """Return regrouped `(source, inputs, targets, sampler_metadata)` batches.
 
@@ -24,9 +24,15 @@ def regroup_dual_resolution_document_batches(
     sampler. Every original document window appears exactly once in the result.
     Grouping is deterministic (stable sort by descending valid length) and
     does not consume any random numbers. Different sources are never mixed.
+    A positive target_batch_tokens groups as many sorted documents as fit in
+    that padded-token budget; oversized documents remain singletons. This mode
+    can increase padding and change the number of returned microbatches.
     """
     batch_size = int(batch_size)
     context_length = int(context_length)
+    target_batch_tokens = int(target_batch_tokens)
+    if target_batch_tokens < 0:
+        raise ValueError("target_batch_tokens must be nonnegative")
     if batch_size < 1 or context_length < 1 or not batches:
         raise ValueError("batch_size, context_length and batches must be positive")
 
@@ -74,23 +80,28 @@ def regroup_dual_resolution_document_batches(
     result = []
     bucketed_rows = 0
     for (source, shape_bucket), rows in strata.items():
-        if len(rows) % batch_size:
+        if not target_batch_tokens and len(rows) % batch_size:
             raise AssertionError("source stratum lacks a complete microbatch")
         # Stable sorting keeps ties in original sampling order.
         rows.sort(key=lambda row: -row[0])
-        for offset in range(0, len(rows), batch_size):
-            subset = rows[offset:offset + batch_size]
-            max_valid = max(row[0] for row in subset)
+        offset = 0
+        while offset < len(rows):
+            max_valid = rows[offset][0]
             if shape_bucket == "none":
                 width = max_valid
             elif shape_bucket == "geometric":
                 width = _dual_resolution_geometric_length(max_valid, context_length)
             else:  # fine, already validated above
                 width = _dual_resolution_fine_length(max_valid, context_length)
-            inp = np.full((batch_size, width), eos_token_id, dtype=subset[0][1].dtype)
-            tgt = np.full((batch_size, width), eos_token_id, dtype=subset[0][2].dtype)
-            mask = np.zeros((batch_size, width), dtype=np.float32)
-            lengths = np.empty(batch_size, dtype=np.int64)
+            group_size = (max(1, target_batch_tokens // width)
+                          if target_batch_tokens else batch_size)
+            subset = rows[offset:offset + group_size]
+            offset += len(subset)
+            output_batch_size = len(subset)
+            inp = np.full((output_batch_size, width), eos_token_id, dtype=subset[0][1].dtype)
+            tgt = np.full((output_batch_size, width), eos_token_id, dtype=subset[0][2].dtype)
+            mask = np.zeros((output_batch_size, width), dtype=np.float32)
+            lengths = np.empty(output_batch_size, dtype=np.int64)
             metadata_out = {
                 "document_sampling_policy": "document_first_full_sequence",
                 "document_aware": True,
@@ -100,8 +111,10 @@ def regroup_dual_resolution_document_batches(
                 "context_capacity": context_length,
                 "shape_bucket": shape_bucket,
             }
+            if target_batch_tokens:
+                metadata_out["sampled_microbatches"] = output_batch_size
             for key in ("document_starts", "document_ends", "target_source_starts"):
-                metadata_out[key] = np.empty(batch_size, dtype=np.int64)
+                metadata_out[key] = np.empty(output_batch_size, dtype=np.int64)
             for i, (length, original_x, original_y, original_mask, original_meta, row) in enumerate(subset):
                 inp[i, :length] = original_x[:length]
                 tgt[i, :length] = original_y[:length]
@@ -112,9 +125,9 @@ def regroup_dual_resolution_document_batches(
             bucketed_rows += int(inp.size)
             result.append((source, inp, tgt, metadata_out))
 
-    if len(result) != len(batches):
+    if not target_batch_tokens and len(result) != len(batches):
         raise AssertionError("repacking changed gradient accumulation length")
-    if bucketed_rows > original_rows:
+    if not target_batch_tokens and bucketed_rows > original_rows:
         raise AssertionError("length grouping unexpectedly increased padding")
     return result, {
         "original_rows": original_rows,

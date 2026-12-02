@@ -314,7 +314,12 @@ def _fused_swiglu_forward(g, u):
     return h
 
 
-def _fused_swiglu_backward(dh, g, u):
+def _fused_swiglu_backward(dh, g, u, *, reuse_dh=False):
+    """Optionally consume a caller-owned dH buffer as dU scratch.
+
+    The fused kernels load dH[idx] before storing dU[idx]; no other element
+    reads it. The caller must not use dH afterward or alias it with G/U.
+    """
     if not _fused_swiglu_enabled(g.dtype) or not is_bfloat16_dtype(dh.dtype):
         return None
     if dh.dtype != g.dtype or u.dtype != g.dtype:
@@ -331,7 +336,7 @@ def _fused_swiglu_backward(dh, g, u):
     rows, cols, g_row_stride = g_layout
     u_row_stride = u_layout[2]
     dg = xp.empty(g.shape, dtype=g.dtype, order="C")
-    du = xp.empty(u.shape, dtype=u.dtype, order="C")
+    du = dh if reuse_dh else xp.empty(u.shape, dtype=u.dtype, order="C")
     n = int(g.size)
     if n == 0:
         return dg, du
@@ -603,7 +608,8 @@ class ExpertFFN:
 
     _forward_call_count = 0  # Class-level counter for profiling
 
-    def forward(self, x, return_cache=True, cache_input=True, *, offload_stream=None):
+    def forward(self, x, return_cache=True, cache_input=True, *, offload_stream=None,
+                retain_gate_up=False):
         """
         Forward pass through the expert.
         
@@ -660,7 +666,8 @@ class ExpertFFN:
         # duplicates all routed tokens (top-k times) until backward.  Cache only
         # the two expensive SwiGLU projection activations; the dispatcher
         # regathers expert_x from the original input during backward.
-        recompute_gate_up = _moe_recompute_gate_up_enabled(self.W_gate.name)
+        recompute_gate_up = (not retain_gate_up
+                             and _moe_recompute_gate_up_enabled(self.W_gate.name))
         if recompute_gate_up:
             # Retain no gate/up activations: the dispatcher retains the original
             # MoE input and regathers each expert's selected tokens in backward.
@@ -794,6 +801,9 @@ class ExpertFFN:
                     dh,
                     g.reshape(dh.shape),
                     u.reshape(dh.shape),
+                    reuse_dh=(route_weights_2d is None
+                              and cache.get("recompute_gate_up", False)
+                              and dh.shape[0] > 8192),
                 )
                 if fused_swiglu
                 else None

@@ -21,11 +21,12 @@ import time
 import numpy as np
 
 from mini_llm.backend import xp, asnumpy, synchronize
+from benchmarks.natural_long_context import FAMILY as NATURAL_LONG_CONTEXT, PARAMETERS as NATURAL_PARAMETERS
 
 
 SUPPORTED = {'wikitext', 'corpus', 'lambada', 'generation', 'reference_continuation',
              'python_code', 'cpp_code', 'math', 'logic', 'terminal', 'narrative',
-             'long_retrieval'}
+             'long_retrieval', NATURAL_LONG_CONTEXT}
 
 
 def _atomic_json(path, payload):
@@ -600,6 +601,7 @@ class LiveBenchmarkScheduler:
                     'require_native_cuda_graph_decode', 'prefer_native_cuda_graph_decode'},
                 'long_retrieval': {'tasks','task_ids','distances','include_counterfactual','max_cases',
                                    'skip_unsupported_distances','repetitions'},
+                NATURAL_LONG_CONTEXT: NATURAL_PARAMETERS,
             }[kind]
             if set(params) - allowed:
                 raise ValueError(f'{name} unknown parameters: {sorted(set(params)-allowed)}')
@@ -607,6 +609,8 @@ class LiveBenchmarkScheduler:
                 raise ValueError(f'{name}: wikitext requires data/context_length')
             if kind == 'corpus' and not {'data', 'data_format', 'context_length'} <= set(params):
                 raise ValueError(f'{name}: corpus requires data/data_format/context_length')
+            if kind == NATURAL_LONG_CONTEXT and not {'manifest', 'tier'} <= set(params):
+                raise ValueError(f'{name}: natural long context requires manifest/tier')
             if kind == 'lambada' and 'data' not in params:
                 raise ValueError(f'{name}: lambada requires data')
             if kind == 'generation' and 'prompt_suite' not in params:
@@ -669,6 +673,15 @@ class LiveBenchmarkScheduler:
             existing = json.loads((dest/'result.json').read_text(encoding='utf-8'))
             if existing.get('suite_hash') != self.config_hash or existing.get('configuration') != benchmark:
                 raise ValueError(f'Existing benchmark result has different configuration: {dest}')
+            if benchmark['type'] == NATURAL_LONG_CONTEXT:
+                from benchmarks.natural_long_context import get_manifest, _runtime_config, digest
+                result = existing['results']
+                corpus = get_manifest(benchmark['parameters']['manifest'])
+                if (result['corpus_hash'] != corpus['corpus_hash'] or existing['checkpoint_id'] != checkpoint_id
+                        or digest(result['runtime_config']) != digest(_runtime_config(model))):
+                    raise ValueError(f'Existing natural context result has different identity: {dest}')
+                if not all((dest / f).is_file() for f in result['report_paths'].values()):
+                    raise ValueError(f'Existing natural context result has missing report files: {dest}')
             if benchmark['type'] == 'generation':
                 _print_generation_speed(name, existing.get('results', {}))
             return existing
@@ -693,6 +706,10 @@ class LiveBenchmarkScheduler:
                       'python_code': lambda m,t,**kw: run_code(m,t,language='python',**kw),
                       'cpp_code': lambda m,t,**kw: run_code(m,t,language='cpp',**kw),
                       'terminal': run_terminal, 'narrative': run_narrative}[kind]
+            elif kind == NATURAL_LONG_CONTEXT:
+                from functools import partial
+                from benchmarks.natural_long_context import run_natural_long_context
+                fn = partial(run_natural_long_context, dest=dest, checkpoint_id=checkpoint_id)
             else:
                 if kind == 'long_retrieval':
                     from benchmarks.long_retrieval_0097 import run_long_retrieval

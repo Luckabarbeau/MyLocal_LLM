@@ -51,6 +51,18 @@ def summary_metrics(kind, result):
                 'mean_correct_choice_relative_probability': result.get('mean_correct_choice_relative_probability'),
                 'ladder_complete_rate': result.get('progression',{}).get('all_stages_passed_rate'),
                 'mean_passed_prefix': result.get('progression',{}).get('mean_passed_prefix')}
+    if kind == 'natural_long_context_utilization':
+        out = {}
+        for status in ('verified_holdout', 'probable_holdout', 'unknown'):
+            prefix = f'natural_{status}'
+            for row in result['context_metrics']:
+                if row['scope'] == 'status' and row['contamination_status'] == status:
+                    out[f'{prefix}_ce_{row["context"]}'] = row['domain_balanced_macro_mean_nll']
+            for row in result['context_deltas']:
+                if (row['scope'] == 'status' and row['contamination_status'] == status
+                        and row['baseline_context'] == 8192 and row['context'] == 65536):
+                    out[f'{prefix}_gain_8192_65536'] = row['domain_balanced_macro_mean_delta_nll']
+        return out
     if kind == 'long_retrieval':
         count = int(result['count'])
         out = {'task_count': count,
@@ -173,6 +185,7 @@ def rebuild_summary_csv(root, config_hash):
                'long_retrieval_accuracy',
                'retrieval_accuracy_1000', 'retrieval_accuracy_4000', 'retrieval_accuracy_16000',
                'retrieval_margin_1000', 'retrieval_margin_4000', 'retrieval_margin_16000')
+    natural_columns = ('ce_4096', 'ce_8192', 'ce_65536', 'gain_8192_65536')
     collected = []
     for path in Path(root).glob('step_*/**/result.json'):
         try:
@@ -180,6 +193,10 @@ def rebuild_summary_csv(root, config_hash):
         except (OSError, ValueError):
             continue
         if record.get('suite_hash') == config_hash and record.get('status') == 'complete':
+            if record.get('benchmark_type') == 'natural_long_context_utilization':
+                columns += tuple(f'natural_{status}_{metric}'
+                                 for status in ('verified_holdout', 'probable_holdout', 'unknown')
+                                 for metric in natural_columns if f'natural_{status}_{metric}' not in columns)
             row = {k: record.get(k, '') for k in columns}
             row.update({k: v for k, v in record.get('summary_metrics', {}).items() if k in columns})
             collected.append(row)

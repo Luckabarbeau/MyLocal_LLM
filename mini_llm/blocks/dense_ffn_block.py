@@ -1,4 +1,6 @@
 """Router-free dense SwiGLU using the same optimized ExpertFFN math as MoE."""
+import os
+
 from mini_llm.ops.experts import ExpertFFN
 
 
@@ -7,6 +9,9 @@ class DenseFFN:
 
     def __init__(self, d_model, d_ff, input_std, output_std, rng,
                  name="dense_ffn", dtype="float32"):
+        self.gate_up_recompute_threshold = int(os.environ.get(
+            "MINI_LLM_DENSE_GATE_UP_RECOMPUTE_THRESHOLD", "0"
+        ))
         self.expert = ExpertFFN(
             d_model=d_model, d_ff=d_ff, input_std=input_std,
             output_std=output_std, rng=rng, name=f"{name}.expert", dtype=dtype,
@@ -27,7 +32,8 @@ class DenseFFN:
         original_shape = x.shape
         x_2d = x.reshape(-1, original_shape[-1])
         result = self.expert.forward(
-            x_2d, return_cache=return_cache, cache_input=True
+            x_2d, return_cache=return_cache, cache_input=True,
+            retain_gate_up=x_2d.shape[0] <= self.gate_up_recompute_threshold,
         )
         if not return_cache:
             return result.reshape(original_shape)

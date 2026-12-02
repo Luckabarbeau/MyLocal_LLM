@@ -1,0 +1,1163 @@
+{
+  "schema_version": 1,
+  "corpus_hash": "888c6b068346a440a7fca5d6b83289f270c21741c2af3fdf32eee1942c287d17",
+  "documents": [
+    {
+      "document_id": "us-pl117-169",
+      "title": "Public Law 117-169 (Inflation Reduction Act of 2022)",
+      "source_url": "https://www.govinfo.gov/content/pkg/PLAW-117publ169/html/PLAW-117publ169.htm",
+      "provenance": {
+        "format": "html",
+        "source_file_sha256": "434fc6a6ce14a952520b0ea027ca5be5837782c77d197e89efc91b6c5847fbac"
+      },
+      "work_id": "us-pl117-169",
+      "text_utf8_sha256": "2093d5b8cb7b55ad8f23ef8dcce0900034541b3781485dacc1b08111440ab112",
+      "token_sequence_hash": "1c29a07c3be27f2f24253fd2ae23abc8caac55603a6246e8b3c939f0064cde65"
+    },
+    {
+      "document_id": "us-pl117-58",
+      "title": "Public Law 117-58 (Infrastructure Investment and Jobs Act)",
+      "source_url": "https://www.govinfo.gov/content/pkg/PLAW-117publ58/html/PLAW-117publ58.htm",
+      "provenance": {
+        "format": "html",
+        "source_file_sha256": "499a9de0f18d77beb514ceb245a78e84afb8f398418d189c78c466ba72708d83"
+      },
+      "work_id": "us-pl117-58",
+      "text_utf8_sha256": "7a9e9169b5154331abaadad77eb03d06d7471c607338510f5d03d6ae75fa03ed",
+      "token_sequence_hash": "0cbdbcd5419ae3f2fa3c54eb8515f4ac714afe844c2f7176409eeeff27b61900"
+    },
+    {
+      "document_id": "us-j6-report",
+      "title": "Final Report of the Select Committee to Investigate the January 6th Attack on the United States Capitol",
+      "source_url": "https://www.govinfo.gov/content/pkg/GPO-J6-REPORT/pdf/GPO-J6-REPORT.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "132c8833fa1dd3bee62c37a7ad2611798f1a57949c40f20698c7561a07f69ced"
+      },
+      "work_id": "us-j6-report",
+      "text_utf8_sha256": "12ba6b80793523337d7fefeb173d4ee3b4ba0cb89e283e65d76464e9a3e48484",
+      "token_sequence_hash": "ca3da590efab87e2e6b03a42b3a93e74fa610af65723a7f900aba8aec07ea338"
+    },
+    {
+      "document_id": "nasa-sp-2016-6105",
+      "title": "NASA Systems Engineering Handbook, Revision 2",
+      "source_url": "https://ntrs.nasa.gov/api/citations/20170001761/downloads/20170001761.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "3153ae2e53e29452d5997efafe280a5f05cd21b43a047e988a17e1dd5207a38e"
+      },
+      "work_id": "nasa-sp-2016-6105",
+      "text_utf8_sha256": "304b7fb87c2371d61f9437f703347c2e39a9a4fe98a1e1922ca24a8c04ee9b2f",
+      "token_sequence_hash": "46e916a8ae0d2388e0beac0be50a1f0a7bc9eba6e50322f30bcc3946c687a9c7"
+    },
+    {
+      "document_id": "gnu-bash-5-3-reference",
+      "title": "GNU Bash Reference Manual, Edition 5.3",
+      "source_url": "https://ftp.gnu.org/gnu/bash/bash-5.3.tar.gz",
+      "provenance": {
+        "format": "tar_html",
+        "source_file_sha256": "0d5cd86965f869a26cf64f4b71be7b96f90a3ba8b3d74e27e8e9d9d5550f31ba",
+        "archive_member": "bash-5.3/doc/bashref.html"
+      },
+      "work_id": "gnu-bash-5-3-reference",
+      "text_utf8_sha256": "707b62029f1041e571c7ca4a8479ad1e57ada11634da7acf0296f136e0a997e2",
+      "token_sequence_hash": "077f8baca5af259fa01a9d3730e4e44e34be5091d8dd77e473e709176d5f8c21"
+    },
+    {
+      "document_id": "rfc9110",
+      "title": "RFC 9110: HTTP Semantics",
+      "source_url": "https://www.rfc-editor.org/rfc/rfc9110.txt",
+      "provenance": {
+        "format": "text",
+        "source_file_sha256": "21c1cdce6ab0e5509b04d84a28000836c7a087cf786efe6f04877ebfff47232a"
+      },
+      "work_id": "rfc9110",
+      "text_utf8_sha256": "ece31a8ceb8b834ec8f39d4e02740ada212569db2feb8cc2284b88640987fe92",
+      "token_sequence_hash": "9e8d2d02a6052bd2558cd0ae0804c455b908c900ea8cfebec1e13acbfe906bf4"
+    },
+    {
+      "document_id": "rfc9000",
+      "title": "RFC 9000: QUIC: A UDP-Based Multiplexed and Secure Transport",
+      "source_url": "https://www.rfc-editor.org/rfc/rfc9000.txt",
+      "provenance": {
+        "format": "text",
+        "source_file_sha256": "f88aae47f8b18e102024916e975e919201d8dde689cba79b01079eaedd402e22"
+      },
+      "work_id": "rfc9000",
+      "text_utf8_sha256": "c8289968af2ce4f34b6d3398e23cd83982b0c37046c3be49ff788679d600fb2f",
+      "token_sequence_hash": "21d07bc215ee5e4188725e90679f65b389466a0f9f0b1cd1f745ad559401cd9a"
+    },
+    {
+      "document_id": "se-maltese-falcon",
+      "title": "The Maltese Falcon, by Dashiell Hammett",
+      "source_url": "https://codeload.github.com/standardebooks/dashiell-hammett_the-maltese-falcon/tar.gz/4a60e0bdd58bc9ffb1b258b654daff4dec1bf0df",
+      "provenance": {
+        "format": "tar_epub_spine",
+        "source_file_sha256": "8ba7b3c34e605a72183f721610092b0dc9347558608c7a918506ce0568d3b3e1",
+        "archive_member": "dashiell-hammett_the-maltese-falcon-4a60e0bdd58bc9ffb1b258b654daff4dec1bf0df/src/epub/content.opf",
+        "source_revision": "4a60e0bdd58bc9ffb1b258b654daff4dec1bf0df"
+      },
+      "work_id": "dashiell-hammett-se-maltese-falcon",
+      "text_utf8_sha256": "1c93ba94ebb0c87654da344160a4028277bea087d740e34cb3e9b00b44bde185",
+      "token_sequence_hash": "a7440fbff524a1a0740a978e5c756b953be2a122e422faf8f95d31c33a308b76"
+    },
+    {
+      "document_id": "se-strong-poison",
+      "title": "Strong Poison, by Dorothy L. Sayers",
+      "source_url": "https://codeload.github.com/standardebooks/dorothy-l-sayers_strong-poison/tar.gz/1641ea1bf8618426cc8ffeebeabff6e8644ec7e8",
+      "provenance": {
+        "format": "tar_epub_spine",
+        "source_file_sha256": "a85f02596d5d65dd93adf633f15277dce07952947cca3152cd1b9c2a0b5a6da4",
+        "archive_member": "dorothy-l-sayers_strong-poison-1641ea1bf8618426cc8ffeebeabff6e8644ec7e8/src/epub/content.opf",
+        "source_revision": "1641ea1bf8618426cc8ffeebeabff6e8644ec7e8"
+      },
+      "work_id": "dorothy-l-sayers-se-strong-poison",
+      "text_utf8_sha256": "6bc30e9b17ccf5773dca1e45f47ae140f2cd043c6caa335c6acdb1955d8ec0bc",
+      "token_sequence_hash": "4dd1f6b51c315cd089fc2f6c30f2fb02613de8a5f6c0da28a148b25a811164c4"
+    },
+    {
+      "document_id": "se-murder-at-the-vicarage",
+      "title": "The Murder at the Vicarage, by Agatha Christie",
+      "source_url": "https://codeload.github.com/standardebooks/agatha-christie_the-murder-at-the-vicarage/tar.gz/74564a0fc5f048afb82bf4a462feabb587316444",
+      "provenance": {
+        "format": "tar_epub_spine",
+        "source_file_sha256": "702751b5d3a67efb90c2d92db3766b2249d85303dbfbc05c7bb0af6511d32942",
+        "archive_member": "agatha-christie_the-murder-at-the-vicarage-74564a0fc5f048afb82bf4a462feabb587316444/src/epub/content.opf",
+        "source_revision": "74564a0fc5f048afb82bf4a462feabb587316444"
+      },
+      "work_id": "agatha-christie-se-murder-at-the-vicarage",
+      "text_utf8_sha256": "09db2aae148dde2e89e7e4008193d9f8b4cde1b869e98ffe693d44846640dc05",
+      "token_sequence_hash": "2ed431a047e6bbee6de74735178d59729c5b4b0b0752dc725813ea6a9f40eaa2"
+    },
+    {
+      "document_id": "se-last-and-first-men",
+      "title": "Last and First Men, by Olaf Stapledon",
+      "source_url": "https://codeload.github.com/standardebooks/olaf-stapledon_last-and-first-men/tar.gz/1c9b0122db3b33cd4080b0b06cf4e7cf18eec4aa",
+      "provenance": {
+        "format": "tar_epub_spine",
+        "source_file_sha256": "f46f00c5b5075f755fe958a0b2d9abf127fbb60dad309dc6e21feb4053b79478",
+        "archive_member": "olaf-stapledon_last-and-first-men-1c9b0122db3b33cd4080b0b06cf4e7cf18eec4aa/src/epub/content.opf",
+        "source_revision": "1c9b0122db3b33cd4080b0b06cf4e7cf18eec4aa"
+      },
+      "work_id": "olaf-stapledon-se-last-and-first-men",
+      "text_utf8_sha256": "8cf806a9b8d45cbd4fcf914026082681149f7e9fb02a4744f07c7ec30a48f479",
+      "token_sequence_hash": "1e9d793b9fe982939f9ae24347e69071637e9a80d52729c865845070dc8e52f0"
+    },
+    {
+      "document_id": "se-as-i-lay-dying",
+      "title": "As I Lay Dying, by William Faulkner",
+      "source_url": "https://codeload.github.com/standardebooks/william-faulkner_as-i-lay-dying/tar.gz/ea97a92f59a7cc1400a91261488c81d70be99b61",
+      "provenance": {
+        "format": "tar_epub_spine",
+        "source_file_sha256": "3c7312efed9ecc58a8e7277a6af70b28b322a00796ab3056590f9dd08efb2b01",
+        "archive_member": "william-faulkner_as-i-lay-dying-ea97a92f59a7cc1400a91261488c81d70be99b61/src/epub/content.opf",
+        "source_revision": "ea97a92f59a7cc1400a91261488c81d70be99b61"
+      },
+      "work_id": "se-as-i-lay-dying",
+      "text_utf8_sha256": "d950b49d037c2f51446934d9e193b563993adf0e2312d91c3146e7c7a14a680d",
+      "token_sequence_hash": "2a2e36ca20a9bfcc95393b6c564b409f1c3909ee0fe74f8e86429d25ea3c6f3a"
+    },
+    {
+      "document_id": "sqlite-35102-btree",
+      "title": "SQLite 3.51.2: src/btree.c",
+      "source_url": "https://raw.githubusercontent.com/sqlite/sqlite/ba76c160c735437de974c6ea24c890a663214c6b/src/btree.c",
+      "provenance": {
+        "format": "code",
+        "source_file_sha256": "f4ba4287040a7e1bbf31e8146837974850a9c75bc747b49428ac52b214de56e5",
+        "source_revision": "ba76c160c735437de974c6ea24c890a663214c6b",
+        "repository_path": "src/btree.c"
+      },
+      "work_id": "sqlite-35102-btree",
+      "text_utf8_sha256": "f4ba4287040a7e1bbf31e8146837974850a9c75bc747b49428ac52b214de56e5",
+      "token_sequence_hash": "6cd67f2c5990767afda3fc2123cd8f9d42951e9d043c1b447e59d692d5dd14ab"
+    },
+    {
+      "document_id": "sqlite-35102-vdbe",
+      "title": "SQLite 3.51.2: src/vdbe.c",
+      "source_url": "https://raw.githubusercontent.com/sqlite/sqlite/ba76c160c735437de974c6ea24c890a663214c6b/src/vdbe.c",
+      "provenance": {
+        "format": "code",
+        "source_file_sha256": "4b48c880d07fe4e181100e7989f534cd0e834651d2204bb663d782d1140bc09d",
+        "source_revision": "ba76c160c735437de974c6ea24c890a663214c6b",
+        "repository_path": "src/vdbe.c"
+      },
+      "work_id": "sqlite-35102-vdbe",
+      "text_utf8_sha256": "4b48c880d07fe4e181100e7989f534cd0e834651d2204bb663d782d1140bc09d",
+      "token_sequence_hash": "fd1d29304370cd1b553faa868c597b6915cd7054624186c909c9ef972424c4a7"
+    },
+    {
+      "document_id": "usgs-mcs-2026",
+      "title": "USGS Mineral Commodity Summaries 2026, Version 1.3",
+      "source_url": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "595e6e66674236dea40125a03eb1ea6b347f331c0bcf3411a1e77eba53c0d391"
+      },
+      "work_id": "usgs-mcs-2026",
+      "text_utf8_sha256": "20be4e37293c86fcf75f5203592505b15b65989106f3362e55ec8261275ecd3d",
+      "token_sequence_hash": "66e4c50eaae8074a1b7ecc40eba2774639329b2f993e5bcc98d30bded8ebb6cd"
+    },
+    {
+      "document_id": "us-erp-2025",
+      "title": "Economic Report of the President, January 2025",
+      "source_url": "https://www.govinfo.gov/content/pkg/ERP-2025/pdf/ERP-2025.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "ee118f2ee9138c33c3b7973880424b52a89bc5c053d1f40f12499dc4b4985d42"
+      },
+      "work_id": "us-erp-2025",
+      "text_utf8_sha256": "449ae730cccccd6580db35064b25365b533a38c9731c00020114da1dd9a1070d",
+      "token_sequence_hash": "c6e01f7de51ec7c74668bfab02d6b460bd746a9f174ed755e05afbdb13aba776"
+    },
+    {
+      "document_id": "se-charwomans-shadow",
+      "title": "The Charwoman’s Shadow, by Lord Dunsany",
+      "source_url": "https://codeload.github.com/standardebooks/lord-dunsany_the-charwomans-shadow/tar.gz/351c7b7715881f6e7b0637f81990025c0b89d953",
+      "provenance": {
+        "format": "tar_epub_spine",
+        "source_file_sha256": "e223013c7fa32ca88dceb957f8d646eb93f9bcabe5945cc3270f03239ae2185e",
+        "archive_member": "lord-dunsany_the-charwomans-shadow-351c7b7715881f6e7b0637f81990025c0b89d953/src/epub/content.opf",
+        "source_revision": "351c7b7715881f6e7b0637f81990025c0b89d953"
+      },
+      "work_id": "lord-dunsany-se-charwomans-shadow",
+      "text_utf8_sha256": "31e1c7ddaff3ad14cb32842012dc6b4c3e0b31836190e37d3414c5cc590be372",
+      "token_sequence_hash": "540256040e64fbf76b292d6ff2cfaed8b5808d825bd73e00b2f43ec13aa2ad98"
+    },
+    {
+      "document_id": "se-storm-of-steel",
+      "title": "The Storm of Steel, by Ernst Jünger (Basil Creighton translation)",
+      "source_url": "https://codeload.github.com/standardebooks/ernst-junger_the-storm-of-steel_basil-creighton/tar.gz/b07068795d3fed16b2bf9cbff33f767e64b93399",
+      "provenance": {
+        "format": "tar_epub_spine",
+        "source_file_sha256": "b1a4942e7714cae721bf0913ccfe030c3971da67c8ccfa430c8de8480cd7f885",
+        "archive_member": "ernst-junger_the-storm-of-steel_basil-creighton-b07068795d3fed16b2bf9cbff33f767e64b93399/src/epub/content.opf",
+        "source_revision": "b07068795d3fed16b2bf9cbff33f767e64b93399"
+      },
+      "work_id": "ernst-junger-se-storm-of-steel",
+      "text_utf8_sha256": "ab38680355f06d5f9b1a731ea8812a7a9b020fe8afaa0ea96ecdb28911bf9bad",
+      "token_sequence_hash": "07326579180b633084f73e3cac698cd4c178a8ec5a948ee1b37dcd17252b86c0"
+    },
+    {
+      "document_id": "forallx-calgary",
+      "title": "forall x: Calgary, An Introduction to Formal Logic (Fall 2025 edition)",
+      "source_url": "https://forallx.openlogicproject.org/forallxyyc.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "759edf4277f17349e8ad318b67177a339a9892f09f81e652666dbfb7dbc54f96"
+      },
+      "work_id": "forallx-calgary",
+      "text_utf8_sha256": "d75293812f65c103f032b745488332a083e6aa41a2e4a3b3276b4327d7f4bd49",
+      "token_sequence_hash": "525929b030fb27f7952967829dfc68fdf98f2ce67c67fcd671e13b8422057faa"
+    },
+    {
+      "document_id": "nasa-sp-4214",
+      "title": "Where No Man Has Gone Before: A History of Apollo Lunar Exploration Missions, by William David Compton",
+      "source_url": "https://www.nasa.gov/wp-content/uploads/2023/03/sp-4214.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "5212f019472e41ceba465539486709fa9a58024ff69d5eecdd8969712640ce51"
+      },
+      "work_id": "nasa-sp-4214",
+      "text_utf8_sha256": "f3b4754bed3fd22a3efa9e1d86760d6ea92fa01168df977937e3d88eb9be6a8e",
+      "token_sequence_hash": "b11a78c731cbf1d9e5b3b307939a4ba11a4fd768d06c441aa7151eacaa0640ac"
+    },
+    {
+      "document_id": "army-cmh-5-1",
+      "title": "Strategy and Command: The First Two Years",
+      "source_url": "https://archive.org/download/StrategyAndCommandTheFirstTwoYears/StrategyAndCommandTheFirstTwoYears_djvu.txt",
+      "provenance": {
+        "format": "text",
+        "source_file_sha256": "3a205377de8b0bbb4d32cb5384160f1852363f7f01b51751bcf96cf0e6780768"
+      },
+      "work_id": "louis-morton-army-cmh-5-1",
+      "text_utf8_sha256": "6433cf20513a6046f6a06f1a74b1c33a87cd71768677b5f6f0faf350374be5f6",
+      "token_sequence_hash": "c5d1c272d064d48d41fcf8c09ea8e1a45222dc9038fbecb81da7a7b62d3a2faa"
+    },
+    {
+      "document_id": "army-whirlwind-war",
+      "title": "The Whirlwind War: The United States Army in Operations DESERT SHIELD and DESERT STORM",
+      "source_url": "https://archive.org/download/DTIC_ADA310135/DTIC_ADA310135_djvu.txt",
+      "provenance": {
+        "format": "text",
+        "source_file_sha256": "4afc22fb6e608f077a54db829d0463192b7bc8f65319f13cd7f6ec4cf94af2f2"
+      },
+      "work_id": "frank-n-schubert-and-theresa-l-kraus-editors-u-s-army-center-of-military-history-army-whirlwind-war",
+      "text_utf8_sha256": "03bd93b8d5e846195c99497009216e678a5f8dc59599100fd40bd186ac45e0e4",
+      "token_sequence_hash": "f60e33e7e3ca59913dd3a2fc314ce65b265da5990f9534f16d64b1078ed404ee"
+    },
+    {
+      "document_id": "doctorow-someone-comes-to-town",
+      "title": "Someone Comes to Town, Someone Leaves Town",
+      "source_url": "https://craphound.com/someone/Cory_Doctorow_-_Someone_Comes_to_Town_Someone_Leaves_Town.txt",
+      "provenance": {
+        "format": "text",
+        "source_file_sha256": "e7aa6da43d83d02e881dd07fb9da849215cd91d08b6dcec1ff7e702f65a4d2ea"
+      },
+      "work_id": "cory-doctorow-doctorow-someone-comes-to-town",
+      "text_utf8_sha256": "d1dc9bb079e215ee2dcb953a7b0e5007bd5607b18e4c82d67dc5b40479fdac8b",
+      "token_sequence_hash": "c7b073c51633db6327b7b9026aa51cefd0f29ffed13bc19769b850c4328d8011"
+    },
+    {
+      "document_id": "govinfo-gpo-911report",
+      "title": "The 9/11 Commission Report",
+      "source_url": "https://www.govinfo.gov/content/pkg/GPO-911REPORT/pdf/GPO-911REPORT.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "657d41475eb3a9a5e3e87a6c7c51ac1dfbe1af7566d1abff7bf7286e7e1c0e1b"
+      },
+      "work_id": "national-commission-on-terrorist-attacks-upon-the-united-states-govinfo-gpo-911report",
+      "text_utf8_sha256": "59fd8c4348c0cb0160cf083340e78bd7e2b5ae153fb7cf9b5aab372d7b39a288",
+      "token_sequence_hash": "1046e8c65432d17c8992daf53046e7b8cbdfe191dda3fca2a6ddb73d649fa4c6"
+    },
+    {
+      "document_id": "gpo-keeping-america-informed",
+      "title": "Keeping America Informed: The U.S. Government Printing Office, 150 Years of Service to the Nation",
+      "source_url": "https://archive.org/download/GPOKEEPINGAMERICAINFORMED/GPO-KEEPINGAMERICAINFORMED.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "f5965bd5087f6cad5c188670757fca7291f47578486e8042c334b22dcfc94a63"
+      },
+      "work_id": "u-s-government-printing-office-gpo-keeping-america-informed",
+      "text_utf8_sha256": "6d9428a7c70bd3422def3b5c755327d469c61a8d4ff921c9f5aa76d8ba8a6950",
+      "token_sequence_hash": "8c9907d48d772b628323fd0556c7c1535a97c942affd5cd1f392a591eac0a451"
+    },
+    {
+      "document_id": "ia-good-bye-to-all-that",
+      "title": "Good-bye to All That: An Autobiography",
+      "source_url": "https://archive.org/download/in.ernet.dli.2015.80670/2015.80670.Good-bye-To-All-That-An-Autobiography_djvu.txt",
+      "provenance": {
+        "format": "text",
+        "source_file_sha256": "fd88988b94fec8a08313fb557d63b2c82fb51816e9f83c71af81b0f48ce5392c"
+      },
+      "work_id": "robert-graves-ia-good-bye-to-all-that",
+      "text_utf8_sha256": "19cf88af34979615615cdd75d06ae62bfa993f4ad2acdbc3c0459c643d4631f8",
+      "token_sequence_hash": "afcf2531bba3a09111b02443def9d076c60c88d836dc11cf11df6176050800bf"
+    },
+    {
+      "document_id": "ia-isadora-duncan-my-life",
+      "title": "My Life",
+      "source_url": "https://archive.org/download/mylife0000unse_e4z7/mylife0000unse_e4z7_djvu.txt",
+      "provenance": {
+        "format": "text",
+        "source_file_sha256": "c6cb5d38c5afbc6945d9d72a043542cdcab99f2be9d71ec407484ce47775d209"
+      },
+      "work_id": "isadora-duncan-ia-isadora-duncan-my-life",
+      "text_utf8_sha256": "b842d75a1f18c1b979698870f79d53c1639d57c1a6baf9ffb681637dcc6d7233",
+      "token_sequence_hash": "812c2715aa99f850e66c7525badfca5c6a5632e379ca818729d0795bf7050e6e"
+    },
+    {
+      "document_id": "ia-midstream-my-later-life",
+      "title": "Midstream: My Later Life",
+      "source_url": "https://archive.org/download/midstreammylater017614mbp/midstreammylater017614mbp_djvu.txt",
+      "provenance": {
+        "format": "text",
+        "source_file_sha256": "106cf34ebe0734eaeb728ab51beca66e5124454d9ae0ad9b8c7a6cec53020969"
+      },
+      "work_id": "helen-keller-ia-midstream-my-later-life",
+      "text_utf8_sha256": "c8f3cb524d28f3e6ff380c036f08dbe83a22815abd65a9857ff55fef497b531f",
+      "token_sequence_hash": "878b17c57f5d5051c5af43aae5c8caeb5e0345fa1e22f43feb81df12bd155237"
+    },
+    {
+      "document_id": "ia-ship-of-ishtar",
+      "title": "The Ship of Ishtar",
+      "source_url": "https://archive.org/download/shipofishtarbyam0000unse/shipofishtarbyam0000unse_djvu.txt",
+      "provenance": {
+        "format": "text",
+        "source_file_sha256": "0b2da1ef00c9ff3cc9099f4ed87f829a30fbf7a1f63ab6c9a7be561afe475335"
+      },
+      "work_id": "abraham-merritt-ia-ship-of-ishtar",
+      "text_utf8_sha256": "afd1a6fac93595f54c6f9be55cefc0e9113989411a7424989a0df4da8ed67755",
+      "token_sequence_hash": "edd7924380f4ad72ad6aa76e5fc3c924b28bab93890dbdc70388a26ec9e8dfd6"
+    },
+    {
+      "document_id": "mia-trotsky-my-life",
+      "title": "My Life: An Attempt at an Autobiography",
+      "source_url": "https://www.marxists.org/archive/trotsky/1930/mylife/1930-lif.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "b51844947ad5317e15d51a8fa125678c570adc4f62ddf121137d2b929008c50c"
+      },
+      "work_id": "leon-trotsky-mia-trotsky-my-life",
+      "text_utf8_sha256": "7682320682a4d9b5f2a56a826a944848f33d5fcc7e370218987be3fbbd199853",
+      "token_sequence_hash": "955c4163446d6d12d07bccf86335c0971bb798a0b1b9c6a12e2397239d15ba95"
+    },
+    {
+      "document_id": "nasa-sp-4101",
+      "title": "An Administrative History of NASA, 1958–1963",
+      "source_url": "https://www.nasa.gov/wp-content/uploads/2023/04/sp-4101.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "87abbb9e51afffb666a5ae8d1d5c9a9cacd2fee30655ed1665b7def7f8a0991c"
+      },
+      "work_id": "robert-l-rosholt-nasa-sp-4101",
+      "text_utf8_sha256": "4475a728ee6b4753bfcfaa2f389631672971c8a25de39b035bd7ec8a288adae4",
+      "token_sequence_hash": "3667cd12b1395e34915cf1eddf697a8b3d11835b49a44f224df370a16147b2b5"
+    },
+    {
+      "document_id": "nasa-sp-4221",
+      "title": "The Space Shuttle Decision: NASA’s Search for a Reusable Space Vehicle",
+      "source_url": "https://www.nasa.gov/wp-content/uploads/2023/04/sp-4221.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "637a74d892c6f20e5ef2bf0a20741e09fda0d7547696f7b1367dea9aea358313"
+      },
+      "work_id": "t-a-heppenheimer-nasa-sp-4221",
+      "text_utf8_sha256": "67bbfc6eb176abaef448c441964d7b33ea46a29c6e92c2c7878faac53c394b96",
+      "token_sequence_hash": "76c1b5e8e3cb2813c1aa668452cbe3ccff1d9025d4a4ce82941383268bb5c459"
+    },
+    {
+      "document_id": "nasa-sp-4224",
+      "title": "Computers Take Flight: A History of NASA’s Pioneering Digital Fly-By-Wire Project",
+      "source_url": "https://www.nasa.gov/wp-content/uploads/2023/04/sp-4224.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "4f39c95027a72679eeacd35ee4243f113d6c10fa3714d7438ab095130aadcd7c"
+      },
+      "work_id": "james-e-tomayko-nasa-sp-4224",
+      "text_utf8_sha256": "aeddbe6ca616a80dfbbfaf07f2bc0fb71625b6bd03cca5eed4b3cac03432dccd",
+      "token_sequence_hash": "f5cd632facc7fd232614133b1b3dc4d42f6904d75c1de9a436bc1591df1ad189"
+    },
+    {
+      "document_id": "nlcv2-cms-medicare-trustees-2026",
+      "title": "2026 Annual Report of the Boards of Trustees of the Federal Hospital Insurance and Federal Supplementary Medical Insurance Trust Funds",
+      "source_url": "https://www.cms.gov/oact/tr/2026",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "ffa56b9137006872300b0346149eae1613d09a172b6ba118aad48e66dfc48fa8"
+      },
+      "work_id": "nlcv2-cms-medicare-trustees-2026",
+      "text_utf8_sha256": "a94504297f494b761760cbb7eb23ce9c1bca7f2cfa6de911d8811cffedaf9bf5",
+      "token_sequence_hash": "7e60b230411698d2c593b67aeb3754282565d46b97a924890b7a62e8ade6a9bb"
+    },
+    {
+      "document_id": "nlcv2-code-blender-interface-handlers",
+      "title": "Blender user-interface event handlers",
+      "source_url": "https://raw.githubusercontent.com/blender/blender/5d0d4dbffb6cfd79d8d2e070cb945adf79e14cea/source/blender/editors/interface/interface_handlers.cc",
+      "provenance": {
+        "format": "code",
+        "source_file_sha256": "77bf45310153bf17c3263f8f959ebee4d0fb0dcf05c3db0b47fef1f8799ef119",
+        "source_revision": "5d0d4dbffb6cfd79d8d2e070cb945adf79e14cea",
+        "repository_path": "source/blender/editors/interface/interface_handlers.cc"
+      },
+      "work_id": "nlcv2-code-blender-interface-handlers",
+      "text_utf8_sha256": "77bf45310153bf17c3263f8f959ebee4d0fb0dcf05c3db0b47fef1f8799ef119",
+      "token_sequence_hash": "9ce101e784397557f9ab348c1975d1c63433fe0ecbaefa6320ebbbb2c1263636"
+    },
+    {
+      "document_id": "nlcv2-code-cpython-typeobject",
+      "title": "CPython type object implementation",
+      "source_url": "https://raw.githubusercontent.com/python/cpython/6a663aae4dc61fbdbebc443451fb461c0b3837b5/Objects/typeobject.c",
+      "provenance": {
+        "format": "code",
+        "source_file_sha256": "4a8648584357fdb7803361ed9f6c772a7aef4a622cb9780a91cadccbafc13cff",
+        "source_revision": "6a663aae4dc61fbdbebc443451fb461c0b3837b5",
+        "repository_path": "Objects/typeobject.c"
+      },
+      "work_id": "nlcv2-code-cpython-typeobject",
+      "text_utf8_sha256": "4a8648584357fdb7803361ed9f6c772a7aef4a622cb9780a91cadccbafc13cff",
+      "token_sequence_hash": "bcac0d34a7053d3b04fa8a4761c25d38df7ba8957f67877ac92b51945b279bb6"
+    },
+    {
+      "document_id": "nlcv2-code-dotnet-task",
+      "title": ".NET Task implementation",
+      "source_url": "https://raw.githubusercontent.com/dotnet/runtime/39af09b99dce41f861f8e5bc8fd86533f40409ea/src/libraries/System.Private.CoreLib/src/System/Threading/Tasks/Task.cs",
+      "provenance": {
+        "format": "code",
+        "source_file_sha256": "f4a45088886383b2a05134b358ddb81e8ccfc4c0931385897d6a9ec582a56fff",
+        "source_revision": "39af09b99dce41f861f8e5bc8fd86533f40409ea",
+        "repository_path": "src/libraries/System.Private.CoreLib/src/System/Threading/Tasks/Task.cs"
+      },
+      "work_id": "nlcv2-code-dotnet-task",
+      "text_utf8_sha256": "f4a45088886383b2a05134b358ddb81e8ccfc4c0931385897d6a9ec582a56fff",
+      "token_sequence_hash": "6d5b341bd3f41bfa742100a809617fe38a6e28439909b4db86972883311c2139"
+    },
+    {
+      "document_id": "nlcv2-code-emacs-window",
+      "title": "GNU Emacs window management",
+      "source_url": "https://raw.githubusercontent.com/emacs-mirror/emacs/9bf212f7a51f1130c323a9b90a256e622d825027/lisp/window.el",
+      "provenance": {
+        "format": "code",
+        "source_file_sha256": "9c2022b561fbaceebf9cad2e8f3296e82ce6113ea8d9ac8b0c4f7a70a85fe356",
+        "source_revision": "9bf212f7a51f1130c323a9b90a256e622d825027",
+        "repository_path": "lisp/window.el"
+      },
+      "work_id": "nlcv2-code-emacs-window",
+      "text_utf8_sha256": "9c2022b561fbaceebf9cad2e8f3296e82ce6113ea8d9ac8b0c4f7a70a85fe356",
+      "token_sequence_hash": "8eb3294444461527ee7eae34df05048d714580af43368f83f6e02245536afb83"
+    },
+    {
+      "document_id": "nlcv2-code-ffmpeg-mov",
+      "title": "FFmpeg QuickTime and ISO BMFF demuxer",
+      "source_url": "https://raw.githubusercontent.com/FFmpeg/FFmpeg/f45a79f62997ee2ee23611a121ec67325e8a7395/libavformat/mov.c",
+      "provenance": {
+        "format": "code",
+        "source_file_sha256": "0d8ff73e8bbe8dace64cff880ee13263c1fb2065d8e8267f4ebf5c4e134e6ac8",
+        "source_revision": "f45a79f62997ee2ee23611a121ec67325e8a7395",
+        "repository_path": "libavformat/mov.c"
+      },
+      "work_id": "nlcv2-code-ffmpeg-mov",
+      "text_utf8_sha256": "0d8ff73e8bbe8dace64cff880ee13263c1fb2065d8e8267f4ebf5c4e134e6ac8",
+      "token_sequence_hash": "548904e87a299cbe7c23bd46535f8dc73a93a66705e9d42253e76c08fe3a035f"
+    },
+    {
+      "document_id": "nlcv2-code-gcc-gnat-sem-ch3",
+      "title": "GCC GNAT semantic analysis of Ada declarations and types",
+      "source_url": "https://raw.githubusercontent.com/gcc-mirror/gcc/71bf33cd85c7c7f06efc8296a1a6af2bb204c669/gcc/ada/sem_ch3.adb",
+      "provenance": {
+        "format": "code",
+        "source_file_sha256": "0e0b6586f95304b83abd2a4804674bfc2b3b5b99bf3f6aea91c19e95aaf17382",
+        "source_revision": "71bf33cd85c7c7f06efc8296a1a6af2bb204c669",
+        "repository_path": "gcc/ada/sem_ch3.adb"
+      },
+      "work_id": "nlcv2-code-gcc-gnat-sem-ch3",
+      "text_utf8_sha256": "0e0b6586f95304b83abd2a4804674bfc2b3b5b99bf3f6aea91c19e95aaf17382",
+      "token_sequence_hash": "7dcca14446a20bba3403f10a1f059747974b9f0542b924c1deb86b27d78696c2"
+    },
+    {
+      "document_id": "nlcv2-code-ghc-x86-codegen",
+      "title": "GHC x86 instruction selection",
+      "source_url": "https://raw.githubusercontent.com/ghc/ghc/56abdcf4b1134ff1017a6d6248c0d72a2cf1ed5e/compiler/GHC/CmmToAsm/X86/CodeGen.hs",
+      "provenance": {
+        "format": "code",
+        "source_file_sha256": "60856bee23104e9bba7c5a384058452768871b62c7c526f719e77e12c443cd9f",
+        "source_revision": "56abdcf4b1134ff1017a6d6248c0d72a2cf1ed5e",
+        "repository_path": "compiler/GHC/CmmToAsm/X86/CodeGen.hs"
+      },
+      "work_id": "nlcv2-code-ghc-x86-codegen",
+      "text_utf8_sha256": "60856bee23104e9bba7c5a384058452768871b62c7c526f719e77e12c443cd9f",
+      "token_sequence_hash": "870e8bd5e044ca0ef18e815768b875c365f8f732fbe5d0430666e46660c34ba9"
+    },
+    {
+      "document_id": "nlcv2-code-go-runtime-proc",
+      "title": "Go runtime goroutine scheduler",
+      "source_url": "https://raw.githubusercontent.com/golang/go/792854237a616b214044f383ba7c6de98cecd1c6/src/runtime/proc.go",
+      "provenance": {
+        "format": "code",
+        "source_file_sha256": "39a46b4ed5870740bf17b2e903649a07c261491cc831425f2bb57be7f0d109aa",
+        "source_revision": "792854237a616b214044f383ba7c6de98cecd1c6",
+        "repository_path": "src/runtime/proc.go"
+      },
+      "work_id": "nlcv2-code-go-runtime-proc",
+      "text_utf8_sha256": "39a46b4ed5870740bf17b2e903649a07c261491cc831425f2bb57be7f0d109aa",
+      "token_sequence_hash": "7b4ee2eeb8fde869fd0bcd76d71838db7b4c804d41500a91930043d2ce9f6678"
+    },
+    {
+      "document_id": "nlcv2-code-godot-shader-language",
+      "title": "Godot shader-language frontend",
+      "source_url": "https://raw.githubusercontent.com/godotengine/godot/479151c185f1a4788df8ff3d89150cfab2619f8e/servers/rendering/shader_language.cpp",
+      "provenance": {
+        "format": "code",
+        "source_file_sha256": "8cd92fcf7ee0811a80e354e0ba062f4ae3e42567844a43ac9652a40e1f81fb2d",
+        "source_revision": "479151c185f1a4788df8ff3d89150cfab2619f8e",
+        "repository_path": "servers/rendering/shader_language.cpp"
+      },
+      "work_id": "nlcv2-code-godot-shader-language",
+      "text_utf8_sha256": "8cd92fcf7ee0811a80e354e0ba062f4ae3e42567844a43ac9652a40e1f81fb2d",
+      "token_sequence_hash": "3419427d5df4d21da1c568cd2e4db3d2146d69c28526d5ceb8f226dc2721bea5"
+    },
+    {
+      "document_id": "nlcv2-code-julia-abstractinterpretation",
+      "title": "Julia compiler abstract interpretation",
+      "source_url": "https://raw.githubusercontent.com/JuliaLang/julia/ecd377e0072b56fe50b8d1db3d4f1d31bb77614d/Compiler/src/abstractinterpretation.jl",
+      "provenance": {
+        "format": "code",
+        "source_file_sha256": "ad2382959891a37e73e3d4f325d44f52ebfd93fd7fa61199cd72cd729d40ee37",
+        "source_revision": "ecd377e0072b56fe50b8d1db3d4f1d31bb77614d",
+        "repository_path": "Compiler/src/abstractinterpretation.jl"
+      },
+      "work_id": "nlcv2-code-julia-abstractinterpretation",
+      "text_utf8_sha256": "ad2382959891a37e73e3d4f325d44f52ebfd93fd7fa61199cd72cd729d40ee37",
+      "token_sequence_hash": "5549ae47d058fc198b82f1f907f3f1b4af84cc771c02b2ffe1b60bc7f16af498"
+    },
+    {
+      "document_id": "nlcv2-code-openjdk-awt-component",
+      "title": "OpenJDK AWT Component implementation",
+      "source_url": "https://raw.githubusercontent.com/openjdk/jdk/b4de449aba3f461be21e2de655f0723bc46abb1a/src/java.desktop/share/classes/java/awt/Component.java",
+      "provenance": {
+        "format": "code",
+        "source_file_sha256": "7bf7964676555ce0e5b1fa044bcb760bb68ecd5e0ed8c3a476d05f51e612f30c",
+        "source_revision": "b4de449aba3f461be21e2de655f0723bc46abb1a",
+        "repository_path": "src/java.desktop/share/classes/java/awt/Component.java"
+      },
+      "work_id": "nlcv2-code-openjdk-awt-component",
+      "text_utf8_sha256": "7bf7964676555ce0e5b1fa044bcb760bb68ecd5e0ed8c3a476d05f51e612f30c",
+      "token_sequence_hash": "246a1cd80329fec90162eec1a2954cc0a9c6d5b8633c4f712c12785664423e9c"
+    },
+    {
+      "document_id": "nlcv2-code-pandas-dataframe",
+      "title": "pandas DataFrame implementation",
+      "source_url": "https://raw.githubusercontent.com/pandas-dev/pandas/86df64e50951eb6b7b5814254c2a0d43c02c929b/pandas/core/frame.py",
+      "provenance": {
+        "format": "code",
+        "source_file_sha256": "b92fb7a119828ad77a9cf4c89b997c5992b721e1865d18a9b36cd147d2aad996",
+        "source_revision": "86df64e50951eb6b7b5814254c2a0d43c02c929b",
+        "repository_path": "pandas/core/frame.py"
+      },
+      "work_id": "nlcv2-code-pandas-dataframe",
+      "text_utf8_sha256": "b92fb7a119828ad77a9cf4c89b997c5992b721e1865d18a9b36cd147d2aad996",
+      "token_sequence_hash": "90583ec04390ca5675f53d902417054645e69ce16236cb2d912dfd11c0af0400"
+    },
+    {
+      "document_id": "nlcv2-code-perl-debugger",
+      "title": "Perl interactive debugger",
+      "source_url": "https://raw.githubusercontent.com/Perl/perl5/f3409f8e6576df3a1ea1cf0356e5016d3247a046/lib/perl5db.pl",
+      "provenance": {
+        "format": "code",
+        "source_file_sha256": "2cb5b4ea8ea55ad11c6b6862d6a744394b24a31c01c0ad03eadb5e9144f35632",
+        "source_revision": "f3409f8e6576df3a1ea1cf0356e5016d3247a046",
+        "repository_path": "lib/perl5db.pl"
+      },
+      "work_id": "nlcv2-code-perl-debugger",
+      "text_utf8_sha256": "2cb5b4ea8ea55ad11c6b6862d6a744394b24a31c01c0ad03eadb5e9144f35632",
+      "token_sequence_hash": "b3d5821ebf3e8c594a46c37d367f229f2583d59401261d6ae5dcbd5306b5ebe5"
+    },
+    {
+      "document_id": "nlcv2-code-postgres-tablecmds",
+      "title": "PostgreSQL table definition and alteration commands",
+      "source_url": "https://raw.githubusercontent.com/postgres/postgres/b7822f9992216f9aa85422337c15f1e7a8d6db72/src/backend/commands/tablecmds.c",
+      "provenance": {
+        "format": "code",
+        "source_file_sha256": "45321ac51e4dbe32930ff41e96af7d897d4d923bf2ed9b5e2ae42a21f95a36a3",
+        "source_revision": "b7822f9992216f9aa85422337c15f1e7a8d6db72",
+        "repository_path": "src/backend/commands/tablecmds.c"
+      },
+      "work_id": "nlcv2-code-postgres-tablecmds",
+      "text_utf8_sha256": "45321ac51e4dbe32930ff41e96af7d897d4d923bf2ed9b5e2ae42a21f95a36a3",
+      "token_sequence_hash": "85192180183ef3c68d8664adc2a1e775a593dac05c38977e1abef830b961385c"
+    },
+    {
+      "document_id": "nlcv2-code-ruby-yjit-codegen",
+      "title": "Ruby YJIT machine-code generation",
+      "source_url": "https://raw.githubusercontent.com/ruby/ruby/a7355266d0c62430c7914e9535277a579ba4887c/yjit/src/codegen.rs",
+      "provenance": {
+        "format": "code",
+        "source_file_sha256": "1d638bc716b294415514c839bcd54e95dcaa3f93668db6462d4c138eb553f0aa",
+        "source_revision": "a7355266d0c62430c7914e9535277a579ba4887c",
+        "repository_path": "yjit/src/codegen.rs"
+      },
+      "work_id": "nlcv2-code-ruby-yjit-codegen",
+      "text_utf8_sha256": "1d638bc716b294415514c839bcd54e95dcaa3f93668db6462d4c138eb553f0aa",
+      "token_sequence_hash": "7fdad49bcf7bb360b2e3b96d61b9417e557dda0f77c9278874577487e2fcba50"
+    },
+    {
+      "document_id": "nlcv2-code-sbcl-srctran",
+      "title": "SBCL compiler source transformations",
+      "source_url": "https://raw.githubusercontent.com/sbcl/sbcl/ae20d1d9ba0eec118b82b1d9941b6e8da4430bcd/src/compiler/srctran.lisp",
+      "provenance": {
+        "format": "code",
+        "source_file_sha256": "1e1d194f6b44402602c5ba566be1c71d20028199cad2be435a28646c3d72d1e1",
+        "source_revision": "ae20d1d9ba0eec118b82b1d9941b6e8da4430bcd",
+        "repository_path": "src/compiler/srctran.lisp"
+      },
+      "work_id": "nlcv2-code-sbcl-srctran",
+      "text_utf8_sha256": "1e1d194f6b44402602c5ba566be1c71d20028199cad2be435a28646c3d72d1e1",
+      "token_sequence_hash": "86dc832506b87283f661bacfed16bc686765a76ba31c9ad426e3183f6dc54f07"
+    },
+    {
+      "document_id": "nlcv2-code-vim-evalfunc",
+      "title": "Vim built-in scripting functions",
+      "source_url": "https://raw.githubusercontent.com/vim/vim/a38b52ee4e25bc70a1721fc9a47a6221784caf08/src/evalfunc.c",
+      "provenance": {
+        "format": "code",
+        "source_file_sha256": "a7c77fa32b6695479bfa1c1a7ca116fecde558a14af112baf2f64aed59567ea6",
+        "source_revision": "a38b52ee4e25bc70a1721fc9a47a6221784caf08",
+        "repository_path": "src/evalfunc.c"
+      },
+      "work_id": "nlcv2-code-vim-evalfunc",
+      "text_utf8_sha256": "a7c77fa32b6695479bfa1c1a7ca116fecde558a14af112baf2f64aed59567ea6",
+      "token_sequence_hash": "9953e63f4044d857e0e1417762fb16987aee20e2502a8ced75663dc5fdeaae28"
+    },
+    {
+      "document_id": "nlcv2-code-vscode-chat-renderer",
+      "title": "Visual Studio Code chat transcript renderer",
+      "source_url": "https://raw.githubusercontent.com/microsoft/vscode/1ce61b62ce5a4cc06017a39480be76abc08bcbb2/src/vs/workbench/contrib/chat/browser/widget/chatListRenderer.ts",
+      "provenance": {
+        "format": "code",
+        "source_file_sha256": "46259ce2fce138b80be80569646d736808216989ef20187fcf4cb9787a14b245",
+        "source_revision": "1ce61b62ce5a4cc06017a39480be76abc08bcbb2",
+        "repository_path": "src/vs/workbench/contrib/chat/browser/widget/chatListRenderer.ts"
+      },
+      "work_id": "nlcv2-code-vscode-chat-renderer",
+      "text_utf8_sha256": "46259ce2fce138b80be80569646d736808216989ef20187fcf4cb9787a14b245",
+      "token_sequence_hash": "a1d9714afd5dadaf430ce1dd3cf55cbd0e33bab762863372121662892f49fd7f"
+    },
+    {
+      "document_id": "nlcv2-doj-phoenix-investigation",
+      "title": "Investigation of the City of Phoenix and the Phoenix Police Department",
+      "source_url": "https://www.justice.gov/crt/media/1355866/dl",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "425c33579390efea51207885e56d3aa02d7c10b86e41ef838e089d2124662419"
+      },
+      "work_id": "nlcv2-doj-phoenix-investigation",
+      "text_utf8_sha256": "8dc126857c30c7b497164b0285106ace566c24200de6115b1853dc299e2b05e8",
+      "token_sequence_hash": "52749bf71c25cdfbfd39ae40ca78de69a694c60e4f71c8dd1800b390d7741dab"
+    },
+    {
+      "document_id": "nlcv2-irs-taxpayer-advocate-arc-2025",
+      "title": "National Taxpayer Advocate 2025 Annual Report to Congress",
+      "source_url": "https://www.taxpayeradvocate.irs.gov/wp-content/uploads/2026/01/ARC_Publication-2104_2025_Web.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "e5a167b9aea46c4935e2059a936d54dce88c5c30d12b23ec3257b75ab01f10c3"
+      },
+      "work_id": "nlcv2-irs-taxpayer-advocate-arc-2025",
+      "text_utf8_sha256": "462b2486a72422f8896b5914fa35f703d7cea51eb3ced77c9cd576e1296f1498",
+      "token_sequence_hash": "d6bca9441fe226a692c70f08f514708f5f401c9185030a83ed1877be36278b5c"
+    },
+    {
+      "document_id": "nlcv2-nasa-mars-reference-mission",
+      "title": "Human Exploration of Mars: The Reference Mission of the NASA Mars Exploration Study Team",
+      "source_url": "https://ntrs.nasa.gov/api/citations/19980037039/downloads/19980037039_Update.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "b2aec6eb99f2137976c2ef7775dde3e85a60ffce586dcc519e1787adbef3ca22"
+      },
+      "work_id": "nlcv2-nasa-mars-reference-mission",
+      "text_utf8_sha256": "a4056442f65bec17f6e213b97216c71bc271f8bef77d4bee76b138572d032881",
+      "token_sequence_hash": "1fe2b127e7be43a595998865f96cd61e874a69218a5e4b4eb6459a2841d02f11"
+    },
+    {
+      "document_id": "nlcv2-nasa-solar-sentinels",
+      "title": "Solar Sentinels: Report of the Science and Technology Definition Team",
+      "source_url": "https://ntrs.nasa.gov/api/citations/20090024212/downloads/20090024212.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "b9dd089fbd75024c33831ca097b69cecf36e974df722c07a66399d75c140d096"
+      },
+      "work_id": "nlcv2-nasa-solar-sentinels",
+      "text_utf8_sha256": "0a31778a66ab1d14736fd7a247dd2597db4cf7d308a96108cad9baf85c1e3573",
+      "token_sequence_hash": "a41f56617de09c00cdb008a88b66fac564dab1b7ac43468025bd2f1ae12a5ecb"
+    },
+    {
+      "document_id": "nlcv2-noaa-eastern-bering-sea-esr-2021",
+      "title": "Ecosystem Status Report 2021: Eastern Bering Sea",
+      "source_url": "https://apps-afsc.fisheries.noaa.gov/refm/docs/2021/EBSecosys.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "c759eb8a9c6527d0b67405bbbaa7f45cda91d07496906947307523063a73941e"
+      },
+      "work_id": "nlcv2-noaa-eastern-bering-sea-esr-2021",
+      "text_utf8_sha256": "69c792ca985e95c562ba1d56cdf864d8307772ccc71d4eef9e426e848fff9ee6",
+      "token_sequence_hash": "8c903d8c32b09dfdf385e4de92cbfa7685b3b01183286ca5787e044eca006727"
+    },
+    {
+      "document_id": "nlcv2-technical-epa-swmm-52",
+      "title": "Storm Water Management Model User’s Manual Version 5.2",
+      "source_url": "https://www.epa.gov/system/files/documents/2022-04/swmm-users-manual-version-5.2.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "536363b91fd5a982ee7f48f4e2502ebf40bda818f2a995578c0e644b97a90246",
+        "source_revision": "5.2"
+      },
+      "work_id": "nlcv2-technical-epa-swmm-52",
+      "text_utf8_sha256": "918d4d64fb5770772bf0752ba503338f616b242d24201712fccd209286879675",
+      "token_sequence_hash": "b4372858a5ccafce317845c34e6e913f1fd8f4cf42c28db8eff03455d34156fd"
+    },
+    {
+      "document_id": "nlcv2-technical-freebsd-handbook",
+      "title": "FreeBSD Handbook",
+      "source_url": "https://docs.freebsd.org/en/books/handbook/book/",
+      "provenance": {
+        "format": "html",
+        "source_file_sha256": "d2b9794b50329f5a025bf62dd5b7d7699bd4dd70c67dbe35fab891b3c313e139"
+      },
+      "work_id": "nlcv2-technical-freebsd-handbook",
+      "text_utf8_sha256": "4352214b8e018c819282fb69a8a254eeb03bd03ca88641dc8b061effe2871033",
+      "token_sequence_hash": "06afb50f0b110a24622ef0f6040421a8157c75aea91c0641bb3a32ec00c62c0a"
+    },
+    {
+      "document_id": "nlcv2-technical-gnu-octave-manual",
+      "title": "GNU Octave: A High-Level Interactive Language for Numerical Computations",
+      "source_url": "https://docs.octave.org/octave.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "47b6f7463831573359a4cc812f040efa9a5b24d9bf862c8faab596525961586b",
+        "source_revision": "11th edition, Octave 11.3.0"
+      },
+      "work_id": "nlcv2-technical-gnu-octave-manual",
+      "text_utf8_sha256": "ca123714a79e1b3847f951666158888383692e6ec0ebff121032db374c43b496",
+      "token_sequence_hash": "6a97dcf2fdfdecb224102a32886a0a0b9dac3306c4719a335c5b8770ed38df0e"
+    },
+    {
+      "document_id": "nlcv2-technical-noaa-hydrographic-manual",
+      "title": "Hydrographic Manual, Fourth Edition",
+      "source_url": "https://nauticalcharts.noaa.gov/publications/docs/standards-and-requirements/hydrographic-manual/hydro-man-4th-edition.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "4e9baa9aff4431f3f5806f6cf24034264d202512c282092a611de26027d60a24",
+        "source_revision": "4th edition"
+      },
+      "work_id": "nlcv2-technical-noaa-hydrographic-manual",
+      "text_utf8_sha256": "aa600b49b5275a58dbda3a3f2c69a8d7ac6a8783bbbc5749a02297757df4c15d",
+      "token_sequence_hash": "7eb94a9a71b79b1374d0e319bb53594aa94709b7ce91848dd05549a3299d9e0b"
+    },
+    {
+      "document_id": "nlcv2-technical-openstax-university-physics-volume-3",
+      "title": "University Physics Volume 3",
+      "source_url": "https://assets.openstax.org/oscms-prodcms/media/documents/UniversityPhysicsVolume3-LR.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "2258478467f272cf830cfb23b8198579efeb093b7ad51b4642d8c4a158a08a69"
+      },
+      "work_id": "nlcv2-technical-openstax-university-physics-volume-3",
+      "text_utf8_sha256": "fb3dc74be347a6a85b1c69565d1b7155399e1dd408830fd8fbebdcdbbec486ed",
+      "token_sequence_hash": "09ff31cfc1ea5f5a87c2576be56bf9d5d60da71c55bce931464a6082d3e1d56a"
+    },
+    {
+      "document_id": "nlcv2-technical-postgresql-18-7",
+      "title": "PostgreSQL 18.7 Documentation",
+      "source_url": "https://www.postgresql.org/files/documentation/pdf/18/postgresql-18-US.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "555cedb01da7444a9a439954f73f350c9242cdc763e3d75335b9bb648c04cb92",
+        "source_revision": "18.7"
+      },
+      "work_id": "nlcv2-technical-postgresql-18-7",
+      "text_utf8_sha256": "07bda141d11f683f98d41b2f3b7c2dcf18f1782877a04556fa94764359cf18ce",
+      "token_sequence_hash": "c2c5c63b9c19f9ea23da8a692d2f8d57cd3ee0db4fe7f3e6118ca4d152e314fd"
+    },
+    {
+      "document_id": "nlcv2-technical-rust-book",
+      "title": "The Rust Programming Language",
+      "source_url": "https://doc.rust-lang.org/1.100.1/book/print.html",
+      "provenance": {
+        "format": "html",
+        "source_file_sha256": "95c6b64992552c0cae995d74f49f518efcf7539725e87221682bb2ee87d396ac",
+        "source_revision": "1.100.1"
+      },
+      "work_id": "nlcv2-technical-rust-book",
+      "text_utf8_sha256": "2bc4942621a6858733926c6aa4c9150921c5dbec2c9f52ff57d2a62c94d31841",
+      "token_sequence_hash": "97c40dd031507d37d3c3ba61da2060c88a1dbaef96914b25214f3497b792e369"
+    },
+    {
+      "document_id": "nlcv2-technical-usgs-modflow6-groundwater",
+      "title": "Documentation for the MODFLOW 6 Groundwater Flow Model",
+      "source_url": "https://pubs.usgs.gov/tm/06/a55/tm6a55.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "7559c3e6fd150c88af22ff12fcabfbd53811d62164e00348103e0a1016a190bf"
+      },
+      "work_id": "nlcv2-technical-usgs-modflow6-groundwater",
+      "text_utf8_sha256": "64d064cbc2b217c963ede5607fa02e36157977e76ce911daa5d97619e5e93934",
+      "token_sequence_hash": "399215fa6d5661ed82daddcecbc5c904758b6ff883cc98e39d0e59b5b631ac2e"
+    },
+    {
+      "document_id": "nlcv2-technical-writing-r-extensions",
+      "title": "Writing R Extensions",
+      "source_url": "https://cran.r-project.org/doc/manuals/r-release/R-exts.html",
+      "provenance": {
+        "format": "html",
+        "source_file_sha256": "aa5c5e2871a39041c38536c63eb5713a43ddd9925e8c744ca4d718d025160c50",
+        "source_revision": "R 4.6.2"
+      },
+      "work_id": "nlcv2-technical-writing-r-extensions",
+      "text_utf8_sha256": "2ee6ca1146a1d86833444730ded8ec23abc97ca5c8acf7551a6093c214fadd7b",
+      "token_sequence_hash": "8cfc5b0a9cd28ebc12ff6a24b87d9b424e34dab2b63c99733c8258c1bfc80818"
+    },
+    {
+      "document_id": "nlcv2-uscc-annual-report-2026",
+      "title": "2026 Report to Congress of the U.S.-China Economic and Security Review Commission",
+      "source_url": "https://www.uscc.gov/sites/default/files/2026-11/2026_Annual_Report_to_Congress.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "ad58f77881158f39fce79ef1f2598842dad54ae866bcddddb963f0f401af263c"
+      },
+      "work_id": "nlcv2-uscc-annual-report-2026",
+      "text_utf8_sha256": "4c8ad78b76ca7b7758b6e185e6af98d370aaf26dd5a7715ebc737a8263f98d59",
+      "token_sequence_hash": "ed151d57c9fef5d9d2d70483072ab8be94dc8cddb8e844910207506286cdd87a"
+    },
+    {
+      "document_id": "nlcv2-usgs-pp1658",
+      "title": "Crustal Structure of the Coastal and Marine San Francisco Bay Region, California",
+      "source_url": "https://pubs.usgs.gov/pp/1658/pdf/pp1658.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "0ad5ee5603b95f1efe65b0522698089ec169404423555064d5c67d8d54e02945"
+      },
+      "work_id": "nlcv2-usgs-pp1658",
+      "text_utf8_sha256": "0ea40e268b9bb22c9b90e1bdbc149076b2fd524c983705d873be09942c57392e",
+      "token_sequence_hash": "99d236e8feb11323dec59240cef7475a80241ffacb6d0e2d3b4475422fe54d13"
+    },
+    {
+      "document_id": "nlcv2-usgs-pp1707",
+      "title": "The Orphan Tsunami of 1700: Japanese Clues to a Parent Earthquake in North America",
+      "source_url": "https://pubs.usgs.gov/pp/pp1707/pp1707.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "92950a01c7a028aa38823f8e6f00665e913582cee7e4ed1998a03c6c881f3817"
+      },
+      "work_id": "nlcv2-usgs-pp1707",
+      "text_utf8_sha256": "fddc3e570d9ebcb3db5c0f52b8af5741aeed6369280f59cd913d4e5ba6fca099",
+      "token_sequence_hash": "9d700f7253bcc6a92a45dd398e251639449968889186a0d34506d271de6b8fab"
+    },
+    {
+      "document_id": "nlcv2-usgs-pp1789",
+      "title": "Water Quality and Landscape Processes of Four Watersheds in Eastern Puerto Rico",
+      "source_url": "https://pubs.usgs.gov/pp/1789/PP1789.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "a1f03ff8df36a36f5ea90569ba3e7caade0e04d7fceaa745b4f7231232506a69"
+      },
+      "work_id": "nlcv2-usgs-pp1789",
+      "text_utf8_sha256": "68e60f51d9a3da18d578a58f301f60db4223e48fb3e9e99ae17adfa776902a8e",
+      "token_sequence_hash": "4381b6bb03ce3069f8da3bd5207a3e54926c31972a4fc806be193de3855e4622"
+    },
+    {
+      "document_id": "nlcv2-usgs-pp1806",
+      "title": "Two Hundred Years of Magma Transport and Storage at Kīlauea Volcano, Hawai‘i, 1790–2008",
+      "source_url": "https://pubs.usgs.gov/pp/1806/pdf/pp1806_report.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "e239bca64d1e3f314b7daae00d0551e07ef9f57a6f25f3c82e8425d1f673e698"
+      },
+      "work_id": "nlcv2-usgs-pp1806",
+      "text_utf8_sha256": "d0972acedfd44484ad1dacd9bae8904af1bab3aae2e04af4870ab49ac3fb09d3",
+      "token_sequence_hash": "3514c1002aee8c139bd7dcca2d3e823b68037325f6e8a24303abd36ff9e933c4"
+    },
+    {
+      "document_id": "nlcv2-usgs-pp1826",
+      "title": "Baseline and Projected Future Carbon Storage and Greenhouse-Gas Fluxes in Ecosystems of Alaska",
+      "source_url": "https://pubs.usgs.gov/pp/1826/pp1826.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "a5b77ccab58965b2fc1000df965043038f3b7c6e1f3dbf5ca31e7c589b504a46"
+      },
+      "work_id": "nlcv2-usgs-pp1826",
+      "text_utf8_sha256": "c979c7964b4aa1029c626af64b5fd90e8cbbe2169324c4c250486e868af53b03",
+      "token_sequence_hash": "9d5b321be1c7d1bbff4bd0ef7365a684ae8b28680900123f3f62de041f2221f3"
+    },
+    {
+      "document_id": "nlcv2-ustr-national-trade-estimate-2026",
+      "title": "2026 National Trade Estimate Report on Foreign Trade Barriers",
+      "source_url": "https://ustr.gov/sites/default/files/files/Press/Releases/2026/National%20Trade%20Estimate%20Report%202026.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "b5aff347c87bb8f15f870209df028920dced42c37e59d83c5feb376102f8f30b"
+      },
+      "work_id": "nlcv2-ustr-national-trade-estimate-2026",
+      "text_utf8_sha256": "c204a6634627dde3976af2de8d06721ab294a2bdf429112e8aba7f834026ffd7",
+      "token_sequence_hash": "e2eb814917ed826b80f06db88dab3cea735f58c5d70423c97e157703c604adb7"
+    },
+    {
+      "document_id": "nps-shaping-the-system",
+      "title": "The National Parks: Shaping the System",
+      "source_url": "https://archive.org/download/national_parks_shaping_the_system_2018/national_parks_shaping_the_system_2018.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "b36de82be03cf9d38a19fe41a985876ab6790a46fd77073986111237f7d1ee68"
+      },
+      "work_id": "barry-mackintosh-and-janet-a-mcdonnell-revised-by-john-h-sprinkle-jr-nps-shaping-the-system",
+      "text_utf8_sha256": "2b672244aac46349e7d7bf072f8b550b55895ec76829970c887c589800b5c561",
+      "token_sequence_hash": "bdabef30b2383e6014ac06676c5e6ba68154630be06255909ab89b93a2c1d75d"
+    },
+    {
+      "document_id": "pga-byzantine-achievement",
+      "title": "The Byzantine Achievement",
+      "source_url": "https://gutenberg.net.au/ebooks14/1403331h.html",
+      "provenance": {
+        "format": "html",
+        "source_file_sha256": "8735608a736e0c73c1169683a9e51f10301b692f6837aaecb6e7bcbb7eef79a1"
+      },
+      "work_id": "robert-byron-pga-byzantine-achievement",
+      "text_utf8_sha256": "6ea04d5f0bdc42c067fc414396e7322183ee2907090030a84f9019c094edf339",
+      "token_sequence_hash": "73398bf70a1b6a25a73060b615f08592f9363d68fd28b666105ca73b2711192f"
+    },
+    {
+      "document_id": "pga-dodsworth",
+      "title": "Dodsworth",
+      "source_url": "https://gutenberg.net.au/ebooks02/0200431h.html",
+      "provenance": {
+        "format": "html",
+        "source_file_sha256": "dc91e96c57fea96b265376613ed2b0516df1ec3d53130ed3678451b356c86089"
+      },
+      "work_id": "sinclair-lewis-pga-dodsworth",
+      "text_utf8_sha256": "c60cb041214ef2a205302d4ce4f9c88835d51ef2a6fe8b73e21c30e059b98377",
+      "token_sequence_hash": "657412953e96b7572ce694e803edd9d719f11d2888cbc9c8383c67053b7e3083"
+    },
+    {
+      "document_id": "pga-haunted-woman",
+      "title": "The Haunted Woman",
+      "source_url": "https://gutenberg.net.au/ebooks06/0608401h.html",
+      "provenance": {
+        "format": "html",
+        "source_file_sha256": "c13987e086f79556f7b4ea9c75bad94e1b47b7104aadcfcc6ed536d52544bc96"
+      },
+      "work_id": "david-lindsay-pga-haunted-woman",
+      "text_utf8_sha256": "eb96e364598a0c2a1bcb587dae44fe0916adcaa388d9a7f13bab6a4727352adc",
+      "token_sequence_hash": "e2b90bbf9e6fd174704281a9ecf243ab9a41e4f5a1ca18adc8bdecb2974605be"
+    },
+    {
+      "document_id": "pga-look-homeward-angel",
+      "title": "Look Homeward, Angel",
+      "source_url": "https://gutenberg.net.au/ebooks03/0300721h.html",
+      "provenance": {
+        "format": "html",
+        "source_file_sha256": "5cd26751ce0ec031107bf29a29c95c74b28f0b51459a44db51a7beeebcab864f"
+      },
+      "work_id": "thomas-wolfe-pga-look-homeward-angel",
+      "text_utf8_sha256": "2393e0126ab8d267fafd3cc57ca58881cb7c9bf02def4cd833f4974f8af117b7",
+      "token_sequence_hash": "9b3fd5c9829e86314b7a3afbb323c0c1a07b00377a0d10d9187788c083a1f993"
+    },
+    {
+      "document_id": "pga-planet-of-peril",
+      "title": "The Planet of Peril",
+      "source_url": "https://gutenberg.net.au/ebooks06/0601421.txt",
+      "provenance": {
+        "format": "text",
+        "source_file_sha256": "5ac31ffd049f6f656e74fa7c9b6aa862058bf0f9b039af145ef937326da4d5cd"
+      },
+      "work_id": "otis-adelbert-kline-pga-planet-of-peril",
+      "text_utf8_sha256": "27f7927782f366ba50ee71e496786bbf79aaeb0e35eea144d42ce9a7ee1510f0",
+      "token_sequence_hash": "12230fa1088a812aa0ef540583bf4cde6259a68a574fe79fe7eeee594023c460"
+    },
+    {
+      "document_id": "pga-ten-creeks-run",
+      "title": "Ten Creeks Run",
+      "source_url": "https://gutenberg.net.au/ebooks08/0801281h.html",
+      "provenance": {
+        "format": "html",
+        "source_file_sha256": "5dfb5f0d4dcbb9ae54c1b5cbd9a9fe929322793252b33e89faa66eb1a2c25f62"
+      },
+      "work_id": "miles-franklin-pga-ten-creeks-run",
+      "text_utf8_sha256": "33aae239991859730d5dcd6fdd94c0a91de464d7be3e9adf9be4d0efdf5c7e1e",
+      "token_sequence_hash": "aafa06649714aa16199410b4fb5b0f04501e2e6dc1a089919aa42146d110fa41"
+    },
+    {
+      "document_id": "pga-war-birds",
+      "title": "War Birds: Diary of an Unknown Aviator",
+      "source_url": "https://gutenberg.net.au/ebooks07/0701101.txt",
+      "provenance": {
+        "format": "text",
+        "source_file_sha256": "1f0c181cd00a32b58460b097b0996c5d0f2b1bd46fad4de0c4a436072ae919cd"
+      },
+      "work_id": "john-macgavock-grider-edited-and-supplemented-by-elliott-white-springs-pga-war-birds",
+      "text_utf8_sha256": "9646046ded4cdc788c1d1ce2d53834bfec7b01846045246b13502c1086c670a9",
+      "token_sequence_hash": "d30c93e5cddaffd0f7c25b74e214dfafe1ff50f7658e27a4764bd5959514b0dc"
+    },
+    {
+      "document_id": "se-confessions-of-zeno",
+      "title": "Confessions of Zeno",
+      "source_url": "https://codeload.github.com/standardebooks/italo-svevo_confessions-of-zeno_beryl-de-zoete/tar.gz/f8029149669134bc7e216dbef04b0e6db1c7c525",
+      "provenance": {
+        "format": "tar_epub_spine",
+        "source_file_sha256": "57f43ff856b9ded1a20800e571070014f391d7b2082f328d8410d8b561692fad",
+        "archive_member": "italo-svevo_confessions-of-zeno_beryl-de-zoete-f8029149669134bc7e216dbef04b0e6db1c7c525/src/epub/content.opf",
+        "source_revision": "f8029149669134bc7e216dbef04b0e6db1c7c525"
+      },
+      "work_id": "italo-svevo-se-confessions-of-zeno",
+      "text_utf8_sha256": "61965b9b321554439fba8edd295ac45fd8ec331eb66c7d7ba3ba51605828ab29",
+      "token_sequence_hash": "d116367aad71f7d1296b85aabcfd32bd32d9b723aa8b1895b4ef13d1e08a2ec3"
+    },
+    {
+      "document_id": "se-cruise-of-the-nona",
+      "title": "The Cruise of the Nona",
+      "source_url": "https://codeload.github.com/standardebooks/hilaire-belloc_the-cruise-of-the-nona/tar.gz/d3e97476cf59472679d7bd161917dbee2bf2ffac",
+      "provenance": {
+        "format": "tar_epub_spine",
+        "source_file_sha256": "26e700e2bae53bf9fdec245e66745acbe2dfc1dbbd483499e090cd0a3bc4ad8e",
+        "archive_member": "hilaire-belloc_the-cruise-of-the-nona-d3e97476cf59472679d7bd161917dbee2bf2ffac/src/epub/content.opf",
+        "source_revision": "d3e97476cf59472679d7bd161917dbee2bf2ffac"
+      },
+      "work_id": "hilaire-belloc-se-cruise-of-the-nona",
+      "text_utf8_sha256": "72e0066c1267dc35cb5286f6bf8265cc39fadf55f526157647bbf348dd89e028",
+      "token_sequence_hash": "e6a40ad1059427d17d62bfe3846153f0e598893036665da20dcb84df6646564e"
+    },
+    {
+      "document_id": "se-experiments-with-truth",
+      "title": "The Story of My Experiments with Truth",
+      "source_url": "https://codeload.github.com/standardebooks/mahatma-gandhi_the-story-of-my-experiments-with-truth_mahadev-desai/tar.gz/2bc080d18bf1d0733480ddf4cf16d0ad51d24cb1",
+      "provenance": {
+        "format": "tar_epub_spine",
+        "source_file_sha256": "94f23d5aad57b0c3fd07fc2aba4c9b3e73f80578dfc879a527413feaf6393eaa",
+        "archive_member": "mahatma-gandhi_the-story-of-my-experiments-with-truth_mahadev-desai-2bc080d18bf1d0733480ddf4cf16d0ad51d24cb1/src/epub/content.opf",
+        "source_revision": "2bc080d18bf1d0733480ddf4cf16d0ad51d24cb1"
+      },
+      "work_id": "mahatma-gandhi-se-experiments-with-truth",
+      "text_utf8_sha256": "0321ddc1912007b584c766a94713cd8a639f6111d6b8730347950663d1ab7d11",
+      "token_sequence_hash": "7166597a7c13c07631e111d18d76fe77c212cfe3f2e808dbfbf99c0aea690aa5"
+    },
+    {
+      "document_id": "se-farewell-to-arms",
+      "title": "A Farewell to Arms",
+      "source_url": "https://codeload.github.com/standardebooks/ernest-hemingway_a-farewell-to-arms/tar.gz/074a5f28dad29f12cba93e6917781043e59338aa",
+      "provenance": {
+        "format": "tar_epub_spine",
+        "source_file_sha256": "05186e66ae6a13b8155521d00190ac0bed82a3d7895d928bb5d1331416f4da49",
+        "archive_member": "ernest-hemingway_a-farewell-to-arms-074a5f28dad29f12cba93e6917781043e59338aa/src/epub/content.opf",
+        "source_revision": "074a5f28dad29f12cba93e6917781043e59338aa"
+      },
+      "work_id": "ernest-hemingway-se-farewell-to-arms",
+      "text_utf8_sha256": "602b743146629d1c13cb6c8236db8e3123e148a9aca58e90123bad95d538ed18",
+      "token_sequence_hash": "d41f1bd8f69a50aecb88f81bb91a5dfc0a4c4fcdad4817111747e00c4dc54dec"
+    },
+    {
+      "document_id": "se-orlando",
+      "title": "Orlando: A Biography",
+      "source_url": "https://codeload.github.com/standardebooks/virginia-woolf_orlando/tar.gz/c0281a23298f69e03ad5721db0ed69c16e4e59e0",
+      "provenance": {
+        "format": "tar_epub_spine",
+        "source_file_sha256": "baf93912f777103837bb5506a4f50e5dda193c6d6f1d765245223b5c986f5694",
+        "archive_member": "virginia-woolf_orlando-c0281a23298f69e03ad5721db0ed69c16e4e59e0/src/epub/content.opf",
+        "source_revision": "c0281a23298f69e03ad5721db0ed69c16e4e59e0"
+      },
+      "work_id": "virginia-woolf-se-orlando",
+      "text_utf8_sha256": "1e9e1b2950f19e50f5896242df10aaa108ab94139fa570fd180a5594a3e46592",
+      "token_sequence_hash": "d955f17eae8763e17b694cb72fbe85d73b36e714b8da611b4c2e029da03621e0"
+    },
+    {
+      "document_id": "se-place-called-dagon",
+      "title": "The Place Called Dagon",
+      "source_url": "https://codeload.github.com/standardebooks/herbert-gorman_the-place-called-dagon/tar.gz/354dc8324b4be715534fbc097d99bedaeeb35e00",
+      "provenance": {
+        "format": "tar_epub_spine",
+        "source_file_sha256": "0e1b7e060266657c9d76717f72c57fede79853a150ddbcb196e4002f3fa42c95",
+        "archive_member": "herbert-gorman_the-place-called-dagon-354dc8324b4be715534fbc097d99bedaeeb35e00/src/epub/content.opf",
+        "source_revision": "354dc8324b4be715534fbc097d99bedaeeb35e00"
+      },
+      "work_id": "herbert-gorman-se-place-called-dagon",
+      "text_utf8_sha256": "c8689995fe33372dd6d3802dabf405a1ee96fe42f1b419073873599a261b60bf",
+      "token_sequence_hash": "3de7b5651464f511d462aefb47ac906b67679eaf67c40435a7100dd2717d9f86"
+    },
+    {
+      "document_id": "se-racundras-first-cruise",
+      "title": "Racundra’s First Cruise",
+      "source_url": "https://codeload.github.com/standardebooks/arthur-ransome_racundras-first-cruise/tar.gz/348379c0a83ad01821c9a3f7db5ef4e133adc3e9",
+      "provenance": {
+        "format": "tar_epub_spine",
+        "source_file_sha256": "bbb49a85d539d04d6e80118011bbe35d908994ac80ebdd0b8cf01f892028f0ed",
+        "archive_member": "arthur-ransome_racundras-first-cruise-348379c0a83ad01821c9a3f7db5ef4e133adc3e9/src/epub/content.opf",
+        "source_revision": "348379c0a83ad01821c9a3f7db5ef4e133adc3e9"
+      },
+      "work_id": "arthur-ransome-se-racundras-first-cruise",
+      "text_utf8_sha256": "5f3449f7da54aa91e866ab0a79f0b0a48d4f10b285c199044897cedef66b2f42",
+      "token_sequence_hash": "17ab41d0344aa7a967aefcfda2322989c6531dd5091f7909e47e89ac6708a80f"
+    },
+    {
+      "document_id": "se-sound-and-the-fury",
+      "title": "The Sound and the Fury",
+      "source_url": "https://codeload.github.com/standardebooks/william-faulkner_the-sound-and-the-fury/tar.gz/e1ef2d3a8be52479aa1f1ee9d67c95e83c4fec80",
+      "provenance": {
+        "format": "tar_epub_spine",
+        "source_file_sha256": "2229b5073404713f8d67912467747287a51172174505a999710bd1332f0ffbd1",
+        "archive_member": "william-faulkner_the-sound-and-the-fury-e1ef2d3a8be52479aa1f1ee9d67c95e83c4fec80/src/epub/content.opf",
+        "source_revision": "e1ef2d3a8be52479aa1f1ee9d67c95e83c4fec80"
+      },
+      "work_id": "william-faulkner-se-sound-and-the-fury",
+      "text_utf8_sha256": "528467eb035a830213a4e3cea80a7f5b5b715a7fd40c8694bf38a22f2abc8492",
+      "token_sequence_hash": "62701a7186d84c28bb8210b611920f59187a4843dde9c805c801276efbc3916b"
+    },
+    {
+      "document_id": "upenn-undying-monster",
+      "title": "The Undying Monster: A Tale of the Fifth Dimension",
+      "source_url": "https://digital.library.upenn.edu/women/kerruish/monster/monster.html",
+      "provenance": {
+        "format": "html",
+        "source_file_sha256": "6b4f4bca6f701f276734c68d0ece2947666b8e4131f5dc12b721cc0ff27136f0"
+      },
+      "work_id": "jessie-douglas-kerruish-upenn-undying-monster",
+      "text_utf8_sha256": "cf5797604f4db4adaa41a2fe860dcb412b78166a0d84921935a4630f9200435a",
+      "token_sequence_hash": "1eda670c4765beb8fbfac1480b491a89a9ff024b1fb5d31d975d37577803eb5c"
+    }
+  ]
+}

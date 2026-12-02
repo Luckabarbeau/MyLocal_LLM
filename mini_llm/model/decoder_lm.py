@@ -1738,7 +1738,8 @@ class DecoderLanguageModel:
         cache_logits = os.environ.get(
             "MINI_LLM_LM_HEAD_CACHE_LOGITS", "0"
         ).strip().lower() in {"1", "true", "yes", "on"}
-        logits_chunks = [] if cache_logits else None
+        cache_limit = int(os.environ.get("MINI_LLM_LM_HEAD_CACHE_LOGITS_MAX_ROWS", "0"))
+        logits_chunks = [] if cache_logits or n <= cache_limit else None
         for start in range(0, n, chunk_tokens):
             end = min(start + chunk_tokens, n)
             with performance_scope("model.output_projection.chunk_forward"):

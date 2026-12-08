@@ -18,7 +18,7 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-BENCHMARK = ROOT / "benchmarks/benchmark_0106n_recurrent_gpu.py"
+BENCHMARK = ROOT / "scripts/benchmark_support/benchmark_0106n_recurrent_gpu.py"
 _spec = importlib.util.spec_from_file_location("recurrent_gpu_validation_0106n", BENCHMARK)
 validation = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(validation)

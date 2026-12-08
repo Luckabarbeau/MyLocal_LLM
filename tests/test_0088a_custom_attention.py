@@ -8,7 +8,7 @@ import json
 import numpy as np
 import pytest
 
-from benchmarks.benchmark_0088a_custom_attention import _compare, _summary
+from scripts.benchmark_support.benchmark_0088a_custom_attention import _compare, _summary
 
 
 def test_summary_reports_independent_distribution_statistics():
@@ -55,7 +55,7 @@ def test_custom_forward_backward_matches_fp64_oracle_and_inactive_heads(monkeypa
     from mini_llm.ops.triton_mixed_attention import (
         mixed_attention_forward_backward,
     )
-    from benchmarks.reference_fused_attention_oracle import (
+    from scripts.benchmark_support.reference_fused_attention_oracle import (
         backward_reference,
         forward_reference,
     )

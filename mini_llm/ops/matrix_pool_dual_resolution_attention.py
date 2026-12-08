@@ -943,6 +943,9 @@ class MatrixPoolDualResolutionAttention:
         with matrix_pool_detail_scope("matrix_pool.local_rope.backward"):
             dq_pre = rope_backward(dq, cache["q_rope_cache"])
             dk_pre = rope_backward(dk, cache["k_rope_cache"])
+        # RoPE backward has consumed these full-context intermediates. Keeping
+        # them through QKV packing adds 576 MiB at Model B's 65K geometry.
+        del dlocal_context, dq, dk
         q_width = self.n_q_heads * self.d_head
         kv_width = self.n_kv_heads * self.d_head
         with matrix_pool_detail_scope("matrix_pool.local_qkv_projection.backward"):
@@ -965,6 +968,17 @@ class MatrixPoolDualResolutionAttention:
                     dv.reshape(batch, length, kv_width), cache["x"], self.Wv,
                     accumulate_parameter_grads,
                 )
+        # These projection/attention gradients have no consumers after QKV
+        # backward. Drop them before combining the two full-context branches.
+        del dl2, dv, dq_pre, dk_pre
         if d_global_input is not None:
-            dx_norm = _work_array(dx_norm) + d_global_input
+            # The global branch owns an FP32 buffer already. A mixed-dtype add
+            # promotes BF16 directly into it, avoiding a full FP32 local cast.
+            if dx_norm.dtype == d_global_input.dtype or is_low_precision_dtype(dx_norm.dtype):
+                xp.add(dx_norm, d_global_input, out=d_global_input)
+                dx_norm = d_global_input
+            else:
+                # Keep FP64 reference arithmetic from narrowing into FP32.
+                dx_norm = _work_array(dx_norm)
+                xp.add(dx_norm, d_global_input, out=dx_norm)
         return dx_norm, d_residual_input

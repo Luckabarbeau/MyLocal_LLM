@@ -48,6 +48,7 @@ from mini_llm.optim.grad_clip import (
 )
 from mini_llm.optim.schedule import WarmupCosineSchedule
 from mini_llm.backend import synchronize
+from mini_llm.diagnostics.failure_capture import capture_batch, capture_training_failures
 from mini_llm.diagnostics.gradient_noise import GradientNoiseMonitor
 from mini_llm.diagnostics.gradient_convergence import GradientConvergenceMonitor
 from mini_llm.diagnostics.component_updates import ComponentUpdateMonitor
@@ -541,6 +542,9 @@ class ExtendedTrainer:
             0, int(os.environ.get("MINI_LLM_LM_HEAD_CHUNK_TOKENS", "0"))
         )
 
+        self.gpu_memory_trim_before_long_batch = os.environ.get(
+            "MINI_LLM_GPU_MEMORY_TRIM_BEFORE_LONG_BATCH", "0"
+        ).strip().lower() in {"1", "true", "yes", "on"}
         self.short_batch_window = int(os.environ.get("MINI_LLM_SHORT_BATCH_WINDOW", "128"))
         if not 1 <= self.short_batch_window <= 2048:
             raise ValueError("short-batch-window must be in [1, 2048]")
@@ -2261,6 +2265,7 @@ class ExtendedTrainer:
                 eos_token_id=self.eos_token_id, target_batch_tokens=self.short_batch_tokens,
             )
             self.tokens_processed += stats["bucketed_rows"] - stats["original_rows"]
+            del sampled
             while grouped:
                 # Rebuilt attention metadata owns device arrays. Do not retain
                 # completed batches in the CPU grouping window across backward.
@@ -2273,6 +2278,16 @@ class ExtendedTrainer:
                     ends = dual["block_indices"][:, :, -1]
                     dual["block_valid"] &= ends < metadata["target_valid_lengths"][:, None]
                 yield source, inputs, targets, metadata
+                # Drop prepared device metadata before preparing the next group.
+                del inputs, targets, metadata, sampler_mask, dual
+
+    def _prepare_grouped_long_batch_memory(self, inputs):
+        if (self.gpu_memory_trim_before_long_batch and self.short_batch_tokens
+                and int(inputs.shape[0]) * int(inputs.shape[1]) > 8192):
+            # No forward cache exists yet. Preserve accumulated gradients but
+            # release idle blocks from earlier, differently shaped groups.
+            return self._gpu_memory_boundary("before_grouped_long_batch", trim_idle_pool=True)
+        return None
 
     def _training_lm_head_chunk(self, inputs):
         base_chunk = self.lm_head_chunk_tokens
@@ -2794,6 +2809,7 @@ class ExtendedTrainer:
             raise ValueError("a training microbatch must have positive finite supervised-token weight")
         return count
 
+    @capture_training_failures
     def train_step(self) -> Tuple[float, float]:
         """
         Perform one training step with gradient accumulation.
@@ -2989,6 +3005,8 @@ class ExtendedTrainer:
             batch_metadata = self._configure_routed_prefix_metadata(
                 batch_metadata, training=True
             )
+            if budget_batch is not None:
+                self._prepare_grouped_long_batch_memory(inputs)
             executed_tokens_in_step += int(np.prod(inputs.shape))
             if self.ar_compact_target:
                 ar_compact_executed += int(batch_metadata.get(
@@ -3027,7 +3045,14 @@ class ExtendedTrainer:
             self._accumulate_memory_batch_token_stats(
                 step_memory_token_stats, batch_metadata, loss_mask
             )
-            
+            capture_batch(
+                self, inputs=inputs, targets=targets, metadata=batch_metadata,
+                loss_mask=loss_mask, source=source, execution_batch=accum_step + 1,
+                valid_tokens=valid_tokens, microbatch_weight=microbatch_weight,
+                activation_checkpoint=(self._use_block_activation_checkpoint(inputs)
+                                       if self.training_objective is None else False),
+            )
+
             if self.training_objective is not None:
                 # Objective-specific math delegates to the existing 0080
                 # single-pass trainer; optimizer/accumulation remain here.
@@ -3285,16 +3310,33 @@ class ExtendedTrainer:
                         grad_scale=self.loss_scale * microbatch_weight,
                         frozen_output_projection=not backbone_parameter_grads,
                     )
+                if target_slice is None:
+                    del head_input
                 if memory_active:
                     self._record_memory_snapshot(memory_records, "after_loss_backward")
                 with performance_scope("train.model_backward"), (diagnostics.stage("backward") if diagnostics else nullcontext()):
-                    self.model.backward_body(
-                        dx_head, cache,
-                        backbone_parameter_grads=backbone_parameter_grads,
-                    )
+                    try:
+                        self.model.backward_body(
+                            dx_head, cache,
+                            backbone_parameter_grads=backbone_parameter_grads,
+                        )
+                    except Exception as exc:
+                        detail = (
+                            f"Training backward: update={self.step + 1}, "
+                            f"execution_batch={accum_step + 1}, source={source}, "
+                            f"shape={tuple(inputs.shape)}, grouped={budget_batch is not None}, "
+                            f"completed_draws={actual_completed}, "
+                            f"current_draws={sampled_microbatches}, "
+                            f"block_recompute={use_block_checkpoint}"
+                        )
+                        get_pool = getattr(xp, "get_default_memory_pool", None)
+                        if get_pool is not None:
+                            pool = get_pool()
+                            detail += (f", pool_live_bytes={pool.used_bytes()}, "
+                                       f"pool_reserved_bytes={pool.total_bytes()}")
+                        exc.add_note(detail)
+                        raise
                 del dx_head
-                if target_slice is None:
-                    del head_input
 
             # Retain only a scalar on device, without per-microbatch GPU sync.
             # Raw CE is not scaled by loss_scale / gradient accumulation policy.
@@ -3318,6 +3360,12 @@ class ExtendedTrainer:
             # old locals.  Without these deletes, the previous microbatch's
             # entire backward cache and CE gradient can stay alive during the
             # next microbatch forward, artificially doubling activation peak.
+            if budget_batch is not None:
+                # enumerate() can retain the CPU batch tuple after the loop
+                # body; detach its disposable device cache before advancing.
+                dual_metadata = batch_metadata.get("dual_resolution_metadata", {})
+                dual_metadata.pop("_dual_resolution_device_metadata_0102f", None)
+                del dual_metadata
             del cache, loss_cache, inputs, targets, batch_metadata, loss_mask
             if memory_active:
                 snap = self._record_memory_snapshot(memory_records, "after_microbatch_release")
@@ -3327,6 +3375,14 @@ class ExtendedTrainer:
                 )
 
             actual_completed += sampled_microbatches
+            if budget_batch is not None:
+                # enumerate() and the generator must not keep the completed
+                # batch's prepared attention metadata alive into the next one.
+                budget_batch = None
+                if (accum_step + 1) % 32 == 0:
+                    role = "Owner" if self.optimizer_enabled else "Peer"
+                    print(f"{role} execution step={self.step + 1} "
+                          f"group={accum_step + 1} completed_draws={actual_completed}", flush=True)
             if diagnostics is not None:
                 diagnostics.emit("microbatch_complete", source=source, valid_tokens=valid_tokens,
                                  accumulated_supervised_tokens=supervised_tokens_in_step)

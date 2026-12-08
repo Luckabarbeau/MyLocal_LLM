@@ -294,6 +294,8 @@ def test_context_runtime_round_trip(monkeypatch):
             args, sources, state, config, args.context_length, "cupy",
         )
         assert os.environ["MINI_LLM_ACTIVATION_CHECKPOINT"] == activation
+        assert os.environ["MINI_LLM_GPU_MEMORY_TRIM_TRAIN_INTERVAL"] == ("1" if context > 8192 else "0")
+        assert os.environ["MINI_LLM_GPU_MEMORY_TRIM_BEFORE_LONG_BATCH"] == ("1" if context > 8192 else "0")
         assert os.environ["MINI_LLM_LM_HEAD_CHUNK_TOKENS"] == chunk
         assert os.environ["MINI_LLM_LM_HEAD_CACHE_LOGITS"] == ("1" if context == 8192 else "0")
         assert os.environ["MINI_LLM_MOE_RECOMPUTE_GATE_UP"] == (
@@ -361,6 +363,59 @@ def test_auto_context_short_fast_paths_and_explicit_overrides(monkeypatch):
         trainer.short_batch_lm_head_chunk_tokens = int(os.environ[SHORT_BATCH_OVERRIDES["lm_head_chunk"]])
         assert trainer._training_lm_head_chunk(SimpleNamespace(shape=(2, 4096))) == (8192 if not overrides else 1024)
         assert trainer._training_lm_head_chunk(SimpleNamespace(shape=(2, 4097))) == 1024
+
+
+@pytest.mark.parametrize("override,expected", [([], "0"), (["--packed-backward-chunk-tokens=8192"], "8192")])
+def test_packed_backward_chunk_cli_overrides_checkpoint_runtime(monkeypatch, override, expected):
+    monkeypatch.setattr(os, "environ", {})
+    state = {"training_resume_contract": {"runtime_environment": {
+        "MINI_LLM_DUAL_RESOLUTION_PACKED_BACKWARD_CHUNK_TOKENS": "0",
+    }}}
+    args, sources, _ = _resolve_options(override, state)
+    config = train_model.model_config_from_name("dual-resolution-matrix-pool-sparse-1024-20l")
+    _, provenance, _ = train_model.resolve_training_runtime(args, sources, state, config, 65536, "numpy")
+    key = "MINI_LLM_DUAL_RESOLUTION_PACKED_BACKWARD_CHUNK_TOKENS"
+    assert os.environ[key] == expected
+    assert provenance[key] == ("explicit argument" if override else "checkpoint")
+
+
+@pytest.mark.parametrize("interval", [0, 5])
+def test_explicit_pool_trim_overrides_auto_and_checkpoint(monkeypatch, interval):
+    monkeypatch.setattr(os, "environ", {})
+    state = {"training_resume_contract": {"runtime_environment": {
+        "MINI_LLM_GPU_MEMORY_TRIM_TRAIN_INTERVAL": "0",
+        "MINI_LLM_GPU_MEMORY_AUDIT": "0",
+    }}}
+    args, sources, _ = _resolve_options([
+        "--auto-context-runtime", "--precision=bf16-mixed", "--context-length=65536",
+        f"--gpu-memory-trim-train-interval={interval}", "--gpu-memory-audit",
+                "--no-gpu-memory-trim-before-long-batch",
+    ], state)
+    config = train_model.model_config_from_name("dual-resolution-matrix-pool-sparse-1024-20l")
+    _, provenance, _ = train_model.resolve_training_runtime(args, sources, state, config, 65536, "cupy")
+    assert os.environ["MINI_LLM_GPU_MEMORY_TRIM_TRAIN_INTERVAL"] == str(interval)
+    assert os.environ["MINI_LLM_GPU_MEMORY_AUDIT"] == "1"
+    assert os.environ["MINI_LLM_GPU_MEMORY_TRIM_BEFORE_LONG_BATCH"] == "0"
+    assert provenance["MINI_LLM_GPU_MEMORY_TRIM_TRAIN_INTERVAL"] == "explicit argument"
+
+
+def test_failure_capture_cli_wins_over_checkpoint_and_is_independent_of_gpu_log(monkeypatch):
+    monkeypatch.setattr(os, "environ", {"NATIVE_GPU_LOG": "0"})
+    state = {"training_resume_contract": {"runtime_environment": {
+        "MINI_LLM_FAILURE_CAPTURE_DIR": "previous-captures",
+        "MINI_LLM_FAILURE_CAPTURE_MAX_MIB": "16",
+    }}}
+    args, sources, _ = _resolve_options([
+        "--failure-capture-dir=next-captures", "--failure-capture-max-mib=32",
+        "--failure-capture-max-batches=8",
+    ], state)
+    config = train_model.model_config_from_name("micro")
+    _, provenance, _ = train_model.resolve_training_runtime(args, sources, state, config, 32, "numpy")
+    assert os.environ["NATIVE_GPU_LOG"] == "0"
+    for key, expected in (("DIR", "next-captures"), ("MAX_MIB", "32"), ("MAX_BATCHES", "8")):
+        name = "MINI_LLM_FAILURE_CAPTURE_" + key
+        assert os.environ[name] == expected
+        assert provenance[name] == "explicit argument"
 
 
 def test_legacy_configuration_inheritance_and_explicit_default():

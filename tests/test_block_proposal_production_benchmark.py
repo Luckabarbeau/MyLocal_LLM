@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from benchmarks.evaluate_block_proposal_production import (
+from scripts.benchmark_support.evaluate_block_proposal_production import (
     eval_metadata, heldout_benchmark, sample_heldout, summarize_ablation,
     text_windows, wikitext_benchmark,
 )
@@ -117,7 +117,7 @@ def test_load_real_production_layout_requires_complete_two_stage_weights(tmp_pat
     import json
     from mini_llm.checkpoint import save_checkpoint
     from mini_llm.block_proposal.checkpoint import architecture_metadata
-    from benchmarks import evaluate_block_proposal_production as b
+    from scripts.benchmark_support import evaluate_block_proposal_production as b
 
     original = _build()
     checkpoint = tmp_path / 'checkpoint'
@@ -155,7 +155,7 @@ def test_load_real_production_layout_requires_complete_two_stage_weights(tmp_pat
 def test_fast_heldout_matches_full_ablation_all_condition(tmp_path):
     from types import SimpleNamespace
     from mini_llm.config import MemoryContextConfig
-    from benchmarks.evaluate_block_proposal_production import heldout_benchmark
+    from scripts.benchmark_support.evaluate_block_proposal_production import heldout_benchmark
     tokens = np.asarray(list(range(1, 46)) + [66] + list(range(1, 46)) + [66], dtype='<u2')
     path = tmp_path / 'val_shard_00000.bin'
     tokens.tofile(path)
@@ -180,7 +180,7 @@ def test_fast_heldout_matches_full_ablation_all_condition(tmp_path):
 
 
 def test_generation_uses_trained_two_stage_causal_commit():
-    from benchmarks.evaluate_block_proposal_production import generation_benchmark
+    from scripts.benchmark_support.evaluate_block_proposal_production import generation_benchmark
 
     class StubTokenizer:
         eos_token = '<|eos|>'

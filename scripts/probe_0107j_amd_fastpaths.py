@@ -83,7 +83,7 @@ def install_audit():
 
 
 def main():
-    from benchmarks.benchmark_dual_resolution_full_model_0102d import parse_args, run
+    from scripts.benchmark_dual_resolution_full_model_0102d import parse_args, run
     counts = install_audit()
     args = parse_args([
         '--architecture', 'matrix-pool-sparse', '--context', '8192',

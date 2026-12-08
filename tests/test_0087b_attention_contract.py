@@ -20,7 +20,7 @@ def _load(name, relative):
 
 reference = _load(
     "reference_0087b_torch_attention",
-    "benchmarks/reference_0087b_torch_attention.py",
+    "scripts/benchmark_support/reference_0087b_torch_attention.py",
 )
 
 

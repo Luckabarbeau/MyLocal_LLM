@@ -509,6 +509,11 @@ def context_training_defaults(config, context, backend_name, profile, precision)
     # Bound these choices by total batch rows, not just the sequence length.
     short_profile = str(short_context_limit if model_b and long_context else 0)
     values.update(dict.fromkeys(SHORT_BATCH_OVERRIDES.values(), short_profile))
+    if model_b:
+        # Mixed short/64K shapes can fill the pool with unusable split blocks
+        # despite flat live memory. Reclaim idle blocks at update boundaries.
+        values["MINI_LLM_GPU_MEMORY_TRIM_TRAIN_INTERVAL"] = "1" if long_context else "0"
+        values["MINI_LLM_GPU_MEMORY_TRIM_BEFORE_LONG_BATCH"] = "1" if long_context else "0"
     return values
 
 

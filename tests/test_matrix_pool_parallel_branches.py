@@ -1,17 +1,19 @@
 """Regression tests for Model B direct shared-input local/global attention."""
 
 from dataclasses import replace
+import weakref
 
 import numpy as np
 import pytest
 
-from mini_llm.backend import BACKEND_NAME, RandomStream
+from mini_llm.backend import BACKEND_NAME, RandomStream, asnumpy, xp
 from mini_llm.config import ModelConfig
 from mini_llm.ops.dual_resolution_attention import build_dual_resolution_metadata
 from mini_llm.ops.matrix_pool_dual_resolution_attention import MatrixPoolDualResolutionAttention
+from mini_llm.ops import matrix_pool_dual_resolution_attention as pool_module
 
 
-def _attention(monkeypatch, mode):
+def _attention(monkeypatch, mode, dtype="float64"):
     # Branch topology is architectural state carried by the configuration, not
     # an ambient environment knob: the operator reads config.attention_branch_mode.
     monkeypatch.delenv("MINI_LLM_MATRIX_POOL_PARALLEL_BRANCHES", raising=False)
@@ -26,7 +28,7 @@ def _attention(monkeypatch, mode):
     return MatrixPoolDualResolutionAttention(
         d_model=16, n_q_heads=4, n_kv_heads=2, d_head=4,
         input_std=0.08, output_std=0.06, rng=RandomStream(4301),
-        dtype="float64", config=config,
+        dtype=dtype, config=config,
     )
 
 
@@ -98,3 +100,76 @@ def test_parallel_backward_matches_input_finite_differences(monkeypatch):
         )
         numeric = np.sum((pos - neg) * dy) / (2 * eps)
         np.testing.assert_allclose(dx[index], numeric, rtol=3e-4, atol=1e-5)
+
+
+@pytest.mark.skipif(BACKEND_NAME != "numpy", reason="CPU tensor lifetime instrumentation")
+def test_local_attention_scratch_is_released_before_qkv_packing(monkeypatch):
+    operator = _attention(monkeypatch, True)
+    monkeypatch.setenv("MINI_LLM_DUAL_RESOLUTION_FAST_PROJECTIONS", "1")
+    x, residual, dy, metadata = _fixture()
+    _, cache = operator.forward(x, residual_input=residual, dual_resolution_metadata=metadata)
+    scratch = []
+    local_backward = operator._local_backward
+    packed_backward = operator._packed_main.backward
+
+    def tracked_local(dout, *args, **kwargs):
+        result = local_backward(dout, *args, **kwargs)
+        scratch.extend(weakref.ref(value) for value in (dout, result[0], result[1]))
+        return result
+
+    def checked_packed(*args, **kwargs):
+        assert len(scratch) == 3
+        assert all(reference() is None for reference in scratch)
+        return packed_backward(*args, **kwargs)
+
+    monkeypatch.setattr(operator, "_local_backward", tracked_local)
+    monkeypatch.setattr(operator._packed_main, "backward", checked_packed)
+    operator.backward(dy, cache)
+
+
+@pytest.mark.parametrize("packed", [False, True])
+@pytest.mark.parametrize("dtype", ["float32", "float64", "bfloat16"])
+def test_parallel_gradient_sum_reuses_owned_output_and_preserves_cache(monkeypatch, packed, dtype):
+    if dtype == "bfloat16" and BACKEND_NAME != "cupy":
+        pytest.skip("GPU BF16 projection arithmetic")
+    operator = _attention(monkeypatch, True, dtype=dtype)
+    monkeypatch.setenv("MINI_LLM_MATRIX_POOL_FUSED_BACKWARD", "0")
+    monkeypatch.setenv("MINI_LLM_DUAL_RESOLUTION_FAST_PROJECTIONS", str(int(packed)))
+    x, residual, dy, metadata = _fixture()
+    x = xp.asarray(x, dtype=dtype)
+    residual = xp.asarray(residual, dtype=dtype)
+    dy = xp.asarray(dy, dtype=dtype)
+    _, cache = operator.forward(x, residual_input=residual, dual_resolution_metadata=metadata)
+    original_x = asnumpy(x).copy()
+    original_dy = asnumpy(dy).copy()
+    backend = xp
+    in_place = False
+    calls = []
+
+    class BackendProxy:
+        def __getattr__(self, name):
+            return getattr(backend, name)
+
+        def add(self, a, b, *, out=None):
+            assert out is (a if a.dtype == xp.dtype("float64") else b)
+            calls.append(a.shape)
+            # The old path first promoted local gradients, then allocated the sum.
+            if in_place:
+                return backend.add(a, b, out=out)
+            work = a.astype("float32") if str(a.dtype) in {"bfloat16", "float16"} else a
+            out[...] = backend.add(work, b)
+            return out
+
+    monkeypatch.setattr(pool_module, "xp", BackendProxy())
+    results = []
+    for in_place in (False, True):
+        operator.zero_grad()
+        dx, dr = operator.backward(dy, cache)
+        results.append([asnumpy(value).copy() for value in
+                        (dx, dr, *(p.grad for p in operator.parameters()))])
+    assert calls == [x.shape, x.shape]
+    for actual, expected in zip(results[1], results[0]):
+        np.testing.assert_array_equal(actual, expected)
+    np.testing.assert_array_equal(asnumpy(x), original_x)
+    np.testing.assert_array_equal(asnumpy(dy), original_dy)
+    np.testing.assert_array_equal(asnumpy(cache["x"]), original_x)

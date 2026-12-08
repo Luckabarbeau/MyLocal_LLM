@@ -87,7 +87,7 @@ def test_fingerprint_comparison_is_sensitive_to_decoder_and_proposal_changes(mon
 def test_cold_model_roundtrip_cli_core_on_cpu(monkeypatch, tmp_path):
     """Exercise sequential-save/new-model CLI path (500M uses same orchestration)."""
     from types import SimpleNamespace
-    from benchmarks import audit_block_proposal_checkpoint_roundtrip as audit
+    from scripts.benchmark_support import audit_block_proposal_checkpoint_roundtrip as audit
 
     monkeypatch.setenv('MINI_LLM_PACKED_QKV', '1')
     shard = _docs(tmp_path)

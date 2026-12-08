@@ -1,5 +1,6 @@
 """0102X: document-first length grouping, mask safety, optimizer parity."""
 import collections
+import weakref
 
 import numpy as np
 import pytest
@@ -214,6 +215,100 @@ def test_default_matches_explicit_zero_budget(batch_size):
         assert "sampled_microbatches" not in md_a
         for key in md_a:
             np.testing.assert_equal(md_a[key], md_b[key])
+
+
+def test_grouping_releases_completed_device_metadata_before_next_group():
+    from mini_llm.train_extended import ExtendedTrainer
+
+    class DeviceMarker:
+        pass
+
+    trainer = ExtendedTrainer.__new__(ExtendedTrainer)
+    trainer.short_batch_window = 1
+    trainer.short_batch_tokens = 16
+    trainer.seq_length = 24
+    trainer.eos_token_id = EOS
+    trainer.tokens_processed = 0
+    trainer._last_train_batch_source = "fineweb"
+    sampled = iter(_batches([3, 4], batch=1))
+    trainer.get_train_batch = lambda **kwargs: next(sampled)[1:]
+    trainer._dual_resolution_batch_metadata = lambda inputs: {
+        "target_loss_mask": np.ones(inputs.shape, dtype=np.float32),
+        "dual_resolution_metadata": {
+            "block_indices": np.empty((inputs.shape[0], 0, 4), dtype=np.int64),
+            "device_marker": DeviceMarker(),
+        },
+    }
+    groups = trainer._token_budget_batches(range(2))
+    group = next(groups)
+    previous = weakref.ref(group[3]["dual_resolution_metadata"]["device_marker"])
+    del group
+    group = next(groups)
+    assert previous() is None
+    final = weakref.ref(group[3]["dual_resolution_metadata"]["device_marker"])
+    del group
+    with pytest.raises(StopIteration):
+        next(groups)
+    assert final() is None
+
+
+def test_grouped_backward_failure_reports_execution_shape_and_draw_count(tmp_path, monkeypatch):
+    from test_dual_resolution_document_sampling_0102e import _trainer
+    trainer = _trainer(tmp_path, documents=[[1, 2, 3, 4, 5]], cap=24, batch=1)
+    trainer.grad_accum_steps = 4
+    trainer.gradient_accumulation_weighting = "supervised_tokens"
+    trainer.short_batch_tokens = 24
+    trainer.lm_head_chunk_tokens = 8
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("test backward failure")
+
+    monkeypatch.setattr(trainer.model, "backward_body", fail)
+    with pytest.raises(RuntimeError, match="test backward failure") as caught:
+        trainer.train_step()
+    notes = " ".join(caught.value.__notes__)
+    assert "execution_batch=1" in notes
+    assert "shape=(4, 5)" in notes
+    assert "completed_draws=0" in notes
+    assert "current_draws=4" in notes
+
+
+def test_grouped_trainer_drops_head_and_completed_prepared_metadata(tmp_path, monkeypatch):
+    from test_dual_resolution_document_sampling_0102e import _trainer
+
+    class Marker:
+        pass
+
+    trainer = _trainer(tmp_path, documents=[[1, 2, 3, 4, 5]], cap=24, batch=1)
+    trainer.grad_accum_steps = 4
+    trainer.gradient_accumulation_weighting = "supervised_tokens"
+    trainer.short_batch_tokens = 16
+    trainer.short_batch_window = 1
+    trainer.lm_head_chunk_tokens = 8
+    forward = trainer.model.forward_body
+    backward = trainer.model.backward_body
+    heads = []
+    prepared_markers = []
+
+    def observed_forward(*args, **kwargs):
+        assert all(reference() is None for reference in prepared_markers)
+        result = forward(*args, **kwargs)
+        heads.append(weakref.ref(result[0]))
+        metadata = kwargs["dual_resolution_metadata"]
+        prepared = metadata["_dual_resolution_device_metadata_0102f"][1]
+        prepared["test_marker"] = marker = Marker()
+        prepared_markers.append(weakref.ref(marker))
+        return result
+
+    def observed_backward(*args, **kwargs):
+        assert heads[-1]() is None
+        return backward(*args, **kwargs)
+
+    monkeypatch.setattr(trainer.model, "forward_body", observed_forward)
+    monkeypatch.setattr(trainer.model, "backward_body", observed_backward)
+    trainer.train_step()
+    assert len(heads) == 4
+    assert all(reference() is None for reference in heads + prepared_markers)
 
 
 def test_rejects_negative_token_budget():

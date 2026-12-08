@@ -17,7 +17,7 @@ if os.environ.get("MINI_LLM_BACKEND", "numpy").lower() != "numpy":
 
 gguf = pytest.importorskip("gguf")
 ROOT = Path(__file__).resolve().parents[1]
-FIXTURE = runpy.run_path(str(ROOT / "benchmarks/fixture_0106q_qwen_reference.py"))
+FIXTURE = runpy.run_path(str(ROOT / "scripts/benchmark_support/fixture_0106q_qwen_reference.py"))
 write_fixture = FIXTURE["write_fixture"]
 
 

@@ -28,6 +28,9 @@ def summary_metrics(kind, result):
             'native_cuda_graph_generations': timing.get('native_cuda_graph_generations'),
         })
         return metrics
+    if kind in ('reasoning_v2_pilot', 'reasoning_v2'):
+        overall = result['summary']['overall']
+        return {k:v for k,v in overall.items() if isinstance(v,(int,float))}
     if kind in ('math', 'logic'):
         return {'task_count': result['count'], 'choice_accuracy': result['accuracy'],
                 'ladder_complete_rate': result.get('progression',{}).get('all_stages_passed_rate'),
@@ -100,6 +103,59 @@ def summary_metrics(kind, result):
         'mean_top1_accuracy': float(np.mean([r['top1_accuracy'] for r in result['cases']])),
         'mean_top5_accuracy': float(np.mean([r['top5_accuracy'] for r in result['cases']])),
     }
+
+
+def reasoning_per_case_csv(result):
+    """One compact diagnostic row per evaluated case/mode; raw payload in JSONL."""
+    from io import StringIO
+    from benchmarks.reasoning_v2.statistics import MODES, outcome
+    stream = StringIO()
+    fields = ['id', 'family_id', 'template_id', 'category', 'difficulty', 'answerability_class',
+              'mode', 'correct', 'status', 'prediction', 'correct_rank', 'margin',
+              'sum_logprob', 'mean_logprob', 'generated_tokens', 'stop_reason',
+              'backend_stop_reason', 'potentially_truncated', 'explanation_status']
+    writer = csv.DictWriter(stream, fieldnames=fields)
+    writer.writeheader()
+    for case in result['cases']:
+        for mode, name in MODES.items():
+            if name not in case:
+                continue
+            value = case[name]
+            row = {k: case.get(k) for k in fields[:6]}
+            row.update(mode=mode, correct=outcome(case, mode))
+            if mode in ('A', 'C'):
+                scores = value['mean_logprob' if mode == 'A' else 'sum_logprob']
+                row.update({k: scores[k] for k in ('prediction', 'correct_rank', 'margin')})
+                target = value['scores'][case['correct_choice']]
+                row.update({k: target[k] for k in ('sum_logprob', 'mean_logprob')})
+            else:
+                row.update(status=value['verification']['status'], prediction=value['verification'].get('extracted'))
+                row.update({k: value.get(k) for k in ('generated_tokens', 'stop_reason', 'backend_stop_reason', 'potentially_truncated')})
+                row['explanation_status'] = value.get('explanation_verification', {}).get('status')
+            writer.writerow(row)
+    return stream.getvalue()
+
+
+def write_reasoning_reports(result, output_dir):
+    """Explicit export API; JSONL owns raw cases, summary JSON has no case copy.
+
+    Atomic individual files, not a transactional per-case resume mechanism.
+    Scheduler integration must request these artifacts explicitly.
+    """
+    from benchmarks.reasoning_v2.evaluate import report_html
+    dest = Path(output_dir)
+    dest.mkdir(parents=True, exist_ok=True)
+    payloads = {
+        'summary.json': json.dumps({k: v for k, v in result.items() if k not in ('cases', 'artifacts')}, ensure_ascii=False, indent=2)+'\n',
+        'cases.jsonl': ''.join(json.dumps(c, ensure_ascii=False, sort_keys=True)+'\n' for c in result['cases']),
+        'cases.csv': reasoning_per_case_csv(result),
+        'report.html': report_html(result),
+    }
+    for name, text in payloads.items():
+        temporary = dest / (name+'.tmp')
+        temporary.write_text(text, encoding='utf-8')
+        temporary.replace(dest / name)
+    return {name: str(dest / name) for name in payloads}
 
 
 def reference_html(result):
@@ -185,6 +241,8 @@ def rebuild_summary_csv(root, config_hash):
                'long_retrieval_accuracy',
                'retrieval_accuracy_1000', 'retrieval_accuracy_4000', 'retrieval_accuracy_16000',
                'retrieval_margin_1000', 'retrieval_margin_4000', 'retrieval_margin_16000')
+    reasoning_columns = ('choice_mean_accuracy','choice_sum_accuracy','mcq_accuracy',
+                'completion_free_accuracy','open_free_accuracy','family_count','recognition_generation_gap')
     natural_columns = ('ce_4096', 'ce_8192', 'ce_65536', 'gain_8192_65536')
     collected = []
     for path in Path(root).glob('step_*/**/result.json'):
@@ -197,6 +255,8 @@ def rebuild_summary_csv(root, config_hash):
                 columns += tuple(f'natural_{status}_{metric}'
                                  for status in ('verified_holdout', 'probable_holdout', 'unknown')
                                  for metric in natural_columns if f'natural_{status}_{metric}' not in columns)
+            if record.get('benchmark_type') == 'reasoning_v2_pilot':
+                columns += tuple(k for k in reasoning_columns if k not in columns)
             row = {k: record.get(k, '') for k in columns}
             row.update({k: v for k, v in record.get('summary_metrics', {}).items() if k in columns})
             collected.append(row)

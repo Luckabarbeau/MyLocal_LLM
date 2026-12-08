@@ -44,7 +44,7 @@ Initial full-prompt capture command prefix:
   --output=.../decode .../python scripts/profile_native_qwen_decode.py ... --worker profile
 ```
 
-The full attempt timed out without a usable trace. Retained artifacts: `benchmarks/native_critical_path_gpu1/` (including the successful unprofiled result). Its initial log warns that CPU context-switch tracing is unavailable.
+The full attempt timed out without a usable trace. The successful unprofiled result and run metadata are available in Git at `8314145` under `benchmarks/native_critical_path_gpu1/`. Its initial log warned that CPU context-switch tracing was unavailable.
 
 The requested bounded retry used the **first 16 actual HTTP prompt IDs**, not a claim of full-prompt equivalence, with active history **15 → 19**, capacity still 256. Both its unprofiled and profile processes used that identical shortened input. Its unprofiled median was **117.315510 ms**. Added `--cpuctxsw=none` because the environment check reports kernel paranoid level 4 and failed `perf_event_open`/CPU profiling support. CUDA/NVTX/OSRT tracing remained enabled, sampling remained disabled.
 
@@ -58,7 +58,7 @@ The retry's flushed progress log establishes:
 
 No CUDA permission-denied error was observed. The CPU permissions warning is **not proof of the CUDA finalization hang's cause**. CUDA stop/finalization interoperability remains unresolved. This CUDA installation lacks `libnvToolsExt.so`, so no optional NVTX step labels were available; capture boundaries were the profiler API calls themselves.
 
-Raw streams were preserved from Nsight's temporary directory as `decode_incomplete.qdstrm` in both attempt directories. Bounded offline import of the 16-token stream returned code 1:
+Raw streams were preserved from Nsight's temporary directory as `decode_incomplete.qdstrm` in both attempt directories. The raw streams and profiler exports are available in Git at `8314145` under `benchmarks/native_critical_path_gpu1/` and `benchmarks/native_critical_path_gpu1_16/`, not in current checkouts. Bounded offline import of the 16-token stream returned code 1:
 
 ```text
 QdstrmFile.cpp(221): QdstrmFile::verifyHeader()
@@ -74,7 +74,7 @@ The initial Nsight target called `setsid`, escaping the launcher process group. 
 
 ## Separate C++ wall-timer fallback — diagnostic, not speed baseline
 
-`build_native_decode_diagnostic.py` creates a separate expanded `runtime_diagnostic.cpp`, instruments host stages and existing `cudaStreamSynchronize` calls, compiles **only a new host-runtime object**, and links it with the **15 unchanged existing objects**, including all CUDA kernel objects. It never edits the original source tree, rebuilds the baseline object/library, or adds synchronization, device events, precision changes, or new math. Original headers and compiler optimization conventions are reused. The generated source, object hashes, compile/link commands, logs, and library hash are retained in `benchmarks/native_decode_diagnostic_build/`.
+`build_native_decode_diagnostic.py` creates a separate expanded `runtime_diagnostic.cpp`, instruments host stages and existing `cudaStreamSynchronize` calls, compiles **only a new host-runtime object**, and links it with the **15 unchanged existing objects**, including all CUDA kernel objects. It never edits the original source tree, rebuilds the baseline object/library, or adds synchronization, device events, precision changes, or new math. Original headers and compiler optimization conventions are reused. The historical generated source and binaries, hashes, and compile/link commands are available in Git at `8314145` under `benchmarks/native_decode_diagnostic_build/`. The builder below generates a new diagnostic build rather than reusing those binaries.
 
 Timers are enabled explicitly through diagnostic-only C exports immediately around the four steps, after setup/prefill/warmup/reset/replay. The separate timer library is never used as the unprofiled control. It is a measurement fallback, **not numerical fallback**.
 
@@ -119,25 +119,25 @@ CUDA_VISIBLE_DEVICES=GPU-e961516f-d77d-813c-98e9-2f5403f71631
 
 Device: physical GPU1, **NVIDIA GeForce RTX 5070 Ti**, driver **580.178.04**. Preflight refuses existing compute processes or >64 MiB usage rather than controlling jobs or using GPU0. CPU-only tests use an empty GPU mask.
 
-Final passing timer experiment, working directory repository root, outer bound 180 s:
+Historical timer experiment. The profiler expects the captured HTTP request and provenance under `benchmarks/native_http_gpu1_new/`, which are available in Git at `8314145` but not in the current checkout. With those inputs and the matching native build, the commands below use fresh output directories and an outer bound of 180 s:
 
 ```sh
 CUDA_VISIBLE_DEVICES=GPU-e961516f-d77d-813c-98e9-2f5403f71631 \
   .venv/bin/python scripts/build_native_decode_diagnostic.py \
-  --output benchmarks/native_decode_diagnostic_build
+  --output benchmarks/results/native_decode_diagnostic_build
 
 CUDA_VISIBLE_DEVICES=GPU-e961516f-d77d-813c-98e9-2f5403f71631 \
   MINI_LLM_BACKEND=numpy OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
   NVIDIA_TF32_OVERRIDE=0 PYTHONPATH=. \
   .venv/bin/python scripts/profile_native_qwen_decode.py \
-  --output benchmarks/native_critical_path_gpu1_timers --steps 4 --prompt-tokens 128 \
+  --output benchmarks/results/native_critical_path_gpu1_timers --steps 4 --prompt-tokens 128 \
   --deadline 172 \
-  --diagnostic-library benchmarks/native_decode_diagnostic_build/libmini_llm_native_diagnostic.so
+  --diagnostic-library benchmarks/results/native_decode_diagnostic_build/libmini_llm_native_diagnostic.so
 ```
 
 Output directories must be new; existing artifacts are not overwritten. Native libraries/model paths are taken from the retained baseline provenance, not guessed cache filenames. To run Nsight instead, omit `--diagnostic-library`; the current finalization failure is expected to remain unresolved. `--prompt-tokens 16` is explicitly a shortened-history diagnostic.
 
-Primary raw results: `benchmarks/native_critical_path_gpu1_timers/{unprofiled,diagnostic,analysis}.json`. Launch argv, logs, GPU pre/postflight, worker receipts, `integrity.json`, before/after provenance, and `validation.json` are alongside them.
+The tracked timer results and run metadata are archived in Git at `8314145` under `benchmarks/native_critical_path_gpu1_timers/`.
 
 Native baseline library SHA256 remains `fd72e97da4d0976a1a8f79fd23def26d2c33883eb135905e563be04bebabd493`. All recorded baseline source/library/model identities matched before and after each run. Large checkpoint hashes are the baseline's prior **full-file** SHA256 values, with current size/mtime verified; the 83.6 GB was **not rehashed** during the bounded probe. Other recorded files were fully rehashed. Parent-owned dirty native `decoder_runtime.inc` and other pre-existing working-tree changes were preserved, not reverted. Diagnostic build/library identity is separate from the baseline.
 

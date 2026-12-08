@@ -1,7 +1,7 @@
 """0102D full decoder+head+optimizer smoke and gradient-recompute contracts (CPU)."""
 import numpy as np
 
-from benchmarks.benchmark_dual_resolution_full_model_0102d import parse_args, run
+from scripts.benchmark_dual_resolution_full_model_0102d import parse_args, run
 from mini_llm.config import DualResolutionConfig, ModelConfig
 from mini_llm.model.decoder_lm import DecoderLanguageModel
 from mini_llm.ops.dual_resolution_attention import build_dual_resolution_metadata
@@ -99,7 +99,7 @@ def test_full_twenty_layer_shape_contract_with_tiny_width():
 
 
 def test_0102p_disable_global_applies_to_tiny_and_production_config():
-    from benchmarks.benchmark_dual_resolution_full_model_0102d import build_config
+    from scripts.benchmark_dual_resolution_full_model_0102d import build_config
     for tiny in (False, True):
         args = parse_args([
             '--architecture', 'matrix-pool', '--disable-global',
@@ -114,7 +114,7 @@ def test_0102p_disable_global_applies_to_tiny_and_production_config():
 
 
 def test_sparse_model_b_benchmark_uses_registered_production_shape():
-    from benchmarks.benchmark_dual_resolution_full_model_0102d import build_config
+    from scripts.benchmark_dual_resolution_full_model_0102d import build_config
     args = parse_args(['--architecture', 'matrix-pool-sparse', '--context', '8192',
                        '--model-context', '65536', '--optimizer-kind', 'hybrid-muon'])
     config = build_config(args, backend_name='cupy')

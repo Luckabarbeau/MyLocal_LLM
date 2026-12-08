@@ -6,7 +6,12 @@ import subprocess
 
 import pytest
 
-from benchmarks import benchmark_0106q_reference as probe
+from scripts.benchmark_support import benchmark_0106q_reference as probe
+
+
+def test_exporter_source_is_bundled_with_probe():
+    assert probe.SOURCE == Path(probe.__file__).resolve().with_name('reference_0106q_llama_logits.cpp')
+    assert probe.SOURCE.is_file()
 
 
 def test_streaming_fingerprint_and_input_change_detection(tmp_path):

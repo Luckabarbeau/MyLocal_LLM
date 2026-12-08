@@ -26,6 +26,7 @@ import numpy as np
 SHARED_CONTEXT = 1024
 
 
+
 @dataclass(frozen=True)
 class ReferenceModel:
     repo: str
@@ -110,6 +111,24 @@ def _native_context(config) -> int:
     return SHARED_CONTEXT
 
 
+class HFTokenizerAdapter:
+    """Raw completion tokens, identically for scoring and generation (no BOS/EOS)."""
+
+    def __init__(self, tokenizer):
+        self.tokenizer = tokenizer
+
+    def __getattr__(self, name):
+        return getattr(self.tokenizer, name)
+
+    def encode(self, text, **kwargs):
+        kwargs.setdefault("add_special_tokens", False)
+        return self.tokenizer.encode(text, **kwargs)
+
+    def __call__(self, text, **kwargs):
+        kwargs.setdefault("add_special_tokens", False)
+        return self.tokenizer(text, **kwargs)
+
+
 class HFGenerator:
     def __init__(self, adapter, max_context=None):
         self.adapter = adapter
@@ -122,16 +141,17 @@ class HFGenerator:
         del log_speed, return_token_ids
         torch = self.adapter.torch
         encoded = self.adapter.tokenizer(
-            prompt, return_tensors="pt", add_special_tokens=True)["input_ids"]
+            prompt, return_tensors="pt", add_special_tokens=not self.adapter.raw_completion,
+            truncation=False)["input_ids"]
+        if int(encoded.shape[1]) == 0 or int(max_new_tokens) < 1:
+            raise ValueError("nonempty prompt and positive generation budget required")
         if int(encoded.shape[1]) + int(max_new_tokens) > self.max_context:
             raise ValueError(
                 f"prompt plus generation exceeds shared context: {encoded.shape[1]}+"
                 f"{max_new_tokens}>{self.max_context}")
         encoded = encoded.to(self.adapter.device)
-        torch.manual_seed(int(seed))
         if self.adapter.device.type == "cuda":
-            torch.cuda.manual_seed_all(int(seed))
-            torch.cuda.synchronize()
+            torch.cuda.synchronize(self.adapter.device)
         started = time.perf_counter()
         kwargs = {
             "max_new_tokens": int(max_new_tokens), "num_beams": 1,
@@ -144,8 +164,16 @@ class HFGenerator:
             kwargs.update(temperature=float(temperature), top_p=float(top_p or 1.0), top_k=0)
         elif strategy != "greedy":
             raise ValueError(f"unsupported generation strategy {strategy!r}")
-        with torch.inference_mode():
-            output = self.adapter.model.generate(input_ids=encoded, **kwargs)
+        # fork_rng restores CPU and only the CUDA device actually used here.
+        devices = [self.adapter.device.index if self.adapter.device.index is not None
+                   else torch.cuda.current_device()] if self.adapter.device.type == "cuda" else []
+        with torch.random.fork_rng(devices=devices), torch.inference_mode():
+            torch.random.default_generator.manual_seed(int(seed))
+            for index in devices:
+                with torch.cuda.device(index):
+                    torch.cuda.manual_seed(int(seed))
+            output = self.adapter.model.generate(
+                input_ids=encoded, attention_mask=torch.ones_like(encoded), **kwargs)
         if self.adapter.device.type == "cuda":
             torch.cuda.synchronize()
         elapsed = time.perf_counter() - started
@@ -165,13 +193,17 @@ class HFGenerator:
 class HFModelAdapter:
     """Expose HF causal logits to the repository's existing CuPy scorers."""
 
-    def __init__(self, model, tokenizer, torch, context_length):
+    def __init__(self, model, tokenizer, torch, context_length, *, context_limit=SHARED_CONTEXT,
+                 raw_completion=False):
         from mini_llm.backend import xp
         self.model = model
-        self.tokenizer = tokenizer
+        self.raw_completion = bool(raw_completion)
+        self.tokenizer = (HFTokenizerAdapter(tokenizer)
+                          if self.raw_completion and not isinstance(tokenizer, HFTokenizerAdapter)
+                          else tokenizer)
         self.torch = torch
         self.device = next(model.parameters()).device
-        self.context_length = min(int(context_length), SHARED_CONTEXT)
+        self.context_length = min(int(context_length), int(context_limit))
         self.eos_token_id = int(tokenizer.eos_token_id)
         self.xp = xp
         self.historical_memory = None
@@ -189,7 +221,7 @@ class HFModelAdapter:
         if int(inputs.shape[-1]) > self.context_length:
             raise ValueError("input exceeds shared cross-model context")
         torch = self.torch
-        if hasattr(inputs, "__dlpack__"):
+        if hasattr(inputs, "__dlpack__") and getattr(inputs.dtype, "kind", None) != "O":
             token_ids = torch.utils.dlpack.from_dlpack(inputs).to(
                 device=self.device, dtype=torch.long)
         else:
@@ -246,11 +278,13 @@ def run_hf_model(label: str, spec: ReferenceModel, suite: dict, fair_suite_path:
         error_path.unlink()
     print(f"Loading {label}: {spec.repo}@{spec.revision}", flush=True)
     try:
-        hf_config = AutoConfig.from_pretrained(spec.repo, revision=spec.revision)
+        hf_config = AutoConfig.from_pretrained(
+            spec.repo, revision=spec.revision, local_files_only=True, trust_remote_code=False)
         native_context = _native_context(hf_config)
         if native_context < SHARED_CONTEXT:
             raise ValueError(f"native context {native_context} is below shared {SHARED_CONTEXT}")
-        tokenizer = AutoTokenizer.from_pretrained(spec.repo, revision=spec.revision)
+        tokenizer = AutoTokenizer.from_pretrained(
+            spec.repo, revision=spec.revision, local_files_only=True, trust_remote_code=False)
         if tokenizer.eos_token_id is None:
             raise ValueError("tokenizer has no EOS token")
         if tokenizer.pad_token_id is None:
@@ -259,7 +293,8 @@ def run_hf_model(label: str, spec: ReferenceModel, suite: dict, fair_suite_path:
         dtype = torch.bfloat16 if target_device.type == "cuda" else torch.float32
         model = AutoModelForCausalLM.from_pretrained(
             spec.repo, revision=spec.revision, dtype=dtype,
-            low_cpu_mem_usage=True).to(target_device).eval()
+            low_cpu_mem_usage=True, local_files_only=True,
+            trust_remote_code=False).to(target_device).eval()
         adapter = HFModelAdapter(model, tokenizer, torch, native_context)
         scheduler = LiveBenchmarkScheduler(
             suite, tokenizer, int(spec.training_tokens or 0), suite_path=fair_suite_path)

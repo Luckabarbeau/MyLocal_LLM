@@ -187,6 +187,14 @@ also use the short-context LM head and retain dense gate/up activations;
 larger batches keep the low-memory settings. The policy is reapplied after
 resolving `--context-length`; explicit runtime flags win. Use
 `--no-auto-context-runtime` to stop applying the policy on a later restart.
+For long-context BF16 Model B, automatic mode releases idle CuPy pool blocks
+after each completed update and before grouped execution batches above 8192
+rows, on both owner and peer. The pre-long-batch boundary also addresses pool
+fragmentation accumulated within a single update. Live model state and
+accumulated gradients are preserved. `--gpu-memory-trim-train-interval 0`
+disables step-boundary trimming; `--no-gpu-memory-trim-before-long-batch`
+disables the grouped long-batch boundary. `--gpu-memory-audit` logs live,
+reserved, and driver-free memory at these safe boundaries.
 
 For dense dual-resolution AR with `--batch-size 1` and supervised-token
 accumulation, add `--short-batch-tokens 8192` to group independent short
@@ -201,6 +209,17 @@ Grouping is opt-in, applies on both GPUs, and may change floating-point reductio
 order and timing-dependent peer membership. The peer drains its sampled window
 before exporting. Its lookahead is capped at 128 draws even when the owner's
 window is larger, to bound end-of-update wait time. `--short-batch-tokens 0` disables it.
+
+### Capture the next training failure
+
+Add `--failure-capture-dir ./logs/failure_captures` to retain bounded host batch
+history on both GPUs, independently of `NATIVE_GPU_LOG=0`. Optional limits are
+`--failure-capture-max-mib 256` and `--failure-capture-max-batches 128` per process.
+On failure, the original exception includes the saved diagnostic bundle path.
+No automatic retry or production-checkpoint overwrite is performed. Captures
+contain training token data; keep them local/private. They are not numerical
+checkpoints and may have truncated history.
+See [capture/replay details](docs/training_failure_capture_replay.md).
 
 ## Serve native and pretrained models locally
 

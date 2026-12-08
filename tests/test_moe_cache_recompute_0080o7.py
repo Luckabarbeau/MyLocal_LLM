@@ -4,6 +4,7 @@ No context-length changes, token dropping, history masking, or stochastic replay
 only G and U are recomputed from the saved routing plan and MoE input.
 """
 import weakref
+from contextlib import contextmanager
 
 import numpy as np
 import pytest
@@ -111,6 +112,13 @@ def test_expert_releases_down_input_before_swiglu_backward(monkeypatch, routed):
         assert down_input() is None
         return None  # Keep the original reference gradient arithmetic.
 
+    @contextmanager
+    def scope(name):
+        if name == "moe.expert.down_dx":
+            assert (down_input() is None) == (not routed)
+        yield
+
+    monkeypatch.setattr(expert_ops, "moe_detail_scope", scope)
     monkeypatch.setattr(expert_ops, "_fused_swiglu_forward", track_swiglu)
     monkeypatch.setattr(expert_ops, "_fused_swiglu_backward", check_lifetime)
     actual = model.backward(dy, cache, **kwargs)

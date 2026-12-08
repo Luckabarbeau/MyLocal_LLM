@@ -9,12 +9,12 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from benchmarks.benchmark_0106j_async_parity import (
-    ATOL, DEVICE_BUDGET_BYTES, MODES, RTOL, build_fixture, reference, run_case,
-)
 from mini_llm.backend import BACKEND_NAME, xp
 from mini_llm.ops import expert_residency as residency_module
 from mini_llm.ops.expert_residency import ExpertKey, HeterogeneousExpertExecutor
+from scripts.benchmark_support.benchmark_0106j_async_parity import (
+    ATOL, DEVICE_BUDGET_BYTES, MODES, RTOL, build_fixture, reference, run_case,
+)
 
 
 class _ImmediatePool:

@@ -108,14 +108,15 @@ archive/
 tokenizer_*.json
 tokenizer_*.meta.json
 
-# Benchmark data and results (generated during runs)
+# Benchmark data and generated outputs; put new captures under benchmarks/results/.
 benchmarks/data/
 benchmarks/results/
 benchmarks/*.csv
 benchmarks/*.txt
-
-# Benchmark scripts are kept as they enable important evaluation workflows.
-# Generated outputs are consolidated under benchmarks/results/.
+/benchmarks/native_critical_path_gpu1*/decode*.nsys-rep
+/benchmarks/native_critical_path_gpu1*/decode*.sqlite
+/benchmarks/native_critical_path_gpu1*/decode*.qdstrm
+/benchmarks/native_decode_diagnostic_build/
 
 # Experimental scripts archive
 # Keep these archived files in archive/ for reference:
@@ -153,6 +154,7 @@ runtime/
 
 # Local rollback/scratch artifacts
 rollback_backups/
+*.bak
 
 .venv-0088a-triton/
 

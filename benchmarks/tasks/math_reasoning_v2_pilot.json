@@ -1,0 +1,2032 @@
+{
+  "cases": [
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "algebra",
+      "choices": [
+        "(c-b)/a",
+        "(c+b)/a",
+        "(b-c)/a",
+        "c/a-b"
+      ],
+      "completion": "All variables are real, and a != 0. Given a*x+b = c, x =",
+      "correct_choice": 0,
+      "difficulty": 2,
+      "domain": "math",
+      "expected": "(c-b)/a",
+      "family_id": "math_linear0",
+      "formal": {
+        "kind": "linear",
+        "lhs": "a*x+b",
+        "nonzero": [
+          "a"
+        ],
+        "rhs": "c",
+        "solve_for": "x",
+        "symbols": [
+          "a",
+          "b",
+          "c",
+          "x"
+        ]
+      },
+      "id": "math_linear0_0",
+      "question": "All variables are real, and a != 0. Given a*x+b = c, solve for x. Give an expression for x.",
+      "variant_id": 0
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "algebra",
+      "choices": [
+        "(c+b)/a",
+        "(c-b)/a",
+        "(b-c)/a",
+        "c/a+b"
+      ],
+      "completion": "All variables are real, and a != 0. Given a*x-b = c, x =",
+      "correct_choice": 0,
+      "difficulty": 2,
+      "domain": "math",
+      "expected": "(c+b)/a",
+      "family_id": "math_linear1",
+      "formal": {
+        "kind": "linear",
+        "lhs": "a*x-b",
+        "nonzero": [
+          "a"
+        ],
+        "rhs": "c",
+        "solve_for": "x",
+        "symbols": [
+          "a",
+          "b",
+          "c",
+          "x"
+        ]
+      },
+      "id": "math_linear1_0",
+      "question": "All variables are real, and a != 0. Given a*x-b = c, solve for x. Give an expression for x.",
+      "variant_id": 0
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "algebra",
+      "choices": [
+        "a*(c-b)",
+        "a*(c+b)",
+        "(c-b)/a",
+        "a*c-b"
+      ],
+      "completion": "All variables are real, and a != 0. Given x/a+b = c, x =",
+      "correct_choice": 0,
+      "difficulty": 2,
+      "domain": "math",
+      "expected": "a*(c-b)",
+      "family_id": "math_linear2",
+      "formal": {
+        "kind": "linear",
+        "lhs": "x/a+b",
+        "nonzero": [
+          "a"
+        ],
+        "rhs": "c",
+        "solve_for": "x",
+        "symbols": [
+          "a",
+          "b",
+          "c",
+          "x"
+        ]
+      },
+      "id": "math_linear2_0",
+      "question": "All variables are real, and a != 0. Given x/a+b = c, solve for x. Give an expression for x.",
+      "variant_id": 0
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "algebra",
+      "choices": [
+        "(b-c)/a",
+        "(c-b)/a",
+        "(b+c)/a",
+        "a*(b-c)"
+      ],
+      "completion": "All variables are real, and a != 0. Given b-a*x = c, x =",
+      "correct_choice": 0,
+      "difficulty": 2,
+      "domain": "math",
+      "expected": "(b-c)/a",
+      "family_id": "math_linear3",
+      "formal": {
+        "kind": "linear",
+        "lhs": "b-a*x",
+        "nonzero": [
+          "a"
+        ],
+        "rhs": "c",
+        "solve_for": "x",
+        "symbols": [
+          "a",
+          "b",
+          "c",
+          "x"
+        ]
+      },
+      "id": "math_linear3_0",
+      "question": "All variables are real, and a != 0. Given b-a*x = c, solve for x. Give an expression for x.",
+      "variant_id": 0
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "algebra",
+      "choices": [
+        "c/a-b",
+        "c/a+b",
+        "(c-b)/a",
+        "a*c-b"
+      ],
+      "completion": "All variables are real, and a != 0. Given a*(x+b) = c, x =",
+      "correct_choice": 0,
+      "difficulty": 2,
+      "domain": "math",
+      "expected": "c/a-b",
+      "family_id": "math_linear4",
+      "formal": {
+        "kind": "linear",
+        "lhs": "a*(x+b)",
+        "nonzero": [
+          "a"
+        ],
+        "rhs": "c",
+        "solve_for": "x",
+        "symbols": [
+          "a",
+          "b",
+          "c",
+          "x"
+        ]
+      },
+      "id": "math_linear4_0",
+      "question": "All variables are real, and a != 0. Given a*(x+b) = c, solve for x. Give an expression for x.",
+      "variant_id": 0
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "symbolic_equivalence",
+      "choices": [
+        "(a+b)*x",
+        "(a-b)*x",
+        "a+b*x",
+        "a*b*x"
+      ],
+      "completion": "For real variables, an expression equivalent to a*x+b*x is",
+      "correct_choice": 0,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "(a+b)*x",
+      "family_id": "math_identity0",
+      "formal": {
+        "kind": "equivalence",
+        "nonzero": [],
+        "original": "a*x+b*x",
+        "symbols": [
+          "a",
+          "b",
+          "c",
+          "x"
+        ]
+      },
+      "id": "math_identity0_0",
+      "question": "All variables are real. Give an expression equivalent to a*x+b*x.",
+      "variant_id": 0
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "symbolic_equivalence",
+      "choices": [
+        "a*x+a*b",
+        "a*x+b",
+        "a*x-a*b",
+        "x+a*b"
+      ],
+      "completion": "For real variables, an expression equivalent to a*(x+b) is",
+      "correct_choice": 0,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "a*x+a*b",
+      "family_id": "math_identity1",
+      "formal": {
+        "kind": "equivalence",
+        "nonzero": [],
+        "original": "a*(x+b)",
+        "symbols": [
+          "a",
+          "b",
+          "c",
+          "x"
+        ]
+      },
+      "id": "math_identity1_0",
+      "question": "All variables are real. Give an expression equivalent to a*(x+b).",
+      "variant_id": 0
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "symbolic_equivalence",
+      "choices": [
+        "x**2+(a+b)*x+a*b",
+        "x**2+a*b",
+        "x**2+(a-b)*x+a*b",
+        "x**2+(a+b)*x-a*b"
+      ],
+      "completion": "For real variables, an expression equivalent to (x+a)*(x+b) is",
+      "correct_choice": 0,
+      "difficulty": 2,
+      "domain": "math",
+      "expected": "x**2+(a+b)*x+a*b",
+      "family_id": "math_identity2",
+      "formal": {
+        "kind": "equivalence",
+        "nonzero": [],
+        "original": "(x+a)*(x+b)",
+        "symbols": [
+          "a",
+          "b",
+          "c",
+          "x"
+        ]
+      },
+      "id": "math_identity2_0",
+      "question": "All variables are real. Give an expression equivalent to (x+a)*(x+b).",
+      "variant_id": 0
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "symbolic_equivalence",
+      "choices": [
+        "a-b",
+        "a+b",
+        "a-b+x",
+        "b-a"
+      ],
+      "completion": "For real variables, an expression equivalent to (a+x)-(b+x) is",
+      "correct_choice": 0,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "a-b",
+      "family_id": "math_identity3",
+      "formal": {
+        "kind": "equivalence",
+        "nonzero": [],
+        "original": "(a+x)-(b+x)",
+        "symbols": [
+          "a",
+          "b",
+          "c",
+          "x"
+        ]
+      },
+      "id": "math_identity3_0",
+      "question": "All variables are real. Give an expression equivalent to (a+x)-(b+x).",
+      "variant_id": 0
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "relationships",
+      "choices": [
+        "b",
+        "1",
+        "b**2",
+        "b**3"
+      ],
+      "completion": "Given c = a*x**1, where a, b and x are positive, and a and b are fixed, multiplying x by b multiplies c by a factor of",
+      "correct_choice": 0,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "b",
+      "family_id": "math_scale0",
+      "formal": {
+        "factor_symbol": "b",
+        "kind": "scaling",
+        "nonzero": [
+          "a",
+          "b",
+          "x"
+        ],
+        "power": 1,
+        "symbols": [
+          "a",
+          "b",
+          "c",
+          "x"
+        ]
+      },
+      "id": "math_scale0_0",
+      "question": "Given c = a*x**1, where a, b and x are positive, and a and b are fixed, multiplying x by b multiplies c by what factor?",
+      "variant_id": 0
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "relationships",
+      "choices": [
+        "b**2",
+        "1",
+        "b",
+        "b**3"
+      ],
+      "completion": "Given c = a*x**2, where a, b and x are positive, and a and b are fixed, multiplying x by b multiplies c by a factor of",
+      "correct_choice": 0,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "b**2",
+      "family_id": "math_scale1",
+      "formal": {
+        "factor_symbol": "b",
+        "kind": "scaling",
+        "nonzero": [
+          "a",
+          "b",
+          "x"
+        ],
+        "power": 2,
+        "symbols": [
+          "a",
+          "b",
+          "c",
+          "x"
+        ]
+      },
+      "id": "math_scale1_0",
+      "question": "Given c = a*x**2, where a, b and x are positive, and a and b are fixed, multiplying x by b multiplies c by what factor?",
+      "variant_id": 0
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "relationships",
+      "choices": [
+        "b**3",
+        "1",
+        "b",
+        "b**2"
+      ],
+      "completion": "Given c = a*x**3, where a, b and x are positive, and a and b are fixed, multiplying x by b multiplies c by a factor of",
+      "correct_choice": 0,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "b**3",
+      "family_id": "math_scale2",
+      "formal": {
+        "factor_symbol": "b",
+        "kind": "scaling",
+        "nonzero": [
+          "a",
+          "b",
+          "x"
+        ],
+        "power": 3,
+        "symbols": [
+          "a",
+          "b",
+          "c",
+          "x"
+        ]
+      },
+      "id": "math_scale2_0",
+      "question": "Given c = a*x**3, where a, b and x are positive, and a and b are fixed, multiplying x by b multiplies c by what factor?",
+      "variant_id": 0
+    },
+    {
+      "aliases": [
+        "every real number",
+        "infinitely many"
+      ],
+      "answer_type": "label",
+      "answerability_class": "infinite_solutions",
+      "category": "validity",
+      "choices": [
+        "infinitely many solutions",
+        "no solutions",
+        "one solution",
+        "two solutions"
+      ],
+      "completion": "Over the real numbers, consider a*x = 0 with a = 0. This equation has",
+      "correct_choice": 0,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "infinitely many solutions",
+      "family_id": "math_validity0",
+      "formal": {
+        "coefficient_zero": true,
+        "kind": "solution_count",
+        "rhs_zero": true
+      },
+      "id": "math_validity0_0",
+      "question": "Over the real numbers, consider a*x = 0 with a = 0. How many solutions are there for x?",
+      "variant_id": 0
+    },
+    {
+      "aliases": [
+        "none",
+        "no solution"
+      ],
+      "answer_type": "label",
+      "answerability_class": "no_solution",
+      "category": "validity",
+      "choices": [
+        "no solutions",
+        "one solution",
+        "two solutions",
+        "infinitely many solutions"
+      ],
+      "completion": "Over the real numbers, consider a*x = 1 with a = 0. This equation has",
+      "correct_choice": 0,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "no solutions",
+      "family_id": "math_validity1",
+      "formal": {
+        "coefficient_zero": true,
+        "kind": "solution_count",
+        "rhs_zero": false
+      },
+      "id": "math_validity1_0",
+      "question": "Over the real numbers, consider a*x = 1 with a = 0. How many solutions are there for x?",
+      "variant_id": 0
+    },
+    {
+      "aliases": [
+        "a unique solution",
+        "exactly one solution"
+      ],
+      "answer_type": "label",
+      "answerability_class": "unique_solution",
+      "category": "validity",
+      "choices": [
+        "one solution",
+        "no solutions",
+        "two solutions",
+        "infinitely many solutions"
+      ],
+      "completion": "Over the real numbers, consider a*x = 1 with a != 0. This equation has",
+      "correct_choice": 0,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "one solution",
+      "family_id": "math_validity2",
+      "formal": {
+        "coefficient_zero": false,
+        "kind": "solution_count",
+        "rhs_zero": false
+      },
+      "id": "math_validity2_0",
+      "question": "Over the real numbers, consider a*x = 1 with a != 0. How many solutions are there for x?",
+      "variant_id": 0
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "algebra",
+      "choices": [
+        "r/p-q",
+        "(r-q)/p",
+        "(r+q)/p",
+        "(q-r)/p"
+      ],
+      "completion": "All variables are real, and p != 0. Given p*z+q = r, z =",
+      "correct_choice": 1,
+      "difficulty": 2,
+      "domain": "math",
+      "expected": "(r-q)/p",
+      "family_id": "math_linear0",
+      "formal": {
+        "kind": "linear",
+        "lhs": "p*z+q",
+        "nonzero": [
+          "p"
+        ],
+        "rhs": "r",
+        "solve_for": "z",
+        "symbols": [
+          "p",
+          "q",
+          "r",
+          "z"
+        ]
+      },
+      "id": "math_linear0_1",
+      "question": "All variables are real, and p != 0. Given p*z+q = r, solve for z. Give an expression for z.",
+      "variant_id": 1
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "algebra",
+      "choices": [
+        "r/p+q",
+        "(r+q)/p",
+        "(r-q)/p",
+        "(q-r)/p"
+      ],
+      "completion": "All variables are real, and p != 0. Given p*z-q = r, z =",
+      "correct_choice": 1,
+      "difficulty": 2,
+      "domain": "math",
+      "expected": "(r+q)/p",
+      "family_id": "math_linear1",
+      "formal": {
+        "kind": "linear",
+        "lhs": "p*z-q",
+        "nonzero": [
+          "p"
+        ],
+        "rhs": "r",
+        "solve_for": "z",
+        "symbols": [
+          "p",
+          "q",
+          "r",
+          "z"
+        ]
+      },
+      "id": "math_linear1_1",
+      "question": "All variables are real, and p != 0. Given p*z-q = r, solve for z. Give an expression for z.",
+      "variant_id": 1
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "algebra",
+      "choices": [
+        "p*r-q",
+        "p*(r-q)",
+        "p*(r+q)",
+        "(r-q)/p"
+      ],
+      "completion": "All variables are real, and p != 0. Given z/p+q = r, z =",
+      "correct_choice": 1,
+      "difficulty": 2,
+      "domain": "math",
+      "expected": "p*(r-q)",
+      "family_id": "math_linear2",
+      "formal": {
+        "kind": "linear",
+        "lhs": "z/p+q",
+        "nonzero": [
+          "p"
+        ],
+        "rhs": "r",
+        "solve_for": "z",
+        "symbols": [
+          "p",
+          "q",
+          "r",
+          "z"
+        ]
+      },
+      "id": "math_linear2_1",
+      "question": "All variables are real, and p != 0. Given z/p+q = r, solve for z. Give an expression for z.",
+      "variant_id": 1
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "algebra",
+      "choices": [
+        "p*(q-r)",
+        "(q-r)/p",
+        "(r-q)/p",
+        "(q+r)/p"
+      ],
+      "completion": "All variables are real, and p != 0. Given q-p*z = r, z =",
+      "correct_choice": 1,
+      "difficulty": 2,
+      "domain": "math",
+      "expected": "(q-r)/p",
+      "family_id": "math_linear3",
+      "formal": {
+        "kind": "linear",
+        "lhs": "q-p*z",
+        "nonzero": [
+          "p"
+        ],
+        "rhs": "r",
+        "solve_for": "z",
+        "symbols": [
+          "p",
+          "q",
+          "r",
+          "z"
+        ]
+      },
+      "id": "math_linear3_1",
+      "question": "All variables are real, and p != 0. Given q-p*z = r, solve for z. Give an expression for z.",
+      "variant_id": 1
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "algebra",
+      "choices": [
+        "p*r-q",
+        "r/p-q",
+        "r/p+q",
+        "(r-q)/p"
+      ],
+      "completion": "All variables are real, and p != 0. Given p*(z+q) = r, z =",
+      "correct_choice": 1,
+      "difficulty": 2,
+      "domain": "math",
+      "expected": "r/p-q",
+      "family_id": "math_linear4",
+      "formal": {
+        "kind": "linear",
+        "lhs": "p*(z+q)",
+        "nonzero": [
+          "p"
+        ],
+        "rhs": "r",
+        "solve_for": "z",
+        "symbols": [
+          "p",
+          "q",
+          "r",
+          "z"
+        ]
+      },
+      "id": "math_linear4_1",
+      "question": "All variables are real, and p != 0. Given p*(z+q) = r, solve for z. Give an expression for z.",
+      "variant_id": 1
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "symbolic_equivalence",
+      "choices": [
+        "p*q*z",
+        "(p+q)*z",
+        "(p-q)*z",
+        "p+q*z"
+      ],
+      "completion": "For real variables, an expression equivalent to p*z+q*z is",
+      "correct_choice": 1,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "(p+q)*z",
+      "family_id": "math_identity0",
+      "formal": {
+        "kind": "equivalence",
+        "nonzero": [],
+        "original": "p*z+q*z",
+        "symbols": [
+          "p",
+          "q",
+          "r",
+          "z"
+        ]
+      },
+      "id": "math_identity0_1",
+      "question": "All variables are real. Give an expression equivalent to p*z+q*z.",
+      "variant_id": 1
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "symbolic_equivalence",
+      "choices": [
+        "z+p*q",
+        "p*z+p*q",
+        "p*z+q",
+        "p*z-p*q"
+      ],
+      "completion": "For real variables, an expression equivalent to p*(z+q) is",
+      "correct_choice": 1,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "p*z+p*q",
+      "family_id": "math_identity1",
+      "formal": {
+        "kind": "equivalence",
+        "nonzero": [],
+        "original": "p*(z+q)",
+        "symbols": [
+          "p",
+          "q",
+          "r",
+          "z"
+        ]
+      },
+      "id": "math_identity1_1",
+      "question": "All variables are real. Give an expression equivalent to p*(z+q).",
+      "variant_id": 1
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "symbolic_equivalence",
+      "choices": [
+        "z**2+(p+q)*z-p*q",
+        "z**2+(p+q)*z+p*q",
+        "z**2+p*q",
+        "z**2+(p-q)*z+p*q"
+      ],
+      "completion": "For real variables, an expression equivalent to (z+p)*(z+q) is",
+      "correct_choice": 1,
+      "difficulty": 2,
+      "domain": "math",
+      "expected": "z**2+(p+q)*z+p*q",
+      "family_id": "math_identity2",
+      "formal": {
+        "kind": "equivalence",
+        "nonzero": [],
+        "original": "(z+p)*(z+q)",
+        "symbols": [
+          "p",
+          "q",
+          "r",
+          "z"
+        ]
+      },
+      "id": "math_identity2_1",
+      "question": "All variables are real. Give an expression equivalent to (z+p)*(z+q).",
+      "variant_id": 1
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "symbolic_equivalence",
+      "choices": [
+        "q-p",
+        "p-q",
+        "p+q",
+        "p-q+z"
+      ],
+      "completion": "For real variables, an expression equivalent to (p+z)-(q+z) is",
+      "correct_choice": 1,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "p-q",
+      "family_id": "math_identity3",
+      "formal": {
+        "kind": "equivalence",
+        "nonzero": [],
+        "original": "(p+z)-(q+z)",
+        "symbols": [
+          "p",
+          "q",
+          "r",
+          "z"
+        ]
+      },
+      "id": "math_identity3_1",
+      "question": "All variables are real. Give an expression equivalent to (p+z)-(q+z).",
+      "variant_id": 1
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "relationships",
+      "choices": [
+        "q**3",
+        "q",
+        "1",
+        "q**2"
+      ],
+      "completion": "Given r = p*z**1, where p, q and z are positive, and p and q are fixed, multiplying z by q multiplies r by a factor of",
+      "correct_choice": 1,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "q",
+      "family_id": "math_scale0",
+      "formal": {
+        "factor_symbol": "q",
+        "kind": "scaling",
+        "nonzero": [
+          "p",
+          "q",
+          "z"
+        ],
+        "power": 1,
+        "symbols": [
+          "p",
+          "q",
+          "r",
+          "z"
+        ]
+      },
+      "id": "math_scale0_1",
+      "question": "Given r = p*z**1, where p, q and z are positive, and p and q are fixed, multiplying z by q multiplies r by what factor?",
+      "variant_id": 1
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "relationships",
+      "choices": [
+        "q**3",
+        "q**2",
+        "1",
+        "q"
+      ],
+      "completion": "Given r = p*z**2, where p, q and z are positive, and p and q are fixed, multiplying z by q multiplies r by a factor of",
+      "correct_choice": 1,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "q**2",
+      "family_id": "math_scale1",
+      "formal": {
+        "factor_symbol": "q",
+        "kind": "scaling",
+        "nonzero": [
+          "p",
+          "q",
+          "z"
+        ],
+        "power": 2,
+        "symbols": [
+          "p",
+          "q",
+          "r",
+          "z"
+        ]
+      },
+      "id": "math_scale1_1",
+      "question": "Given r = p*z**2, where p, q and z are positive, and p and q are fixed, multiplying z by q multiplies r by what factor?",
+      "variant_id": 1
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "relationships",
+      "choices": [
+        "q**2",
+        "q**3",
+        "1",
+        "q"
+      ],
+      "completion": "Given r = p*z**3, where p, q and z are positive, and p and q are fixed, multiplying z by q multiplies r by a factor of",
+      "correct_choice": 1,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "q**3",
+      "family_id": "math_scale2",
+      "formal": {
+        "factor_symbol": "q",
+        "kind": "scaling",
+        "nonzero": [
+          "p",
+          "q",
+          "z"
+        ],
+        "power": 3,
+        "symbols": [
+          "p",
+          "q",
+          "r",
+          "z"
+        ]
+      },
+      "id": "math_scale2_1",
+      "question": "Given r = p*z**3, where p, q and z are positive, and p and q are fixed, multiplying z by q multiplies r by what factor?",
+      "variant_id": 1
+    },
+    {
+      "aliases": [
+        "every real number",
+        "infinitely many"
+      ],
+      "answer_type": "label",
+      "answerability_class": "infinite_solutions",
+      "category": "validity",
+      "choices": [
+        "two solutions",
+        "infinitely many solutions",
+        "no solutions",
+        "one solution"
+      ],
+      "completion": "Over the real numbers, consider p*z = 0 with p = 0. This equation has",
+      "correct_choice": 1,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "infinitely many solutions",
+      "family_id": "math_validity0",
+      "formal": {
+        "coefficient_zero": true,
+        "kind": "solution_count",
+        "rhs_zero": true
+      },
+      "id": "math_validity0_1",
+      "question": "Over the real numbers, consider p*z = 0 with p = 0. How many solutions are there for z?",
+      "variant_id": 1
+    },
+    {
+      "aliases": [
+        "none",
+        "no solution"
+      ],
+      "answer_type": "label",
+      "answerability_class": "no_solution",
+      "category": "validity",
+      "choices": [
+        "infinitely many solutions",
+        "no solutions",
+        "one solution",
+        "two solutions"
+      ],
+      "completion": "Over the real numbers, consider p*z = 1 with p = 0. This equation has",
+      "correct_choice": 1,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "no solutions",
+      "family_id": "math_validity1",
+      "formal": {
+        "coefficient_zero": true,
+        "kind": "solution_count",
+        "rhs_zero": false
+      },
+      "id": "math_validity1_1",
+      "question": "Over the real numbers, consider p*z = 1 with p = 0. How many solutions are there for z?",
+      "variant_id": 1
+    },
+    {
+      "aliases": [
+        "a unique solution",
+        "exactly one solution"
+      ],
+      "answer_type": "label",
+      "answerability_class": "unique_solution",
+      "category": "validity",
+      "choices": [
+        "infinitely many solutions",
+        "one solution",
+        "no solutions",
+        "two solutions"
+      ],
+      "completion": "Over the real numbers, consider p*z = 1 with p != 0. This equation has",
+      "correct_choice": 1,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "one solution",
+      "family_id": "math_validity2",
+      "formal": {
+        "coefficient_zero": false,
+        "kind": "solution_count",
+        "rhs_zero": false
+      },
+      "id": "math_validity2_1",
+      "question": "Over the real numbers, consider p*z = 1 with p != 0. How many solutions are there for z?",
+      "variant_id": 1
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "algebra",
+      "choices": [
+        "(n-k)/m",
+        "k/m-n",
+        "(k-n)/m",
+        "(k+n)/m"
+      ],
+      "completion": "All variables are real, and m != 0. Given m*t+n = k, t =",
+      "correct_choice": 2,
+      "difficulty": 2,
+      "domain": "math",
+      "expected": "(k-n)/m",
+      "family_id": "math_linear0",
+      "formal": {
+        "kind": "linear",
+        "lhs": "m*t+n",
+        "nonzero": [
+          "m"
+        ],
+        "rhs": "k",
+        "solve_for": "t",
+        "symbols": [
+          "m",
+          "n",
+          "k",
+          "t"
+        ]
+      },
+      "id": "math_linear0_2",
+      "question": "All variables are real, and m != 0. Given m*t+n = k, solve for t. Give an expression for t.",
+      "variant_id": 2
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "algebra",
+      "choices": [
+        "(n-k)/m",
+        "k/m+n",
+        "(k+n)/m",
+        "(k-n)/m"
+      ],
+      "completion": "All variables are real, and m != 0. Given m*t-n = k, t =",
+      "correct_choice": 2,
+      "difficulty": 2,
+      "domain": "math",
+      "expected": "(k+n)/m",
+      "family_id": "math_linear1",
+      "formal": {
+        "kind": "linear",
+        "lhs": "m*t-n",
+        "nonzero": [
+          "m"
+        ],
+        "rhs": "k",
+        "solve_for": "t",
+        "symbols": [
+          "m",
+          "n",
+          "k",
+          "t"
+        ]
+      },
+      "id": "math_linear1_2",
+      "question": "All variables are real, and m != 0. Given m*t-n = k, solve for t. Give an expression for t.",
+      "variant_id": 2
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "algebra",
+      "choices": [
+        "(k-n)/m",
+        "m*k-n",
+        "m*(k-n)",
+        "m*(k+n)"
+      ],
+      "completion": "All variables are real, and m != 0. Given t/m+n = k, t =",
+      "correct_choice": 2,
+      "difficulty": 2,
+      "domain": "math",
+      "expected": "m*(k-n)",
+      "family_id": "math_linear2",
+      "formal": {
+        "kind": "linear",
+        "lhs": "t/m+n",
+        "nonzero": [
+          "m"
+        ],
+        "rhs": "k",
+        "solve_for": "t",
+        "symbols": [
+          "m",
+          "n",
+          "k",
+          "t"
+        ]
+      },
+      "id": "math_linear2_2",
+      "question": "All variables are real, and m != 0. Given t/m+n = k, solve for t. Give an expression for t.",
+      "variant_id": 2
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "algebra",
+      "choices": [
+        "(n+k)/m",
+        "m*(n-k)",
+        "(n-k)/m",
+        "(k-n)/m"
+      ],
+      "completion": "All variables are real, and m != 0. Given n-m*t = k, t =",
+      "correct_choice": 2,
+      "difficulty": 2,
+      "domain": "math",
+      "expected": "(n-k)/m",
+      "family_id": "math_linear3",
+      "formal": {
+        "kind": "linear",
+        "lhs": "n-m*t",
+        "nonzero": [
+          "m"
+        ],
+        "rhs": "k",
+        "solve_for": "t",
+        "symbols": [
+          "m",
+          "n",
+          "k",
+          "t"
+        ]
+      },
+      "id": "math_linear3_2",
+      "question": "All variables are real, and m != 0. Given n-m*t = k, solve for t. Give an expression for t.",
+      "variant_id": 2
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "algebra",
+      "choices": [
+        "(k-n)/m",
+        "m*k-n",
+        "k/m-n",
+        "k/m+n"
+      ],
+      "completion": "All variables are real, and m != 0. Given m*(t+n) = k, t =",
+      "correct_choice": 2,
+      "difficulty": 2,
+      "domain": "math",
+      "expected": "k/m-n",
+      "family_id": "math_linear4",
+      "formal": {
+        "kind": "linear",
+        "lhs": "m*(t+n)",
+        "nonzero": [
+          "m"
+        ],
+        "rhs": "k",
+        "solve_for": "t",
+        "symbols": [
+          "m",
+          "n",
+          "k",
+          "t"
+        ]
+      },
+      "id": "math_linear4_2",
+      "question": "All variables are real, and m != 0. Given m*(t+n) = k, solve for t. Give an expression for t.",
+      "variant_id": 2
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "symbolic_equivalence",
+      "choices": [
+        "m+n*t",
+        "m*n*t",
+        "(m+n)*t",
+        "(m-n)*t"
+      ],
+      "completion": "For real variables, an expression equivalent to m*t+n*t is",
+      "correct_choice": 2,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "(m+n)*t",
+      "family_id": "math_identity0",
+      "formal": {
+        "kind": "equivalence",
+        "nonzero": [],
+        "original": "m*t+n*t",
+        "symbols": [
+          "m",
+          "n",
+          "k",
+          "t"
+        ]
+      },
+      "id": "math_identity0_2",
+      "question": "All variables are real. Give an expression equivalent to m*t+n*t.",
+      "variant_id": 2
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "symbolic_equivalence",
+      "choices": [
+        "m*t-m*n",
+        "t+m*n",
+        "m*t+m*n",
+        "m*t+n"
+      ],
+      "completion": "For real variables, an expression equivalent to m*(t+n) is",
+      "correct_choice": 2,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "m*t+m*n",
+      "family_id": "math_identity1",
+      "formal": {
+        "kind": "equivalence",
+        "nonzero": [],
+        "original": "m*(t+n)",
+        "symbols": [
+          "m",
+          "n",
+          "k",
+          "t"
+        ]
+      },
+      "id": "math_identity1_2",
+      "question": "All variables are real. Give an expression equivalent to m*(t+n).",
+      "variant_id": 2
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "symbolic_equivalence",
+      "choices": [
+        "t**2+(m-n)*t+m*n",
+        "t**2+(m+n)*t-m*n",
+        "t**2+(m+n)*t+m*n",
+        "t**2+m*n"
+      ],
+      "completion": "For real variables, an expression equivalent to (t+m)*(t+n) is",
+      "correct_choice": 2,
+      "difficulty": 2,
+      "domain": "math",
+      "expected": "t**2+(m+n)*t+m*n",
+      "family_id": "math_identity2",
+      "formal": {
+        "kind": "equivalence",
+        "nonzero": [],
+        "original": "(t+m)*(t+n)",
+        "symbols": [
+          "m",
+          "n",
+          "k",
+          "t"
+        ]
+      },
+      "id": "math_identity2_2",
+      "question": "All variables are real. Give an expression equivalent to (t+m)*(t+n).",
+      "variant_id": 2
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "symbolic_equivalence",
+      "choices": [
+        "m-n+t",
+        "n-m",
+        "m-n",
+        "m+n"
+      ],
+      "completion": "For real variables, an expression equivalent to (m+t)-(n+t) is",
+      "correct_choice": 2,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "m-n",
+      "family_id": "math_identity3",
+      "formal": {
+        "kind": "equivalence",
+        "nonzero": [],
+        "original": "(m+t)-(n+t)",
+        "symbols": [
+          "m",
+          "n",
+          "k",
+          "t"
+        ]
+      },
+      "id": "math_identity3_2",
+      "question": "All variables are real. Give an expression equivalent to (m+t)-(n+t).",
+      "variant_id": 2
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "relationships",
+      "choices": [
+        "n**2",
+        "n**3",
+        "n",
+        "1"
+      ],
+      "completion": "Given k = m*t**1, where m, n and t are positive, and m and n are fixed, multiplying t by n multiplies k by a factor of",
+      "correct_choice": 2,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "n",
+      "family_id": "math_scale0",
+      "formal": {
+        "factor_symbol": "n",
+        "kind": "scaling",
+        "nonzero": [
+          "m",
+          "n",
+          "t"
+        ],
+        "power": 1,
+        "symbols": [
+          "m",
+          "n",
+          "k",
+          "t"
+        ]
+      },
+      "id": "math_scale0_2",
+      "question": "Given k = m*t**1, where m, n and t are positive, and m and n are fixed, multiplying t by n multiplies k by what factor?",
+      "variant_id": 2
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "relationships",
+      "choices": [
+        "n",
+        "n**3",
+        "n**2",
+        "1"
+      ],
+      "completion": "Given k = m*t**2, where m, n and t are positive, and m and n are fixed, multiplying t by n multiplies k by a factor of",
+      "correct_choice": 2,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "n**2",
+      "family_id": "math_scale1",
+      "formal": {
+        "factor_symbol": "n",
+        "kind": "scaling",
+        "nonzero": [
+          "m",
+          "n",
+          "t"
+        ],
+        "power": 2,
+        "symbols": [
+          "m",
+          "n",
+          "k",
+          "t"
+        ]
+      },
+      "id": "math_scale1_2",
+      "question": "Given k = m*t**2, where m, n and t are positive, and m and n are fixed, multiplying t by n multiplies k by what factor?",
+      "variant_id": 2
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "relationships",
+      "choices": [
+        "n",
+        "n**2",
+        "n**3",
+        "1"
+      ],
+      "completion": "Given k = m*t**3, where m, n and t are positive, and m and n are fixed, multiplying t by n multiplies k by a factor of",
+      "correct_choice": 2,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "n**3",
+      "family_id": "math_scale2",
+      "formal": {
+        "factor_symbol": "n",
+        "kind": "scaling",
+        "nonzero": [
+          "m",
+          "n",
+          "t"
+        ],
+        "power": 3,
+        "symbols": [
+          "m",
+          "n",
+          "k",
+          "t"
+        ]
+      },
+      "id": "math_scale2_2",
+      "question": "Given k = m*t**3, where m, n and t are positive, and m and n are fixed, multiplying t by n multiplies k by what factor?",
+      "variant_id": 2
+    },
+    {
+      "aliases": [
+        "every real number",
+        "infinitely many"
+      ],
+      "answer_type": "label",
+      "answerability_class": "infinite_solutions",
+      "category": "validity",
+      "choices": [
+        "one solution",
+        "two solutions",
+        "infinitely many solutions",
+        "no solutions"
+      ],
+      "completion": "Over the real numbers, consider m*t = 0 with m = 0. This equation has",
+      "correct_choice": 2,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "infinitely many solutions",
+      "family_id": "math_validity0",
+      "formal": {
+        "coefficient_zero": true,
+        "kind": "solution_count",
+        "rhs_zero": true
+      },
+      "id": "math_validity0_2",
+      "question": "Over the real numbers, consider m*t = 0 with m = 0. How many solutions are there for t?",
+      "variant_id": 2
+    },
+    {
+      "aliases": [
+        "none",
+        "no solution"
+      ],
+      "answer_type": "label",
+      "answerability_class": "no_solution",
+      "category": "validity",
+      "choices": [
+        "two solutions",
+        "infinitely many solutions",
+        "no solutions",
+        "one solution"
+      ],
+      "completion": "Over the real numbers, consider m*t = 1 with m = 0. This equation has",
+      "correct_choice": 2,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "no solutions",
+      "family_id": "math_validity1",
+      "formal": {
+        "coefficient_zero": true,
+        "kind": "solution_count",
+        "rhs_zero": false
+      },
+      "id": "math_validity1_2",
+      "question": "Over the real numbers, consider m*t = 1 with m = 0. How many solutions are there for t?",
+      "variant_id": 2
+    },
+    {
+      "aliases": [
+        "a unique solution",
+        "exactly one solution"
+      ],
+      "answer_type": "label",
+      "answerability_class": "unique_solution",
+      "category": "validity",
+      "choices": [
+        "two solutions",
+        "infinitely many solutions",
+        "one solution",
+        "no solutions"
+      ],
+      "completion": "Over the real numbers, consider m*t = 1 with m != 0. This equation has",
+      "correct_choice": 2,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "one solution",
+      "family_id": "math_validity2",
+      "formal": {
+        "coefficient_zero": false,
+        "kind": "solution_count",
+        "rhs_zero": false
+      },
+      "id": "math_validity2_2",
+      "question": "Over the real numbers, consider m*t = 1 with m != 0. How many solutions are there for t?",
+      "variant_id": 2
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "algebra",
+      "choices": [
+        "(w+v)/u",
+        "(v-w)/u",
+        "w/u-v",
+        "(w-v)/u"
+      ],
+      "completion": "All variables are real, and u != 0. Given u*s+v = w, s =",
+      "correct_choice": 3,
+      "difficulty": 2,
+      "domain": "math",
+      "expected": "(w-v)/u",
+      "family_id": "math_linear0",
+      "formal": {
+        "kind": "linear",
+        "lhs": "u*s+v",
+        "nonzero": [
+          "u"
+        ],
+        "rhs": "w",
+        "solve_for": "s",
+        "symbols": [
+          "u",
+          "v",
+          "w",
+          "s"
+        ]
+      },
+      "id": "math_linear0_3",
+      "question": "All variables are real, and u != 0. Given u*s+v = w, solve for s. Give an expression for s.",
+      "variant_id": 3
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "algebra",
+      "choices": [
+        "(w-v)/u",
+        "(v-w)/u",
+        "w/u+v",
+        "(w+v)/u"
+      ],
+      "completion": "All variables are real, and u != 0. Given u*s-v = w, s =",
+      "correct_choice": 3,
+      "difficulty": 2,
+      "domain": "math",
+      "expected": "(w+v)/u",
+      "family_id": "math_linear1",
+      "formal": {
+        "kind": "linear",
+        "lhs": "u*s-v",
+        "nonzero": [
+          "u"
+        ],
+        "rhs": "w",
+        "solve_for": "s",
+        "symbols": [
+          "u",
+          "v",
+          "w",
+          "s"
+        ]
+      },
+      "id": "math_linear1_3",
+      "question": "All variables are real, and u != 0. Given u*s-v = w, solve for s. Give an expression for s.",
+      "variant_id": 3
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "algebra",
+      "choices": [
+        "u*(w+v)",
+        "(w-v)/u",
+        "u*w-v",
+        "u*(w-v)"
+      ],
+      "completion": "All variables are real, and u != 0. Given s/u+v = w, s =",
+      "correct_choice": 3,
+      "difficulty": 2,
+      "domain": "math",
+      "expected": "u*(w-v)",
+      "family_id": "math_linear2",
+      "formal": {
+        "kind": "linear",
+        "lhs": "s/u+v",
+        "nonzero": [
+          "u"
+        ],
+        "rhs": "w",
+        "solve_for": "s",
+        "symbols": [
+          "u",
+          "v",
+          "w",
+          "s"
+        ]
+      },
+      "id": "math_linear2_3",
+      "question": "All variables are real, and u != 0. Given s/u+v = w, solve for s. Give an expression for s.",
+      "variant_id": 3
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "algebra",
+      "choices": [
+        "(w-v)/u",
+        "(v+w)/u",
+        "u*(v-w)",
+        "(v-w)/u"
+      ],
+      "completion": "All variables are real, and u != 0. Given v-u*s = w, s =",
+      "correct_choice": 3,
+      "difficulty": 2,
+      "domain": "math",
+      "expected": "(v-w)/u",
+      "family_id": "math_linear3",
+      "formal": {
+        "kind": "linear",
+        "lhs": "v-u*s",
+        "nonzero": [
+          "u"
+        ],
+        "rhs": "w",
+        "solve_for": "s",
+        "symbols": [
+          "u",
+          "v",
+          "w",
+          "s"
+        ]
+      },
+      "id": "math_linear3_3",
+      "question": "All variables are real, and u != 0. Given v-u*s = w, solve for s. Give an expression for s.",
+      "variant_id": 3
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "algebra",
+      "choices": [
+        "w/u+v",
+        "(w-v)/u",
+        "u*w-v",
+        "w/u-v"
+      ],
+      "completion": "All variables are real, and u != 0. Given u*(s+v) = w, s =",
+      "correct_choice": 3,
+      "difficulty": 2,
+      "domain": "math",
+      "expected": "w/u-v",
+      "family_id": "math_linear4",
+      "formal": {
+        "kind": "linear",
+        "lhs": "u*(s+v)",
+        "nonzero": [
+          "u"
+        ],
+        "rhs": "w",
+        "solve_for": "s",
+        "symbols": [
+          "u",
+          "v",
+          "w",
+          "s"
+        ]
+      },
+      "id": "math_linear4_3",
+      "question": "All variables are real, and u != 0. Given u*(s+v) = w, solve for s. Give an expression for s.",
+      "variant_id": 3
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "symbolic_equivalence",
+      "choices": [
+        "(u-v)*s",
+        "u+v*s",
+        "u*v*s",
+        "(u+v)*s"
+      ],
+      "completion": "For real variables, an expression equivalent to u*s+v*s is",
+      "correct_choice": 3,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "(u+v)*s",
+      "family_id": "math_identity0",
+      "formal": {
+        "kind": "equivalence",
+        "nonzero": [],
+        "original": "u*s+v*s",
+        "symbols": [
+          "u",
+          "v",
+          "w",
+          "s"
+        ]
+      },
+      "id": "math_identity0_3",
+      "question": "All variables are real. Give an expression equivalent to u*s+v*s.",
+      "variant_id": 3
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "symbolic_equivalence",
+      "choices": [
+        "u*s+v",
+        "u*s-u*v",
+        "s+u*v",
+        "u*s+u*v"
+      ],
+      "completion": "For real variables, an expression equivalent to u*(s+v) is",
+      "correct_choice": 3,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "u*s+u*v",
+      "family_id": "math_identity1",
+      "formal": {
+        "kind": "equivalence",
+        "nonzero": [],
+        "original": "u*(s+v)",
+        "symbols": [
+          "u",
+          "v",
+          "w",
+          "s"
+        ]
+      },
+      "id": "math_identity1_3",
+      "question": "All variables are real. Give an expression equivalent to u*(s+v).",
+      "variant_id": 3
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "symbolic_equivalence",
+      "choices": [
+        "s**2+u*v",
+        "s**2+(u-v)*s+u*v",
+        "s**2+(u+v)*s-u*v",
+        "s**2+(u+v)*s+u*v"
+      ],
+      "completion": "For real variables, an expression equivalent to (s+u)*(s+v) is",
+      "correct_choice": 3,
+      "difficulty": 2,
+      "domain": "math",
+      "expected": "s**2+(u+v)*s+u*v",
+      "family_id": "math_identity2",
+      "formal": {
+        "kind": "equivalence",
+        "nonzero": [],
+        "original": "(s+u)*(s+v)",
+        "symbols": [
+          "u",
+          "v",
+          "w",
+          "s"
+        ]
+      },
+      "id": "math_identity2_3",
+      "question": "All variables are real. Give an expression equivalent to (s+u)*(s+v).",
+      "variant_id": 3
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "symbolic_equivalence",
+      "choices": [
+        "u+v",
+        "u-v+s",
+        "v-u",
+        "u-v"
+      ],
+      "completion": "For real variables, an expression equivalent to (u+s)-(v+s) is",
+      "correct_choice": 3,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "u-v",
+      "family_id": "math_identity3",
+      "formal": {
+        "kind": "equivalence",
+        "nonzero": [],
+        "original": "(u+s)-(v+s)",
+        "symbols": [
+          "u",
+          "v",
+          "w",
+          "s"
+        ]
+      },
+      "id": "math_identity3_3",
+      "question": "All variables are real. Give an expression equivalent to (u+s)-(v+s).",
+      "variant_id": 3
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "relationships",
+      "choices": [
+        "1",
+        "v**2",
+        "v**3",
+        "v"
+      ],
+      "completion": "Given w = u*s**1, where u, v and s are positive, and u and v are fixed, multiplying s by v multiplies w by a factor of",
+      "correct_choice": 3,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "v",
+      "family_id": "math_scale0",
+      "formal": {
+        "factor_symbol": "v",
+        "kind": "scaling",
+        "nonzero": [
+          "u",
+          "v",
+          "s"
+        ],
+        "power": 1,
+        "symbols": [
+          "u",
+          "v",
+          "w",
+          "s"
+        ]
+      },
+      "id": "math_scale0_3",
+      "question": "Given w = u*s**1, where u, v and s are positive, and u and v are fixed, multiplying s by v multiplies w by what factor?",
+      "variant_id": 3
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "relationships",
+      "choices": [
+        "1",
+        "v",
+        "v**3",
+        "v**2"
+      ],
+      "completion": "Given w = u*s**2, where u, v and s are positive, and u and v are fixed, multiplying s by v multiplies w by a factor of",
+      "correct_choice": 3,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "v**2",
+      "family_id": "math_scale1",
+      "formal": {
+        "factor_symbol": "v",
+        "kind": "scaling",
+        "nonzero": [
+          "u",
+          "v",
+          "s"
+        ],
+        "power": 2,
+        "symbols": [
+          "u",
+          "v",
+          "w",
+          "s"
+        ]
+      },
+      "id": "math_scale1_3",
+      "question": "Given w = u*s**2, where u, v and s are positive, and u and v are fixed, multiplying s by v multiplies w by what factor?",
+      "variant_id": 3
+    },
+    {
+      "aliases": [],
+      "answer_type": "expression",
+      "answerability_class": "answerable",
+      "category": "relationships",
+      "choices": [
+        "1",
+        "v",
+        "v**2",
+        "v**3"
+      ],
+      "completion": "Given w = u*s**3, where u, v and s are positive, and u and v are fixed, multiplying s by v multiplies w by a factor of",
+      "correct_choice": 3,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "v**3",
+      "family_id": "math_scale2",
+      "formal": {
+        "factor_symbol": "v",
+        "kind": "scaling",
+        "nonzero": [
+          "u",
+          "v",
+          "s"
+        ],
+        "power": 3,
+        "symbols": [
+          "u",
+          "v",
+          "w",
+          "s"
+        ]
+      },
+      "id": "math_scale2_3",
+      "question": "Given w = u*s**3, where u, v and s are positive, and u and v are fixed, multiplying s by v multiplies w by what factor?",
+      "variant_id": 3
+    },
+    {
+      "aliases": [
+        "every real number",
+        "infinitely many"
+      ],
+      "answer_type": "label",
+      "answerability_class": "infinite_solutions",
+      "category": "validity",
+      "choices": [
+        "no solutions",
+        "one solution",
+        "two solutions",
+        "infinitely many solutions"
+      ],
+      "completion": "Over the real numbers, consider u*s = 0 with u = 0. This equation has",
+      "correct_choice": 3,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "infinitely many solutions",
+      "family_id": "math_validity0",
+      "formal": {
+        "coefficient_zero": true,
+        "kind": "solution_count",
+        "rhs_zero": true
+      },
+      "id": "math_validity0_3",
+      "question": "Over the real numbers, consider u*s = 0 with u = 0. How many solutions are there for s?",
+      "variant_id": 3
+    },
+    {
+      "aliases": [
+        "none",
+        "no solution"
+      ],
+      "answer_type": "label",
+      "answerability_class": "no_solution",
+      "category": "validity",
+      "choices": [
+        "one solution",
+        "two solutions",
+        "infinitely many solutions",
+        "no solutions"
+      ],
+      "completion": "Over the real numbers, consider u*s = 1 with u = 0. This equation has",
+      "correct_choice": 3,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "no solutions",
+      "family_id": "math_validity1",
+      "formal": {
+        "coefficient_zero": true,
+        "kind": "solution_count",
+        "rhs_zero": false
+      },
+      "id": "math_validity1_3",
+      "question": "Over the real numbers, consider u*s = 1 with u = 0. How many solutions are there for s?",
+      "variant_id": 3
+    },
+    {
+      "aliases": [
+        "a unique solution",
+        "exactly one solution"
+      ],
+      "answer_type": "label",
+      "answerability_class": "unique_solution",
+      "category": "validity",
+      "choices": [
+        "no solutions",
+        "two solutions",
+        "infinitely many solutions",
+        "one solution"
+      ],
+      "completion": "Over the real numbers, consider u*s = 1 with u != 0. This equation has",
+      "correct_choice": 3,
+      "difficulty": 1,
+      "domain": "math",
+      "expected": "one solution",
+      "family_id": "math_validity2",
+      "formal": {
+        "coefficient_zero": false,
+        "kind": "solution_count",
+        "rhs_zero": false
+      },
+      "id": "math_validity2_3",
+      "question": "Over the real numbers, consider u*s = 1 with u != 0. How many solutions are there for s?",
+      "variant_id": 3
+    }
+  ],
+  "cases_sha256": "e82eadebf1df7c0fe0791533ef1d5f0e67e3d2a6e34340acfaf6c7661d63a935",
+  "domain": "math",
+  "schema_version": 1,
+  "tier": "pilot"
+}

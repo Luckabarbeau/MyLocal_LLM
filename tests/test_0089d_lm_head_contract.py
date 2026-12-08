@@ -26,15 +26,15 @@ def _load(name, relative):
 
 reference = _load(
     "reference_0089d_torch_lm_head",
-    "benchmarks/reference_0089d_torch_lm_head.py",
+    "scripts/benchmark_support/reference_0089d_torch_lm_head.py",
 )
 exporter = _load(
     "export_0089d_lm_head_fixture",
-    "benchmarks/export_0089d_lm_head_fixture.py",
+    "scripts/benchmark_support/export_0089d_lm_head_fixture.py",
 )
 runner = _load(
     "benchmark_0089d_lm_head",
-    "benchmarks/benchmark_0089d_lm_head.py",
+    "scripts/benchmark_support/benchmark_0089d_lm_head.py",
 )
 
 
@@ -186,7 +186,7 @@ def test_optional_isolated_torch_manual_compiled_smoke():
         pytest.skip("isolated Torch environment is not installed")
     code = """
 import torch
-from benchmarks.reference_0089d_torch_lm_head import build_torch_functions
+from scripts.benchmark_support.reference_0089d_torch_lm_head import build_torch_functions
 assert torch.cuda.is_available()
 fwd,bwd=build_torch_functions(torch,batch=1,seq=3,d_model=8,vocab=16,
     chunk_tokens=8,target_slice=(0,3),normalizer_count=2.0,grad_scale=1.0)

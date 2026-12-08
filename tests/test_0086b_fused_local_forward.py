@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from benchmarks.reference_fused_attention_oracle import forward_reference
+from scripts.benchmark_support.reference_fused_attention_oracle import forward_reference
 from mini_llm.backend import BACKEND_NAME, xp
 from mini_llm.ops.fused_local_attention import fused_local_forward
 from mini_llm.ops.indexed_attention import (

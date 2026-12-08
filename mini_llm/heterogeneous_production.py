@@ -142,6 +142,8 @@ def warmup(trainer, count):
         "gradient_noise", "gradient_convergence", "component_updates")}
     diagnostics = getattr(trainer, "gpu_diagnostic_log", None)
     old_phase = diagnostics.phase if diagnostics else None
+    previous_capture_phase = getattr(trainer, "failure_capture_phase", "training")
+    trainer.failure_capture_phase = "warmup"
     if diagnostics is not None:
         diagnostics.phase = "warmup"
         diagnostics.emit("warmup_begin", microbatches=count)
@@ -154,6 +156,7 @@ def warmup(trainer, count):
         trainer.train_step()
     finally:
         restore_sampler(trainer, state)
+        trainer.failure_capture_phase = previous_capture_phase
         trainer.optimizer_enabled = enabled
         trainer.accumulation_peer = previous_hook
         for name, monitor in monitors.items():
@@ -237,6 +240,8 @@ class ProductionPeerSession:
         self.buffers = {name: np.memmap(directory / name, mode="w+", dtype=np.float32, shape=(count,))
                         for name in ("weights", "peer-gradient")}
         try:
+            trainer.failure_capture_run_id = diagnostic_settings["run_id"]
+            trainer.failure_capture_role = _diagnostic_role("owner")
             self.diagnostics = _start_diagnostics(trainer, diagnostic_settings, _diagnostic_role("owner"))
             if self.diagnostics is not None:
                 print(f"Per-GPU diagnostic log: {self.diagnostics.path}", flush=True)
@@ -254,7 +259,8 @@ class ProductionPeerSession:
             setup = dict(model_config=asdict(trainer.model.config), trainer_kwargs=_json_value(kwargs),
                          schema=schema, count=count, directory=str(directory), config=config,
                          sampler_state=saved.get("peer_sampler") if saved else None,
-                         step=trainer.step, diagnostics=diagnostic_settings)
+                         step=trainer.step, diagnostics=diagnostic_settings,
+                         failure_checkpoint_reference=getattr(trainer, "failure_capture_checkpoint_reference", None))
             setup_path = directory / "setup.json"
             setup_path.write_text(json.dumps(setup))
             env = os.environ.copy()
@@ -324,7 +330,9 @@ class ProductionPeerSession:
         for index in range(trainer.grad_accum_steps):
             yield index
             if (index + 1) % 64 == 0:
-                print(f"Owner accumulation step={trainer.step + 1} microbatch={index + 1}/{trainer.grad_accum_steps}", flush=True)
+                progress = "sampling" if trainer.short_batch_tokens else "accumulation"
+                unit = "draw" if trainer.short_batch_tokens else "microbatch"
+                print(f"Owner {progress} step={trainer.step + 1} {unit}={index + 1}/{trainer.grad_accum_steps}", flush=True)
             if self.process.poll() is not None:
                 raise RuntimeError("production peer exited; inspect peer log; owner update aborted")
 
@@ -554,6 +562,15 @@ class ProductionPeerSession:
                 self.diagnostics = None
 
 
+def _run_peer_training_step(trainer):
+    completed_before = trainer.step
+    trainer.train_step()
+    # Peers don't call ExtendedTrainer.train(), where the owner normally trims.
+    # Wait for the owner verdict/weight sync before releasing idle allocations.
+    if trainer.step > completed_before:
+        trainer._gpu_memory_maybe_trim_after_training_step()
+
+
 class _PeerHooks:
     # The owner has a fixed draw count, but this peer stops on an asynchronous
     # finish request. Bound how much already-sampled work must drain afterward.
@@ -577,7 +594,9 @@ class _PeerHooks:
             yield index
             index += 1
             if index % 64 == 0:
-                print(f"Peer accumulation step={trainer.step + 1} microbatch={index}", flush=True)
+                progress = "sampling" if trainer.short_batch_tokens else "accumulation"
+                unit = "draw" if trainer.short_batch_tokens else "microbatch"
+                print(f"Peer {progress} step={trainer.step + 1} {unit}={index}", flush=True)
             if ((cap is not None and index >= cap) or b"\n" in self.channel.buffer
                     or select.select([self.channel.sock], [], [], 0)[0]):
                 message = self.channel.receive(self.timeout)
@@ -643,6 +662,9 @@ def peer_main(fd, setup_path):
     if setup["sampler_state"]:
         restore_sampler(trainer, setup["sampler_state"])
     trainer.step = setup["step"]
+    trainer.failure_capture_run_id = setup["diagnostics"]["run_id"]
+    trainer.failure_capture_role = _diagnostic_role("peer")
+    trainer.failure_capture_checkpoint_reference = setup.get("failure_checkpoint_reference")
     diagnostics = _start_diagnostics(trainer, setup["diagnostics"], _diagnostic_role("peer"))
     if diagnostics is not None:
         print(f"Per-GPU diagnostic log: {diagnostics.path}", flush=True)
@@ -672,7 +694,7 @@ def peer_main(fd, setup_path):
             if message["step"] != trainer.step:
                 raise ValueError("owner/peer step mismatch")
             with diagnostics.stage("train_step") if diagnostics else nullcontext():
-                trainer.train_step()
+                _run_peer_training_step(trainer)
         elif command == "state":
             channel.send(event="state", sampler_state=sampler_state(trainer))
         else:

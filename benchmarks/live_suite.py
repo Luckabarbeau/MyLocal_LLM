@@ -15,6 +15,9 @@ import hashlib
 import json
 import math
 import os
+import inspect
+import random
+import uuid
 from pathlib import Path
 import time
 
@@ -26,7 +29,7 @@ from benchmarks.natural_long_context import FAMILY as NATURAL_LONG_CONTEXT, PARA
 
 SUPPORTED = {'wikitext', 'corpus', 'lambada', 'generation', 'reference_continuation',
              'python_code', 'cpp_code', 'math', 'logic', 'terminal', 'narrative',
-             'long_retrieval', NATURAL_LONG_CONTEXT}
+             'long_retrieval', NATURAL_LONG_CONTEXT, 'reasoning_v2_pilot', 'reasoning_v2'}
 
 
 def _atomic_json(path, payload):
@@ -99,6 +102,7 @@ def _preserve_global_rng():
     generator *object* and switching the global pointer to a fresh generator
     means TextGenerator.generate(seed=...) mutates only the temporary state.
     """
+    python_state = random.getstate()
     np_state = np.random.get_state()
     original_gpu_state = None
     if xp is not np:
@@ -107,9 +111,48 @@ def _preserve_global_rng():
     try:
         yield
     finally:
+        random.setstate(python_state)
         np.random.set_state(np_state)
         if original_gpu_state is not None:
             xp.random.set_random_state(original_gpu_state)
+
+
+class _BenchmarkGradientMutationError(RuntimeError):
+    pass
+
+
+@contextlib.contextmanager
+def _preserve_parameter_gradients(model):
+    """Allow packed-view rebinding, but never conceal mutated training gradients.
+
+    Keep references and per-array fingerprints, not a model-sized backup. A
+    value mutation cannot be repaired from hashes and must stop the caller.
+    """
+    def fingerprint(gradient):
+        if gradient is None:
+            return None
+        data = np.ascontiguousarray(asnumpy(gradient))
+        return (data.shape, str(data.dtype), hashlib.sha256(data.tobytes()).hexdigest())
+
+    parameters = model.parameters() if callable(getattr(model, 'parameters', None)) else ()
+    saved = [(param, param.grad, fingerprint(param.grad)) for param in parameters]
+    try:
+        yield
+    finally:
+        changed = []
+        try:
+            for index, (param, original, before) in enumerate(saved):
+                # Check detached originals too: restoring a mutated old buffer
+                # would otherwise hide damage behind an unchanged replacement.
+                if fingerprint(param.grad) != before or fingerprint(original) != before:
+                    changed.append(index)
+        finally:
+            for param, original, _ in saved:
+                param.grad = original
+        if changed:
+            raise _BenchmarkGradientMutationError(
+                f'Benchmark changed training gradient values at parameter indices {changed}; '
+                'original references restored, values cannot be recovered from fingerprints')
 
 
 def run_wikitext(model, tokenizer, *, data, context_length, stride=None,
@@ -533,6 +576,58 @@ def _print_generation_speed(name, result):
     )
 
 
+def _reasoning_identity(params, tokenizer):
+    from benchmarks.reasoning_v2.bank import digest
+    from benchmarks.reasoning_v2.evaluate import run_reasoning_pilot, tokenizer_identity
+    try:
+        inspect.signature(run_reasoning_pilot).bind(None, tokenizer, **params)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    bank = json.loads(Path(params['tasks']).read_text(encoding='utf-8'))
+    if bank.get('population_version'):
+        from benchmarks.reasoning_v2.population import validate_population
+        validate_population(bank)
+    elif digest(bank['cases']) != bank['cases_sha256']:
+        raise ValueError('Reasoning task hash mismatch')
+    tier = params.get('tier', bank.get('tier', 'pilot'))
+    cases = bank['cases']
+    if 'tier' in params:
+        if tier not in ('fast', 'standard', 'full', 'unseen'):
+            raise ValueError('Invalid reasoning tier')
+        ids = set(bank['tier_ids'][tier])
+        cases = [c for c in cases if c['id'] in ids]
+    if params.get('task_ids') is not None:
+        ids = params['task_ids']
+        if not isinstance(ids, list) or len(ids) != len(set(ids)) or not set(ids) <= {c['id'] for c in cases}:
+            raise ValueError('Invalid reasoning task_ids')
+        cases = [c for c in cases if c['id'] in ids]
+    if not cases:
+        raise ValueError('Empty reasoning population')
+    for key, value in params.items():
+        if key in ('max_context', 'max_new_tokens', 'top_k_predictions') or 'budget' in key or key.endswith('_tokens'):
+            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+                raise ValueError(f'{key} must be a positive integer')
+    if bank.get('population_version'):
+        from benchmarks.reasoning_v2.evaluate import select_modes
+        modes = select_modes(tier, params.get('modes'))
+        for key in ('fewshot_examples', 'bootstrap_samples'):
+            if key in params and (type(params[key]) is not int or params[key] < 1):
+                raise ValueError(f'{key} must be a positive integer')
+        for key in ('fewshot_cases', 'explanation_cases'):
+            value = params.get(key)
+            if value is not None and (type(value) is not int or value < 0):
+                raise ValueError(f'{key} must be a nonnegative integer or null')
+    else:
+        modes = ['completion_candidates', 'completion_free', 'explicit_mcq', 'open_free']
+    # Source identity includes population/formal verification as well as evaluator settings.
+    base = Path(__file__).parent / 'reasoning_v2'
+    sources = {p.name: _sha256(p) for p in sorted(base.glob('*.py'))}
+    return {'tier': tier, 'population': len(cases), 'modes': modes,
+            'tasks_sha256': digest(cases), 'source_tasks_sha256': bank['cases_sha256'],
+            'protocol_identity_sha256': digest({'parameters': params, 'sources': sources,
+                                               'tokenizer': tokenizer_identity(tokenizer)})}
+
+
 class LiveBenchmarkScheduler:
     """Schedule each benchmark independently by cumulative supervised tokens."""
 
@@ -544,6 +639,10 @@ class LiveBenchmarkScheduler:
         self.output_root = Path(suite.get('output_root', './benchmarks/results/live'))
         self.last_step = None
         self.next_due = {}
+        self.pending = {}
+        self.required_events = []
+        self.session_id = uuid.uuid4().hex
+        self.resolved = {}
         if suite.get('version') != 1:
             raise ValueError('Benchmark suite version must be 1')
         if suite.get('on_error', 'raise') not in ('raise', 'continue'):
@@ -602,9 +701,16 @@ class LiveBenchmarkScheduler:
                 'long_retrieval': {'tasks','task_ids','distances','include_counterfactual','max_cases',
                                    'skip_unsupported_distances','repetitions'},
                 NATURAL_LONG_CONTEXT: NATURAL_PARAMETERS,
+                'reasoning_v2_pilot': {'tasks','task_ids','max_context','max_new_tokens',
+                    'top_k_predictions','require_native_cuda_graph_decode','prefer_native_cuda_graph_decode'},
+                'reasoning_v2': self._reasoning_parameters(),
             }[kind]
             if set(params) - allowed:
                 raise ValueError(f'{name} unknown parameters: {sorted(set(params)-allowed)}')
+            if kind in ('reasoning_v2', 'reasoning_v2_pilot'):
+                self.resolved[name] = _reasoning_identity(params, tokenizer)
+                if kind == 'reasoning_v2' and self.resolved[name]['tier'] == 'pilot':
+                    raise ValueError('reasoning_v2 requires a population bank; use reasoning_v2_pilot for pilot tasks')
             if kind == 'wikitext' and not {'data', 'context_length'} <= set(params):
                 raise ValueError(f'{name}: wikitext requires data/context_length')
             if kind == 'corpus' and not {'data', 'data_format', 'context_length'} <= set(params):
@@ -617,13 +723,77 @@ class LiveBenchmarkScheduler:
                 raise ValueError(f'{name}: generation requires prompt_suite')
             if kind == 'reference_continuation' and 'references' not in params:
                 raise ValueError(f'{name}: reference_continuation requires references')
-            if kind in ('python_code', 'cpp_code', 'math', 'logic', 'terminal', 'narrative', 'long_retrieval') and 'tasks' not in params:
+            if kind in ('python_code', 'cpp_code', 'math', 'logic', 'terminal', 'narrative', 'long_retrieval', 'reasoning_v2_pilot', 'reasoning_v2') and 'tasks' not in params:
                 raise ValueError(f'{name}: {kind} requires tasks')
             if token_interval is not None:
                 self.next_due[name] = {'unit': 'supervised_tokens',
                     'value': (int(initial_tokens) // amount + 1) * amount}
             else:
                 self.next_due[name] = {'unit': 'optimizer_steps', 'value': amount}
+
+        required = suite.get('required', [])
+        if not isinstance(required, list) or any(not isinstance(v, str) for v in required) or len(set(required)) != len(required):
+            raise ValueError('required must be a unique list of benchmark IDs')
+        if set(required) - set(self.next_due):
+            raise ValueError(f'Missing or disabled required benchmarks: {sorted(set(required)-set(self.next_due))}')
+        self._restore_state()
+        self._startup_manifest()
+
+    @staticmethod
+    def _reasoning_parameters():
+        from benchmarks.reasoning_v2.evaluate import PARAMETERS
+        # Artifact placement is owned by the scheduler, never by suite parameters.
+        return set(PARAMETERS) - {'output_dir'}
+
+    @property
+    def state_path(self):
+        return self.output_root / f'scheduler_{self.config_hash}.json'
+
+    def _restore_state(self):
+        if self.state_path.is_file():
+            state = json.loads(self.state_path.read_text(encoding='utf-8'))
+            if state['suite_hash'] != self.config_hash or set(state['next_due']) != set(self.next_due):
+                raise ValueError('Scheduler state identity mismatch')
+            self.next_due = state['next_due']
+            self.pending = state['pending']
+            self.required_events = state.get('required_events', [])
+
+    def _save_state(self):
+        _atomic_json(self.state_path, {'suite_hash': self.config_hash,
+                     'next_due': self.next_due, 'pending': self.pending,
+                                          'required_events': self.required_events})
+
+    def _startup_manifest(self):
+        rows = []
+        for b in self.suite['benchmarks']:
+            params = b.get('parameters', {})
+            resolved = self.resolved.get(b['id'], {})
+            if b['type'] == NATURAL_LONG_CONTEXT and b.get('enabled', True):
+                from benchmarks.natural_long_context import get_manifest, digest
+                corpus = get_manifest(params['manifest'])
+                resolved = {'tasks_sha256': corpus['corpus_hash'],
+                            'protocol_identity_sha256': digest({'parameters': params,
+                                'source': _sha256(Path(__file__).with_name('natural_long_context.py'))})}
+            rows.append({'benchmark_id': b['id'], 'enabled': b.get('enabled', True),
+                         'type': b['type'], 'tier': params.get('tier'), 'population': None,
+                         'modes': None, 'tasks_sha256': None, 'protocol_identity_sha256': None,
+                         **resolved, 'interval': b.get('every_supervised_tokens', b.get('every_optimizer_steps')),
+                         'next_due': self.next_due.get(b['id'])})
+        self.startup_manifest = {'suite_hash': self.config_hash, 'required': self.suite.get('required', []),
+                                 'benchmarks': rows}
+        print('[benchmarks] resolved startup manifest: ' + json.dumps(self.startup_manifest, sort_keys=True), flush=True)
+
+    def _model_identity(self, model, step, total, checkpoint_id=None):
+        h = hashlib.sha256()
+        parameters = list(model.parameters()) if callable(getattr(model, 'parameters', None)) else []
+        for param in parameters:
+            data = np.ascontiguousarray(asnumpy(param.data))
+            h.update(str((data.shape, str(data.dtype))).encode())
+            h.update(data.tobytes())
+        return {'optimizer_step': step, 'supervised_tokens_total': total,
+                'checkpoint_id': checkpoint_id, 'weights_hash_status': 'complete' if parameters else 'unavailable',
+                'weights_sha256': h.hexdigest() if parameters else None,
+                'unhashed_session': None if parameters or checkpoint_id is not None else self.session_id}
 
     @classmethod
     def from_file(cls, path, tokenizer, trainer):
@@ -632,9 +802,10 @@ class LiveBenchmarkScheduler:
         scheduler = cls(suite, tokenizer, trainer.supervised_tokens_total, suite_path=path)
         for item in suite['benchmarks']:
             name = item['id']
-            if name in scheduler.next_due and scheduler.next_due[name]['unit'] == 'optimizer_steps':
+            if not scheduler.state_path.exists() and name in scheduler.next_due and scheduler.next_due[name]['unit'] == 'optimizer_steps':
                 amount = int(item['every_optimizer_steps'])
                 scheduler.next_due[name]['value'] = (int(trainer.step) // amount + 1) * amount
+        scheduler._startup_manifest()
         return scheduler
 
     def run_selected(self, model, *, step, supervised_tokens_total, provenance,
@@ -669,7 +840,18 @@ class LiveBenchmarkScheduler:
     def _evaluate_one(self, benchmark, model, dest, *, step, total, provenance,
                       crossed, unit, checkpoint_id=None, checkpoint_path=None):
         name = benchmark['id']
+        identity = self._model_identity(model, step, total, checkpoint_id)
+        resolved = _reasoning_identity(benchmark.get('parameters', {}), self.tokenizer) if benchmark['type'] in ('reasoning_v2', 'reasoning_v2_pilot') else {}
+        evaluation_identity = {'model': identity, 'resolved': resolved}
+        if (dest/'attempt.json').exists():
+            attempt = json.loads((dest/'attempt.json').read_text(encoding='utf-8'))
+            if attempt['evaluation_identity'] != evaluation_identity:
+                raise ValueError(f'Retry identity mismatch; original weights/task/protocol required: {dest}')
         if (dest/'result.json').exists():
+            from benchmarks.reasoning_v2.archive import validate_event_directory
+            validated = validate_event_directory(dest)
+            if validated.get('evaluation_identity') != evaluation_identity:
+                raise ValueError(f'Existing result has different model/task/protocol identity: {dest}')
             existing = json.loads((dest/'result.json').read_text(encoding='utf-8'))
             if existing.get('suite_hash') != self.config_hash or existing.get('configuration') != benchmark:
                 raise ValueError(f'Existing benchmark result has different configuration: {dest}')
@@ -682,6 +864,23 @@ class LiveBenchmarkScheduler:
                     raise ValueError(f'Existing natural context result has different identity: {dest}')
                 if not all((dest / f).is_file() for f in result['report_paths'].values()):
                     raise ValueError(f'Existing natural context result has missing report files: {dest}')
+            if benchmark['type'] == 'reasoning_v2_pilot':
+                from benchmarks.reasoning_v2.bank import load, digest
+                from benchmarks.reasoning_v2.evaluate import protocol, tokenizer_identity
+                params = benchmark['parameters']; result = existing['results']
+                bank = load(params['tasks'])
+                expected = protocol(bank['cases_sha256'], int(params.get('max_context',1024)),
+                    int(params.get('max_new_tokens',32)), int(params.get('top_k_predictions',10)))
+                recorded = result['protocol']
+                expected.update(selected_case_ids=[c['id'] for c in bank['cases'] if params.get('task_ids') is None or c['id'] in params['task_ids']],
+                    native_graph_required=bool(params.get('require_native_cuda_graph_decode',False)),
+                    native_graph_preferred=bool(params.get('prefer_native_cuda_graph_decode',False)))
+                if (existing.get('status') != 'complete' or existing.get('checkpoint_id') != checkpoint_id
+                        or existing.get('optimizer_step') != step or existing.get('supervised_tokens_total') != total
+                        or result['protocol_sha256'] != digest(expected) or recorded != expected
+                        or result.get('tokenizer_identity') != tokenizer_identity(self.tokenizer)
+                        or result['count'] != len(expected['selected_case_ids']) or not (dest/'report.html').is_file()):
+                    raise ValueError(f'Existing reasoning pilot result has different identity or missing report: {dest}')
             if benchmark['type'] == 'generation':
                 _print_generation_speed(name, existing.get('results', {}))
             return existing
@@ -693,6 +892,9 @@ class LiveBenchmarkScheduler:
             'suite_hash': self.config_hash, 'configuration': benchmark,
             'checkpoint_id': checkpoint_id, 'checkpoint_path': checkpoint_path,
         }
+        event['evaluation_identity'] = evaluation_identity
+        event['status'] = 'running'
+        _atomic_json(dest / 'attempt.json', event)
         print(f'[0093] Benchmark {name} at step={step} tokens={total:,.0f}', flush=True)
         before = time.perf_counter()
         try:
@@ -706,6 +908,9 @@ class LiveBenchmarkScheduler:
                       'python_code': lambda m,t,**kw: run_code(m,t,language='python',**kw),
                       'cpp_code': lambda m,t,**kw: run_code(m,t,language='cpp',**kw),
                       'terminal': run_terminal, 'narrative': run_narrative}[kind]
+            elif kind in ('reasoning_v2', 'reasoning_v2_pilot'):
+                from benchmarks.reasoning_v2.evaluate import run_reasoning_pilot
+                fn = run_reasoning_pilot
             elif kind == NATURAL_LONG_CONTEXT:
                 from functools import partial
                 from benchmarks.natural_long_context import run_natural_long_context
@@ -718,12 +923,30 @@ class LiveBenchmarkScheduler:
                     fn = {'wikitext': run_wikitext, 'corpus': run_corpus,
                           'lambada': run_lambada, 'generation': run_generation,
                           'reference_continuation': run_reference}[kind]
-            result = fn(model, self.tokenizer, **benchmark.get('parameters', {}))
+            with _preserve_global_rng(), _preserve_parameter_gradients(model):
+                result = fn(model, self.tokenizer, **benchmark.get('parameters', {}))
             from benchmarks.live_report import (summary_metrics, reference_html,
                                                 rebuild_summary_csv, capability_html)
             event.update(status='complete', results=result,
-                         summary_metrics=summary_metrics(kind, result),
+                         summary_metrics=summary_metrics('reasoning_v2_pilot' if kind == 'reasoning_v2' else kind, result),
                          elapsed_seconds=time.perf_counter() - before)
+            if kind in ('reasoning_v2', 'reasoning_v2_pilot'):
+                from benchmarks.reasoning_v2.evaluate import report_html
+                dest.mkdir(parents=True, exist_ok=True)
+                temp_report = dest/'report.html.tmp'
+                temp_report.write_text(report_html(result), encoding='utf-8')
+                temp_report.replace(dest/'report.html')
+                if kind == 'reasoning_v2':
+                    from benchmarks.live_report import write_reasoning_reports
+                    result['artifacts'] = write_reasoning_reports(result, dest)
+                _atomic_json(dest/'token_diagnostics.json', {'cases': [
+                    {'id': c['id'], 'diagnostics': {k: v for k, v in c.items()
+                        if isinstance(v, dict) and ('scores' in v or 'actual_prefix_reference_forward' in v)}}
+                    for c in result['cases']]})
+                _atomic_json(dest/'generated.json', {'cases': [
+                    {'id': c['id'], 'generation': {k: v for k, v in c.items()
+                        if isinstance(v, dict) and 'generated_token_ids' in v}}
+                    for c in result['cases']]})
             _atomic_json(dest / 'result.json', event)
             if kind == 'generation':
                 _print_generation_speed(name, result)
@@ -743,12 +966,16 @@ class LiveBenchmarkScheduler:
                 (dest/'report.html').write_text(long_retrieval_html(result), encoding='utf-8')
                 long_retrieval_case_csv(result, dest/'retrieval_by_case.csv')
             rebuild_summary_csv(self.output_root, self.config_hash)
+            from benchmarks.reasoning_v2.archive import seal_event_directory
+            seal_event_directory(dest)
         except Exception as exc:
             event.update(status='error', error=f'{type(exc).__name__}: {exc}',
                          elapsed_seconds=time.perf_counter() - before)
+            (dest/'result.json').unlink(missing_ok=True)
+            (dest/'completion.json').unlink(missing_ok=True)
             _atomic_json(dest/'error.json', event)
             print(f'[0093] Benchmark {name} failed: {exc}', flush=True)
-            if self.suite.get('on_error', 'raise') == 'raise':
+            if self.suite.get('on_error', 'raise') == 'raise' or isinstance(exc, _BenchmarkGradientMutationError):
                 raise
         finally:
             _release_benchmark_device_memory()
@@ -756,19 +983,64 @@ class LiveBenchmarkScheduler:
 
     def maybe_run(self, trainer):
         total = float(trainer.supervised_tokens_total)
+        rows = []
+        identity = None
+        # Persist the entire due inventory before the first evaluator can fail.
+        for b in self.suite['benchmarks']:
+            name = b['id']
+            if name not in self.next_due:
+                continue
+            due = self.next_due[name]
+            current = int(trainer.step) if due['unit'] == 'optimizer_steps' else total
+            if current < due['value'] and name not in self.pending:
+                continue
+            if identity is None:
+                identity = self._model_identity(trainer.model, int(trainer.step), total)
+            if name in self.pending:
+                if self.pending[name]['model_identity'] != identity:
+                    raise ValueError(f'Pending benchmark {name} requires original weights/step/token identity; never relabel later weights')
+                continue
+            relative = f'step_{trainer.step:08d}/{name}'
+            resolved = _reasoning_identity(b.get('parameters', {}), self.tokenizer) if b['type'] in ('reasoning_v2', 'reasoning_v2_pilot') else {}
+            self.pending[name] = {'model_identity': identity, 'threshold': due['value'],
+                                  'status': 'running', 'path': relative}
+            self.required_events.append({'path': relative, 'benchmark_id': name,
+                                         'evaluation_identity': {'model': identity, 'resolved': resolved}})
+        if identity is not None:
+            self._save_state()
         for benchmark in self.suite['benchmarks']:
             name = benchmark['id']
             if name not in self.next_due:
                 continue
             due = self.next_due[name]
             current = int(trainer.step) if due['unit'] == 'optimizer_steps' else total
-            if current < due['value']:
+            if current < due['value'] and name not in self.pending:
                 continue
             amount = int(benchmark['every_optimizer_steps'] if due['unit']=='optimizer_steps'
                          else benchmark['every_supervised_tokens'])
-            crossed = due['value']
-            due['value'] = (int(current)//amount + 1) * amount
-            dest = self.output_root / f'step_{trainer.step:08d}' / name
-            self._evaluate_one(benchmark, trainer.model, dest, step=int(trainer.step),
-                               total=total, provenance=trainer.supervised_tokens_provenance,
-                               crossed=crossed, unit=due['unit'])
+            identity = self._model_identity(trainer.model, int(trainer.step), total)
+            if name in self.pending:
+                if self.pending[name]['model_identity'] != identity:
+                    raise ValueError(f'Pending benchmark {name} requires original weights/step/token identity; never relabel later weights')
+            else:
+                self.pending[name] = {'model_identity': identity, 'threshold': due['value'],
+                                      'status': 'running', 'path': f'step_{trainer.step:08d}/{name}'}
+                self._save_state()
+            pending = self.pending[name]
+            dest = self.output_root / pending['path']
+            try:
+                event = self._evaluate_one(benchmark, trainer.model, dest, step=int(trainer.step),
+                    total=total, provenance=trainer.supervised_tokens_provenance,
+                    crossed=pending['threshold'], unit=due['unit'])
+            except BaseException:
+                pending['status'] = 'error' if (dest/'error.json').exists() else 'interrupted'
+                self._save_state()
+                raise
+            rows.append(event)
+            if event['status'] == 'complete':
+                due['value'] = (int(current)//amount + 1) * amount
+                del self.pending[name]
+            else:
+                pending['status'] = event['status']
+            self._save_state()
+        return rows

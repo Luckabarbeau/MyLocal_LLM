@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from benchmarks.audit_block_proposal_forward_parity import (
+from scripts.benchmark_support.audit_block_proposal_forward_parity import (
     check_next_token_alignment, compare_scores,
 )
 
@@ -41,7 +41,7 @@ def test_full_production_objective_cached_vs_inference_forward_cpu():
     if BACKEND_NAME != 'numpy':
         pytest.skip('CPU reference numerical parity test')
     from test_block_proposal_production_benchmark import _build, _sample
-    from benchmarks.audit_block_proposal_forward_parity import eval_same_batch
+    from scripts.benchmark_support.audit_block_proposal_forward_parity import eval_same_batch
 
     trainer = _build()
     source, targets, mask, metadata = _sample()

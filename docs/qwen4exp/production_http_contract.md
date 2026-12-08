@@ -133,8 +133,8 @@ samples. Artifacts may contain private source/answers.
 ```sh
 /home/lucka/.local/share/strata/terminal/0.1.59.1/python/bin/python3 \
   scripts/run_strata_production_comparison.py \
-  --output benchmarks/strata-production-http-reference-v2 \
-  --manifest benchmarks/strata-production-http-reference-v1/workload.json \
+  --output benchmarks/results/strata-production-http-reference-v2 \
+  --manifest docs/qwen4exp/strata_production_workload.json \
   --deadline 170 --startup-timeout 75 --max-output 256 --max-requests 3
 ```
 

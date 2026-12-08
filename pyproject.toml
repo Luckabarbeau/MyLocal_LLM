@@ -27,6 +27,10 @@ dev = [
     "pytest>=8.0",
 ]
 
+reasoning = [
+    "sympy>=1.13,<2",
+]
+
 streaming = [
     "datasets>=3.0",
 ]

@@ -231,8 +231,22 @@ def parse_args(argv=None, *, capture_explicit=False):
                         help="Original source draws available for short-document grouping (default 128; try 512)")
     parser.add_argument("--short-batch-tokens", type=int, default=None,
                         help="Group independent short documents toward this padded-row budget (e.g. 8192); 0 disables")
+    parser.add_argument("--gpu-memory-trim-train-interval", type=int, default=None,
+                        help="Release idle CuPy pool blocks after every N completed updates; 0 disables")
+    parser.add_argument("--gpu-memory-trim-before-long-batch", action=argparse.BooleanOptionalAction,
+                        default=None, help="Release idle pool blocks before grouped batches above 8192 rows")
+    parser.add_argument("--gpu-memory-audit", action=argparse.BooleanOptionalAction, default=None,
+                        help="Log live/reserved/driver memory at existing safe boundaries")
+    parser.add_argument("--failure-capture-dir", default=None,
+                        help="Opt-in local directory for host-only failure bundles (independent of GPU logging)")
+    parser.add_argument("--failure-capture-max-mib", type=int, default=None,
+                        help="Retained host payload/event budget per process (default 256 MiB)")
+    parser.add_argument("--failure-capture-max-batches", type=int, default=None,
+                        help="Maximum retained execution batches per process (default 128)")
     parser.add_argument("--activation-checkpoint", choices=("none", "block"))
     parser.add_argument("--local-query-chunk", type=int)
+    parser.add_argument("--packed-backward-chunk-tokens", type=int, default=None,
+                        help="QKV gradient packing/GEMM row chunk (e.g. 8192); 0 uses full packing")
     parser.add_argument("--dual-resolution-checkpoint-threshold", type=int)
     parser.add_argument("--lm-head-chunk", type=int)
     parser.add_argument("--lm-head-cache-logits", action=argparse.BooleanOptionalAction, default=None)
@@ -715,9 +729,16 @@ _ONE_SHOT_OPTIONS = frozenset({
 _RUNTIME_OPTIONS = {
     "short_batch_tokens": "MINI_LLM_SHORT_BATCH_TOKENS",
     "short_batch_window": "MINI_LLM_SHORT_BATCH_WINDOW",
+    "gpu_memory_trim_train_interval": "MINI_LLM_GPU_MEMORY_TRIM_TRAIN_INTERVAL",
+    "failure_capture_dir": "MINI_LLM_FAILURE_CAPTURE_DIR",
+    "failure_capture_max_mib": "MINI_LLM_FAILURE_CAPTURE_MAX_MIB",
+    "failure_capture_max_batches": "MINI_LLM_FAILURE_CAPTURE_MAX_BATCHES",
+    "gpu_memory_audit": "MINI_LLM_GPU_MEMORY_AUDIT",
+    "gpu_memory_trim_before_long_batch": "MINI_LLM_GPU_MEMORY_TRIM_BEFORE_LONG_BATCH",
     "activation_checkpoint": "MINI_LLM_ACTIVATION_CHECKPOINT",
     "dual_resolution_checkpoint_threshold": "MINI_LLM_DUAL_RESOLUTION_CHECKPOINT_THRESHOLD",
     "local_query_chunk": "MINI_LLM_LOCAL_ATTN_QUERY_CHUNK",
+    "packed_backward_chunk_tokens": "MINI_LLM_DUAL_RESOLUTION_PACKED_BACKWARD_CHUNK_TOKENS",
     "lm_head_chunk": "MINI_LLM_LM_HEAD_CHUNK_TOKENS",
     "lm_head_cache_logits": "MINI_LLM_LM_HEAD_CACHE_LOGITS",
     "moe_recompute_gate_up": "MINI_LLM_MOE_RECOMPUTE_GATE_UP",
@@ -2525,6 +2546,11 @@ def main():
         training_objective=training_objective,
     )
     trainer.training_options = training_options
+    trainer.failure_capture_checkpoint_reference = {
+        "path": str(checkpoint_path) if checkpoint_path is not None else None,
+        "loaded_step": int(start_step),
+        "immutable": False,
+    }
     if args.resume_from:
         trainer.resume_contract_history = list(
             (training_state or {}).get("resume_contract_history", [])

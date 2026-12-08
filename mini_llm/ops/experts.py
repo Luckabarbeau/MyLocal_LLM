@@ -773,6 +773,10 @@ class ExpertFFN:
             with moe_detail_scope("moe.expert.down_wgrad"):
                 self.W_down.grad += _down_projection_wgrad(h_2d, weighted_dy_2d)
 
+        if route_weights_2d is None:
+            # H was last used by the down weight gradient. Release it before
+            # allocating dH, not after: each is 512 MiB at 65K Model B width.
+            del h_2d, h
         with moe_detail_scope("moe.expert.down_dx"):
             if route_weights_2d is None:
                 dh = weighted_dy_2d @ self.W_down.data.T
@@ -794,7 +798,8 @@ class ExpertFFN:
 
         # The down-projection and optional router gradients are done with H.
         # Release both views before allocating the full-size SwiGLU gradients.
-        del h_2d, h
+        if route_weights_2d is not None:
+            del h_2d, h
         with moe_detail_scope("moe.expert.swiglu_bwd"):
             fused_grads = (
                 _fused_swiglu_backward(

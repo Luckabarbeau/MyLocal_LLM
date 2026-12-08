@@ -262,16 +262,15 @@ class _PackedProjection:
             # Allocate the output once, but never allocate a full-sequence
             # packed gradient or cast the entire gradient sequence to BF16.
             dx = xp.empty(data.shape, dtype=matmul_dtype)
+            workspace = xp.empty((chunk_rows, self.ends[-1]), dtype=matmul_dtype)
+            direct_dx = BACKEND_NAME != "cupy" or not xp.cuda.runtime.is_hip
             for lo in range(0, data.shape[0], chunk_rows):
                 hi = min(lo + chunk_rows, data.shape[0])
-                packed = xp.empty((hi - lo, self.ends[-1]), dtype=matmul_dtype)
+                packed = workspace[:hi - lo]
                 for j, grad in enumerate(pieces):
                     part = grad[lo:hi]
-                    if use_bf16:
-                        part = part.astype(self.weight.dtype, copy=False)
-                    else:
-                        part = _work_array(part)
-                    packed[:, self.ends[j]:self.ends[j + 1]] = part
+                    # Casting into the BF16 destination avoids a temporary per head.
+                    packed[:, self.ends[j]:self.ends[j + 1]] = part if use_bf16 else _work_array(part)
                 data_chunk = data[lo:hi]
                 if use_bf16:
                     data_chunk = data_chunk.astype(self.weight.dtype, copy=False)
@@ -280,7 +279,10 @@ class _PackedProjection:
                 if accumulate_parameter_grads:
                     dw = data_chunk.T @ packed
                     self.gradient += dw.astype(self.gradient.dtype, copy=False)
-                dx[lo:hi] = packed @ weight.T
+                if direct_dx:
+                    xp.matmul(packed, weight.T, out=dx[lo:hi])
+                else:
+                    dx[lo:hi] = packed @ weight.T
             return dx.reshape(value.shape)
         if is_low_precision_dtype(self.weight.dtype) and _bf16_projection_matmul_enabled():
             # Mirror the optimized 338M QKV projection backward: BF16 tensor-

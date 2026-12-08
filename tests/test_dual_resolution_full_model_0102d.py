@@ -1,5 +1,6 @@
 """0102D full decoder+head+optimizer smoke and gradient-recompute contracts (CPU)."""
 import numpy as np
+import pytest
 
 from scripts.benchmark_dual_resolution_full_model_0102d import parse_args, run
 from mini_llm.config import DualResolutionConfig, ModelConfig
@@ -54,6 +55,78 @@ def test_full_model_checkpoint_replay_matches_no_checkpoint():
                for name, values in direct_grad.items())
     assert any('.global.' in name and np.any(values != 0)
                for name, values in direct_grad.items())
+
+
+@pytest.mark.parametrize('threshold', ['0', '24'])
+@pytest.mark.parametrize('packed', ['0', '1'])
+def test_dense_cache_only_replay_preserves_all_parameter_gradients(monkeypatch, threshold, packed):
+    from mini_llm.ops.experts import ExpertFFN
+
+    monkeypatch.setenv('MINI_LLM_MOE_RECOMPUTE_GATE_UP', '1')
+    monkeypatch.delenv('MINI_LLM_MOE_RECOMPUTE_GATE_UP_LAYERS', raising=False)
+    monkeypatch.setenv('MINI_LLM_DENSE_GATE_UP_RECOMPUTE_THRESHOLD', threshold)
+    monkeypatch.setenv('MINI_LLM_FUSED_EXPERT_GEMM', packed)
+    replay_calls = []
+    forward = ExpertFFN.forward
+
+    def counted_forward(self, x, return_cache=True, **kwargs):
+        if return_cache:
+            replay_calls.append(self.W_gate.name)
+        return forward(self, x, return_cache=return_cache, **kwargs)
+
+    monkeypatch.setattr(ExpertFFN, 'forward', counted_forward)
+    monkeypatch.setenv('MINI_LLM_DENSE_FFN_CACHE_ONLY_REPLAY', '0')
+    baseline_loss, baseline_grads = _training_result(True)
+    assert len(replay_calls) == 2
+    replay_calls.clear()
+
+    monkeypatch.setenv('MINI_LLM_DENSE_FFN_CACHE_ONLY_REPLAY', '1')
+    loss, grads = _training_result(True)
+    assert len(replay_calls) == (0 if threshold == '0' else 2)
+    assert loss == baseline_loss
+    assert grads.keys() == baseline_grads.keys()
+    for name in grads:
+        np.testing.assert_array_equal(grads[name], baseline_grads[name], err_msg=name)
+
+
+def test_grouped_ffn_omits_only_padding_and_preserves_causal_gradients(monkeypatch):
+    from dataclasses import replace
+    from scripts.benchmark_dual_resolution_full_model_0102d import build_config
+
+    monkeypatch.setenv('MINI_LLM_DUAL_RESOLUTION_LOCAL_KERNEL', 'cupy')
+    monkeypatch.setenv('MINI_LLM_DUAL_RESOLUTION_GLOBAL_KERNEL', 'cupy')
+    monkeypatch.setenv('MINI_LLM_DUAL_RESOLUTION_COMPRESSION_KERNEL', 'cupy')
+    monkeypatch.setenv('MINI_LLM_MOE_RECOMPUTE_GATE_UP', '0')
+    args = parse_args(['--tiny', '--architecture', 'matrix-pool', '--context', '24'])
+    config = replace(build_config(args, backend_name='numpy'), dtype='float64')
+    rng = np.random.default_rng(10201)
+    inputs = rng.integers(0, 46, size=(2, 24), dtype=np.int64)
+    targets = rng.integers(0, 46, size=inputs.shape, dtype=np.int64)
+    keep = np.arange(24)[None, :] < np.array([12, 21])[:, None]
+    inputs[~keep] = 46
+    # These masked interior tokens still contribute as causal context.
+    mask = keep.astype(np.float32)
+    mask[:, 5:7] = 0.0
+
+    def execute(compact):
+        model = DecoderLanguageModel(config, rng_seed=10202, dtype='float64')
+        metadata = build_dual_resolution_metadata(inputs, eos_token_id=46, block_size=8)
+        if compact:
+            metadata['dense_ffn_active_rows'] = np.flatnonzero(keep)
+        hidden, cache = model.forward_body(inputs, dual_resolution_metadata=metadata)
+        loss, dx = model.chunked_lm_head_loss_and_backward(
+            hidden, targets, loss_mask=mask, normalizer_count=float(mask.sum()), chunk_tokens=16,
+        )
+        model.backward_body(dx, cache)
+        return hidden[keep], loss, {p.name: p.grad for p in model.parameters()}
+
+    expected, loss_ref, grads_ref = execute(False)
+    actual, loss, grads = execute(True)
+    np.testing.assert_allclose(actual, expected, rtol=1e-8, atol=1e-8)
+    np.testing.assert_allclose(loss, loss_ref, rtol=1e-8, atol=1e-8)
+    assert any('.global.' in name and np.any(grad != 0) for name, grad in grads.items())
+    for name, grad in grads.items():
+        np.testing.assert_allclose(grad, grads_ref[name], rtol=1e-6, atol=1e-9, err_msg=name)
 
 
 def test_full_model_smoke_real_adamw_update_and_json_output(tmp_path):

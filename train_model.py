@@ -231,6 +231,8 @@ def parse_args(argv=None, *, capture_explicit=False):
                         help="Original source draws available for short-document grouping (default 128; try 512)")
     parser.add_argument("--short-batch-tokens", type=int, default=None,
                         help="Group independent short documents toward this padded-row budget (e.g. 8192); 0 disables")
+    parser.add_argument("--compact-grouped-ffn-padding", action=argparse.BooleanOptionalAction, default=None,
+                        help="Skip trailing padding in Model B grouped short-document FFNs on CUDA")
     parser.add_argument("--gpu-memory-trim-train-interval", type=int, default=None,
                         help="Release idle CuPy pool blocks after every N completed updates; 0 disables")
     parser.add_argument("--gpu-memory-trim-before-long-batch", action=argparse.BooleanOptionalAction,
@@ -250,6 +252,10 @@ def parse_args(argv=None, *, capture_explicit=False):
     parser.add_argument("--dual-resolution-checkpoint-threshold", type=int)
     parser.add_argument("--lm-head-chunk", type=int)
     parser.add_argument("--lm-head-cache-logits", action=argparse.BooleanOptionalAction, default=None)
+    parser.add_argument("--streamed-lm-head-training", action=argparse.BooleanOptionalAction, default=None,
+                        help="Stream projection, loss and backward for grouped BF16 CUDA training")
+    parser.add_argument("--dense-ffn-cache-only-replay", action=argparse.BooleanOptionalAction, default=None,
+                        help="Skip the unused dense FFN output during eligible block replay")
     parser.add_argument("--moe-recompute-gate-up", action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument("--local-attention-recompute-probs", action=argparse.BooleanOptionalAction, default=None)
 
@@ -729,6 +735,7 @@ _ONE_SHOT_OPTIONS = frozenset({
 _RUNTIME_OPTIONS = {
     "short_batch_tokens": "MINI_LLM_SHORT_BATCH_TOKENS",
     "short_batch_window": "MINI_LLM_SHORT_BATCH_WINDOW",
+    "compact_grouped_ffn_padding": "MINI_LLM_COMPACT_GROUPED_FFN_PADDING",
     "gpu_memory_trim_train_interval": "MINI_LLM_GPU_MEMORY_TRIM_TRAIN_INTERVAL",
     "failure_capture_dir": "MINI_LLM_FAILURE_CAPTURE_DIR",
     "failure_capture_max_mib": "MINI_LLM_FAILURE_CAPTURE_MAX_MIB",
@@ -741,6 +748,8 @@ _RUNTIME_OPTIONS = {
     "packed_backward_chunk_tokens": "MINI_LLM_DUAL_RESOLUTION_PACKED_BACKWARD_CHUNK_TOKENS",
     "lm_head_chunk": "MINI_LLM_LM_HEAD_CHUNK_TOKENS",
     "lm_head_cache_logits": "MINI_LLM_LM_HEAD_CACHE_LOGITS",
+    "streamed_lm_head_training": "MINI_LLM_STREAMED_LM_HEAD_TRAINING",
+    "dense_ffn_cache_only_replay": "MINI_LLM_DENSE_FFN_CACHE_ONLY_REPLAY",
     "moe_recompute_gate_up": "MINI_LLM_MOE_RECOMPUTE_GATE_UP",
     "local_attention_recompute_probs": "MINI_LLM_LOCAL_ATTN_RECOMPUTE_PROBS",
     "optimizer_offload": "MINI_LLM_OPTIMIZER_OFFLOAD",

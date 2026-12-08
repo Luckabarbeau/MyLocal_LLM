@@ -379,6 +379,25 @@ def test_packed_backward_chunk_cli_overrides_checkpoint_runtime(monkeypatch, ove
     assert provenance[key] == ("explicit argument" if override else "checkpoint")
 
 
+@pytest.mark.parametrize("flag,key", [
+    ("streamed-lm-head-training", "MINI_LLM_STREAMED_LM_HEAD_TRAINING"),
+    ("dense-ffn-cache-only-replay", "MINI_LLM_DENSE_FFN_CACHE_ONLY_REPLAY"),
+    ("compact-grouped-ffn-padding", "MINI_LLM_COMPACT_GROUPED_FFN_PADDING"),
+])
+@pytest.mark.parametrize("prefix,saved,expected", [("", "0", "1"), ("no-", "1", "0"), (None, "1", "1")])
+def test_training_fast_path_cli_overrides_checkpoint_runtime(monkeypatch, flag, key, prefix, saved, expected):
+    monkeypatch.setattr(os, "environ", {})
+    state = {"training_resume_contract": {"runtime_environment": {key: saved}}}
+    cli = ["--auto-context-runtime", "--precision=bf16-mixed", "--context-length=65536"]
+    if prefix is not None:
+        cli.append(f"--{prefix}{flag}")
+    args, sources, _ = _resolve_options(cli, state)
+    config = train_model.model_config_from_name("dual-resolution-matrix-pool-sparse-1024-20l")
+    _, provenance, _ = train_model.resolve_training_runtime(args, sources, state, config, 65536, "cupy")
+    assert os.environ[key] == expected
+    assert provenance[key] == ("checkpoint" if prefix is None else "explicit argument")
+
+
 @pytest.mark.parametrize("interval", [0, 5])
 def test_explicit_pool_trim_overrides_auto_and_checkpoint(monkeypatch, interval):
     monkeypatch.setattr(os, "environ", {})

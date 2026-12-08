@@ -69,6 +69,11 @@ def parse_args(argv=None):
     p.add_argument('--alternate-bounded-global', action='store_true',
                    help='alternate bounded Model B global attention off/on within '
                         'one initialized model and report per-mode timing medians')
+    p.add_argument('--alternate-streamed-lm-head', action='store_true',
+                   help='compare two-pass and streamed LM-head training in one model; '
+                        'requires every token to be scored')
+    p.add_argument('--alternate-dense-replay-cache', action='store_true',
+                   help='compare full and cache-only dense FFN checkpoint replay')
     p.add_argument('--optimizer-step', action='store_true',
                    help='also construct a real AdamW optimizer and apply one update; '
                         'use MINI_LLM_OPTIMIZER_OFFLOAD=full for a 16GB GPU')
@@ -92,8 +97,15 @@ def parse_args(argv=None):
         p.error('--alternate-fused-pool-backward requires --architecture matrix-pool')
     if args.alternate_bounded_global and args.architecture != 'matrix-pool':
         p.error('--alternate-bounded-global requires --architecture matrix-pool')
-    if args.alternate_fused_pool_backward and args.alternate_bounded_global:
-        p.error('only one alternating Model B ablation may be selected')
+    if sum((args.alternate_fused_pool_backward, args.alternate_bounded_global,
+            args.alternate_streamed_lm_head, args.alternate_dense_replay_cache)) > 1:
+        p.error('only one alternating ablation may be selected')
+    if args.alternate_streamed_lm_head and (args.score_last_k < args.context
+                                           or args.repeat_iterations < 2):
+        p.error('streamed head A/B requires scoring all tokens and at least two measured passes')
+    if args.alternate_dense_replay_cache and (args.activation_checkpoint != 'block'
+            or args.repeat_iterations < 2):
+        p.error('dense replay A/B requires block checkpointing and two measured passes')
     model_context = args.context if args.model_context is None else args.model_context
     if model_context > 65536:
         p.error('model context exceeds configured maximum (65536)')
@@ -202,6 +214,10 @@ def run(args):
     inputs = xp.asarray(raw[:, :-1], dtype=xp.int64)
     k = min(args.score_last_k, args.context)
     targets = xp.asarray(raw[:, 1:][:, -k:], dtype=xp.int64)
+    loss_mask = None
+    if args.alternate_streamed_lm_head:
+        # Match the grouped trainer's CPU binary loss-mask/denominator contract.
+        loss_mask = np.ones(targets.shape, dtype=np.float32)
     metadata = build_dual_resolution_metadata(raw[:, :-1], eos_token_id=eos_id,
                                               block_size=config.dual_resolution.block_size)
     # Use the same public APIs as ExtendedTrainer, with a bounded LM head.
@@ -239,6 +255,8 @@ def run(args):
             os.environ['MINI_LLM_DUAL_RESOLUTION_GLOBAL_BOUNDED'] = str(
                 bounded_global_mode
             )
+        if args.alternate_dense_replay_cache:
+            os.environ['MINI_LLM_DENSE_FFN_CACHE_ONLY_REPLAY'] = str(iteration % 2)
         if (args.profile_global_branch or args.profile_operations) and record and not measured:
             configure_performance_profiler(True, reset=True)
         model.zero_grad()
@@ -255,10 +273,19 @@ def run(args):
         if record and not measured:
             sample('after_forward')
         t0 = time.perf_counter()
-        loss, loss_cache = model.chunked_lm_head_loss_forward(
-            head, targets, chunk_tokens=args.head_chunk_tokens,
-            target_slice=(args.context-k, args.context), return_device_loss=True,
-        )
+        streamed_head = args.alternate_streamed_lm_head and iteration % 2 == 1
+        if streamed_head:
+            loss, dx = model.chunked_lm_head_loss_and_backward(
+                head, targets, chunk_tokens=args.head_chunk_tokens,
+                loss_mask=loss_mask, normalizer_count=targets.size,
+            )
+            loss_cache = None
+        else:
+            loss, loss_cache = model.chunked_lm_head_loss_forward(
+                head, targets, chunk_tokens=args.head_chunk_tokens, loss_mask=loss_mask,
+                target_slice=None if args.alternate_streamed_lm_head else (args.context-k, args.context),
+                return_device_loss=True,
+            )
         loss_value = float(loss.item())
         if not np.isfinite(loss_value):
             raise AssertionError('nonfinite loss')
@@ -268,7 +295,8 @@ def run(args):
         if record and not measured:
             sample('after_chunked_loss')
         t0 = time.perf_counter()
-        dx = model.chunked_lm_head_backward(loss_cache)
+        if not streamed_head:
+            dx = model.chunked_lm_head_backward(loss_cache)
         model.backward_body(dx, cache)
         synchronize()
         backward_ms = (time.perf_counter() - t0) * 1000
@@ -285,6 +313,10 @@ def run(args):
                    if pool_backward_mode is not None else {}),
                 **({'bounded_global': bool(bounded_global_mode)}
                    if bounded_global_mode is not None else {}),
+                **({'streamed_lm_head': streamed_head}
+                   if args.alternate_streamed_lm_head else {}),
+                **({'dense_replay_cache': bool(iteration % 2)}
+                   if args.alternate_dense_replay_cache else {}),
             })
     synchronize()
     profile_rows = PERFORMANCE_PROFILER.rows() if (args.profile_global_branch or args.profile_operations) else []
@@ -397,6 +429,10 @@ def run(args):
         'operation_profile': profile_rows if args.profile_operations else [],
         'alternating_fused_pool_backward': alternating_pool_backward,
         'alternating_bounded_global': alternating_bounded_global,
+        'alternating_streamed_lm_head': (alternating_summary('streamed_lm_head')
+                                        if args.alternate_streamed_lm_head else {}),
+        'alternating_dense_replay_cache': (alternating_summary('dense_replay_cache')
+                                          if args.alternate_dense_replay_cache else {}),
         'head_chunk_tokens': args.head_chunk_tokens,
         'timing_note': 'Medians of full forward+LM loss+backward without optimizer; '
                        'first measured stage also sampled for memory',

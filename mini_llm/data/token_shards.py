@@ -875,12 +875,8 @@ def create_dual_resolution_document_minibatch(
     if int(document_index.eos_token_id) != int(eos_token_id):
         raise ValueError("packed document index EOS mismatch")
 
-    windows = []
-    document_starts = np.empty(batch_size, dtype=np.int64)
-    document_ends = np.empty(batch_size, dtype=np.int64)
-    window_starts = np.empty(batch_size, dtype=np.int64)
-    valid_lengths = np.empty(batch_size, dtype=np.int64)
-    for row in range(batch_size):
+    spans = []
+    for _ in range(batch_size):
         doc_start, doc_end = _sample_document_span(document_index, rng)
         pairs = min(int(doc_end - doc_start - 1), max_context_length)
         # Do not reject short documents or force all samples to the cap.
@@ -889,12 +885,27 @@ def create_dual_resolution_document_minibatch(
             doc_start if last_start == doc_start
             else int(rng.integers(doc_start, last_start + 1))
         )
-        windows.append(np.asarray(shard_data[window_start:window_start + pairs + 1]))
-        document_starts[row] = doc_start
-        document_ends[row] = doc_end
-        window_starts[row] = window_start
-        valid_lengths[row] = pairs
+        spans.append((doc_start, doc_end, window_start, pairs))
+    inputs, targets, metadata = materialize_dual_resolution_spans(
+        shard_data, spans, max_context_length, eos_token_id=eos_token_id, shape_bucket=shape_bucket,
+    )
+    return (inputs, targets, metadata) if return_metadata else (inputs, targets)
 
+
+def materialize_dual_resolution_spans(
+    shard_data, spans, max_context_length, *, eos_token_id, shape_bucket,
+):
+    """Rebuild document-first rows from shard offsets without touching the RNG."""
+    spans = np.asarray(spans, dtype=np.int64)
+    if shard_data.ndim != 1 or spans.ndim != 2 or spans.shape[1] != 4 or not len(spans):
+        raise ValueError("invalid deferred dual-resolution spans")
+    document_starts, document_ends, window_starts, valid_lengths = spans.T.copy()
+    if (np.any(document_starts < 0) or np.any(window_starts < document_starts)
+            or np.any(valid_lengths < 1) or np.any(valid_lengths > max_context_length)
+            or np.any(window_starts + valid_lengths >= document_ends)
+            or np.any(document_ends > len(shard_data))):
+        raise ValueError("deferred dual-resolution span is outside its document")
+    batch_size = len(spans)
     executed_length = int(valid_lengths.max())
     if shape_bucket == "geometric":
         executed_length = _dual_resolution_geometric_length(
@@ -911,8 +922,8 @@ def create_dual_resolution_document_minibatch(
     )
     targets = np.full_like(inputs, int(eos_token_id))
     mask = np.zeros(inputs.shape, dtype=np.float32)
-    for row, window in enumerate(windows):
-        length = int(valid_lengths[row])
+    for row, (start, length) in enumerate(zip(window_starts, valid_lengths)):
+        window = shard_data[start:start + length + 1]
         inputs[row, :length] = window[:-1]
         targets[row, :length] = window[1:]
         mask[row, :length] = 1.0
@@ -928,9 +939,7 @@ def create_dual_resolution_document_minibatch(
         "context_capacity": max_context_length,
         "shape_bucket": shape_bucket,
     }
-    if return_metadata:
-        return inputs, targets, metadata
-    return inputs, targets
+    return inputs, targets, metadata
 
 
 def create_hierarchical_memory_minibatch(

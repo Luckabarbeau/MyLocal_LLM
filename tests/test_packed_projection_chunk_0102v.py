@@ -87,3 +87,14 @@ def test_chunked_bf16_gpu_packed_projection_parity(monkeypatch):
     cp.testing.assert_allclose(actual[0].astype(cp.float32), expected[0].astype(cp.float32), rtol=.08, atol=.005)
     for a, b in zip(actual[1], expected[1]):
         cp.testing.assert_allclose(a, b, rtol=.12, atol=.015)
+
+    # Pin the existing chunked arithmetic, including the one-row final tile.
+    packed_w = cp.concatenate(weights, axis=1)
+    expected_dx = []
+    expected_dw = cp.zeros(packed_w.shape, dtype=cp.float32)
+    for lo in range(0, rows, 128):
+        packed = cp.concatenate([g[0, lo:lo + 128].astype('bfloat16') for g in grads], axis=1)
+        expected_dx.append(packed @ packed_w.T)
+        expected_dw += (value[0, lo:lo + 128].T @ packed).astype(cp.float32)
+    cp.testing.assert_array_equal(actual[0][0], cp.concatenate(expected_dx, axis=0))
+    cp.testing.assert_array_equal(cp.concatenate(actual[1], axis=1), expected_dw)

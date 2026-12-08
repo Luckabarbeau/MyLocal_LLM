@@ -549,6 +549,15 @@ class ExtendedTrainer:
         if not 1 <= self.short_batch_window <= 2048:
             raise ValueError("short-batch-window must be in [1, 2048]")
         self.short_batch_tokens = int(os.environ.get("MINI_LLM_SHORT_BATCH_TOKENS", "0"))
+        self.streamed_lm_head_training = (
+            BACKEND_NAME == "cupy" and not xp.cuda.runtime.is_hip
+            and os.environ.get("MINI_LLM_STREAMED_LM_HEAD_TRAINING", "0") == "1"
+        )
+        self.compact_grouped_ffn_padding = (
+            BACKEND_NAME == "cupy" and not xp.cuda.runtime.is_hip
+            and getattr(self.dual_resolution_config, "compression_mode", None) == "matrix_pool"
+            and os.environ.get("MINI_LLM_COMPACT_GROUPED_FFN_PADDING", "0") == "1"
+        )
         if self.short_batch_tokens < 0 or self.short_batch_tokens > 8192:
             raise ValueError("short-batch-tokens must be in [0, 8192]")
         if self.short_batch_tokens and (
@@ -1671,13 +1680,18 @@ class ExtendedTrainer:
         return index
     
     def get_train_batch(self, return_metadata: bool = False, *,
-                        prepare_dual_resolution_metadata: bool = True):
+                        prepare_dual_resolution_metadata: bool = True,
+                        defer_accounting: bool = False):
         """Get one reproducible training batch.
 
         Hierarchical-memory batches are EOS/document bounded.  A compact
         sidecar index is built lazily for existing packed shards, so no
         retokenization or dataset regeneration is required.
         """
+        if defer_accounting and (self.batch_size != 1 or self.dual_resolution_config is None
+                or self.streaming_cache is not None or self.training_objective is not None
+                or not return_metadata or prepare_dual_resolution_metadata):
+            raise ValueError("deferred draws require raw local batch-one dual-resolution AR samples")
         if self.train_source_shards is not None:
             source = self._choose_train_source(self.train_rng)
             if self.streaming_cache is not None and source in self.streaming_cache.sources:
@@ -1708,7 +1722,8 @@ class ExtendedTrainer:
                 self.current_train_source_shard_idx[source] = (
                     shard_idx + 1
                 ) % len(paths)
-                self.train_source_batch_counts[source] += 1
+                if not defer_accounting:
+                    self.train_source_batch_counts[source] += 1
         else:
             shard_idx = self.current_train_shard_idx
             cache_key = shard_idx
@@ -1826,6 +1841,10 @@ class ExtendedTrainer:
 
         source_name = source if self.train_source_shards is not None else "local"
         self._last_train_batch_source = source_name
+        if defer_accounting:
+            metadata["draw_shard_index"] = int(shard_idx)
+            metadata["draw_shard_path"] = str(shard_path)
+            return inputs, targets, metadata
         supervised = (
             int((np.asarray(metadata["target_valid_lengths"]) > 0).sum())
             if metadata is not None and "target_valid_lengths" in metadata
@@ -2241,14 +2260,37 @@ class ExtendedTrainer:
                 )
         print()
 
+    def restore_deferred_train_draw(self, draw):
+        """Rebuild one local draw saved by the peer pool without advancing sampling."""
+        from mini_llm.data.token_shards import materialize_dual_resolution_spans
+
+        source, index = draw["source"], draw["shard_index"]
+        if self.train_source_shards is None:
+            paths = self.train_shard_paths if source == "local" else ()
+            cache_key = index
+        else:
+            paths = self.train_source_shards.get(source, ())
+            cache_key = (source, index)
+        if not 0 <= index < len(paths) or str(paths[index]) != draw["shard_path"]:
+            raise ValueError("pending peer draw no longer matches its local training shard")
+        data = self._get_cached_shard(self.shards, cache_key, paths[index], self.load_train_shard)
+        return materialize_dual_resolution_spans(
+            data, [draw["span"]], self.seq_length,
+            eos_token_id=self.eos_token_id, shape_bucket=draw["shape_bucket"],
+        )
+
     def _token_budget_batches(self, microsteps):
-        """Consume bounded windows of original source draws, with no pending checkpoint state."""
+        """Use bounded sampler windows, or the production peer's carry pool."""
         from itertools import islice
         from mini_llm.data.dual_resolution_length_buckets import (
             regroup_dual_resolution_document_batches,
         )
         microsteps = iter(microsteps)
         peer = getattr(self, "accumulation_peer", None)
+        if getattr(peer, "draw_pool", None) is not None:
+            for group in peer.pooled_batches(self):
+                yield self._prepare_token_budget_batch(group)
+            return
         window = min(self.short_batch_window,
                      getattr(peer, "short_batch_window_limit", self.short_batch_window))
         while True:
@@ -2267,19 +2309,27 @@ class ExtendedTrainer:
             self.tokens_processed += stats["bucketed_rows"] - stats["original_rows"]
             del sampled
             while grouped:
-                # Rebuilt attention metadata owns device arrays. Do not retain
-                # completed batches in the CPU grouping window across backward.
-                source, inputs, targets, metadata = grouped.pop(0)
-                sampler_mask = metadata["target_loss_mask"]
-                metadata.update(self._dual_resolution_batch_metadata(inputs))
-                metadata["target_loss_mask"] *= sampler_mask
-                dual = metadata["dual_resolution_metadata"]
-                if dual["block_indices"].shape[1]:
-                    ends = dual["block_indices"][:, :, -1]
-                    dual["block_valid"] &= ends < metadata["target_valid_lengths"][:, None]
-                yield source, inputs, targets, metadata
-                # Drop prepared device metadata before preparing the next group.
-                del inputs, targets, metadata, sampler_mask, dual
+                yield self._prepare_token_budget_batch(grouped.pop(0))
+
+    def _prepare_token_budget_batch(self, group):
+        # Prepare device metadata only for a group selected for execution.
+        source, inputs, targets, metadata = group
+        sampler_mask = metadata["target_loss_mask"]
+        metadata.update(self._dual_resolution_batch_metadata(inputs))
+        metadata["target_loss_mask"] *= sampler_mask
+        dual = metadata["dual_resolution_metadata"]
+        lengths = metadata["target_valid_lengths"]
+        if dual["block_indices"].shape[1]:
+            ends = dual["block_indices"][:, :, -1]
+            dual["block_valid"] &= ends < lengths[:, None]
+        if (getattr(self, "compact_grouped_ffn_padding", False)
+                and inputs.shape[0] > 1 and not self._use_block_activation_checkpoint(inputs)
+                and 10 * int(lengths.sum()) <= 9 * inputs.size):
+            # Causal attention cannot read this suffix from any valid
+            # row. Keep all genuine context rows, not just CE targets.
+            keep = np.arange(inputs.shape[1])[None, :] < lengths[:, None]
+            dual["dense_ffn_active_rows"] = xp.asarray(np.flatnonzero(keep), dtype=xp.int32)
+        return source, inputs, targets, metadata
 
     def _prepare_grouped_long_batch_memory(self, inputs):
         if (self.gpu_memory_trim_before_long_batch and self.short_batch_tokens
@@ -3265,55 +3315,67 @@ class ExtendedTrainer:
                     self.model.backward(d_logits, cache)
                 del d_logits
             else:
-                # The chunked head owns projection+CE.  No full logits tensor or
-                # persistent probability cache is created.  Only the scalar loss
-                # and compact hidden representation survive forward.
-                with performance_scope("train.loss_forward"), (diagnostics.stage("loss_forward") if diagnostics else nullcontext()):
-                    target_slice = cache.get("target_slice")
-                    loss_backend, loss_cache = self.model.chunked_lm_head_loss_forward(
-                        head_input,
-                        targets,
-                        chunk_tokens=lm_head_chunk,
-                        loss_mask=loss_mask,
-                        return_device_loss=True,
-                        finite_trace=finite_trace,
-                        target_slice=target_slice,
-                    )
-                loss_sum_backend += loss_backend * microbatch_weight
-                if target_slice is not None:
-                    # The loss cache owns a compact copy of target hidden rows;
-                    # release the full active final-normalized output now.
-                    del head_input
-                if memory_active:
-                    self._record_memory_snapshot(memory_records, "after_loss_forward")
-                    self._record_memory_snapshot(memory_records, "after_logits_release")
-
-                if finite_trace is not None:
-                    final_ok = bool(finite_trace[-1][1].item())
-                    if not final_ok:
-                        first_bad = None
-                        print(f"\nFINITE TRACE FAILURE at optimizer step {self.step}, accumulation microstep {accum_step}")
-                        for label, ok_backend in finite_trace:
-                            ok = bool(ok_backend.item())
-                            state = "OK" if ok else "NONFINITE"
-                            print(f"  {label}: {state}")
-                            if first_bad is None and not ok:
-                                first_bad = label
-                        raise ValueError(
-                            f"Nonfinite forward tensor at step {self.step}, "
-                            f"microstep {accum_step}; first bad stage: {first_bad}"
+                target_slice = cache.get("target_slice")
+                grad_scale = self.loss_scale * microbatch_weight
+                if (self.streamed_lm_head_training and budget_batch is not None
+                        and target_slice is None and finite_trace is None
+                        and not memory_active and diagnostics is None
+                        and str(head_input.dtype) == "bfloat16"):
+                    # Regrouped AR uses binary CPU masks, so valid_tokens is
+                    # exactly the denominator the head would reduce on device.
+                    with performance_scope("train.loss_forward_backward"):
+                        loss_backend, dx_head = self.model.chunked_lm_head_loss_and_backward(
+                            head_input, targets, chunk_tokens=lm_head_chunk,
+                            loss_mask=loss_mask, normalizer_count=valid_tokens,
+                            grad_scale=grad_scale,
+                            frozen_output_projection=not backbone_parameter_grads,
                         )
-
-                with performance_scope("train.loss_backward"), (diagnostics.stage("loss_backward") if diagnostics else nullcontext()):
-                    dx_head = self.model.chunked_lm_head_backward(
-                        loss_cache,
-                        grad_scale=self.loss_scale * microbatch_weight,
-                        frozen_output_projection=not backbone_parameter_grads,
-                    )
-                if target_slice is None:
+                    loss_cache = None
                     del head_input
-                if memory_active:
-                    self._record_memory_snapshot(memory_records, "after_loss_backward")
+                else:
+                    with performance_scope("train.loss_forward"), (diagnostics.stage("loss_forward") if diagnostics else nullcontext()):
+                        loss_backend, loss_cache = self.model.chunked_lm_head_loss_forward(
+                            head_input,
+                            targets,
+                            chunk_tokens=lm_head_chunk,
+                            loss_mask=loss_mask,
+                            return_device_loss=True,
+                            finite_trace=finite_trace,
+                            target_slice=target_slice,
+                        )
+                    if target_slice is not None:
+                        # The loss cache owns only a compact copy of target rows.
+                        del head_input
+                    if memory_active:
+                        self._record_memory_snapshot(memory_records, "after_loss_forward")
+                        self._record_memory_snapshot(memory_records, "after_logits_release")
+
+                    if finite_trace is not None:
+                        final_ok = bool(finite_trace[-1][1].item())
+                        if not final_ok:
+                            first_bad = None
+                            print(f"\nFINITE TRACE FAILURE at optimizer step {self.step}, accumulation microstep {accum_step}")
+                            for label, ok_backend in finite_trace:
+                                ok = bool(ok_backend.item())
+                                state = "OK" if ok else "NONFINITE"
+                                print(f"  {label}: {state}")
+                                if first_bad is None and not ok:
+                                    first_bad = label
+                            raise ValueError(
+                                f"Nonfinite forward tensor at step {self.step}, "
+                                f"microstep {accum_step}; first bad stage: {first_bad}"
+                            )
+
+                    with performance_scope("train.loss_backward"), (diagnostics.stage("loss_backward") if diagnostics else nullcontext()):
+                        dx_head = self.model.chunked_lm_head_backward(
+                            loss_cache, grad_scale=grad_scale,
+                            frozen_output_projection=not backbone_parameter_grads,
+                        )
+                    if target_slice is None:
+                        del head_input
+                    if memory_active:
+                        self._record_memory_snapshot(memory_records, "after_loss_backward")
+                loss_sum_backend += loss_backend * microbatch_weight
                 with performance_scope("train.model_backward"), (diagnostics.stage("backward") if diagnostics else nullcontext()):
                     try:
                         self.model.backward_body(

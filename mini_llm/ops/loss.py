@@ -205,6 +205,7 @@ def _get_fused_bf16_ce_module():
         unsigned short* logits_and_grad,
         const int* targets,
         const float* loss_mask,
+        float* row_losses,
         int rows,
         int vocab,
         float inv_normalizer,
@@ -236,10 +237,17 @@ def _get_fused_bf16_ce_module():
             if (threadIdx.x < stride) sh[threadIdx.x] += sh[threadIdx.x + stride];
             __syncthreads();
         }
-        float inv_sum = 1.0f / sh[0];
+        float row_sum = sh[0];
+        float inv_sum = 1.0f / row_sum;
         float row_scale = inv_normalizer * grad_scale;
         if (has_mask) row_scale *= loss_mask[row];
         int target = targets[row];
+        // The thread that overwrites the target column reads its logit first.
+        if (row_losses && threadIdx.x == target % blockDim.x) {
+            float loss = logf(row_sum) + row_max - bf16_to_float(z[target]);
+            if (has_mask) loss *= loss_mask[row];
+            row_losses[row] = loss;
+        }
 
         for (int j = threadIdx.x; j < vocab; j += blockDim.x) {
             float p = expf(bf16_to_float(z[j]) - row_max) * inv_sum;
@@ -422,9 +430,14 @@ def chunked_bf16_cross_entropy_loss(logits, targets, *, loss_mask=None, normaliz
 
 
 def chunked_bf16_cross_entropy_grad_inplace(
-    logits, targets, *, loss_mask=None, normalizer_count=None, grad_scale=1.0
+    logits, targets, *, loss_mask=None, normalizer_count=None, grad_scale=1.0,
+    return_loss=False,
 ):
-    """0056 overwrite one transient BF16 logits tile with dL/dlogits."""
+    """Overwrite one transient logits tile with dL/dlogits.
+
+    With return_loss, also return its normalized loss, sharing the CUDA row
+    reductions with the gradient and reading the target before overwriting it.
+    """
     flat = logits.reshape(-1, logits.shape[-1])
     n, vocab = map(int, flat.shape)
     targets_i32 = xp.asarray(targets, dtype=xp.int32).reshape(-1)
@@ -443,20 +456,28 @@ def chunked_bf16_cross_entropy_grad_inplace(
         else:
             mask_arg = mask_f32
             has_mask = 1
+        row_losses = xp.empty((n,), dtype=xp.float32) if return_loss else None
         threads = 256
         module.get_function("bf16_cross_entropy_grad_from_logits")(
             (n,), (threads,),
             (
                 flat, targets_i32, mask_arg,
+                row_losses if return_loss else np.uint64(0),
                 np.int32(n), np.int32(vocab),
                 np.float32(1.0 / normalizer_count), np.float32(grad_scale),
                 np.int32(has_mask),
             ),
             shared_mem=threads * 4,
         )
-        return flat.reshape(logits.shape)
+        grad = flat.reshape(logits.shape)
+        return (grad, xp.sum(row_losses) / normalizer_count) if return_loss else grad
 
-    # Reference fallback.  Preserve the BF16 probability rounding boundary.
+    # Reference fallback.  Read the loss before overwriting the logits.
+    if return_loss:
+        loss = chunked_bf16_cross_entropy_loss(
+            logits, targets_i32, loss_mask=mask_f32, normalizer_count=normalizer_count,
+        )
+    # Preserve the BF16 probability rounding boundary.
     work = flat.astype(xp.float32, copy=True)
     rows = xp.arange(n)
     max_logit = xp.max(work, axis=-1, keepdims=True)
@@ -470,7 +491,8 @@ def chunked_bf16_cross_entropy_grad_inplace(
         work *= mask_f32[:, None]
     work *= float(grad_scale) / normalizer_count
     flat[...] = work.astype(logits.dtype)
-    return flat.reshape(logits.shape)
+    grad = flat.reshape(logits.shape)
+    return (grad, loss) if return_loss else grad
 
 
 def cross_entropy_forward(logits, targets, loss_mask=None, return_device_loss=False,

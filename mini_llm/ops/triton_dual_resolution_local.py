@@ -686,8 +686,10 @@ def local_attention_backward(d_out, cache):
     """Return FP32 dQ, dK, dV; KV gradients sum all four query groups."""
     import cupy as cp
     q, k, v, docs = cache.q, cache.k, cache.v, cache.documents
-    if d_out.shape != q.shape or str(d_out.dtype) != 'float32':
-        raise ValueError('local Triton backward requires FP32 d_out with Q shape')
+    dtype = str(d_out.dtype)
+    if (d_out.shape != q.shape or dtype not in ('float32', 'bfloat16')
+            or (dtype == 'bfloat16' and cp.cuda.runtime.is_hip)):
+        raise ValueError('local Triton backward requires Q-shaped FP32 d_out (BF16 also on CUDA)')
     batch, length = map(int, q.shape[:2])
     dq = cp.empty(q.shape, dtype=cp.float32)
     dk = cp.empty(k.shape, dtype=cp.float32)

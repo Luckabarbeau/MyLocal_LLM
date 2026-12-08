@@ -16,6 +16,7 @@ from .token_shards import (
 
 def regroup_dual_resolution_document_batches(
     batches, *, batch_size, context_length, eos_token_id, target_batch_tokens=0,
+    return_draw_indices=False,
 ):
     """Return regrouped `(source, inputs, targets, sampler_metadata)` batches.
 
@@ -39,7 +40,7 @@ def regroup_dual_resolution_document_batches(
     strata = OrderedDict()
     original_rows = 0
     genuine_rows = 0
-    for source, inputs, targets, metadata in batches:
+    for draw_index, (source, inputs, targets, metadata) in enumerate(batches):
         inputs = np.asarray(inputs)
         targets = np.asarray(targets)
         if (inputs.ndim != 2 or targets.shape != inputs.shape
@@ -72,7 +73,7 @@ def regroup_dual_resolution_document_batches(
         key = (str(source), shape_bucket)
         for row, length in enumerate(lengths):
             strata.setdefault(key, []).append(
-                (int(length), inputs[row], targets[row], loss_mask[row], metadata, row)
+                (int(length), inputs[row], targets[row], loss_mask[row], metadata, row, draw_index)
             )
             genuine_rows += int(np.count_nonzero(loss_mask[row, :int(length)]))
         original_rows += int(inputs.size)
@@ -113,9 +114,11 @@ def regroup_dual_resolution_document_batches(
             }
             if target_batch_tokens:
                 metadata_out["sampled_microbatches"] = output_batch_size
+            if return_draw_indices:
+                metadata_out["draw_indices"] = [row[-1] for row in subset]
             for key in ("document_starts", "document_ends", "target_source_starts"):
                 metadata_out[key] = np.empty(output_batch_size, dtype=np.int64)
-            for i, (length, original_x, original_y, original_mask, original_meta, row) in enumerate(subset):
+            for i, (length, original_x, original_y, original_mask, original_meta, row, _) in enumerate(subset):
                 inp[i, :length] = original_x[:length]
                 tgt[i, :length] = original_y[:length]
                 mask[i, :length] = original_mask[:length]

@@ -192,6 +192,123 @@ def test_token_budget_peer_counts_original_draws(native, tmp_path, monkeypatch):
         assert owner.step == owner.optimizer.step_index == 1
 
 
+def test_peer_draw_pool_stops_between_groups_refills_and_reconstructs(native, tmp_path, monkeypatch):
+    import socket
+    from mini_llm.heterogeneous_production import _PeerHooks, sampler_state, restore_sampler
+    from train_heterogeneous import Channel
+
+    monkeypatch.setenv("MINI_LLM_SHORT_BATCH_TOKENS", "24")
+    owner = _trainer(native, tmp_path)
+    config = {"draw_pool": {"initial": 6, "refill": 2}, "timeout_s": 1}
+    left, right = socket.socketpair()
+    with left, right:
+        owner_channel = Channel(left)
+        hooks = _PeerHooks(Channel(right), {"config": config}, {})
+        owner.accumulation_peer = hooks
+        hooks.begin_step(owner)
+        groups = owner._token_budget_batches(hooks.microsteps(owner))
+        first = next(groups)
+        assert first[1].shape == (2, 9)
+        assert owner.tokens_processed == 0
+        owner_channel.send(command="finish")
+        assert list(groups) == []
+        assert owner.tokens_processed == 18
+        assert hooks.pool_report["pending"] == 4
+        assert hooks.pool_report["new_draws"] == 6
+
+        pending = [draw for draw, _ in hooks.draw_pool]
+        state = sampler_state(owner)
+        fresh = _PeerHooks(Channel(right), {"config": config, "pending_draws": pending}, {})
+
+        def finish_next_round(hook):
+            owner.accumulation_peer = hook
+            hook.begin_step(owner)
+            groups = owner._token_budget_batches(hook.microsteps(owner))
+            batch = next(groups)
+            owner_channel.send(command="finish")
+            assert list(groups) == []
+            return batch[1].copy(), [draw for draw, _ in hook.draw_pool]
+
+        expected, expected_pending = finish_next_round(hooks)
+        restore_sampler(owner, state)
+        actual, actual_pending = finish_next_round(fresh)
+        np.testing.assert_array_equal(actual, expected)
+        assert actual_pending == expected_pending
+        assert fresh.pool_report["carried_in"] == 4
+        assert fresh.pool_report["new_draws"] == 2
+
+        fresh.begin_step(owner)
+        groups = owner._token_budget_batches(fresh.microsteps(owner))
+        for _ in range(4):  # Three groups from the initial pool, one refill.
+            next(groups)
+        owner_channel.send(command="finish")
+        assert list(groups) == []
+        assert fresh.pool_report["refills"] == 1
+        assert fresh.pool_report["new_draws"] == 4
+        assert fresh.pool_report["pending"] == 0
+        assert owner.tokens_processed == (2 + 2 + 8) * 9
+
+
+def test_peer_draw_pool_checkpoint_and_rejection_keep_pending_draws(native, tmp_path, monkeypatch):
+    from mini_llm.checkpoint import load_checkpoint
+
+    monkeypatch.setenv("MINI_LLM_SHORT_BATCH_TOKENS", "24")
+    monkeypatch.setenv("NATIVE_GPU_LOG", "0")
+    config = json.loads(native[2].read_text())
+    config.update(batch_size=1, context_length=9, max_microbatches=1,
+                  draw_pool={"initial": 5, "refill": 2})
+    native[2].write_text(json.dumps(config))
+    owner = _trainer(native, tmp_path)
+    with _session(owner, native) as session:
+        owner.train_step()
+        owner.save()
+        names = [p.name for p in owner.model.parameters()]
+        params, optimizer_state, saved = load_checkpoint(owner.checkpoint_dir, param_names=names)
+        state = saved["heterogeneous_state"]
+        assert len(state["peer_pending_draws"]) == 4
+        assert state["peer_sampler"]["tokens_processed"] == 9
+        owner.train_step()
+        expected_state = session.state_dict(owner)
+        expected_weights = _weights(owner)
+
+    restored = _trainer(native, tmp_path / "restored")
+    for parameter in restored.model.parameters():
+        parameter.data[...] = params[parameter.name]
+    restored.model.refresh_compute_buffers()
+    restored.optimizer.restore_checkpoint(optimizer_state, from_hybrid=True)
+    restored.step = saved["step"]
+    from mini_llm.heterogeneous_production import restore_sampler
+    restore_sampler(restored, saved)
+    restored.restore_source_metrics(saved["source_metrics"])
+    with _session(restored, native, saved) as session:
+        original = session._expect
+        injected = False
+
+        def bad_export(event):
+            nonlocal injected
+            result = original(event)
+            if event == "exported" and not injected:
+                injected = True
+                session.buffers["peer-gradient"][0] = np.inf
+            return result
+
+        monkeypatch.setattr(session, "_expect", bad_export)
+        with np.errstate(over="ignore", invalid="ignore"):
+            _, norm = restored.train_step()
+        assert injected and np.isnan(norm)
+        assert restored.step == 1
+        retry_state = session.state_dict(restored)
+        assert retry_state["peer_pending_draws"] == state["peer_pending_draws"]
+        _assert_tree_equal(retry_state["peer_sampler"], state["peer_sampler"])
+
+        restored.train_step()
+        assert restored.step == 2
+        _assert_tree_equal(session.state_dict(restored), expected_state)
+        _assert_tree_equal(_weights(restored), expected_weights)
+        assert session.last_report["draw_pool"]["new_draws"] == 1
+        assert sum(r["microbatches"] for r in restored.source_metrics.values()) == 6
+
+
 def test_checkpoint_restores_peer_membership_and_next_full_update(native, tmp_path):
     from mini_llm.checkpoint import load_checkpoint
     from mini_llm.heterogeneous_production import restore_sampler, sampler_state

@@ -1683,23 +1683,10 @@ class DecoderLanguageModel:
             cache["output_proj_full_shape"] = tuple(head_input.shape)
         return logits, cache
 
-    def chunked_lm_head_loss_forward(
-        self,
-        head_input,
-        targets,
-        *,
-        chunk_tokens=512,
-        loss_mask=None,
-        return_device_loss=False,
-        finite_trace=None,
-        target_slice=None,
+    def _prepare_chunked_lm_head(
+        self, head_input, targets, *, chunk_tokens, loss_mask,
+        target_slice=None, normalizer_count=None,
     ):
-        """Chunked projection+CE, optionally on target hidden rows only.
-
-        0058's hierarchical-memory path copies only ``target_slice`` out of the
-        full active hidden tensor before vocabulary projection.  Backward later
-        scatters the target gradient into an all-zero active-sequence gradient.
-        """
         full_head_shape = None
         selected_head = head_input
         normalized_slice = None
@@ -1729,10 +1716,44 @@ class DecoderLanguageModel:
             mask_f32 = xp.asarray(loss_mask, dtype=xp.float32).reshape(-1)
             if mask_f32.shape[0] != n:
                 raise ValueError("loss_mask must match the number of token rows")
-            normalizer_count = float(xp.sum(mask_f32).item())
-            if normalizer_count <= 0.0:
-                raise ValueError("loss_mask must select at least one target token")
+            if normalizer_count is None:
+                normalizer_count = float(xp.sum(mask_f32).item())
+            if not 0.0 < normalizer_count < float("inf"):
+                raise ValueError("loss_mask must select a positive finite target weight")
 
+        return {
+            "head_input": selected_head,
+            "targets": flat_targets,
+            "loss_mask_f32": mask_f32,
+            "normalizer_count": normalizer_count,
+            "chunk_tokens": chunk_tokens,
+            "target_slice": normalized_slice,
+            "full_head_shape": full_head_shape,
+        }
+
+    def chunked_lm_head_loss_forward(
+        self,
+        head_input,
+        targets,
+        *,
+        chunk_tokens=512,
+        loss_mask=None,
+        return_device_loss=False,
+        finite_trace=None,
+        target_slice=None,
+    ):
+        """Chunked projection+CE, optionally on target hidden rows only."""
+        cache = self._prepare_chunked_lm_head(
+            head_input, targets, chunk_tokens=chunk_tokens, loss_mask=loss_mask,
+            target_slice=target_slice,
+        )
+        selected_head = cache["head_input"]
+        flat_x = selected_head.reshape(-1, selected_head.shape[-1])
+        flat_targets = cache["targets"]
+        mask_f32 = cache["loss_mask_f32"]
+        normalizer_count = cache["normalizer_count"]
+        chunk_tokens = cache["chunk_tokens"]
+        n = int(flat_x.shape[0])
         loss_sum = xp.asarray(0.0, dtype=xp.float32)
         finite_ok = None
         cache_logits = os.environ.get(
@@ -1761,17 +1782,29 @@ class DecoderLanguageModel:
 
         if finite_trace is not None:
             finite_trace.append(("logits", finite_ok))
-        cache = {
-            "head_input": selected_head,
-            "targets": flat_targets,
-            "loss_mask_f32": mask_f32,
-            "normalizer_count": normalizer_count,
-            "chunk_tokens": chunk_tokens,
-            "logits_chunks": logits_chunks,
-            "target_slice": normalized_slice,
-            "full_head_shape": full_head_shape,
-        }
+        cache["logits_chunks"] = logits_chunks
         return (loss_sum if return_device_loss else float(loss_sum.item())), cache
+
+    def chunked_lm_head_loss_and_backward(
+        self, head_input, targets, *, chunk_tokens, loss_mask,
+        normalizer_count, grad_scale=1.0, frozen_output_projection=False,
+    ):
+        """Consume each logits tile before projecting the next one.
+
+        The caller supplies the verified mask sum and the accumulation scale,
+        so no host read of a GPU reduction is needed before executing the head.
+        Returns the device loss and the gradient for the trunk.
+        """
+        cache = self._prepare_chunked_lm_head(
+            head_input, targets, chunk_tokens=chunk_tokens, loss_mask=loss_mask,
+            normalizer_count=normalizer_count,
+        )
+        loss_sum = xp.asarray(0.0, dtype=xp.float32)
+        dx = self._chunked_lm_head_backward(
+            cache, grad_scale=grad_scale,
+            frozen_output_projection=frozen_output_projection, loss_sum=loss_sum,
+        )
+        return loss_sum, dx
 
     def chunked_lm_head_backward(self, loss_cache, *, grad_scale=1.0,
                                  frozen_output_projection=False):
@@ -1781,6 +1814,14 @@ class DecoderLanguageModel:
         hidden representation but never into the shared frozen vocabulary head.
         The default maintains the original autoregressive training behavior.
         """
+        return self._chunked_lm_head_backward(
+            loss_cache, grad_scale=grad_scale,
+            frozen_output_projection=frozen_output_projection,
+        )
+
+    def _chunked_lm_head_backward(
+        self, loss_cache, *, grad_scale, frozen_output_projection, loss_sum=None,
+    ):
         head_input = loss_cache.pop("head_input")
         flat_x = head_input.reshape(-1, head_input.shape[-1])
         targets = loss_cache["targets"]
@@ -1813,18 +1854,27 @@ class DecoderLanguageModel:
             end = min(start + chunk_tokens, n)
             x_chunk = flat_x[start:end]
             if logits_chunks is None:
-                with performance_scope("model.output_projection.chunk_recompute"):
+                scope = ("model.output_projection.chunk_forward" if loss_sum is not None
+                         else "model.output_projection.chunk_recompute")
+                with performance_scope(scope):
                     logits = x_chunk @ W
             else:
                 logits = logits_chunks[chunk_index]
             with performance_scope("model.loss.chunk_backward"):
-                d_logits = chunked_bf16_cross_entropy_grad_inplace(
+                ce = chunked_bf16_cross_entropy_grad_inplace(
                     logits,
                     targets[start:end],
                     loss_mask=None if mask_f32 is None else mask_f32[start:end],
                     normalizer_count=normalizer_count,
                     grad_scale=grad_scale,
+                    return_loss=loss_sum is not None,
                 )
+                if loss_sum is None:
+                    d_logits = ce
+                else:
+                    d_logits, tile_loss = ce
+                    loss_sum += tile_loss
+                del ce
             with performance_scope("model.output_projection.chunk_backward"):
                 if staged_weight_gradient:
                     if weight_scratch is None:
@@ -2014,6 +2064,11 @@ class DecoderLanguageModel:
                 raise ValueError(
                     "block activation checkpoint count does not match retained depth"
                 )
+            replay_options = (
+                {"allow_dense_ffn_cache_only": True}
+                if os.environ.get("MINI_LLM_DENSE_FFN_CACHE_ONLY_REPLAY", "0") == "1"
+                else {}
+            )
             for original_idx in range(active_layers - 1, cache_start_layer - 1, -1):
                 block_input = block_checkpoints.pop()
                 # 0080AQ: backward checkpoint replay is not a new observed
@@ -2039,6 +2094,7 @@ class DecoderLanguageModel:
                             full_history_positions=full_history_positions,
                             full_history_current_valid_mask=full_history_current_valid_mask,
                             dual_resolution_metadata=dual_resolution_metadata,
+                            **replay_options,
                         )
                 finally:
                     if replay_router is not None:

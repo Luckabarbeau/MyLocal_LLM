@@ -105,9 +105,9 @@ def test_expert_releases_down_input_before_swiglu_backward(monkeypatch, routed):
         down_input = weakref.ref(h)
         return h
 
-    def check_lifetime(dh, g, u, *, reuse_dh=False):
+    def check_lifetime(dh, g, u, *, reuse_dh=False, reuse_g=False):
         nonlocal backward_calls
-        assert not reuse_dh
+        assert not reuse_dh and not reuse_g
         backward_calls += 1
         assert down_input() is None
         return None  # Keep the original reference gradient arithmetic.
@@ -212,9 +212,9 @@ def test_cuda_long_expert_owned_scratch_preserves_all_gradients(monkeypatch, row
     observed = []
     enabled = False
 
-    def backward(dh, g, u, *, reuse_dh=False):
-        observed.append(reuse_dh)
-        return original(dh, g, u, reuse_dh=reuse_dh and enabled)
+    def backward(dh, g, u, *, reuse_dh=False, reuse_g=False):
+        observed.append((reuse_dh, reuse_g))
+        return original(dh, g, u, reuse_dh=reuse_dh and enabled, reuse_g=reuse_g and enabled)
 
     monkeypatch.setattr(expert_ops, "_fused_swiglu_backward", backward)
     results = []
@@ -225,7 +225,9 @@ def test_cuda_long_expert_owned_scratch_preserves_all_gradients(monkeypatch, row
         result = result if routed else (result,)
         xp.cuda.Stream.null.synchronize()
         results.append([asnumpy(value).copy() for value in (*result, *(p.grad for p in model.parameters()))])
-    assert observed == [rows > 8192 and not routed] * 2
+    reuse_dh = rows > 8192 and not routed
+    reuse_g = reuse_dh and not packed and not xp.cuda.runtime.is_hip
+    assert observed == [(reuse_dh, reuse_g)] * 2
     for actual, reference in zip(results[1], results[0]):
         np.testing.assert_array_equal(actual, reference)
 

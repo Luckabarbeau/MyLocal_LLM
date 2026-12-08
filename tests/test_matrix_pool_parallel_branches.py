@@ -102,6 +102,25 @@ def test_parallel_backward_matches_input_finite_differences(monkeypatch):
         np.testing.assert_allclose(dx[index], numeric, rtol=3e-4, atol=1e-5)
 
 
+@pytest.mark.parametrize("parallel", [False, True])
+@pytest.mark.parametrize("length", [3, 9])
+def test_matrix_pool_can_omit_only_structurally_zero_residual_gradient(monkeypatch, parallel, length):
+    operator = _attention(monkeypatch, parallel, dtype="float32")
+    x, residual, dy = (xp.asarray(a[:, :length], dtype="float32") for a in _fixture()[:3])
+    _, cache = operator.forward(x, residual_input=residual)
+    dx, dr = operator.backward(dy, cache, accumulate_parameter_grads=False)
+    lean_dx, lean_dr = operator.backward(
+        dy, cache, accumulate_parameter_grads=False, materialize_zero_residual=False,
+    )
+    xp.testing.assert_array_equal(lean_dx, dx)
+    if parallel or length < operator.block_size:
+        assert lean_dr is None
+        assert not bool(xp.any(dr))
+    else:
+        assert bool(xp.any(dr))
+        xp.testing.assert_array_equal(lean_dr, dr)
+
+
 @pytest.mark.skipif(BACKEND_NAME != "numpy", reason="CPU tensor lifetime instrumentation")
 def test_local_attention_scratch_is_released_before_qkv_packing(monkeypatch):
     operator = _attention(monkeypatch, True)

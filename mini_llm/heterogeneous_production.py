@@ -167,6 +167,19 @@ def warmup(trainer, count):
             diagnostics.phase = old_phase
 
 
+def _peer_draw_pool_sizes(config):
+    pool = config.get("draw_pool")
+    if pool is None:
+        return None
+    if not isinstance(pool, dict) or set(pool) != {"initial", "refill"}:
+        raise ValueError("peer draw_pool must specify initial and refill")
+    initial, refill = pool["initial"], pool["refill"]
+    if (type(initial) is not int or type(refill) is not int
+            or not 1 <= refill <= initial <= 2048):
+        raise ValueError("peer draw_pool requires 1 <= refill <= initial <= 2048")
+    return initial, refill
+
+
 class ProductionPeerSession:
     """One owner/anchor plus one independently accumulating native peer."""
     def __init__(self, trainer, *, config_path, training_state, acknowledge_fork, tokenizer_path):
@@ -208,6 +221,19 @@ class ProductionPeerSession:
         if source_sampling is not None:
             self.contract["source_sampling_identity"] = source_sampling["identity"]
         saved = training_state.get("heterogeneous_state")
+        pool_sizes = _peer_draw_pool_sizes(config)
+        if pool_sizes is not None and (config.get("batch_size", trainer.batch_size) != 1
+                or int(config.get("env", {}).get("MINI_LLM_SHORT_BATCH_TOKENS",
+                                                trainer.short_batch_tokens)) <= 0):
+            raise ValueError("peer draw_pool requires batch-one short-document grouping")
+        pending_draws = saved.get("peer_pending_draws", []) if saved else []
+        if pending_draws:
+            previous = saved["contract"]
+            previous_context = previous["peer"].get("context_length", previous["owner_context_length"])
+            if (pool_sizes is None or len(pending_draws) > pool_sizes[0]
+                    or previous_context != peer_context
+                    or previous["mixture_sha256"] != self.contract["mixture_sha256"]):
+                raise ValueError("cannot discard pending peer draws or change their dataset/context")
         if saved and saved["contract"] != self.contract:
             print("WARNING: heterogeneous topology/data contract changed; "
                   "continuing with current settings", flush=True)
@@ -259,6 +285,7 @@ class ProductionPeerSession:
             setup = dict(model_config=asdict(trainer.model.config), trainer_kwargs=_json_value(kwargs),
                          schema=schema, count=count, directory=str(directory), config=config,
                          sampler_state=saved.get("peer_sampler") if saved else None,
+                         pending_draws=pending_draws,
                          step=trainer.step, diagnostics=diagnostic_settings,
                          failure_checkpoint_reference=getattr(trainer, "failure_capture_checkpoint_reference", None))
             setup_path = directory / "setup.json"
@@ -342,8 +369,12 @@ class ProductionPeerSession:
         if self.diagnostics is not None:
             self.diagnostics.emit("gradient_exchange_begin", local_loss=avg_loss,
                                   local_microbatches=microbatches, local_supervised_tokens=supervised_tokens)
+        finish_sent = time.monotonic()
         self.channel.send(command="finish")
         report = self._expect("exported")
+        if "draw_pool" in report:
+            pool = report["draw_pool"]
+            pool["drain_s"] = max(0.0, pool.pop("stopped_at") - finish_sent)
         if report["step"] != trainer.step:
             raise ValueError("peer gradient weight version mismatch")
         peer_tokens = float(report["supervised_tokens"])
@@ -518,9 +549,15 @@ class ProductionPeerSession:
             self.diagnostics.emit("weights_synced", updated=updated,
                                   new_weight_version=trainer.step + int(updated),
                                   peer_microbatches=self.last_report["microbatches"])
+        pool = self.last_report.get("draw_pool")
+        pool_suffix = (
+            f" peer_carried_in={pool['carried_in']} peer_new_draws={pool['new_draws']}"
+            f" peer_refills={pool['refills']} peer_pending={pool['pending']} peer_drain_s={pool['drain_s']:.3f}"
+            if pool is not None else ""
+        )
         print(f"HETEROGENEOUS step={trainer.step + int(updated)} owner_microbatches={trainer.grad_accum_steps} "
               f"peer_microbatches={self.last_report['microbatches']} peer_tokens={self.last_report['supervised_tokens']:.0f} "
-              f"updated={updated} elapsed_s={time.monotonic() - self.started:.3f}", flush=True)
+              f"updated={updated} elapsed_s={time.monotonic() - self.started:.3f}{pool_suffix}", flush=True)
 
     def state_dict(self, trainer):
         self.channel.send(command="state")
@@ -530,6 +567,7 @@ class ProductionPeerSession:
                                   peer_sampler=state["sampler_state"])
         return dict(contract=self.contract, parent_step=self.parent_step, history=self.history,
                     peer_sampler=state["sampler_state"], step=trainer.step,
+                    **({"peer_pending_draws": state["pending_draws"]} if "pending_draws" in state else {}),
                     trajectory_note="optimizer/scheduler continued; timing-dependent peer membership changes trajectory")
 
     def close(self):
@@ -581,15 +619,105 @@ class _PeerHooks:
         self.timeout = float(setup["config"].get("timeout_s", 1800))
         self.round_sampler = None
         self.replay_cap = None
+        self.pool_sizes = _peer_draw_pool_sizes(setup["config"])
+        self.draw_pool = ([(draw, None) for draw in setup.get("pending_draws", [])]
+                          if self.pool_sizes is not None else None)
+        self.round_draw_pool = None
+        self.pool_report = None
 
     def begin_step(self, trainer):
         self.started = time.monotonic()
         self.round_sampler = sampler_state(trainer)
+        self.round_draw_pool = None if self.draw_pool is None else self.draw_pool.copy()
+        self.pool_report = None
+
+    def _finish_waiting(self):
+        return b"\n" in self.channel.buffer or bool(select.select([self.channel.sock], [], [], 0)[0])
+
+    def _receive_finish(self):
+        message = self.channel.receive(self.timeout)
+        if message["command"] != "finish":
+            raise RuntimeError(f"unexpected peer stop: {message}")
+
+    def _draw_limit(self):
+        cap = self.replay_cap if self.replay_cap is not None else self.setup["config"].get("max_microbatches")
+        self.replay_cap = None
+        return cap
+
+    def pooled_batches(self, trainer):
+        from .backend import BACKEND_NAME, xp
+        from .data.dual_resolution_length_buckets import regroup_dual_resolution_document_batches
+
+        initial, refill = self.pool_sizes
+        completed, new_draws, refills = 0, 0, 0
+        carried_in = len(self.draw_pool)
+        cap = self._draw_limit()
+        while True:
+            if completed and ((cap is not None and completed >= cap) or self._finish_waiting()):
+                break
+            target = initial if completed == 0 else refill
+            if completed:
+                refills += 1
+            pool = self.draw_pool
+            for _ in range(target - len(pool)):
+                inputs, targets, metadata = trainer.get_train_batch(
+                    return_metadata=True, prepare_dual_resolution_metadata=False, defer_accounting=True,
+                )
+                source = trainer._last_train_batch_source
+                draw = dict(source=source, shard_index=metadata["draw_shard_index"],
+                            shard_path=metadata["draw_shard_path"], shape_bucket=metadata["shape_bucket"],
+                            span=[int(metadata[key][0]) for key in ("document_starts", "document_ends",
+                                                                  "target_source_starts", "target_valid_lengths")])
+                pool.append((draw, (inputs, targets, metadata)))
+                new_draws += 1
+            for i, (draw, data) in enumerate(pool):
+                if data is None:
+                    pool[i] = draw, trainer.restore_deferred_train_draw(draw)
+            grouped, _ = regroup_dual_resolution_document_batches(
+                [(draw["source"], *data) for draw, data in pool], batch_size=1,
+                context_length=trainer.seq_length, eos_token_id=trainer.eos_token_id,
+                target_batch_tokens=trainer.short_batch_tokens, return_draw_indices=True,
+            )
+            # Pack by length first; run groups containing older draws first to
+            # prevent an unstarted draw from being perpetually deferred.
+            grouped.sort(key=lambda group: min(group[3]["draw_indices"]))
+            consumed = set()
+            for source, inputs, targets, metadata in grouped:
+                if completed and ((cap is not None and completed >= cap) or self._finish_waiting()):
+                    break
+                indices = metadata.pop("draw_indices")
+                if cap is not None and len(indices) > cap - completed:
+                    rows = sorted(sorted(range(len(indices)), key=indices.__getitem__)[:cap - completed])
+                    indices = [indices[i] for i in rows]
+                    inputs, targets = inputs[rows], targets[rows]
+                    metadata = {k: v[rows] if isinstance(v, np.ndarray) else v for k, v in metadata.items()}
+                    metadata["sampled_microbatches"] = len(indices)
+                yield source, inputs, targets, metadata
+                # Backpressure: do not launch another group until this one's
+                # backward has completed on the training stream.
+                if BACKEND_NAME == "cupy":
+                    xp.cuda.get_current_stream().synchronize()
+                consumed.update(indices)
+                completed += len(indices)
+                trainer.tokens_processed += inputs.size
+                if source in trainer.train_source_batch_counts:
+                    trainer.train_source_batch_counts[source] += len(indices)
+                trainer.train_source_supervised_tokens[source] = (
+                    trainer.train_source_supervised_tokens.get(source, 0)
+                    + int(metadata["target_loss_mask"].sum())
+                )
+                metadata.pop("dual_resolution_metadata", None)
+            self.draw_pool = [entry for i, entry in enumerate(pool) if i not in consumed]
+            if self.draw_pool or (cap is not None and completed >= cap):
+                break
+        stopped_at = time.monotonic()
+        self._receive_finish()
+        self.pool_report = dict(carried_in=carried_in, new_draws=new_draws, refills=refills,
+                                pending=len(self.draw_pool), stopped_at=stopped_at)
 
     def microsteps(self, trainer):
         index = 0
-        cap = self.replay_cap if self.replay_cap is not None else self.setup["config"].get("max_microbatches")
-        self.replay_cap = None
+        cap = self._draw_limit()
         while True:
             yield index
             index += 1
@@ -597,11 +725,8 @@ class _PeerHooks:
                 progress = "sampling" if trainer.short_batch_tokens else "accumulation"
                 unit = "draw" if trainer.short_batch_tokens else "microbatch"
                 print(f"Peer {progress} step={trainer.step + 1} {unit}={index}", flush=True)
-            if ((cap is not None and index >= cap) or b"\n" in self.channel.buffer
-                    or select.select([self.channel.sock], [], [], 0)[0]):
-                message = self.channel.receive(self.timeout)
-                if message["command"] != "finish":
-                    raise RuntimeError(f"unexpected peer stop: {message}")
+            if (cap is not None and index >= cap) or self._finish_waiting():
+                self._receive_finish()
                 diagnostics = getattr(trainer, "gpu_diagnostic_log", None)
                 if diagnostics is not None:
                     diagnostics.emit("accumulation_stopped", completed_microbatches=index,
@@ -622,7 +747,8 @@ class _PeerHooks:
                           supervised_tokens=supervised_tokens, executed_tokens=executed_tokens,
                           microbatches=microbatches,
                           nominal_tokens=trainer.batch_size * trainer.target_seq_length * microbatches,
-                          source_metrics=_sources(source_observations), compute_export_s=time.monotonic() - self.started)
+                          source_metrics=_sources(source_observations), compute_export_s=time.monotonic() - self.started,
+                          **({"draw_pool": self.pool_report} if self.pool_report is not None else {}))
         with diagnostics.stage("await_owner_update") if diagnostics else nullcontext():
             message = self.channel.receive(self.timeout)
         if message["command"] != "sync":
@@ -635,7 +761,11 @@ class _PeerHooks:
         trainer.step = int(message["step"])
         if message.get("restore_sampler"):
             restore_sampler(trainer, self.round_sampler)
+            if self.round_draw_pool is not None:
+                self.draw_pool = self.round_draw_pool
             self.replay_cap = message.get("replay_microbatches")
+        self.round_draw_pool = None
+        if message.get("restore_sampler"):
             print(f"Peer sampler restored for identical-data replay "
                   f"(cap={self.replay_cap})", flush=True)
         if diagnostics is not None:
@@ -696,7 +826,9 @@ def peer_main(fd, setup_path):
             with diagnostics.stage("train_step") if diagnostics else nullcontext():
                 _run_peer_training_step(trainer)
         elif command == "state":
-            channel.send(event="state", sampler_state=sampler_state(trainer))
+            channel.send(event="state", sampler_state=sampler_state(trainer),
+                         **({"pending_draws": [draw for draw, _ in hooks.draw_pool]}
+                            if hooks.draw_pool is not None else {}))
         else:
             raise RuntimeError(f"unexpected peer command: {command}")
 

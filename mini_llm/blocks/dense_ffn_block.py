@@ -1,6 +1,7 @@
 """Router-free dense SwiGLU using the same optimized ExpertFFN math as MoE."""
 import os
 
+from mini_llm.backend import xp
 from mini_llm.ops.experts import ExpertFFN
 
 
@@ -23,7 +24,13 @@ class DenseFFN:
     def zero_grad(self):
         self.expert.zero_grad()
 
-    def forward(self, x, return_cache=True):
+    @staticmethod
+    def _scatter_active_rows(padded_rows, rows, compact):
+        output = xp.zeros((padded_rows, compact.shape[-1]), dtype=compact.dtype)
+        output[rows] = compact
+        return output
+
+    def forward(self, x, return_cache=True, *, active_rows=None):
         # CuPy's batched (rank-3) matmul does not support the ml_dtypes BF16
         # dispatch path used by this backend (dtype 'E').  The sparse MoE
         # already gathers its selected tokens into rank-2 matrices, so give
@@ -31,14 +38,31 @@ class DenseFFN:
         # Reshape is a view for contiguous inputs, not a BF16->FP32 cast.
         original_shape = x.shape
         x_2d = x.reshape(-1, original_shape[-1])
+        active_x = x_2d if active_rows is None else x_2d[active_rows]
         result = self.expert.forward(
-            x_2d, return_cache=return_cache, cache_input=True,
+            active_x, return_cache=return_cache, cache_input=True,
+            retain_gate_up=active_x.shape[0] <= self.gate_up_recompute_threshold,
+        )
+        if return_cache:
+            y_2d, cache = result
+        else:
+            y_2d = result
+        if active_rows is not None:
+            y_2d = self._scatter_active_rows(x_2d.shape[0], active_rows, y_2d)
+            if return_cache:
+                cache["dense_ffn_active_rows"] = active_rows
+        y = y_2d.reshape(original_shape)
+        return (y, cache) if return_cache else y
+
+    def checkpoint_replay_cache(self, x):
+        """Build a recompute tape without materializing the unused FFN output."""
+        x_2d = x.reshape(-1, x.shape[-1])
+        cache = self.expert.gate_up_replay_cache(
             retain_gate_up=x_2d.shape[0] <= self.gate_up_recompute_threshold,
         )
-        if not return_cache:
-            return result.reshape(original_shape)
-        y_2d, cache = result
-        return y_2d.reshape(original_shape), cache
+        if cache is not None:
+            cache["x"] = x_2d
+        return cache
 
     def backward(self, dy, cache, *, output_scale=None,
                  return_output_scale_grad=False,
@@ -49,8 +73,11 @@ class DenseFFN:
         # expert GEMMs rank-2 as well, and restore the Transformer shape.
         original_shape = dy.shape
         dy_2d = dy.reshape(-1, original_shape[-1])
+        active_rows = cache.get("dense_ffn_active_rows")
         dx_2d = self.expert.backward(
-            dy_2d, cache,
+            dy_2d if active_rows is None else dy_2d[active_rows], cache,
             accumulate_parameter_grads=accumulate_parameter_grads,
         )
+        if active_rows is not None:
+            dx_2d = self._scatter_active_rows(dy_2d.shape[0], active_rows, dx_2d)
         return dx_2d.reshape(original_shape)

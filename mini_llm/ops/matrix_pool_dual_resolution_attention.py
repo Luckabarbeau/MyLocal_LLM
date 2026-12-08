@@ -276,9 +276,11 @@ class MatrixPoolDualResolutionAttention:
     def _local_backward(self, dout, q, k, v, cache, documents):
         if isinstance(cache, dict) and "triton" in cache:
             from .triton_dual_resolution_local import local_attention_backward
-            dq, dk, dv = local_attention_backward(
-                _work_array(dout).astype(xp.float32, copy=False), cache["triton"]
+            local_dout = (
+                dout if str(dout.dtype) == "bfloat16" and not xp.cuda.runtime.is_hip
+                else _work_array(dout).astype(xp.float32, copy=False)
             )
+            dq, dk, dv = local_attention_backward(local_dout, cache["triton"])
             if self.sparse_enabled:
                 return self._sparse_backward(dout, cache["sparse"], dq, dk, dv)
             return dq, dk, dv
@@ -791,20 +793,18 @@ class MatrixPoolDualResolutionAttention:
     def backward(self, dy, cache, output_scale=None,
                  return_output_scale_grad=False, shared_context_kv_grad=None,
                  return_shared_context_kv_grad=False,
-                 accumulate_parameter_grads=True):
+                 accumulate_parameter_grads=True, materialize_zero_residual=True):
         if output_scale is not None or return_output_scale_grad:
             raise NotImplementedError("Model B does not support progressive residual gates")
         if shared_context_kv_grad is not None or return_shared_context_kv_grad:
             raise NotImplementedError("Model B does not use shared context KV")
-        dy_work = _work_array(dy)
         batch, length, _ = dy.shape
-        d_local_delta = dy_work
+        d_local_delta = dy
         global_cache = cache["global"]
         d_residual_input = None
         d_global_input = None
         if global_cache is not None:
             global_compute = global_cache["global_compute"]
-            dy2 = dy_work.reshape(-1, self.d_model)
             with matrix_pool_detail_scope("matrix_pool.global_output_projection.backward"):
                 if accumulate_parameter_grads:
                     _add_parameter_grad(
@@ -823,6 +823,7 @@ class MatrixPoolDualResolutionAttention:
                         batch, length, self.global_heads, self.global_head_dim
                     )
                 else:
+                    dy2 = _work_array(dy).reshape(-1, self.d_model)
                     dgc = (dy2 @ _work_array(self.W_global_o.data).T).reshape(
                         batch, length, self.global_heads, self.global_head_dim
                     )
@@ -890,11 +891,10 @@ class MatrixPoolDualResolutionAttention:
                     d_global_input = dh.astype(xp.float32, copy=False)
                 else:
                     d_residual_input = dh.astype(xp.float32, copy=False)
-                    d_local_delta = d_local_delta + dh
-        # Keep the established (dx_norm, dx_residual) backward API. In the
-        # parallel graph, dx_residual is identically zero, because the global
-        # branch no longer reads the residual directly.
-        if d_residual_input is None:
+                    d_local_delta = _work_array(d_local_delta) + dh
+        # Parallel attention has no gradient edge directly to the residual.
+        # Direct operator callers keep the historical tensor return by default.
+        if d_residual_input is None and materialize_zero_residual:
             d_residual_input = xp.zeros(
                 cache["x"].shape, dtype=xp.float32
             )
@@ -909,9 +909,9 @@ class MatrixPoolDualResolutionAttention:
                                   and is_low_precision_dtype(dy.dtype)
                                   and dy.dtype == self.Wo.data.dtype)
             if share_bf16_operand:
-                dl2 = d_local_delta.astype(dy.dtype).reshape(-1, self.d_model)
+                dl2 = d_local_delta.astype(dy.dtype, copy=False).reshape(-1, self.d_model)
             else:
-                dl2 = d_local_delta.reshape(-1, self.d_model)
+                dl2 = _work_array(d_local_delta).reshape(-1, self.d_model)
             local_compute = cache["local_compute"]
             if accumulate_parameter_grads:
                 _add_parameter_grad(
@@ -926,11 +926,19 @@ class MatrixPoolDualResolutionAttention:
                     and dy.dtype == self.Wo.data.dtype):
                 dlocal_context = (
                     (dl2 if dl2.dtype == self.Wo.data.dtype
-                     else d_local_delta.astype(dy.dtype).reshape(-1, self.d_model))
+                     else d_local_delta.astype(dy.dtype, copy=False).reshape(-1, self.d_model))
                     @ self.Wo.data.T
-                ).astype(xp.float32, copy=False).reshape(
-                    batch, length, self.n_q_heads, self.d_head
+                ).reshape(batch, length, self.n_q_heads, self.d_head)
+                # CUDA Triton already consumes this BF16 operand for its dots
+                # and promotes it for the FP32 delta. Avoid expanding it in VRAM.
+                keep_bf16 = (
+                    self.local_kernel == "triton" and BACKEND_NAME == "cupy"
+                    and str(dlocal_context.dtype) == "bfloat16"
+                    and not xp.cuda.runtime.is_hip
+                    and os.environ.get("MINI_LLM_MATRIX_POOL_BF16_LOCAL_UPSTREAM", "0") == "1"
                 )
+                if not keep_bf16:
+                    dlocal_context = dlocal_context.astype(xp.float32, copy=False)
             else:
                 dlocal_context = (dl2 @ _work_array(self.Wo.data).T).reshape(
                     batch, length, self.n_q_heads, self.d_head

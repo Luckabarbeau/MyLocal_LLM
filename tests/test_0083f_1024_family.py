@@ -1,6 +1,6 @@
 """0083F: 1024-wide, depth-scaled read-only historical hybrid AR family.
 
-Production geometry is tested without allocating 227–323M full-size weights.
+Production geometry is tested without allocating full-size weights.
 Small NumPy variants exercise the actual historical reader, loss-facing hidden
 states, causal attention, backward, and gradient checkpoint replay.
 """
@@ -17,10 +17,10 @@ from train_model import model_config_from_name, parse_args
 
 
 FAMILY = (
-    (16, 226_977_060, (3, 5, 7, 9, 11, 12)),
-    (20, 275_219_748, (4, 6, 9, 12, 14, 16)),
-    (22, 299_341_092, (4, 7, 10, 13, 16, 18)),
-    (24, 323_462_436, (4, 8, 12, 16, 18, 20)),
+    (16, 4096, 277_308_708, (3, 5, 7, 9, 11, 12)),
+    (20, 4096, 338_134_308, (4, 6, 9, 12, 14, 16)),
+    (22, 3072, 299_341_092, (4, 7, 10, 13, 16, 18)),
+    (24, 3072, 323_462_436, (4, 8, 12, 16, 18, 20)),
 )
 
 
@@ -40,14 +40,14 @@ def small_variant(depth):
     )
 
 
-@pytest.mark.parametrize('depth,expected,learned', FAMILY)
-def test_exact_production_geometry_and_cli(monkeypatch, depth, expected, learned):
+@pytest.mark.parametrize('depth,width,expected', [(d, w, n) for d, w, n, _ in FAMILY])
+def test_exact_production_geometry_and_cli(monkeypatch, depth, width, expected):
     name = preset_name(depth)
     monkeypatch.setattr('sys.argv', ['train_model.py', '--model', name])
     assert parse_args().model == name
     cfg = model_config_from_name(name)
     assert (cfg.n_layers, cfg.d_model, cfg.d_ff, cfg.n_q_heads,
-            cfg.n_kv_heads, cfg.d_head) == (depth, 1024, 3072, 16, 4, 64)
+            cfg.n_kv_heads, cfg.d_head) == (depth, 1024, width, 16, 4, 64)
     assert cfg.estimated_parameter_count() == expected
     assert cfg.ffn_mode == 'dense' and cfg.tie_embeddings
     assert cfg.n_experts == cfg.top_k == 1
@@ -63,8 +63,8 @@ def test_exact_production_geometry_and_cli(monkeypatch, depth, expected, learned
         assert [h.window for h in layer.heads] == [4096] + [512] * 15
 
 
-@pytest.mark.parametrize('depth,expected,learned', FAMILY)
-def test_historical_schedule_exact_coverage_and_masks(depth, expected, learned):
+@pytest.mark.parametrize('depth,learned', [(d, slots) for d, _, _, slots in FAMILY])
+def test_historical_schedule_exact_coverage_and_masks(depth, learned):
     slots = historical_slots(depth, 16)
     assert len(slots) == depth
     assert sum(s.kind == 'block' for row in slots for s in row) == 12
@@ -92,8 +92,8 @@ def test_historical_schedule_exact_coverage_and_masks(depth, expected, learned):
         assert sorted(sweep_coverage(depth, 16, history_length=last, valid_start=first)) == list(range(first, last))
 
 
-@pytest.mark.parametrize('depth,expected,learned', FAMILY)
-def test_numpy_forward_backward_no_recomputation(monkeypatch, depth, expected, learned):
+@pytest.mark.parametrize('depth', [d for d, *_ in FAMILY])
+def test_numpy_forward_backward_no_recomputation(monkeypatch, depth):
     monkeypatch.setenv('MINI_LLM_HISTORY_RECOMPUTE', '0')
     monkeypatch.setenv('MINI_LLM_LOCAL_ATTN_RECOMPUTE_PROBS', '0')
     cfg = small_variant(depth)

@@ -77,8 +77,7 @@ def test_reference_nll_is_same_cached_logits_and_true_incremental_prefix(stride)
         cache=net.decoder.prepare_plan_cache(proposals)
         for j,token in enumerate(reference[start:start+stride]):
             scores=net.decoder.cached_step(cache,None if j==0 else xp.asarray([reference[start+j-1]]))[0]
-            from scipy.special import logsumexp
-            nll.append(float(logsumexp(np.asarray(scores)) - scores[token]))
+            nll.append(float(np.logaddexp.reduce(asnumpy(scores)) - float(scores[token])))
             inf2.decode_one(xp.asarray([[token]],dtype=xp.int32),state2)
     np.testing.assert_allclose(scored['per_token_nll'],nll,rtol=1e-12,atol=1e-12)
 
@@ -93,9 +92,8 @@ def test_teacher_forced_stride_four_matches_full_prefix_lm_forward():
     gen=SequentialCommitBlockGenerator(inf,net.proposal_head,net.decoder,
         chooser=lambda s: 1,commit_stride=4)
     score=gen.score_reference_tokens(state,reference[0])
-    from scipy.special import logsumexp
-    expected_nll=[float(logsumexp(np.asarray(expected[0,j])) - expected[0,j,int(reference[0,j])])
-                  for j in range(4)]
+    expected_nll = [float(np.logaddexp.reduce(asnumpy(expected[0, j]))
+                          - float(expected[0, j, int(reference[0, j])])) for j in range(4)]
     np.testing.assert_allclose(score['per_token_nll'],expected_nll,rtol=1e-10,atol=1e-10)
 
 

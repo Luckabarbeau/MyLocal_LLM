@@ -325,7 +325,7 @@ def test_peer_draw_pool_checkpoint_and_rejection_keep_pending_draws(native, tmp_
         assert sum(r["microbatches"] for r in restored.source_metrics.values()) == 6
 
 
-def test_checkpoint_restores_peer_membership_and_next_full_update(native, tmp_path):
+def test_checkpoint_restores_peer_membership_and_next_full_update(native, tmp_path, capsys):
     from mini_llm.checkpoint import load_checkpoint
     from mini_llm.heterogeneous_production import restore_sampler, sampler_state
 
@@ -382,12 +382,10 @@ def test_checkpoint_restores_peer_membership_and_next_full_update(native, tmp_pa
     changed = json.loads(native[2].read_text())
     changed["max_microbatches"] = 2
     native[2].write_text(json.dumps(changed))
-    from mini_llm.heterogeneous_production import ProductionPeerSession
-    with pytest.raises(ValueError, match="topology/data contract changed"):
-        ProductionPeerSession(
-            restored, config_path=native[2], training_state=saved,
-            acknowledge_fork=True, tokenizer_path=None,
-        )
+    with _session(restored, native, saved) as changed_session:
+        assert changed_session.contract["peer"]["max_microbatches"] == 2
+        assert changed_session.contract != heterogeneous["contract"]
+    assert "WARNING: heterogeneous topology/data contract changed" in capsys.readouterr().out
     assert not list(tmp_path.glob("production-peer-*"))
 
 

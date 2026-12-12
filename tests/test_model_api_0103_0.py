@@ -64,12 +64,18 @@ def test_unverified_acceleration_cannot_be_claimed_fast():
         report.require_fast()
 
 
-def test_backend_is_explicit_and_no_silent_pytorch_fallback(tmp_path):
+def test_backend_is_explicit_and_no_silent_pytorch_fallback(monkeypatch):
+    import sys
+    from types import ModuleType
+
     from mini_llm.model_api import _validate_backend
     assert _validate_backend("auto", "auto") == "numpy"
     assert _validate_backend("numpy", "cpu") == "numpy"
-    with pytest.raises(UnsupportedExecutionBackend, match="PyTorch"):
+    monkeypatch.setitem(sys.modules, "torch", None)
+    with pytest.raises(UnsupportedExecutionBackend, match="PyTorch.*not installed"):
         _validate_backend("torch", "cpu")
+    monkeypatch.setitem(sys.modules, "torch", ModuleType("torch"))
+    assert _validate_backend("torch", "cpu") == "pytorch"
     with pytest.raises(UnsupportedExecutionBackend, match="MINI_LLM_BACKEND"):
         _validate_backend("cupy", "auto")
     with pytest.raises(UnsupportedExecutionBackend, match="device"):

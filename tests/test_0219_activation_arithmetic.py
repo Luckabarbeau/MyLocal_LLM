@@ -28,10 +28,16 @@ def test_linked_synthetic_arithmetic(binary,tmp_path,type_id,activation):
     assert r['fp32_vs_fp64']['relative_l2'] < 1e-5
 
 
-def test_input_provenance():
+def test_input_provenance(tmp_path, monkeypatch):
+    monkeypatch.setattr(probe, 'ROOT', tmp_path)
+    capture = tmp_path / 'docs/qwen4exp/diagnostics_0218_v1/hc_attention_read.npy'
+    capture.parent.mkdir(parents=True)
+    expected = np.arange(2560, dtype=np.float32)
+    np.save(capture, expected.reshape(1, -1))
     cases = probe.inputs(2560)
     assert cases[0][0] == 'real_A'
-    expected = np.load(ROOT/'docs/qwen4exp/diagnostics_0218_v1/hc_attention_read.npy').reshape(-1)
-    np.testing.assert_array_equal(cases[0][1],expected)
+    np.testing.assert_array_equal(cases[0][1], expected)
     assert len(cases) == 3
-    assert probe.inputs(640)[0][0] == 'deterministic_width_substitute'
+    label, substitute = probe.inputs(640)[0]
+    assert label == 'deterministic_width_substitute'
+    assert substitute.shape == (640,)

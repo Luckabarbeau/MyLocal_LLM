@@ -15,10 +15,29 @@ SPEC.loader.exec_module(probe)
 
 @pytest.fixture
 def rows():
-    return probe.select_records(probe.BENCHMARK/'outputs.jsonl', probe.CASES)
+    return [dict(request_id=case, request=dict(
+        max_tokens=limit, seed=seed, temperature=1.0, top_p=.95, top_k=20,
+        min_p=0.0, presence_penalty=0.0, repetition_penalty=1.0,
+        reasoning_effort='xhigh', reasoning_budget_tokens=0,
+        chat_template_kwargs=dict(enable_thinking=True, preserve_thinking=True)),
+        usage=dict(prompt_tokens=count),
+        messages=[dict(role='user', content=f'[case {case}]\nSynthetic request')])
+        for case, limit, seed, count in zip(probe.CASES, (128, 512, 512, 512),
+                                            (1, 1, 2, 3), (75, 77, 77, 77))]
 
 
-def test_exact_fixture_selection_and_settings(rows):
+@pytest.fixture
+def captured_rows():
+    capture = probe.BENCHMARK / 'outputs.jsonl'
+    if not capture.is_file():
+        pytest.skip(f'Optional Strata workload capture is not installed: {capture}')
+    return probe.select_records(capture, probe.CASES)
+
+
+def test_exact_fixture_selection_and_settings(tmp_path, rows):
+    path = tmp_path / 'outputs.jsonl'
+    path.write_text(''.join(json.dumps(row) + '\n' for row in reversed(rows)))
+    assert probe.select_records(path, probe.CASES) == rows
     assert [r['request_id'] for r in rows] == list(probe.CASES)
     assert [r['request']['seed'] for r in rows] == [1, 1, 2, 3]
     assert [r['request']['max_tokens'] for r in rows] == [128, 512, 512, 512]
@@ -27,7 +46,7 @@ def test_exact_fixture_selection_and_settings(rows):
         assert row['messages'][0]['content'].startswith(f'[case {row["request_id"]}]\n')
         assert probe.sampling_settings(row) == dict(temperature=1., top_p=.95,
             top_k=20, repetition_penalty=1., presence_penalty=0., frequency_penalty=0.)
-    selected = probe.select_records(probe.BENCHMARK/'outputs.jsonl', probe.CASES[1:])
+    selected = probe.select_records(path, probe.CASES[1:])
     assert selected == rows[1:]
 
 
@@ -84,9 +103,12 @@ def test_no_silent_prompt_count_or_id_mismatch(rows):
         probe.checked_prompt(row, Tokens([1]*75), Tokens([1]*75), template)
 
 
-def test_actual_installed_tokenizer_ids_and_captured_template(rows):
+def test_actual_installed_tokenizer_ids_and_captured_template(captured_rows):
     # Read-only GGUF headers/mappings and CPU tokenizer; no Qwen model or GPU.
-    tokenizer, prompts, provenance = probe.preflight(rows)
+    try:
+        tokenizer, prompts, provenance = probe.preflight(captured_rows)
+    except FileNotFoundError as exc:
+        pytest.skip(f'Optional Strata tokenizer, template, or model is unavailable: {exc}')
     assert provenance['exact_prompt_ids_verified'] is True
     assert len(provenance['checkpoint_sources']) == 2
     assert all(s['size_bytes'] > 0 and s['mtime_ns'] > 0 for s in provenance['checkpoint_sources'])

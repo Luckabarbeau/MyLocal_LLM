@@ -62,6 +62,6 @@ exec .venv/bin/python -u train_model.py \
     --checkpoint-dir ./checkpoints/model_b_parallel_fork_migration_long \
     --log-file ./logs/model_b_parallel_fork_migration_long.csv \
     --resume-from ./checkpoints/model_b_batch1_8k_norecompute_long \
-    --heterogeneous-peer-config ./configs/model_b_5070ti_peer.json \
+    --heterogeneous-peer-config ops/training/heterogeneous/configs/model_b_5070ti_peer.json \
     --acknowledge-heterogeneous-fork \
     "$@"

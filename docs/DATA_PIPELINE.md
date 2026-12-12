@@ -104,7 +104,7 @@ match the pinned configuration.
 
 ## 3. Create a new mixed-shard run family
 
-Use `python -m apps.data.prepare_ensemble_mixture` for the current multi-source workflow. The root `prepare_ensemble_mixture.py` command still works. It is
+Use `python -m apps.data.prepare_ensemble_mixture` for the current multi-source workflow. It is
 the sole public entry point for shared-tokenizer training, per-source packed
 shards, resumable source-level orchestration, and the root mixture manifest.
 The former context-truncating single-corpus generator and standalone tokenizer
@@ -122,7 +122,7 @@ weights. Preserve the config file and its SHA with run records.
 ### 3.2 Train the shared tokenizer once
 
 ```bash
-RAYON_NUM_THREADS=16 .venv/bin/python prepare_ensemble_mixture.py tokenizer \
+RAYON_NUM_THREADS=16 .venv/bin/python -m apps.data.prepare_ensemble_mixture tokenizer \
   --data-root ../pretraining_data \
   --mix-config apps/data/configs/pretraining_coding_mix.json \
   --output-root /absolute/path/to/new_mixture_root \
@@ -148,7 +148,7 @@ run family and requires retokenizing every source.
 ### 3.3 Pack each source
 
 ```bash
-.venv/bin/python prepare_ensemble_mixture.py shards \
+.venv/bin/python -m apps.data.prepare_ensemble_mixture shards \
   --data-root ../pretraining_data \
   --mix-config apps/data/configs/pretraining_coding_mix.json \
   --output-root /absolute/path/to/new_mixture_root \
@@ -198,7 +198,7 @@ Only after this validation should the root be supplied to
 ### 3.5 Reweight without retokenizing
 
 ```bash
-.venv/bin/python prepare_ensemble_mixture.py reweight \
+.venv/bin/python -m apps.data.prepare_ensemble_mixture reweight \
   --data-root ../pretraining_data \
   --mix-config apps/data/configs/pretraining_coding_mix.json \
   --output-root /absolute/path/to/new_mixture_root
@@ -226,9 +226,9 @@ From the repository root:
 
 ```bash
 mkdir -p ../pretraining_data
-./scripts/download_common_pile_longform.sh priority1 ../pretraining_data
+apps/data/download_common_pile_longform.sh priority1 ../pretraining_data
 
-.venv/bin/python prepare_common_pile_longform.py prepare-stage \
+.venv/bin/python -m apps.data.prepare_common_pile_longform prepare-stage \
   --stage priority1 \
   --data-root ../pretraining_data \
   --output-root token_shards_ensemble_32k_mixed \
@@ -236,12 +236,12 @@ mkdir -p ../pretraining_data
   --batch-documents 16 \
   --pending-batches 24
 
-.venv/bin/python prepare_common_pile_longform.py integrate \
+.venv/bin/python -m apps.data.prepare_common_pile_longform integrate \
   --stage priority1 \
   --data-root ../pretraining_data \
   --output-root token_shards_ensemble_32k_mixed
 
-.venv/bin/python prepare_common_pile_longform.py report \
+.venv/bin/python -m apps.data.prepare_common_pile_longform report \
   --stage priority1 \
   --output-root token_shards_ensemble_32k_mixed
 ```
@@ -262,9 +262,9 @@ Run only after Priority 1 preparation, integration, loader validation, and repor
 inspection succeed:
 
 ```bash
-./scripts/download_common_pile_longform.sh priority2 ../pretraining_data
+apps/data/download_common_pile_longform.sh priority2 ../pretraining_data
 
-.venv/bin/python prepare_common_pile_longform.py prepare-stage \
+.venv/bin/python -m apps.data.prepare_common_pile_longform prepare-stage \
   --stage priority2 \
   --data-root ../pretraining_data \
   --output-root token_shards_ensemble_32k_mixed \
@@ -272,12 +272,12 @@ inspection succeed:
   --batch-documents 16 \
   --pending-batches 24
 
-.venv/bin/python prepare_common_pile_longform.py integrate \
+.venv/bin/python -m apps.data.prepare_common_pile_longform integrate \
   --stage full \
   --data-root ../pretraining_data \
   --output-root token_shards_ensemble_32k_mixed
 
-.venv/bin/python prepare_common_pile_longform.py report \
+.venv/bin/python -m apps.data.prepare_common_pile_longform report \
   --stage full \
   --output-root token_shards_ensemble_32k_mixed
 ```
@@ -289,7 +289,7 @@ weights are proportionally scaled to 88%.
 To prepare or restart one source, repeat `--source` as supported by the CLI:
 
 ```bash
-.venv/bin/python prepare_common_pile_longform.py prepare-stage \
+.venv/bin/python -m apps.data.prepare_common_pile_longform prepare-stage \
   --stage priority1 \
   --source long_doab \
   --data-root ../pretraining_data \

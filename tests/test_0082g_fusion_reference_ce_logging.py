@@ -2,10 +2,10 @@
 import numpy as np
 import pytest
 
-from examples.train_probability_fusion_streaming_0082f import (
+from research.probability_fusion.train_probability_fusion_streaming_0082f import (
     _batch_teacher_ces, _comparison_fields,
 )
-from examples.train_probability_fusion_0082a import _evaluate
+from research.probability_fusion.train_probability_fusion_0082a import _evaluate
 from mini_llm.collective import FusionConfig, ProbabilityResidualCombiner
 
 

@@ -107,7 +107,7 @@ spilling alone accounts for the entire cross-GPU gap.
 AMD warmed run:
 
 ```sh
-sh scripts/run_r9700_preflight.sh -u scripts/benchmark_dual_resolution_full_model_0102d.py \
+sh ops/preflight/rocm/run_r9700_preflight.sh -u devtools/perf/model_b/benchmark_dual_resolution_full_model_0102d.py \
   --architecture matrix-pool-sparse --context 8192 --model-context 65536 \
   --score-last-k 8192 --head-chunk-tokens 8192 --activation-checkpoint none \
   --runtime-profile consumer-gpu --query-chunk 1536 \
@@ -126,7 +126,7 @@ Reports:
 
 Validation:
 
-- ROCm: `sh scripts/run_r9700_preflight.sh -m pytest -q tests/test_swiglu.py tests/test_moe_cache_recompute_0080o7.py` — **14 passed**.
+- ROCm: `sh ops/preflight/rocm/run_r9700_preflight.sh -m pytest -q tests/test_swiglu.py tests/test_moe_cache_recompute_0080o7.py` — **14 passed**.
 - CUDA: `MINI_LLM_BACKEND=cupy .venv/bin/python -m pytest -q tests/test_swiglu.py tests/test_moe_cache_recompute_0080o7.py` — **14 passed**.
 - CPU: `MINI_LLM_BACKEND=numpy OPENBLAS_NUM_THREADS=1 .venv-rocm/bin/python -m pytest -q tests/test_swiglu.py tests/test_dual_resolution_full_model_0102d.py` — **11 passed**.
 - `git --no-pager diff --check` — passed.

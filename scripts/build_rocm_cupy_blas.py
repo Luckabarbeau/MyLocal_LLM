@@ -1,1 +1,0 @@
-../ops/toolchains/rocm/build_rocm_cupy_blas.py

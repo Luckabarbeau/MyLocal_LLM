@@ -8,7 +8,7 @@ source .venv/bin/activate
 export PYTHONPATH=.
 ```
 
-Commands then use paths such as `python benchmarks/run_unified.py`; paths in suite
+Commands then use paths such as `python -m apps.benchmark.run_unified`; paths in suite
 JSON files are interpreted relative to the process working directory. If another
 environment already provides the dependencies, it may be used instead, but
 `PYTHONPATH=.` is still required for these direct benchmark-script invocations.
@@ -32,8 +32,7 @@ The evaluator recognizes the historical manifest paths in unchanged suite files;
 there is no root `data/` directory. Dataset preparation commands live in
 `apps/data/benchmark_datasets/` and default to `benchmarks/data/builds/`. Low-level performance tools and
 reference implementations live under `devtools/`, not in the suite tree.
-The live scheduler and unmigrated scorers are still here, along with compatibility
-entry points. See [`AGENTS.md`](../AGENTS.md) for the current migration status.
+The live scheduler and unmigrated scorers are still here. See [`AGENTS.md`](../AGENTS.md) for the current migration status.
 
 Write new benchmark results, profiler traces, and generated builds under
 `benchmarks/results/`, which Git ignores. If a run informs a decision, record the
@@ -50,8 +49,7 @@ The exploratory PyTorch Model B harness and its results are also preserved at
 `mini-llm-benchmark` (or `python -m apps.benchmark.run_unified`) is the common
 launcher for native checkpoints, registered local GGUF/Safetensors models, and
 registered OpenAI-compatible remote models. It uses the shared model-loading and
-evaluation engine. The checkout command `python -m benchmarks.run_unified` and
-its direct script path still work. Installed generation runs can start from any
+evaluation engine. Installed generation runs can start from any
 working directory using explicit registry/checkpoint and output paths; the
 installed app includes the default prompt bank. The `--legacy-suite` adapter
 still requires the source checkout and its existing repository-relative paths.
@@ -63,7 +61,7 @@ available through `--legacy-suite`; the adapter does not change their scoring.
 Inspect a native generation run without loading the model:
 
 ```bash
-MINI_LLM_BACKEND=numpy python benchmarks/run_unified.py \
+MINI_LLM_BACKEND=numpy python -m apps.benchmark.run_unified \
   --checkpoint checkpoints/model_b_348m \
   --prompt-ids math_general_short,code_python_short \
   --tokens 128 --seeds 42,123 \
@@ -74,7 +72,7 @@ MINI_LLM_BACKEND=numpy python benchmarks/run_unified.py \
 When the GPU is free, remove `--dry-run` and select the CuPy backend:
 
 ```bash
-MINI_LLM_BACKEND=cupy python benchmarks/run_unified.py \
+MINI_LLM_BACKEND=cupy python -m apps.benchmark.run_unified \
   --checkpoint checkpoints/model_b_348m \
   --prompt-ids math_general_short,code_python_short \
   --tokens 128 --seeds 42,123 \
@@ -84,7 +82,7 @@ MINI_LLM_BACKEND=cupy python benchmarks/run_unified.py \
 Use a model catalog for registered local or remote models:
 
 ```bash
-python benchmarks/run_unified.py \
+python -m apps.benchmark.run_unified \
   --registry serving_models.local.json --model MODEL_ID \
   --tokens 128 --seeds 42 \
   --output-dir benchmarks/results/MODEL_ID_generation
@@ -121,7 +119,7 @@ Run the existing quality evaluators against a native checkpoint with the same JS
 suite used during live training:
 
 ```bash
-MINI_LLM_BACKEND=numpy python benchmarks/run_unified.py \
+MINI_LLM_BACKEND=numpy python -m apps.benchmark.run_unified \
   --checkpoint checkpoints/model_b_348m \
   --legacy-suite benchmarks/configs/foundation_capabilities_0097_smoke.json \
   --benchmark-ids math_ladders_0097,logic_ladders_0097 \
@@ -222,13 +220,13 @@ Run the bounded smoke selection first, then the progressive suite when the GPU i
 free:
 
 ```bash
-MINI_LLM_BACKEND=cupy python benchmarks/run_unified.py \
+MINI_LLM_BACKEND=cupy python -m apps.benchmark.run_unified \
   --checkpoint checkpoints/model_b_348m \
   --legacy-suite benchmarks/configs/foundation_capabilities_0097_smoke.json \
   --benchmark-ids long_retrieval_0097 \
   --output-dir benchmarks/results/model_b_long_retrieval_smoke
 
-MINI_LLM_BACKEND=cupy python benchmarks/run_unified.py \
+MINI_LLM_BACKEND=cupy python -m apps.benchmark.run_unified \
   --checkpoint checkpoints/model_b_348m \
   --legacy-suite benchmarks/configs/foundation_capabilities_0097_progressive.json \
   --benchmark-ids long_retrieval_0097 \
@@ -301,7 +299,7 @@ External snapshots are created under a caller-selected root. This step may use t
 network and the optional `datasets` dependency:
 
 ```bash
-python benchmarks/prepare_external_benchmarks.py \
+python -m apps.data.benchmark_datasets.prepare_external_benchmarks \
   --root benchmarks/data \
   --datasets ptb pg19 c4 lambada
 ```

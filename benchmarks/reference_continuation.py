@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 
 from mini_llm.backend import xp, asnumpy
-from benchmarks.reference_diagnostics import token_kind, summarize_rows
+from mini_llm_eval.metrics.reference_diagnostics import token_kind, summarize_rows
 
 
 def load_references(path):
@@ -118,7 +118,7 @@ def analyze_reference(model, tokenizer, text, *, top_k=10, max_context=4096, cat
                 if predicted != expected:
                     break
                 shared += 1
-            from benchmarks.generation_metrics import repetition_metrics
+            from mini_llm_eval.metrics.generation_metrics import repetition_metrics
             result['cutoff_generations'].append({
                 'token_cutoff': index, 'prefix': prefix, 'prefix_contract': note,
                 'seed': int(seed), 'strategy': strategy, 'generated_text': text_out,

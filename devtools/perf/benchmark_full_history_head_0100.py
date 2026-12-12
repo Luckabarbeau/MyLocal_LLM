@@ -4,7 +4,7 @@ Does not load or modify checkpoints. Forward and backward benchmark includes
 projection of raw token embeddings and native Triton attention, not optimizer updates.
 
 Example:
- MINI_LLM_BACKEND=cupy .venv/bin/python -m examples.benchmark_full_history_head_0100 \\
+ MINI_LLM_BACKEND=cupy .venv/bin/python -m devtools.perf.benchmark_full_history_head_0100 \\
    --queries 4096 --history 61440 --batch-size 1 --repeats 3
 """
 

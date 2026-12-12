@@ -2,7 +2,7 @@
 """Serve native, pretrained and externally hosted models through one API.
 
 Example:
-  MINI_LLM_BACKEND=cupy python serve.py --registry ./serving_models.example.json
+  MINI_LLM_BACKEND=cupy python -m apps.serve --registry ./serving_models.example.json
 """
 import argparse
 import os

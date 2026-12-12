@@ -1,6 +1,6 @@
 """Opt-in identical-input diagnosis using original GGUF and captured layer 0.
 
-Run scripts/diagnose_native_placement_trajectory.py first; raw activation captures
+Run research/native_engine/diagnose_native_placement_trajectory.py first; raw activation captures
 are intentionally gitignored. No new inference engine or acceptance policy.
 """
 from contextlib import ExitStack

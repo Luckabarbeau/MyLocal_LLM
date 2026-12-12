@@ -86,7 +86,7 @@ def test_narrative_scoring_only_no_generator_and_grouped_metrics(monkeypatch):
 
 
 def test_diagnostic_is_safe_and_reports_namespace_error(monkeypatch):
-    from benchmarks import sandbox_diagnostics as mod
+    from ops.preflight.benchmark import sandbox_diagnostics as mod
     monkeypatch.setattr(mod.shutil, 'which', lambda x: '/usr/bin/'+x)
     monkeypatch.setattr(mod, '_sysctl', lambda s:'1')
     monkeypatch.setattr(mod, '_sandbox', lambda *a,**kw:{'status':'sandbox_error',

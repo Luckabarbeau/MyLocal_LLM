@@ -72,7 +72,7 @@ def test_partial_checkpoint_is_rejected_by_every_loader(tmp_path):
 
 
 def test_legacy_text_generation_import_is_same_class():
-    from inference import TextGenerator as CLITextGenerator
+    from apps.inference import TextGenerator as CLITextGenerator
     from mini_llm.legacy_generation import TextGenerator
     assert CLITextGenerator is TextGenerator
     from mini_llm.block_proposal import benchmark_adapter
@@ -130,7 +130,7 @@ def test_cli_uses_shared_native_loader_end_to_end(tmp_path):
     root = Path(__file__).resolve().parents[1]
     env = dict(os.environ, MINI_LLM_BACKEND="numpy")
     result = subprocess.run(
-        [sys.executable, str(root / "inference.py"), "--checkpoint", str(checkpoint),
+        [sys.executable, "-m", "apps.inference", "--checkpoint", str(checkpoint),
          "--prompt", "hello", "--max-new-tokens", "1", "--runtime-profile", "reference"],
         cwd=root, env=env, capture_output=True, text=True, timeout=35,
     )

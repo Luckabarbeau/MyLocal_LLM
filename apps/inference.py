@@ -10,21 +10,21 @@ Supports multiple decoding strategies:
 
 Usage:
     # Basic generation with KV cache (fast)
-    python inference.py \\
+    python -m apps.inference \\
         --checkpoint ./checkpoints/mini_10shards \\
         --prompt "The sky is" \\
         --max-new-tokens 50
         --backend kv-cache
     
     # Reference full-prefix generation (slow, for verification)
-    python inference.py \\
+    python -m apps.inference \\
         --checkpoint ./checkpoints/mini_10shards \\
         --prompt "The sky is" \\
         --max-new-tokens 50
         --backend reference
     
     # Temperature sampling
-    python inference.py \\
+    python -m apps.inference \\
         --checkpoint ./checkpoints/mini_10shards \\
         --prompt "Once upon a time" \\
         --temperature 0.7 \\

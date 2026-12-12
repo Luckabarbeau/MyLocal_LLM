@@ -48,7 +48,7 @@ CUDA_VISIBLE_DEVICES=1 MINI_LLM_BACKEND=cupy .venv/bin/python -m benchmarks.run_
   --checkpoint checkpoints/model_b_parallel_fork_migration_long \
   --suite benchmarks/configs/natural_long_context_utilization.json --benchmarks natural_standard
 
-.venv/bin/python -m benchmarks.natural_long_context_report \
+.venv/bin/python -m mini_llm_eval.reporting.natural_long_context_report \
   benchmarks/results/natural_long_context_utilization/step_*/natural_standard/result.json \
   -o benchmarks/results/natural_long_context_utilization/standard_comparison
 ```
@@ -73,7 +73,7 @@ The [manifest](../benchmarks/datasets/natural_long_context/v1/manifest.json) con
 | LongHistory | 1 | 295,323 | `nasa-sp-4214` |
 | LongGovernment | 4 | 205,669–735,233 | `us-pl117-169`, `us-pl117-58`, `us-j6-report`, `us-erp-2025` |
 
-The audit found all nine initially selected PG19 test books in indexed Gutenberg training, including exact or normalized matches in target regions. [The overlap records](../benchmarks/datasets/natural_long_context/v1/training_overlap.json) exclude them before tier selection. The retained sources are not established holdouts: they all have **unknown** training overlap, particularly in web, PDF and code sources without complete searchable provenance. These are preliminary diagnostic scores, not a clean estimate of out-of-sample generalization. The [candidate pins](../benchmarks/natural_long_context_candidates.json) record source and license information. The generated [validation exclusions](../benchmarks/datasets/natural_long_context/v1/validation_exclusions.json) are for future dataset builders; this benchmark does not modify the sampler or automatically filter existing data. Match identities and overlapping editions/excerpts, not just hashes.
+The audit found all nine initially selected PG19 test books in indexed Gutenberg training, including exact or normalized matches in target regions. [The overlap records](../benchmarks/datasets/natural_long_context/v1/training_overlap.json) exclude them before tier selection. The retained sources are not established holdouts: they all have **unknown** training overlap, particularly in web, PDF and code sources without complete searchable provenance. These are preliminary diagnostic scores, not a clean estimate of out-of-sample generalization. The [candidate pins](../benchmarks/datasets/natural_long_context/natural_long_context_candidates.json) record source and license information. The generated [validation exclusions](../benchmarks/datasets/natural_long_context/v1/validation_exclusions.json) are for future dataset builders; this benchmark does not modify the sampler or automatically filter existing data. Match identities and overlapping editions/excerpts, not just hashes.
 
 The tiers are nested by both document and target position: smoke has **9** documents × **128** targets, standard **10** × **512**, and full **20** × **2,048**. This is smaller than the requested production-scale corpus; most domains currently have too few documents to support strong conclusions about the domain. Candidate additions must pass the same length and provenance checks without padding. Books of different genres, scientific dissertations and monographs, and non-SQLite code are useful priorities.
 

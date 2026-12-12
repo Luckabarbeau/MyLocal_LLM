@@ -1,6 +1,6 @@
 """0106N bounded CuPy correctness smoke, NOT a throughput benchmark.
 
-MINI_LLM_BACKEND=cupy .venv/bin/python scripts/benchmark_support/benchmark_0106n_recurrent_gpu.py \
+MINI_LLM_BACKEND=cupy .venv/bin/python -m devtools.perf.benchmark_0106n_recurrent_gpu \
     --output /tmp/0106n.json [--model /path/model.gguf --layer 0 --tokens 4]
 
 CPU fixtures/oracles run in an isolated NumPy subprocess, never by switching the

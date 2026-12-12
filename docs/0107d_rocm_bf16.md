@@ -35,7 +35,7 @@ from the repository root (replace the absolute project path if relocated):
 
 ```sh
 CUPY_SOURCE=/home/lucka/Documents/my_local_LLM/MyLocal_LLM/.venv-rocm/cupy-14.2.0 \
-  .venv-rocm/bin/python scripts/build_rocm_cupy_blas.py build_ext --build-lib lib
+  .venv-rocm/bin/python -m ops.toolchains.rocm.build_rocm_cupy_blas build_ext --build-lib lib
 ```
 
 The helper uses an isolated build directory and does **not** install the result.
@@ -46,9 +46,9 @@ setuptools, a C++ compiler, Python headers, and ROCm development headers.
 ## Verified commands and results
 
 ```sh
-sh scripts/run_r9700_preflight.sh
-sh scripts/run_r9700_preflight.sh scripts/probe_0107d_model_b_rocm.py --dtype bfloat16
-sh scripts/run_r9700_preflight.sh scripts/probe_0107d_model_b_rocm.py --dtype float32
+sh ops/preflight/rocm/run_r9700_preflight.sh
+sh ops/preflight/rocm/run_r9700_preflight.sh research/rocm_model_b/probe_0107d_model_b_rocm.py --dtype bfloat16
+sh ops/preflight/rocm/run_r9700_preflight.sh research/rocm_model_b/probe_0107d_model_b_rocm.py --dtype float32
 ```
 
 - Both preflight scripts passed, including CuPy BF16 validation and Triton FP32
@@ -77,7 +77,7 @@ a BF16/FP32 speed ratio from these two runs.
 Verified command:
 
 ```sh
-sh scripts/run_r9700_preflight.sh -u scripts/probe_0107d_model_b_rocm.py --dtype bfloat16 --optimizer-step
+sh ops/preflight/rocm/run_r9700_preflight.sh -u research/rocm_model_b/probe_0107d_model_b_rocm.py --dtype bfloat16 --optimizer-step
 ```
 
 This opt-in gate uses BF16 parameters, FP32 gradients and master weights, full

@@ -4,7 +4,7 @@ import os
 import numpy as np
 import pytest
 
-from scripts.benchmark_support.audit_block_proposal_training_contract import (
+from research.block_proposal.validation.audit_block_proposal_training_contract import (
     accumulate_summaries, compact_target_mode, score_same_batch,
 )
 

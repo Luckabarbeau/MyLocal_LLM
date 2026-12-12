@@ -158,7 +158,7 @@ def test_multirow_train_logs_and_deterministic_resume(tmp_path, batch_size):
 
 
 def test_batch_size_validation_from_cli_and_sampler(tmp_path):
-    from scripts.train_0105_specialist import arguments, validate_paths
+    from apps.experimental.specialist.train_0105_specialist import arguments, validate_paths
     _, _, original, _ = prepare(tmp_path)
     with pytest.raises(ValueError, match='positive'):
         _sampler(original, batch_size=0)

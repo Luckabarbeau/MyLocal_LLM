@@ -16,7 +16,7 @@ from mini_llm.config import (
 )
 from mini_llm.model.decoder_lm import DecoderLanguageModel
 from mini_llm.inference_model import InferenceModel
-from examples.migrate_full_history_heads import audit_migration, migrate
+from ops.checkpoints.migrate_full_history_heads import audit_migration, migrate
 from mini_llm.ops.full_history_head import FullHistoryHead
 from mini_llm.backend import RandomStream
 from mini_llm.checkpoint import load_checkpoint

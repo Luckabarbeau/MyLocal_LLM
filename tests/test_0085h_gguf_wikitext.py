@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from scripts.benchmark_support.evaluate_external_wikitext import (
+from apps.benchmark.comparisons.evaluate_external_wikitext import (
     _ExternalWindowModel,
     _GGUFTokenIDs,
     calculate_summary,

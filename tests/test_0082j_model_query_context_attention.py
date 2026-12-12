@@ -9,7 +9,7 @@ import pytest
 
 from mini_llm.collective import FusionConfig, ProbabilityResidualCombiner
 from mini_llm.collective.context_windows import AlignedContextWindows
-from examples import train_probability_fusion_streaming_0082f as streaming
+from research.probability_fusion import train_probability_fusion_streaming_0082f as streaming
 
 
 def _network(seed=7):
@@ -165,8 +165,8 @@ def test_streaming_context_real_tiny_export(tmp_path):
     from mini_llm.config import ModelConfig
     from mini_llm.model.decoder_lm import DecoderLanguageModel
     from mini_llm.checkpoint import save_checkpoint
-    from examples.prepare_probability_fusion_windows_0082b import prepare_windows
-    from examples.export_probability_fusion_logits_0082a import main as export
+    from research.probability_fusion.prepare_probability_fusion_windows_0082b import prepare_windows
+    from research.probability_fusion.export_probability_fusion_logits_0082a import main as export
     root = tmp_path/'mix'
     (root/'tiny').mkdir(parents=True)
     tokenizer = b'{"tiny":"same"}'

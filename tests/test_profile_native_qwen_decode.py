@@ -9,8 +9,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from scripts import profile_native_qwen_decode as probe
-from scripts.build_native_decode_diagnostic import replace_once
+from research.native_engine import profile_native_qwen_decode as probe
+from research.native_engine.build_native_decode_diagnostic import replace_once
 
 
 @pytest.mark.parametrize('mask', ['', '0', '1', probe.GPU + ',GPU-other'])

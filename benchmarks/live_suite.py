@@ -361,7 +361,7 @@ def _generator(model, tokenizer, *, max_context=None):
     external_factory = getattr(model, 'create_benchmark_generator', None)
     if external_factory is not None:
         return external_factory(max_context=max_context)
-    from inference import TextGenerator
+    from mini_llm.legacy_generation import TextGenerator
     memory_cfg = model.config.memory_context
     if memory_cfg.enabled and memory_cfg.integration_mode in {
         'historical_read', 'terminal_landmark', 'routed_prefix'
@@ -407,7 +407,7 @@ def run_generation(model, tokenizer, *, prompt_suite, prompt_ids=None, seeds=(42
                    require_native_cuda_graph_decode=False,
                    prefer_native_cuda_graph_decode=False, print_generations=False):
     from benchmarks.evaluate_generation import select_prompts
-    from benchmarks.generation_metrics import repetition_metrics, grouped_summary
+    from mini_llm_eval.metrics.generation_metrics import repetition_metrics, grouped_summary
     suite_path = Path(prompt_suite)
     suite = json.loads(suite_path.read_text(encoding='utf-8'))
     prompts = select_prompts(suite, ','.join(prompt_ids) if prompt_ids else None, None, None)
@@ -551,7 +551,7 @@ def run_reference(model, tokenizer, *, references, top_k_predictions=10,
                 )
                 results.append({'id': ref['id'], 'category': ref.get('category'), **result})
             del generator
-    from benchmarks.reference_diagnostics import summarize_cases
+    from mini_llm_eval.metrics.reference_diagnostics import summarize_cases
     gc.collect()
     return {'references_sha256': digest, 'cases': results,
             'diagnostics': summarize_cases(results)}

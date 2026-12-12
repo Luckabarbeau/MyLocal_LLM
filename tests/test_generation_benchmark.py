@@ -5,7 +5,7 @@ import json
 import pytest
 
 from benchmarks.evaluate_generation import main, parse_seeds, parse_strategies, select_prompts
-from benchmarks.generation_metrics import (
+from mini_llm_eval.metrics.generation_metrics import (
     first_repeated_ngram_end, grouped_summary, longest_repeated_span,
     repetition_metrics,
 )

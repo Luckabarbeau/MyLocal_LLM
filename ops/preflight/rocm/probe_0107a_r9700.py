@@ -2,7 +2,7 @@
 """Single-AMD-GPU ROCm/CuPy/Triton preflight for MyLocal_LLM (no training).
 
 Run from the MyLocal_LLM root with its dedicated .venv-rocm Python:
-    MINI_LLM_BACKEND=cupy .venv-rocm/bin/python -u scripts/probe_0107a_r9700.py
+    MINI_LLM_BACKEND=cupy .venv-rocm/bin/python -u -m ops.preflight.rocm.probe_0107a_r9700
 
 Does not alter GPU configuration, checkpoints, or the NVIDIA environment.
 """

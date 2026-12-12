@@ -38,12 +38,12 @@ Then inspect and test your actual GGUF (file is not on the test machine):
 
 ```bash
 MODEL=/home/lucka/softwares/local_llm_lab_north_v7/local_llm_lab/models/Qwen3-Coder-Next-UD-Q4_K_XL.gguf
-MINI_LLM_BACKEND=numpy .venv/bin/python scripts/probe_0106f_qwen3next_gguf.py \
+MINI_LLM_BACKEND=numpy .venv/bin/python -m research.qwen3next.probe_0106f_qwen3next_gguf \
     --model "$MODEL" > qwen3next_inventory.json
-MINI_LLM_BACKEND=numpy .venv/bin/python scripts/probe_0106f_qwen3next_gguf.py \
+MINI_LLM_BACKEND=numpy .venv/bin/python -m research.qwen3next.probe_0106f_qwen3next_gguf \
     --model "$MODEL" --smoke-expert --layer 0 --expert 0 --cpu-backend native
 MINI_LLM_BACKEND=cupy .venv/bin/python -m pytest -q tests/test_0106g_q5k_packed.py
-MINI_LLM_BACKEND=cupy .venv/bin/python scripts/probe_0106f_qwen3next_gguf.py \
+MINI_LLM_BACKEND=cupy .venv/bin/python -m research.qwen3next.probe_0106f_qwen3next_gguf \
     --model "$MODEL" --gpu-smoke --layer 0 --expert 0 --cpu-backend native
 ```
 

@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from benchmarks.natural_long_context_report import (
+from mini_llm_eval.reporting.natural_long_context_report import (
     _bootstrap_weights, _cluster_ids, _groups, _load_event, compare_results, summarize, write_report,
 )
 
@@ -181,7 +181,7 @@ def test_comparison_cli_pairs_checkpoints_and_plots_controls(tmp_path):
     b = _doc('b', [9], [8], status='verified')
     after = _event(tmp_path / 'second', [b, a], step=20, compact=True)
     output = tmp_path / 'comparison'
-    process = subprocess.run([sys.executable, '-m', 'benchmarks.natural_long_context_report',
+    process = subprocess.run([sys.executable, '-m', 'mini_llm_eval.reporting.natural_long_context_report',
                               str(after), str(before.parent), '-o', str(output), '--bootstrap-samples', '30'],
                              capture_output=True, text=True, check=True)
     assert 'checkpoint_nll.svg' in process.stdout
@@ -433,7 +433,7 @@ def test_v1_bootstrap_and_clustered_comparison_with_saved_events(tmp_path):
     assert _load_event(second)[3][0]['work_id'] == 'book'
     assert 'work_id' not in _load_event(first)[3][0]
     output = tmp_path / 'compare'
-    subprocess.run([sys.executable, '-m', 'benchmarks.natural_long_context_report', str(first), str(second),
+    subprocess.run([sys.executable, '-m', 'mini_llm_eval.reporting.natural_long_context_report', str(first), str(second),
                     '-o', str(output), '--no-token-csv', '--seed', '8'], check=True, capture_output=True)
     comparison = json.loads((output / 'comparison.json').read_text())
     assert comparison['bootstrap']['unit'] == 'cluster'

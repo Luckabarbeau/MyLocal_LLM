@@ -80,14 +80,14 @@ do not free its memory pool, and do not kill or signal it. Profile audits and
 CPU regressions are safe because they do not allocate the GPU:
 
 ```bash
-MINI_LLM_BACKEND=numpy .venv/bin/python scripts/run_0103a_regressions.py \
+MINI_LLM_BACKEND=numpy .venv/bin/python -m devtools.ci.run_0103a_regressions \
   --mode cpu --report 0105_cpu_report.json
 ```
 
 The GPU regression gate is only for an otherwise idle GPU with enough free VRAM:
 
 ```bash
-.venv/bin/python scripts/run_0103a_regressions.py \
+.venv/bin/python -m devtools.ci.run_0103a_regressions \
   --mode gpu --model-b-profile --report 0105_gpu_report.json
 ```
 
@@ -252,7 +252,7 @@ Use a completed checkpoint or an immutable copy, never a path actively being
 published by another process.
 
 ```bash
-MINI_LLM_BACKEND=cupy .venv/bin/python inference.py \
+MINI_LLM_BACKEND=cupy .venv/bin/python -m apps.inference \
   --checkpoint /absolute/path/to/model_b_checkpoint \
   --prompt 'The role of numerical stability in optimization is' \
   --max-new-tokens 128 \
@@ -287,8 +287,8 @@ through one local OpenAI-style API:
 | `safetensors` | Compatible Hugging Face directory with `config.json`, `tokenizer.json`, and all referenced shards |
 | `remote` | OpenAI-compatible base URL, upstream model ID, and optional API-key environment variable |
 
-`inference.py` accepts native checkpoints only. External local models use the
-external loader, unified benchmark runner, or `serve.py`.
+`apps/inference.py` accepts native checkpoints only. External local models use the
+external loader, unified benchmark runner, or `apps/serve.py`.
 
 ### Install external-model support
 
@@ -330,7 +330,7 @@ common Q4_K/Q6_K files and arbitrary `llama.cpp` architectures are unsupported.
 Inspect metadata on CPU without allocating the full model on GPU:
 
 ```bash
-MINI_LLM_BACKEND=numpy python -m scripts.benchmark_support.try_external_gguf \
+MINI_LLM_BACKEND=numpy python -m devtools.diagnostics.try_external_gguf \
   --model ./pretrained_models/SmolLM2-360M-Instruct-F16.gguf \
   --inspect
 ```
@@ -338,7 +338,7 @@ MINI_LLM_BACKEND=numpy python -m scripts.benchmark_support.try_external_gguf \
 On an idle GPU, run a direct smoke test:
 
 ```bash
-MINI_LLM_BACKEND=cupy python -m scripts.benchmark_support.try_external_gguf \
+MINI_LLM_BACKEND=cupy python -m devtools.diagnostics.try_external_gguf \
   --model ./pretrained_models/SmolLM2-360M-Instruct-F16.gguf \
   --chat \
   --prompt "Explain why numerical stability matters." \
@@ -386,7 +386,7 @@ Check GPU ownership first. Local models load lazily on first request:
 
 ```bash
 nvidia-smi
-MINI_LLM_BACKEND=cupy python -u serve.py \
+MINI_LLM_BACKEND=cupy python -u -m apps.serve \
   --registry ./serving_models.local.json \
   --host 127.0.0.1 \
   --port 8000
@@ -529,7 +529,7 @@ SPECIALIST_FLAGS=(
 ### Dry run
 
 ```bash
-.venv/bin/python scripts/train_0105_specialist.py \
+.venv/bin/python -m apps.experimental.specialist.train_0105_specialist \
   --foundation-checkpoint "$FOUNDATION" \
   --mixed-shard-root "$MIXTURE" \
   --specialist-checkpoint "$SPECIALIST" \
@@ -544,7 +544,7 @@ Run only on an idle GPU after the dry run succeeds, continuing in the same shell
 ```bash
 source scripts/0105_model_b_profile.env
 
-.venv/bin/python scripts/train_0105_specialist.py \
+.venv/bin/python -m apps.experimental.specialist.train_0105_specialist \
   --foundation-checkpoint "$FOUNDATION" \
   --mixed-shard-root "$MIXTURE" \
   --specialist-checkpoint "$SPECIALIST" \
@@ -577,7 +577,7 @@ and may change; `--total-steps` remains the original schedule horizon.
 ```bash
 SPECIALIST=/absolute/path/to/existing_specialist_smoke
 
-.venv/bin/python scripts/train_0105_specialist.py \
+.venv/bin/python -m apps.experimental.specialist.train_0105_specialist \
   --foundation-checkpoint "$FOUNDATION" \
   --mixed-shard-root "$MIXTURE" \
   --specialist-checkpoint "$SPECIALIST" \

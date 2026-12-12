@@ -8,7 +8,7 @@ The existing HTTP results in `WP9_NATIVE_HTTP_BASELINE.md` remain unchanged: rep
 
 ## Workload and complete-step contract
 
-New probe: `scripts/profile_native_qwen_decode.py`. No server, indefinitely running command, Python model, numerical fallback, or GPU0 workload is involved.
+New probe: `research/native_engine/profile_native_qwen_decode.py`. No server, indefinitely running command, Python model, numerical fallback, or GPU0 workload is involved.
 
 - Opens the actual two-shard **83,617,662,656-byte** checkpoint through existing `NativeDecoder.open`, using the same native/bridge/GGML libraries and budgets as the HTTP baseline.
 - Reuses the exact retained HTTP `request.json`, GGUF tokenizer, and `render_chat(..., thinking=False)`. No generated approximation of the source prompt.
@@ -41,7 +41,7 @@ Initial full-prompt capture command prefix:
 ```sh
 /usr/local/cuda/bin/nsys profile --trace=cuda,nvtx,osrt --sample=none \
   --capture-range=cudaProfilerApi --capture-range-end=stop --export=sqlite \
-  --output=.../decode .../python scripts/profile_native_qwen_decode.py ... --worker profile
+  --output=.../decode .../python -m research.native_engine.profile_native_qwen_decode ... --worker profile
 ```
 
 The full attempt timed out without a usable trace. The successful unprofiled result and run metadata are available in Git at `8314145` under `benchmarks/native_critical_path_gpu1/`. Its initial log warned that CPU context-switch tracing was unavailable.
@@ -123,13 +123,13 @@ Historical timer experiment. The profiler expects the captured HTTP request and 
 
 ```sh
 CUDA_VISIBLE_DEVICES=GPU-e961516f-d77d-813c-98e9-2f5403f71631 \
-  .venv/bin/python scripts/build_native_decode_diagnostic.py \
+  .venv/bin/python -m research.native_engine.build_native_decode_diagnostic \
   --output benchmarks/results/native_decode_diagnostic_build
 
 CUDA_VISIBLE_DEVICES=GPU-e961516f-d77d-813c-98e9-2f5403f71631 \
   MINI_LLM_BACKEND=numpy OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
   NVIDIA_TF32_OVERRIDE=0 PYTHONPATH=. \
-  .venv/bin/python scripts/profile_native_qwen_decode.py \
+  .venv/bin/python -m research.native_engine.profile_native_qwen_decode \
   --output benchmarks/results/native_critical_path_gpu1_timers --steps 4 --prompt-tokens 128 \
   --deadline 172 \
   --diagnostic-library benchmarks/results/native_decode_diagnostic_build/libmini_llm_native_diagnostic.so

@@ -1,8 +1,8 @@
 """Single-layer decode microbenchmark for 0106D heterogeneous experts.
 
 Examples:
-  MINI_LLM_BACKEND=numpy python scripts/benchmark_support/benchmark_0106d_heterogeneous_moe.py
-  MINI_LLM_BACKEND=cupy python scripts/benchmark_support/benchmark_0106d_heterogeneous_moe.py \\
+  MINI_LLM_BACKEND=numpy python -m devtools.perf.benchmark_0106d_heterogeneous_moe
+  MINI_LLM_BACKEND=cupy python -m devtools.perf.benchmark_0106d_heterogeneous_moe \\
       --d-model 2048 --d-ff 512 --top-k 10 --n-experts 64 \\
       --device-budget-mb 192 --host-dequant-budget-mb 256 --iterations 20
 

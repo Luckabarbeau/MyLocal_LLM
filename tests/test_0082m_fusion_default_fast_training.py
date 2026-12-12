@@ -5,9 +5,9 @@ import pytest
 
 from mini_llm.backend import asnumpy, scalar
 from mini_llm.collective import FusionConfig, ProbabilityResidualCombiner
-from examples.train_probability_fusion_0082a import _batch, _clip_grad_norm_
-from examples.benchmark_probability_fusion_batches_0082m import main as benchmark_main
-from examples.train_probability_fusion_streaming_0082f import main as streaming_main
+from research.probability_fusion.train_probability_fusion_0082a import _batch, _clip_grad_norm_
+from research.probability_fusion.benchmark_probability_fusion_batches_0082m import main as benchmark_main
+from research.probability_fusion.train_probability_fusion_streaming_0082f import main as streaming_main
 
 
 def test_default_fast_metrics_and_clipping_match_original():

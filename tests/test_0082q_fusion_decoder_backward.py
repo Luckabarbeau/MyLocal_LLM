@@ -138,7 +138,7 @@ def test_full_cuda_fusion_gradients_match_original_decoder(monkeypatch):
 
 @pytest.mark.skipif(BACKEND_NAME != 'cupy', reason='requires CUDA and CuPy')
 def test_gpu_decoder_profiler_has_individual_backward_stages():
-    from examples.benchmark_probability_fusion_batches_0082m import run_batch
+    from research.probability_fusion.benchmark_probability_fusion_batches_0082m import run_batch
     elapsed, rate, stages, _ = run_batch(3, members=2, vocab=37,
                                          warmup=1, repeats=2, clip=1.0,
                                          profile=True)

@@ -98,10 +98,10 @@ The large continuation milestones give similar shares (K about **1.7%**, V about
 
 ```sh
 env MINI_LLM_BACKEND=numpy OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
-  nice -n 10 .venv/bin/python -m scripts.analyze_model_b_kv_specialization \
+  nice -n 10 .venv/bin/python -m research.model_b_kv.analyze_model_b_kv_specialization \
   --inventory docs/research/model_b_kv_specialization_inventory.json \
   --output logs/model_b_kv_specialization_repro
-.venv/bin/python -m scripts.plot_model_b_kv_specialization logs/model_b_kv_specialization_repro
+.venv/bin/python -m research.model_b_kv.plot_model_b_kv_specialization logs/model_b_kv_specialization_repro
 ```
 
 This reads the snapshots present at execution time, so rotating production paths may select newer saves. The data files capture the exact selected counters and training-state digest. To reproduce the step-29,680 save specifically, its matching archive is `checkpoints/model_b_65k_supervised_token_mix_extended_kv_offload.zip`; extract only to a separate analysis directory if needed. Verification: six CPU tests passed (one CUDA test skipped), along with a data-schema check across all snapshots and XML parsing of all 18 generated SVGs.

@@ -6,8 +6,8 @@ import pytest
 
 from mini_llm.backend import asnumpy
 from mini_llm.collective import FusionConfig, ProbabilityResidualCombiner
-from examples.train_probability_fusion_0082a import _evaluate
-from examples.train_probability_fusion_streaming_0082f import _comparison_fields
+from research.probability_fusion.train_probability_fusion_0082a import _evaluate
+from research.probability_fusion.train_probability_fusion_streaming_0082f import _comparison_fields
 
 
 def make_logits(rows=3, members=3, vocab=7, seed=12):

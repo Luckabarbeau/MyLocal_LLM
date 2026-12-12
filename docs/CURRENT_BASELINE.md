@@ -141,7 +141,7 @@ MINI_LLM_BACKEND=numpy pytest -q \
 Broader bounded CPU gate:
 
 ```bash
-MINI_LLM_BACKEND=numpy python scripts/run_0103a_regressions.py \
+MINI_LLM_BACKEND=numpy python -m devtools.ci.run_0103a_regressions \
   --mode cpu --report /tmp/model_b_cpu.json
 ```
 

@@ -7,7 +7,7 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 
-from scripts import validate_native_resource_bounded as validation
+from research.native_engine import validate_native_resource_bounded as validation
 
 
 @pytest.mark.parametrize('candidate, accepted', [(1.9e-4, True), (2.1e-4, False)])

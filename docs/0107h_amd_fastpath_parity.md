@@ -149,7 +149,7 @@ or modified in this task.
 ## Actual full-model activation audit
 
 ```sh
-sh scripts/run_r9700_preflight.sh -u scripts/probe_0107j_amd_fastpaths.py
+sh ops/preflight/rocm/run_r9700_preflight.sh -u research/rocm_model_b/probe_0107j_amd_fastpaths.py
 ```
 
 This audit fails on fallback and checks actual executions for one full-8K pass:
@@ -200,7 +200,7 @@ Update1.53 s, total22.86 s. This is not an 8K optimizer-throughput or stability 
 Final warmed benchmark (AMD):
 
 ```sh
-sh scripts/run_r9700_preflight.sh -u scripts/benchmark_dual_resolution_full_model_0102d.py \
+sh ops/preflight/rocm/run_r9700_preflight.sh -u devtools/perf/model_b/benchmark_dual_resolution_full_model_0102d.py \
   --architecture matrix-pool-sparse --context 8192 --model-context 65536 \
   --score-last-k 8192 --head-chunk-tokens 8192 --activation-checkpoint none \
   --runtime-profile consumer-gpu --query-chunk 1536 \

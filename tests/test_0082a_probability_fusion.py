@@ -144,7 +144,7 @@ def test_checkpoint_roundtrip_and_bad_inputs(tmp_path):
 
 
 def test_small_training_script_with_memmapped_logits(tmp_path):
-    from examples.train_probability_fusion_0082a import main
+    from research.probability_fusion.train_probability_fusion_0082a import main
     rng = np.random.default_rng(82)
     for mode in ('train', 'val'):
         n = 12 if mode == 'train' else 6
@@ -171,7 +171,7 @@ def test_exporter_real_checkpoint_alignment(tmp_path):
     from mini_llm.checkpoint import save_checkpoint
     from mini_llm.config import ModelConfig
     from mini_llm.model.decoder_lm import DecoderLanguageModel
-    from examples.export_probability_fusion_logits_0082a import main as export
+    from research.probability_fusion.export_probability_fusion_logits_0082a import main as export
     config = ModelConfig(tokenizer_vocab_size=11, context_length=4, n_layers=1,
                          d_model=8, n_q_heads=1, n_kv_heads=1, d_head=8,
                          n_experts=1, top_k=1, d_ff=16, ffn_mode='dense')

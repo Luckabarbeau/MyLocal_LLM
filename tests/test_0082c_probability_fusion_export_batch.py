@@ -10,7 +10,7 @@ from mini_llm.checkpoint import save_checkpoint
 from mini_llm.config import ModelConfig
 from mini_llm.model.decoder_lm import DecoderLanguageModel
 from benchmarks.evaluate_wikitext import load_model
-from examples.export_probability_fusion_logits_0082a import main as export
+from research.probability_fusion.export_probability_fusion_logits_0082a import main as export
 
 
 @pytest.fixture()

@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from examples import train_probability_fusion_streaming_0082f as streaming
+from research.probability_fusion import train_probability_fusion_streaming_0082f as streaming
 from mini_llm.collective import FusionConfig, ProbabilityResidualCombiner
 from mini_llm.optim.adamw import AdamW
 
@@ -172,8 +172,8 @@ def test_actual_tiny_models_and_packed_shards_end_to_end(tmp_path):
     from mini_llm.config import ModelConfig
     from mini_llm.model.decoder_lm import DecoderLanguageModel
     from mini_llm.checkpoint import save_checkpoint
-    from examples.prepare_probability_fusion_windows_0082b import prepare_windows
-    from examples.export_probability_fusion_logits_0082a import main as export
+    from research.probability_fusion.prepare_probability_fusion_windows_0082b import prepare_windows
+    from research.probability_fusion.export_probability_fusion_logits_0082a import main as export
 
     root = tmp_path/'mix'
     (root/'tiny').mkdir(parents=True)

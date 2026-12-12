@@ -9,7 +9,7 @@ MODEL=/home/lucka/softwares/local_llm_lab_north_v7/local_llm_lab/models/Qwen3-Co
 ls -lh "$MODEL"
 # gguf is optional in the project and only used to inspect directory/metadata:
 .venv/bin/python -m pip install 'gguf>=0.16'
-MINI_LLM_BACKEND=numpy .venv/bin/python scripts/probe_0106f_qwen3next_gguf.py \
+MINI_LLM_BACKEND=numpy .venv/bin/python -m research.qwen3next.probe_0106f_qwen3next_gguf \
   --model "$MODEL" --device-budget-gib 6 --ram-budget-gib 32 \
   | tee qwen3next_0106f_inventory.json
 ```
@@ -19,7 +19,7 @@ The first pass reports actual tensor types, parameter layouts, their approximate
 Smoke test a *real* routed expert from the GGUF with the shared CPU backend (native packed backend auto-compiles a local shared library if supported; no root privileges):
 
 ```bash
-MINI_LLM_BACKEND=numpy .venv/bin/python scripts/probe_0106f_qwen3next_gguf.py \
+MINI_LLM_BACKEND=numpy .venv/bin/python -m research.qwen3next.probe_0106f_qwen3next_gguf \
   --model "$MODEL" --smoke-expert --layer 0 --expert 0 --cpu-backend auto \
   | tee qwen3next_0106f_expert_cpu.json
 ```
@@ -27,7 +27,7 @@ MINI_LLM_BACKEND=numpy .venv/bin/python scripts/probe_0106f_qwen3next_gguf.py \
 Optional **first GPU correctness test** (will compile Triton kernels, compare against CPU; CUDA correctness is not established until run on the RTX 5080):
 
 ```bash
-MINI_LLM_BACKEND=cupy .venv/bin/python scripts/probe_0106f_qwen3next_gguf.py \
+MINI_LLM_BACKEND=cupy .venv/bin/python -m research.qwen3next.probe_0106f_qwen3next_gguf \
   --model "$MODEL" --gpu-smoke --layer 0 --expert 0 \
   | tee qwen3next_0106f_expert_gpu.json
 ```

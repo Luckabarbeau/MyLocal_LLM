@@ -304,7 +304,7 @@ From repository root, with the GPU free:
 
 ```sh
 TRITON_DEFAULT_BACKEND=nvidia LD_LIBRARY_PATH= OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
-.venv/bin/python -B -u scripts/probe_0107z_gpu_checkpoint_ablation.py --repeat-initial
+.venv/bin/python -B -u -m research.rocm_model_b.probe_0107z_gpu_checkpoint_ablation --repeat-initial
 
 TRITON_DEFAULT_BACKEND=nvidia LD_LIBRARY_PATH= OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
 .venv/bin/python -B -u scripts/probe_0107z_gpu_update_validation.py
@@ -325,7 +325,7 @@ Trained-block check command:
 
 ```sh
 OPENBLAS_NUM_THREADS=4 OMP_NUM_THREADS=4 PYTHONDONTWRITEBYTECODE=1 \
-.venv/bin/python scripts/probe_0107z_trained_block_gradcheck.py \
+.venv/bin/python -m research.rocm_model_b.probe_0107z_trained_block_gradcheck \
   --inputs logs/lr_gpu_16200_20261115_173614/block_inputs.npz \
   --contiguous-prefix --weights masters \
   --output logs/lr_gpu_16200_20261115_173614/trained_block_gradcheck.json

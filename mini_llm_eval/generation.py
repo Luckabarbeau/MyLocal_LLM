@@ -289,11 +289,3 @@ def read_generation(output_dir: Path) -> dict:
     valid = {(prompt, seed) for prompt in settings['prompt_ids'] for seed in settings['seeds']}
     rows = _rows(output_dir / 'results.jsonl', valid)
     return {'manifest': manifest, 'results': rows, 'summary': _summary(rows, len(valid))}
-
-
-def _run(*, resume: bool, dry_run: bool, on_progress=None, **options) -> dict:
-    """Compatibility entry point for the original in-process generation runner."""
-    plan = plan_generation(**options)
-    if dry_run:
-        return {'expected': plan.expected, 'settings': plan.settings}
-    return _execute(plan, resume=resume, on_progress=on_progress)

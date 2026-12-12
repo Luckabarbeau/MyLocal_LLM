@@ -2,7 +2,7 @@
 """Isolate BF16 CuPy/ROCm aborts without killing other MyLocal_LLM probes.
 
 Run from the project root:
-    MINI_LLM_BACKEND=cupy .venv-rocm/bin/python -u scripts/probe_0107b_amd_bf16.py
+    MINI_LLM_BACKEND=cupy .venv-rocm/bin/python -u -m ops.preflight.rocm.probe_0107b_amd_bf16
 
 Each case executes in a new Python interpreter so a native SIGABRT is recorded
 without hiding subsequent (notably Triton) results. Read-only: no checkpoints,

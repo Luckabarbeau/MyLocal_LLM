@@ -1,1 +1,0 @@
-../../devtools/perf/compare_0089a_training.py

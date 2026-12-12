@@ -120,13 +120,13 @@ From the repository root, reproduce on the same pinned E using a fresh output di
 
 ```sh
 MINI_LLM_BACKEND=numpy CUDA_VISIBLE_DEVICES=-1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
-  nice -n 15 .venv/bin/python -u -m scripts.analyze_model_b_attention_evolution \
+  nice -n 15 .venv/bin/python -u -m research.model_b_kv.analyze_model_b_attention_evolution \
   --inputs docs/research/model_b_attention_evolution_inputs.json \
   --snapshot logs/model_b_attention_evolution/pinned_E \
   --output logs/model_b_attention_evolution/recheck_36635
 
 MPLBACKEND=Agg OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
-  nice -n 15 /usr/bin/python3 scripts/plot_model_b_attention_evolution.py \
+  nice -n 15 /usr/bin/python3 -m research.model_b_kv.plot_model_b_attention_evolution \
   logs/model_b_attention_evolution/recheck_36635
 
 MINI_LLM_BACKEND=numpy CUDA_VISIBLE_DEVICES=-1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \

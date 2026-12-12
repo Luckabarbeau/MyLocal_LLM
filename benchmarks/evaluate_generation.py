@@ -39,7 +39,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from benchmarks.generation_metrics import grouped_summary, repetition_metrics
+from mini_llm_eval.metrics.generation_metrics import grouped_summary, repetition_metrics
 
 
 DEFAULT_SUITE = Path(__file__).with_name("generation_prompts_v1.json")

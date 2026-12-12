@@ -57,6 +57,6 @@ exec .venv/bin/python -u train_model.py \
     --component-update-interval 10 \
     --component-update-sample-elements 16384 \
     --component-update-output ./logs/model_b_8k_heterogeneous_trial.components.csv \
-    --heterogeneous-peer-config ./configs/model_b_heterogeneous_production_peer.json \
+    --heterogeneous-peer-config ops/training/heterogeneous/configs/model_b_heterogeneous_production_peer.json \
     --acknowledge-heterogeneous-fork \
     --max-run-steps 1

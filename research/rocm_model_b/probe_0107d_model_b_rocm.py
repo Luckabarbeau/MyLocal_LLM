@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Full registered Model B ROCm diagnostic, not the pinned training profile.
 
-Run: sh scripts/run_r9700_preflight.sh scripts/probe_0107d_model_b_rocm.py
+Run: sh ops/preflight/rocm/run_r9700_preflight.sh research/rocm_model_b/probe_0107d_model_b_rocm.py
 Uses random weights and synthetic tokens; never reads or writes checkpoints.
 """
 import argparse

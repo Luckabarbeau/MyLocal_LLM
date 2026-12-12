@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from scripts.analyze_model_b_kv_specialization import cosine_matrix, gram_inner, operator, rank_stats, subspace
+from research.model_b_kv.analyze_model_b_kv_specialization import cosine_matrix, gram_inner, operator, rank_stats, subspace
 
 
 def test_low_rank_operator_diagnostics_follow_materialized_products():

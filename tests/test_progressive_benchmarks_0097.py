@@ -13,7 +13,7 @@ import pytest
 from benchmarks.capability_suite import _load
 from mini_llm.backend import asnumpy, BACKEND_NAME
 from benchmarks.long_retrieval_0097 import _build_prefix, _one_token_choices, run_long_retrieval
-from benchmarks.progression_0097 import summarize_progression
+from mini_llm_eval.metrics.progression_0097 import summarize_progression
 from benchmarks.live_suite import LiveBenchmarkScheduler
 
 BASE=Path(__file__).resolve().parents[1]
@@ -345,10 +345,10 @@ def test_progression_csv_exports(tmp_path):
     assert 'expert,1,0.0' in (tmp_path/'progression_by_difficulty.csv').read_text()
 
 def test_generated_banks_are_reproducible_without_regenerating_old_banks(tmp_path, monkeypatch):
-    from benchmarks import generate_challenge_banks_0097 as legacy
+
     from research.challenge_banks_0097 import generate_challenge_banks_0097 as generator
 
-    assert legacy is generator
+
     assert generator.ROOT == TASK.resolve()
     files = [p for version in ('0095', '0096', '0097') for p in TASK.glob(f'*{version}.json')]
     before = {p.name: p.read_bytes() for p in files}

@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from scripts.run_0103a_regressions import (
+from devtools.ci.run_0103a_regressions import (
     CPU_SUITES, GPU_SUITES, environment_for, suites_for,
 )
 
@@ -62,7 +62,7 @@ def test_gpu_requires_explicit_run_and_contains_graph_capture_assertion():
 
 
 def test_gpu_memory_headroom_uses_isolated_backend_process(monkeypatch):
-    from scripts import run_0103a_regressions as regressions
+    from devtools.ci import run_0103a_regressions as regressions
 
     calls = []
 
@@ -83,7 +83,7 @@ def test_gpu_memory_headroom_uses_isolated_backend_process(monkeypatch):
 
 def test_gpu_memory_headroom_reports_cuda_query_failure(monkeypatch):
     from types import SimpleNamespace
-    from scripts import run_0103a_regressions as regressions
+    from devtools.ci import run_0103a_regressions as regressions
 
     monkeypatch.setattr(
         regressions.subprocess, "run",
@@ -95,7 +95,7 @@ def test_gpu_memory_headroom_reports_cuda_query_failure(monkeypatch):
 
 def test_low_gpu_headroom_is_blocked_not_counted_as_passed(monkeypatch, tmp_path):
     import json
-    from scripts import run_0103a_regressions as regressions
+    from devtools.ci import run_0103a_regressions as regressions
 
     monkeypatch.setattr(regressions, "gpu_preflight", lambda env: None)
     monkeypatch.setattr(

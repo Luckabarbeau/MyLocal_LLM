@@ -9,8 +9,9 @@ import pytest
 
 from mini_llm.evaluation import EvaluationEngine
 from mini_llm.model_sources import ModelSpec
-from benchmarks.run_unified import (
-    _run, checkpoint_identity, prompts_from_file, _summary,
+from mini_llm_eval.generation import (
+    _summary, checkpoint_identity, output_lock, plan_generation, prompts_from_file,
+    read_generation, run_generation,
 )
 
 
@@ -109,25 +110,25 @@ def test_incremental_output_and_resume(tmp_path, suite, monkeypatch):
     out = tmp_path / 'results'
     args = dict(model_spec=spec, prompts_path=suite, output_dir=out,
                 prompt_ids=None, seeds=(3, 5), tokens=2,
-                temperature=0.0, top_k=None, top_p=1.0, dry_run=False)
-    result = _run(**args, resume=False)
+                temperature=0.0, top_k=None, top_p=1.0)
+    result = run_generation(plan_generation(**args))
     assert result['complete'] and result['completed'] == 4
     rows = [json.loads(s) for s in (out / 'results.jsonl').read_text().splitlines()]
     assert len(rows) == 4 and rows[0]['quality']['token_repetition'] is not None
     assert (out / 'manifest.json').is_file()
-    assert _run(**args, resume=True)['completed'] == 4
+    assert run_generation(plan_generation(**args), resume=True)['completed'] == 4
     # Partial resume can repair a completed result after interruption.
     (out / 'results.jsonl').write_text('\n'.join(json.dumps(x) for x in rows[:2]) + '\n')
-    assert _run(**args, resume=True)['completed'] == 4
+    assert run_generation(plan_generation(**args), resume=True)['completed'] == 4
     # Detect changed model and changed prompt suite before any execution.
     path.write_bytes(b'abcd')
     with pytest.raises(ValueError, match='Resume settings'):
-        _run(**args, resume=True)
+        run_generation(plan_generation(**args), resume=True)
 
 
 def test_callable_plan_run_read(tmp_path, suite, monkeypatch):
     from mini_llm import serving_models
-    from mini_llm_eval.generation import plan_generation, read_generation, run_generation
+
 
     model = DummyRemote(usage=False)
     loads = []
@@ -168,12 +169,12 @@ def test_corrupt_and_duplicate_result_records_rejected(tmp_path, suite, monkeypa
     out = tmp_path / 'out'
     args = dict(model_spec=ModelSpec(id='x', path=path, format='gguf'),
                 prompts_path=suite, output_dir=out, prompt_ids={'one'},
-                seeds=(0,), tokens=1, temperature=0, top_k=None, top_p=1.0, dry_run=False)
-    _run(**args, resume=False)
+                seeds=(0,), tokens=1, temperature=0, top_k=None, top_p=1.0)
+    run_generation(plan_generation(**args))
     with (out / 'results.jsonl').open('a') as f:
         f.write((out / 'results.jsonl').read_text())
     with pytest.raises(ValueError, match='Duplicate'):
-        _run(**args, resume=True)
+        run_generation(plan_generation(**args), resume=True)
 
 
 def test_metadata_no_content_hash_claim(tmp_path):
@@ -197,7 +198,7 @@ def test_real_native_checkpoint_through_unified_cli(tmp_path, suite):
     checkpoint = tmp_path / 'checkpoint'
     _tiny_checkpoint(checkpoint)
     output = tmp_path / 'cli_results'
-    cmd = [sys.executable, '-m', 'benchmarks.run_unified',
+    cmd = [sys.executable, '-m', 'apps.benchmark.run_unified',
            '--checkpoint', str(checkpoint), '--prompts', str(suite),
            '--prompt-ids', 'one', '--seeds', '42', '--tokens', '1',
            '--output-dir', str(output), '--execution-policy', 'reference']
@@ -213,7 +214,7 @@ def test_real_native_checkpoint_through_unified_cli(tmp_path, suite):
 
 
 def test_existing_live_suite_bridge_uses_original_scoring(monkeypatch, suite, tmp_path):
-    from benchmarks.run_unified import run_legacy_suite
+    from apps.benchmark.run_unified import run_legacy_suite
     from benchmarks import run_checkpoint_suite
     called = []
     def mock_run(**kwargs):
@@ -250,7 +251,7 @@ def test_remote_chat_mode_is_labeled_and_not_prompt_equivalent():
 
 
 def test_output_directory_lock_prevents_concurrent_writers(tmp_path):
-    from benchmarks.run_unified import output_lock
+
     with output_lock(tmp_path / 'out'):
         with pytest.raises(RuntimeError, match='already in use'):
             with output_lock(tmp_path / 'out'):

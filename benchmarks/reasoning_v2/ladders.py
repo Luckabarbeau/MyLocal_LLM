@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .bank import digest, make_case
 from .formal import validate_case, verify_answer
-from benchmarks.progression_0097 import summarize_progression
+from mini_llm_eval.metrics.progression_0097 import summarize_progression
 
 LABELS = ['yes', 'no', 'cannot be determined', 'inconsistent premises']
 RECIPES = {'affine': [('add', 3), ('multiply', 2), ('add', -5),

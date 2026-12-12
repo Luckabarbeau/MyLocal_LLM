@@ -1,6 +1,6 @@
 """Bounded Qwen3-Next attention CuPy correctness/timing smoke, not throughput.
 
-MINI_LLM_BACKEND=cupy .venv/bin/python scripts/benchmark_support/benchmark_0106n_attention_gpu.py \
+MINI_LLM_BACKEND=cupy .venv/bin/python -m devtools.perf.benchmark_0106n_attention_gpu \
     --output /tmp/0106n-attention.json [--model /path/model.gguf --layer 3 --tokens 4]
 
 Synthetic default validates dense and Q8 fixtures with implicit and explicit /

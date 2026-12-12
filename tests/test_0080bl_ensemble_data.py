@@ -9,7 +9,7 @@ import pytest
 
 from mini_llm.tokenizer.tokenizer import SimpleBPETokenizer
 from mini_llm.data.mixed_shards import load_weighted_shard_sources
-from prepare_ensemble_mixture import sources_from_config, pack_shards, training_texts
+from apps.data.prepare_ensemble_mixture import sources_from_config, pack_shards, training_texts
 
 
 def test_mixed_corpus_shards_roundtrip(tmp_path):

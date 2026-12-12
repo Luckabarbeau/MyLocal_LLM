@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from examples.prepare_probability_fusion_windows_0082b import prepare_windows
+from research.probability_fusion.prepare_probability_fusion_windows_0082b import prepare_windows
 
 
 def _fixture(root):
@@ -55,7 +55,7 @@ def test_validation_shard_count_precondition(tmp_path):
     root = tmp_path/'mixture'
     _fixture(root)
     from mini_llm.data.mixed_shards import load_weighted_shard_sources
-    from examples.prepare_probability_fusion_windows_0082b import _partition_by_shard
+    from research.probability_fusion.prepare_probability_fusion_windows_0082b import _partition_by_shard
     src, _ = load_weighted_shard_sources(root)
     from dataclasses import replace
     with pytest.raises(ValueError, match='>=3 val shards'):
@@ -64,7 +64,7 @@ def test_validation_shard_count_precondition(tmp_path):
 
 def test_heldout_eval_helper_matches_arithmetic_at_initialization(tmp_path, capsys):
     from mini_llm.collective import FusionConfig, ProbabilityResidualCombiner
-    from examples.evaluate_probability_fusion_0082b import main
+    from research.probability_fusion.evaluate_probability_fusion_0082b import main
     rng = np.random.default_rng(21)
     a, b = (rng.normal(size=(5, 7)).astype(np.float16) for _ in range(2))
     np.save(tmp_path/'a.npy', a)

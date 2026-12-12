@@ -1,1 +1,0 @@
-../ops/preflight/rocm/run_r9700_preflight.sh

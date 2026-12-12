@@ -87,7 +87,7 @@ def test_source_interval_weighted_aggregation_and_partial_flush(tmp_path):
 
 
 def test_cli_flags_parse_without_running():
-    from scripts.train_0105_specialist import arguments
+    from apps.experimental.specialist.train_0105_specialist import arguments
     args = arguments(['--foundation-checkpoint', '/tmp/foundation',
                       '--mixed-shard-root', '/tmp/mix',
                       '--specialist-checkpoint', '/tmp/specialist',

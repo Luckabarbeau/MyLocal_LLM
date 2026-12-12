@@ -16,8 +16,8 @@ formula is replaced, no production file is written, and every patch is restored.
 The lift is reported: this validates the smooth equations, not BF16 arithmetic.
 
 Examples (run from repository root):
-  OPENBLAS_NUM_THREADS=1 .venv/bin/python scripts/probe_0107z_trained_block_gradcheck.py --self-test
-  OPENBLAS_NUM_THREADS=1 .venv/bin/python scripts/probe_0107z_trained_block_gradcheck.py \
+  OPENBLAS_NUM_THREADS=1 .venv/bin/python -m research.rocm_model_b.probe_0107z_trained_block_gradcheck --self-test
+  OPENBLAS_NUM_THREADS=1 .venv/bin/python -m research.rocm_model_b.probe_0107z_trained_block_gradcheck \
       --inputs logs/OUTPUT/block_inputs.npz --contiguous-prefix --weights masters
 """
 from __future__ import annotations

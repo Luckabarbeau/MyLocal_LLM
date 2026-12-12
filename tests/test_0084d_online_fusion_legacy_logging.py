@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from examples.train_probability_fusion_streaming_0082f import _metrics_csv_fields
+from research.probability_fusion.train_probability_fusion_streaming_0082f import _metrics_csv_fields
 from mini_llm.collective import online_training as online
 from mini_llm.collective.online_logging import (OnlineFusionTelemetry,
         metrics_csv_fields, append_metrics_csv, reconcile_metrics_csv,

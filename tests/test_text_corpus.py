@@ -114,7 +114,7 @@ def test_weighted_sample_tracks_requested_byte_mix(tmp_path):
 
 
 def test_coding_mix_profiles_are_normalized():
-    config_path = Path(__file__).parents[1] / "configs" / "pretraining_coding_mix.json"
+    config_path = Path(__file__).parents[1] / "apps/data/configs/pretraining_coding_mix.json"
     with config_path.open() as handle:
         config = json.load(handle)
     tokenizer_total = sum(

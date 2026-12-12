@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from prepare_common_pile_longform import grouped_documents, length_distribution
+from apps.data.prepare_common_pile_longform import grouped_documents, length_distribution
 
 
 def record(doc_id, text, metadata=None, **extra):

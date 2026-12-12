@@ -64,7 +64,7 @@ CUDA_VISIBLE_DEVICES=1 MINI_LLM_BACKEND=cupy .venv/bin/python -m benchmarks.run_
   --checkpoint checkpoints/natural_long_context_23500/model_b_parallel_fork_migration_long \
   --suite benchmarks/configs/natural_long_context_utilization_v2.json --benchmarks natural_standard_v2
 
-.venv/bin/python -m benchmarks.natural_long_context_report --no-token-csv \
+.venv/bin/python -m mini_llm_eval.reporting.natural_long_context_report --no-token-csv \
   benchmarks/results/natural_long_context_utilization_v2/step_*/natural_standard_v2/result.json \
   -o benchmarks/results/natural_long_context_utilization_v2/standard_comparison
 ```
@@ -108,9 +108,9 @@ The standard run completed **3,456 forwards**, using **56,401,920 input tokens**
 
 ## Implementation and validation
 
-- `benchmarks/prepare_natural_long_context_v2.py`, `benchmarks/natural_v2_{code,literary,science,technical}_candidates.json`: pinned acquisition, length checks, immutable legacy reuse, independent tier selection, inventory and exclusions.
-- `benchmarks/audit_natural_long_context_v2.py`: reproducible index/shard audit and checkpoint-source provenance.
-- `benchmarks/natural_long_context.py`, `benchmarks/natural_long_context_report.py`: versioned tier dispatch, positive/degradation gains, exact monotonicity, effective context, group-aware bootstrap, and comparisons from saved arrays.
+- `apps/data/benchmark_datasets/prepare_natural_long_context_v2.py`, `benchmarks/natural_v2_{code,literary,science,technical}_candidates.json`: pinned acquisition, length checks, immutable legacy reuse, independent tier selection, inventory and exclusions.
+- `research/natural_long_context/audit_natural_long_context_v2.py`: reproducible index/shard audit and checkpoint-source provenance.
+- `benchmarks/natural_long_context.py`, `mini_llm_eval/reporting/natural_long_context_report.py`: versioned tier dispatch, positive/degradation gains, exact monotonicity, effective context, group-aware bootstrap, and comparisons from saved arrays.
 - `benchmarks/configs/natural_long_context_utilization_v2.json` and `benchmarks/datasets/natural_long_context/v2/`: opt-in configuration, versioned manifest, audit overlay, inventory, statistics and exclusions.
 
 Validated with **86 CPU tests**, including v1 version boundaries, actual v2 array hashes and alignment, deterministic balanced selection, known-overlap filtering, gain/monotonicity/effective-context arithmetic, cluster bootstrap and resume behavior. The production v2 standard run independently verified Model B's 65K GPU execution across the expanded selection.

@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from benchmarks.natural_long_context import CONTEXTS, TIER_BLOCKS, get_manifest, load_corpus, window
-from benchmarks.prepare_natural_long_context_v2 import DOMAINS, V1_HASH, memberships, prepare
+from apps.data.benchmark_datasets.prepare_natural_long_context_v2 import DOMAINS, V1_HASH, memberships, prepare
 from mini_llm.tokenizer.tokenizer import FastBPETokenizer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,7 +34,7 @@ def test_published_manifest_layout_keeps_legacy_paths(canonical, name):
             ensure_build_directory(path)
 
 
-def test_candidate_inputs_keep_the_legacy_paths():
+def test_candidate_inputs_use_the_published_directory():
     from apps.data.benchmark_datasets.prepare_natural_long_context import DEFAULT_CANDIDATES
 
     candidate_dir = ROOT / 'benchmarks/datasets/natural_long_context'
@@ -42,8 +42,7 @@ def test_candidate_inputs_keep_the_legacy_paths():
              *(f'natural_v2_{domain}_candidates.json' for domain in ('code', 'literary', 'science', 'technical'))}
     assert DEFAULT_CANDIDATES == candidate_dir / 'natural_long_context_candidates.json'
     assert {p.name for p in candidate_dir.glob('*_candidates.json')} == names
-    for name in names:
-        assert (ROOT / 'benchmarks' / name).samefile(candidate_dir / name)
+
 
 
 def test_legacy_manifest_immutable_and_expanded_tiers_fail_closed():

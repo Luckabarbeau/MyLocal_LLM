@@ -158,7 +158,7 @@ parity tests. They must not alter Model B tensors or training behavior.
 
 ### 4. Simplify the native inference CLI
 
-- **Affected files/symbols:** `inference.py` one-shot and interactive loops,
+- **Affected files/symbols:** `apps/inference.py` one-shot and interactive loops,
   unused fields, and their overlap with `GenerationSession`.
 - **Benefit:** less duplicated sampling/generation code and clearer execution
   reports.

@@ -287,7 +287,7 @@ def no_concurrent_model(owned):
         exe = Path(row['executable']).name.lower()
         script = next((Path(a).name for a in args[1:] if isinstance(a, str) and a.endswith('.py')), '')
         model = (exe in ('strata', 'llama-server', 'llama-cli')
-                 or script in ('inference.py', 'serve.py', 'train_model.py', 'train_heterogeneous.py')
+                 or script in ('apps/inference.py', 'apps/serve.py', 'train_model.py', 'train_heterogeneous.py')
                  or (script.startswith('probe_') and script != Path(__file__).name))
         if model:
             raise RuntimeError(f'Concurrent model/probe process {row["pid"]} ({exe or script}); refusing startup')

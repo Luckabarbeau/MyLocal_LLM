@@ -278,7 +278,7 @@ def run_natural_long_context(model, tokenizer, *, dest, checkpoint_id=None, mani
                              bootstrap_samples=1000, seed=42, unchanged_tolerance=0.001, ranks=False,
                              allow_native_context_extension=False):
     from benchmarks.live_suite import _atomic_json
-    from benchmarks.natural_long_context_report import summarize, write_report
+    from mini_llm_eval.reporting.natural_long_context_report import summarize, write_report
 
     start_time = time.perf_counter()
     dest = Path(dest)

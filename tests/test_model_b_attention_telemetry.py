@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from scripts.model_b_attention_telemetry import collect_telemetry
+from research.model_b_kv.model_b_attention_telemetry import collect_telemetry
 
 
 def _csv(path, fields, rows):

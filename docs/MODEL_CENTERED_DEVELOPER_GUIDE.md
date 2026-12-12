@@ -179,7 +179,7 @@ behavior; a fallback must not be reported as strict-fast success.
 
 The older description of specialists as CPU-only is stale. The repository now
 contains a guarded GPU specialist trainer at
-`scripts/train_0105_specialist.py`, backed by
+`apps/experimental/specialist/train_0105_specialist.py`, backed by
 `SpecialistTrainingRun`. Its current production-facing behavior is:
 
 - `--run` is mandatory before heavyweight imports, allocation, training, or

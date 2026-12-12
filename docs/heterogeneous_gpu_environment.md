@@ -4,7 +4,7 @@
 
 Use separate Python processes for the installed CUDA and HIP CuPy builds. Do not
 load both builds into one interpreter or copy extensions between environments.
-`scripts/preflight_heterogeneous.py` uses only Python's standard library in its
+`ops/preflight/heterogeneous/preflight_heterogeneous.py` uses only Python's standard library in its
 parent process. Each child imports native CuPy, checks its compiled runtime,
 selects the configured device, and checks a 16×16 FP32 ones matmul (expected
 entries: exactly 16). Triton's installed provider/version is inspected through
@@ -21,8 +21,7 @@ timeout. A failed worker does not prevent checking the remaining workers.
 Repository root on this machine:
 `/home/lucka/Documents/my_local_LLM/MyLocal_LLM`.
 
-The AMD launcher is `ops/preflight/rocm/run_r9700_preflight.sh`; the historical
-`scripts/run_r9700_preflight.sh` path still works. With its default
+The AMD launcher is `ops/preflight/rocm/run_r9700_preflight.sh`. With its default
 ROCm location and no inherited library path, its effective settings are:
 
 | Setting | AMD | NVIDIA |
@@ -81,7 +80,7 @@ settings. No global environment or activation scripts are changed.
 Run with any available standard-library Python, for example:
 
 ```sh
-python3 scripts/preflight_heterogeneous.py --config /absolute/path/to/workers.json
+python3 -m ops.preflight.heterogeneous.preflight_heterogeneous --config /absolute/path/to/workers.json
 ```
 
 Children always use the repository root as their working directory, regardless

@@ -7,7 +7,7 @@ full-vocabulary logits. Shared token windows and labels are identical for all
 methods. Context-disabled fusion checkpoints only (the tested 0082F setup).
 
 Run from repository root, e.g.:
- MINI_LLM_BACKEND=cupy python scripts/benchmark_support/evaluate_probability_fusion_checkpoint_0082s.py \\
+ MINI_LLM_BACKEND=cupy python -m research.probability_fusion.validation.evaluate_probability_fusion_checkpoint_0082s \\
    --fusion-checkpoint ./checkpoints/fusion_0082f_deepwide_streaming_weighted_context_accum3.npz \\
    --member 0:./checkpoints/0080BX_deep512_fullmix_100k \\
    --member 1:./checkpoints/0080BX_wide768_fullmix_100k \\

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Audit one real Model B training update without changing its CLI options.
 
-Run through scripts/run_r9700_preflight.sh, supplying --audit-report and the
+Run through ops/preflight/rocm/run_r9700_preflight.sh, supplying --audit-report and the
 usual train_model.py options. Requires a fresh destination and --max-run-steps 1.
 Hooks fail on fused fallback; the report records actual, variable-shape counts.
 """

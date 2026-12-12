@@ -210,7 +210,7 @@ export PYTHONPATH=.:tests PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
 cmake --build /tmp/mini-llm-native-build -j 4
 MINI_LLM_ARITHMETIC_REPORT=docs/native_engine/perf_recovery/EXPERT_ARITHMETIC.json .venv/bin/python -m pytest -q tests/test_native_moe_arithmetic_probe.py
 MINI_LLM_PLACEMENT_PROBE_REPORT=docs/native_engine/perf_recovery/CONTROLLED_PLACEMENT.json .venv/bin/python -m pytest -q tests/test_native_moe_placement_probe.py
-.venv/bin/python scripts/diagnose_native_placement_trajectory.py
+.venv/bin/python -m research.native_engine.diagnose_native_placement_trajectory
 MINI_LLM_DECODER_CHECKPOINT=1 MINI_LLM_ACTUAL_PLACEMENT_REPORT=docs/native_engine/perf_recovery/ACTUAL_FIRST_PLACEMENT_DIVERGENCE.json .venv/bin/python -m pytest -q tests/test_native_actual_placement_probe.py
 MINI_LLM_MOE_CHECKPOINT=1 .venv/bin/python -m pytest -q tests/test_native_engine_moe.py tests/test_native_engine_cpu_experts.py tests/test_native_engine_moe_chaining.py tests/test_native_moe_parallel_route.py tests/test_native_moe_residency.py tests/test_native_moe_shared_workers.py tests/test_native_moe_arithmetic_probe.py tests/test_native_moe_placement_probe.py tests/test_native_placement_trajectory.py tests/test_native_expert_placement.py tests/test_native_resource_validation.py
 MINI_LLM_DECODER_CHECKPOINT=1 compute-sanitizer --tool memcheck --error-exitcode 99 .venv/bin/python -m pytest -q tests/test_native_moe_arithmetic_probe.py tests/test_native_moe_placement_probe.py tests/test_native_actual_placement_probe.py tests/test_native_moe_residency.py

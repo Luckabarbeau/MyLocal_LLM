@@ -6,7 +6,7 @@ hides the cross-stream allocator race this benchmark is intended to detect.
 
 Example (also usable with MINI_LLM_BACKEND=numpy):
   MINI_LLM_BACKEND=cupy OPENBLAS_NUM_THREADS=1 python \
-      scripts/benchmark_support/benchmark_0106j_async_parity.py --output /tmp/0106j.json
+      devtools/perf/benchmark_0106j_async_parity.py --output /tmp/0106j.json
 """
 
 import argparse

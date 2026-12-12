@@ -17,7 +17,7 @@ source; these are **two independent one-update runs**, not consecutive updates.
 
 ## Audited production run
 
-Refactored `scripts/probe_0107j_amd_fastpaths.py` to expose `install_audit()`;
+Refactored `research/rocm_model_b/probe_0107j_amd_fastpaths.py` to expose `install_audit()`;
 its existing synthetic entry point is preserved. New
 `scripts/audit_0107k_production_resume.py` installs the same process-local
 fail-on-fallback hooks, then executes `train_model.py` with the supplied CLI.
@@ -139,7 +139,7 @@ bounded execution.
 For another audit, prefix the user's train options with:
 
 ```sh
-sh scripts/run_r9700_preflight.sh -u scripts/audit_0107k_production_resume.py \
+sh ops/preflight/rocm/run_r9700_preflight.sh -u scripts/audit_0107k_production_resume.py \
   --audit-report ./logs/NEW_UNIQUE_fastpaths.json
 ```
 

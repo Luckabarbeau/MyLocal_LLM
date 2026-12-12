@@ -31,7 +31,7 @@ HTTP proxy, token loop, expert port, speculative decoder, or scheduler.
 
 The child uses the installed runtime Python only as an interpreter/dependency
 provider. `-I -B` and explicit pinned-source search paths isolate imports from
-this repository's root `serve.py` and installed Strata Python modules. The child
+this repository's root `apps/serve.py` and installed Strata Python modules. The child
 checks that `serve.server` belongs to the vendored source. The matching vendored
 `serve.server.main`, `StrataEngine`, tokenizer/template handling, FIFO, prefill,
 GEN/T/DONE parser, speculation, SSE delivery, cancellation and engine cleanup own

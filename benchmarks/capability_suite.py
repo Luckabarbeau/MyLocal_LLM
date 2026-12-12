@@ -127,7 +127,7 @@ def run_choices(model, tokenizer, *, tasks, family, scoring='mean', max_context=
                             'correct': ranking[0] == correct,
                             'correct_rank': ranking.index(correct)+1, 'scoring': scoring,
                             'scores': values})
-    from benchmarks.progression_0097 import summarize_progression
+    from mini_llm_eval.metrics.progression_0097 import summarize_progression
     return {'family': family, 'tasks_sha256': fingerprint, 'scoring': scoring,
             'accuracy': sum(r['correct'] for r in results)/len(results), 'count': len(results),
             'progression': summarize_progression(results), 'cases': results}
@@ -191,7 +191,7 @@ def _sandbox(command, workspace, *, timeout=5):
                             preexec_fn=limits, cwd=workspace, check=False)
         if cp.returncode != 0 and cp.stderr.lstrip().startswith('bwrap:'):
             hint = ('Ubuntu AppArmor/unprivileged namespace restrictions may block the '
-                    'isolated loopback setup; run python -m benchmarks.sandbox_diagnostics. '
+                    'isolated loopback setup; run python -m ops.preflight.benchmark.sandbox_diagnostics. '
                     'Do not switch to --share-net or execute generated code on the host.'
                     if 'Failed RTM_NEWADDR' in cp.stderr else None)
             return {'status': 'sandbox_error', 'detail': cp.stderr[:3000],
@@ -379,7 +379,7 @@ def run_terminal(model, tokenizer, *, tasks, scoring='mean', max_context=4096,
                                 'chosen': selected, 'answer': case['answer'],
                                 'choice_correct': selected == case['answer'],
                                 'scores': values, 'generations': samples})
-    from benchmarks.progression_0097 import summarize_progression
+    from mini_llm_eval.metrics.progression_0097 import summarize_progression
     return {'tasks_sha256': fingerprint, 'count': len(results),
             'progression': summarize_progression(results),
             'choice_accuracy': sum(r['choice_correct'] for r in results)/len(results),
@@ -473,7 +473,7 @@ def run_narrative(model, tokenizer, *, tasks, scoring='mean', max_context=4096,
             'mean_correct_choice_score_margin': sum(r['correct_choice_score_margin'] for r in rows)/len(rows),
             'mean_correct_choice_relative_probability': sum(r['correct_choice_relative_probability'] for r in rows)/len(rows),
         }
-    from benchmarks.progression_0097 import summarize_progression
+    from mini_llm_eval.metrics.progression_0097 import summarize_progression
     return {'tasks_sha256': fingerprint, 'count': len(results), 'scoring': scoring,
             'progression': summarize_progression(results, correct_key='recall_correct'),
             'fact_recall_accuracy': sum(r['recall_correct'] for r in results)/len(results),

@@ -126,7 +126,7 @@ continuation command itself has not yet been executed against the full-size
 checkpoint. The original single-GPU parent is never its save destination.
 
 The peer contract is in
-`configs/model_b_heterogeneous_production_peer.json`. It includes this machine's
+`ops/training/heterogeneous/configs/model_b_heterogeneous_production_peer.json`. It includes this machine's
 literal ROCm library paths and uses approximately 2.6 GiB of shared host tensor
 buffers in `/dev/shm` for this model. Do not edit the peer context, batch, seed,
 cap, environment, or contract while calling a continuation exact. Timing-based
@@ -135,7 +135,7 @@ reproducibility; CPU fixed-membership resume tests cover state continuity.
 
 ## Validation performed
 
-- Corrected and reran `scripts/probe_heterogeneous_production.py`: **PASS**, real
+- Corrected and reran `ops/preflight/heterogeneous/probe_heterogeneous_production.py`: **PASS**, real
   BF16 CUDA+HIP shared update and temporary checkpoint/sampling-state checks.
 - Ran `scripts/run_model_b_heterogeneous_trial.sh`: **exit 0**, real checkpoint,
   real mixture, full model, 1,024 owner + 696 peer microbatches, update and save.
@@ -178,7 +178,7 @@ benchmark scheduler was bypassed in both legs because this checkout lacks
 A later activation check found that the original environment-only streaming
 switch was cleared on resume. This **3.6% gain on one matched update** measures
 the tile setting, not the streamed path. The `--alternate-streamed-lm-head` option in
-`scripts/benchmark_dual_resolution_full_model_0102d.py` also permits fixed-shape
+`devtools/perf/model_b/benchmark_dual_resolution_full_model_0102d.py` also permits fixed-shape
 A/B runs with all labels scored (`--score-last-k` equal to `--context`).
 
 ### Follow-up: dense replay, peer drain, and the checkpoint cutoff
@@ -277,7 +277,7 @@ live benchmark scheduler off; the production checkpoint was read-only.
 ### Optional peer draw pool: 512 initial, 16-draw refills
 
 To try the carry-over scheduler, change only `--heterogeneous-peer-config` to
-`./configs/model_b_5070ti_peer_pool512.json`. Keep the owner at a 512-draw
+`ops/training/heterogeneous/configs/model_b_5070ti_peer_pool512.json`. Keep the owner at a 512-draw
 window and the activation-checkpoint cutoff at `16384`. The peer's
 `draw_pool` setting replaces its fixed sampling window, not its execution cap
 or the 8,192-row short-batch budget.

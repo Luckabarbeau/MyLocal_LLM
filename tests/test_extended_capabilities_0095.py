@@ -8,7 +8,7 @@ import pytest
 
 from benchmarks.capability_suite import _load, _select_tasks, _check_python_syntax
 from benchmarks.live_suite import LiveBenchmarkScheduler, run_reference
-from benchmarks.reference_diagnostics import token_kind, summarize_rows, summarize_cases
+from mini_llm_eval.metrics.reference_diagnostics import token_kind, summarize_rows, summarize_cases
 
 ROOT = Path(__file__).resolve().parents[1]
 TASKS = ROOT/'benchmarks/tasks'

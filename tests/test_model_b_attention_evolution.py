@@ -7,9 +7,9 @@ import pytest
 
 from mini_llm.backend import BACKEND_NAME, xp
 from mini_llm.ops.rope import rope_forward
-from scripts.model_b_attention_metrics import (matrix_metrics, operator_directions, operator_metrics,
+from research.model_b_kv.model_b_attention_metrics import (matrix_metrics, operator_directions, operator_metrics,
                                                 rope_left, sparse_independence)
-from scripts.pin_model_b_attention_checkpoint import sha256, snapshot
+from research.model_b_kv.pin_model_b_attention_checkpoint import sha256, snapshot
 
 
 def test_operator_decomposition_and_reversal_against_dense():

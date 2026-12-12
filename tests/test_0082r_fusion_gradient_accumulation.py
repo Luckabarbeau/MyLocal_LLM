@@ -5,7 +5,7 @@ import pytest
 
 from mini_llm.collective import FusionConfig, ProbabilityResidualCombiner
 from mini_llm.optim.adamw import AdamW
-from examples import train_probability_fusion_streaming_0082f as streaming
+from research.probability_fusion import train_probability_fusion_streaming_0082f as streaming
 
 
 @pytest.mark.parametrize('context_heads', [0, 2])

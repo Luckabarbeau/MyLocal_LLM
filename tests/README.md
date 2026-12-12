@@ -81,7 +81,7 @@ first failed suite, and can write a machine-readable JSON report.
 The CPU gate is safe while another process owns the GPU:
 
 ```bash
-python scripts/run_0103a_regressions.py \
+python -m devtools.ci.run_0103a_regressions \
   --mode cpu --report /tmp/model_b_cpu_regressions.json
 ```
 
@@ -110,13 +110,13 @@ full production model or prove GPU speed.
 List the GPU subprocesses without executing them:
 
 ```bash
-python scripts/run_0103a_regressions.py --mode gpu --list
+python -m devtools.ci.run_0103a_regressions --mode gpu --list
 ```
 
 After the device is genuinely free, run the GPU gate:
 
 ```bash
-python scripts/run_0103a_regressions.py \
+python -m devtools.ci.run_0103a_regressions \
   --mode gpu --report /tmp/model_b_gpu_regressions.json
 ```
 
@@ -131,7 +131,7 @@ The production-profile contract is opt-in because it is meaningful only under th
 exact profile environment:
 
 ```bash
-python scripts/run_0103a_regressions.py \
+python -m devtools.ci.run_0103a_regressions \
   --mode gpu --model-b-profile \
   --report /tmp/model_b_gpu_profile_regressions.json
 ```

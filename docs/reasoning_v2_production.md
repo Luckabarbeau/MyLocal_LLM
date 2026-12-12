@@ -145,7 +145,7 @@ Evidence collected locally, without accessing external directories:
 
 - Initial search covered **104** `.py`, `.sh`, `.yml`, `.yaml` files under `scripts/`, `.github/`, and root Python entry points. No `ZipFile`, `zipfile`, `make_archive`, shell `zip`, or `7z` call was found there.
 - Expanded search covered **1,864** matching source/workflow files under `scripts/`, `.github/`, `mini_llm/`, `benchmarks/`, `experimental/`, and root Python/shell files.
-- `benchmarks/audit_natural_long_context_v2.py` imports `ZipFile` at line 17 and reads existing archives near line 193. It is not the benchmark ZIP writer.
+- `research/natural_long_context/audit_natural_long_context_v2.py` imports `ZipFile` at line 17 and reads existing archives near line 193. It is not the benchmark ZIP writer.
 - The new `benchmarks/reasoning_v2/archive.py` is a real, locally exercised artifact ZIP writer, but has no demonstrated external production caller.
 - Actual other ZIP writers exist under `mini_llm/native_cpp/third_party/strata-712fec6b4297/`: `packaging/package_terminal.py` writes a ZIP near line 314; its module documentation identifies it as a self-contained **Strata Terminal distribution** builder. `packaging/feed_tool.py:_write_archive` writes a ZIP near line 128. These are third-party distribution/feed packaging paths, not evidence of MyLocal_LLM training benchmark archival. Other third-party matches include readers and tests.
 

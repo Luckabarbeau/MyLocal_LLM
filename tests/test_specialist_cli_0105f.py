@@ -9,7 +9,7 @@ def test_dry_run_cannot_touch_checkpoint(tmp_path):
     mixture=tmp_path/'mixed'; mixture.mkdir()
     out=tmp_path/'specialist'
     root=Path(__file__).resolve().parents[1]
-    args=[sys.executable,str(root/'scripts/train_0105_specialist.py'),
+    args=[sys.executable,str(root/'apps/experimental/specialist/train_0105_specialist.py'),
         '--foundation-checkpoint',str(base),'--mixed-shard-root',str(mixture),
         '--specialist-checkpoint',str(out)]
     result=subprocess.run(args,capture_output=True,text=True,cwd=root)
@@ -23,7 +23,7 @@ def test_cli_does_not_overwrite_existing_specialist(tmp_path):
     mixture=tmp_path/'mixed'; mixture.mkdir()
     out=tmp_path/'specialist'; out.mkdir()
     root=Path(__file__).resolve().parents[1]
-    result=subprocess.run([sys.executable,str(root/'scripts/train_0105_specialist.py'),
+    result=subprocess.run([sys.executable,str(root/'apps/experimental/specialist/train_0105_specialist.py'),
         '--foundation-checkpoint',str(base),'--mixed-shard-root',str(mixture),
         '--specialist-checkpoint',str(out)],capture_output=True,text=True,cwd=root)
     assert result.returncode!=0

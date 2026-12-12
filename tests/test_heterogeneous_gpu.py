@@ -18,7 +18,7 @@ import pytest
 )
 def test_native_cuda_hip_two_shared_updates(tmp_path):
     root = Path(__file__).resolve().parents[1]
-    config = json.loads((root / "configs/heterogeneous_smoke.json").read_text())
+    config = json.loads((root / "ops/training/heterogeneous/configs/heterogeneous_smoke.json").read_text())
     assert config["smoke"] is True
     assert config["dtype"] == "bfloat16"
     assert "init_from" not in config and "checkpoint_dir" not in config

@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 
 spec = importlib.util.spec_from_file_location('placement_trajectory',
-    Path(__file__).resolve().parents[1] / 'scripts/diagnose_native_placement_trajectory.py')
+    Path(__file__).resolve().parents[1] / 'research/native_engine/diagnose_native_placement_trajectory.py')
 trajectory = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(trajectory)
 

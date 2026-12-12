@@ -46,7 +46,7 @@ after this change that policy is 32 on HIP. It is not an independent oracle.
 Both commands passed **8 tests**:
 
 ```sh
-OPENBLAS_NUM_THREADS=1 sh scripts/run_r9700_preflight.sh -m pytest -q tests/test_triton_dual_resolution_local_0102b.py
+OPENBLAS_NUM_THREADS=1 sh ops/preflight/rocm/run_r9700_preflight.sh -m pytest -q tests/test_triton_dual_resolution_local_0102b.py
 MINI_LLM_BACKEND=cupy OPENBLAS_NUM_THREADS=1 .venv/bin/python -m pytest -q tests/test_triton_dual_resolution_local_0102b.py
 ```
 
@@ -116,7 +116,7 @@ Reports:
 Reproduce the warmed full-model run:
 
 ```sh
-sh scripts/run_r9700_preflight.sh -u scripts/benchmark_dual_resolution_full_model_0102d.py \
+sh ops/preflight/rocm/run_r9700_preflight.sh -u devtools/perf/model_b/benchmark_dual_resolution_full_model_0102d.py \
   --architecture matrix-pool-sparse --context 8192 --model-context 65536 \
   --score-last-k 8192 --head-chunk-tokens 8192 --activation-checkpoint none \
   --runtime-profile consumer-gpu --query-chunk 1536 \

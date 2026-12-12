@@ -49,7 +49,7 @@ import json
 from pathlib import Path
 import sys
 log = Path(sys.argv[1])
-base = json.loads(Path('configs/model_b_5070ti_peer_window32_extended_kv_offload.json').read_text())
+base = json.loads(Path('ops/training/heterogeneous/configs/model_b_5070ti_peer_window32_extended_kv_offload.json').read_text())
 for tag, cap in (('adapt', 32), ('return', base['max_microbatches'])):
     with (log / f'{tag}.peer.json').open('x') as f:
         json.dump({**base, 'max_microbatches': cap, 'log_file': str(log / f'{tag}.peer.log')}, f, indent=2)
@@ -95,7 +95,7 @@ Continue in bounded intervals to the next review point, changing only `--max-run
 
 ```sh
 CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
-  .venv/bin/python -m scripts.evaluate_model_b_kv \
+  .venv/bin/python -m research.model_b_kv.evaluate_model_b_kv \
   "$CKPT/source" "$CKPT/adapt.kv-update-0025" \
   --max-documents 2 --max-cases 2 --repetitions 1 --output "$LOG/review_0025.json"
 ```
@@ -133,11 +133,11 @@ CKPT=checkpoints/model_b_kv_adaptation_validation
 LOG=logs/model_b_kv_adaptation_validation
 for device in 0 1; do
   CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=$device OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
-    .venv/bin/python -m scripts.validate_model_b_kv_adaptation "$CKPT/source_30085" \
+    .venv/bin/python -m research.model_b_kv.validate_model_b_kv_adaptation "$CKPT/source_30085" \
     --output "$LOG/recheck_device_$device.json"
 done
 MINI_LLM_BACKEND=numpy OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
-  .venv/bin/python -m scripts.audit_model_b_kv_adaptation "$CKPT/source_30085" \
+  .venv/bin/python -m research.model_b_kv.audit_model_b_kv_adaptation "$CKPT/source_30085" \
   "$CKPT/preserve.kv-update-0010" "$CKPT/reset.kv-update-0010" \
   --update-logs "$LOG/preserve.kv_adaptation.jsonl" "$LOG/reset.kv_adaptation.jsonl" \
   --return-checkpoint "$CKPT/return" --return-log "$LOG/return.csv" --output "$LOG/recheck_checkpoint_audit.json"

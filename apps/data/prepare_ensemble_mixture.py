@@ -6,11 +6,11 @@ Each input file is packed into its own shard subdirectory; data mixture weights
 live solely in mixture_manifest.json, so they can change without retokenizing.
 
 Usage (from repository root):
-    python prepare_ensemble_mixture.py tokenizer --data-root ../pretraining_data \\
+    python -m apps.data.prepare_ensemble_mixture tokenizer --data-root ../pretraining_data \\
         --mix-config apps/data/configs/pretraining_coding_mix.json \\
         --output-root ../pretraining_data/ensemble_32k_mixed \\
         --vocab-size 32768 --sample-documents 200000
-    python prepare_ensemble_mixture.py shards --data-root ../pretraining_data \\
+    python -m apps.data.prepare_ensemble_mixture shards --data-root ../pretraining_data \\
         --mix-config apps/data/configs/pretraining_coding_mix.json \\
         --output-root ../pretraining_data/ensemble_32k_mixed
 

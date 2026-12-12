@@ -69,7 +69,7 @@ def test_default_depth_preserves_0082g_parameter_names():
 
 
 def test_backward_compatible_streaming_config_dictionary():
-    from examples.train_probability_fusion_streaming_0082f import FusionConfig as StreamingConfig
+    from research.probability_fusion.train_probability_fusion_streaming_0082f import FusionConfig as StreamingConfig
     old = dict(vocab_size=7, max_models=10, embed_dim=16, member_width=8,
                decoder_width=24, seed=82)
     assert StreamingConfig(**old).__dict__ == FusionConfig(vocab_size=7).__dict__

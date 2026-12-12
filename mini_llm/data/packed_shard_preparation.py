@@ -1,6 +1,6 @@
 """Document-preserving packed-shard preparation primitives.
 
-The public preparation entry point is ``prepare_ensemble_mixture.py``. This
+The public preparation entry point is ``apps/data/prepare_ensemble_mixture.py``. This
 module owns its context-independent writers, deterministic document split, and
 bounded parallel encoding implementation.
 """

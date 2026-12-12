@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT))
 
 
 def main():
-    smoke = json.loads((ROOT / "configs/heterogeneous_smoke.json").read_text())
+    smoke = json.loads((ROOT / "ops/training/heterogeneous/configs/heterogeneous_smoke.json").read_text())
     cuda_worker = next(w for w in smoke["workers"] if w["expected_runtime"] == "cuda")
     amd_worker = next(w for w in smoke["workers"] if w["expected_runtime"] == "hip")
     common_env = {**smoke["env"], "MINI_LLM_LM_HEAD_CHUNK_TOKENS": "16"}

@@ -127,15 +127,15 @@ Use a completed, approved, immutable checkpoint copy with its matching
 `config.json` and tokenizer:
 
 ```bash
-MINI_LLM_BACKEND=cupy python inference.py \
+MINI_LLM_BACKEND=cupy python -m apps.inference \
   --checkpoint /path/to/approved-checkpoint-copy \
   --prompt "A compact language model can" \
   --max-new-tokens 128 \
   --strategy top-p --temperature 0.8 --top-p 0.95
 ```
 
-`inference.py` accepts native checkpoints. GGUF and Safetensors models use the
-external loader, unified benchmark runner, or `serve.py`.
+`apps/inference.py` accepts native checkpoints. GGUF and Safetensors models use the
+external loader, unified benchmark runner, or `apps/serve.py`.
 
 ### Experimental native CUDA payload uploads
 
@@ -253,7 +253,7 @@ and compatibility limits, see
 Start the localhost-only server on the documented default port:
 
 ```bash
-MINI_LLM_BACKEND=cupy python -u serve.py \
+MINI_LLM_BACKEND=cupy python -u -m apps.serve \
   --registry ./serving_models.local.json \
   --host 127.0.0.1 \
   --port 8000
@@ -290,14 +290,13 @@ ops/            deployment preflights; production launch paths are still pinned
 devtools/       CPU regression runner and developer performance tools
 research/       study-specific code, starting with Model B KV/attention
 benchmarks/     versioned suite assets and evaluators not yet migrated
-scripts/        pinned operational scripts, unmigrated tools, and compatibility paths
-configs/        checked-in configuration artifacts
+scripts/        pinned operational scripts and unmigrated tools
 docs/           user guides, development log, and retained research artifacts
 tests/          numerical, integration, checkpoint, and GPU regressions
 ```
 
 See [`AGENTS.md`](AGENTS.md) for ownership rules, migration status, and the full
-move map. The legacy `inference.py` and `serve.py` commands still work, and
+move map. Run the app commands as `python -m apps.inference` and `python -m apps.serve`.
 `train_model.py` remains the production foundation training entry point.
 
 Generated checkpoints, logs, token shards, downloaded weights, and benchmark

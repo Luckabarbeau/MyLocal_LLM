@@ -20,15 +20,17 @@ import tokenizers
 
 import numpy as np
 
-from benchmarks.natural_long_context import _array, digest, get_manifest
+from benchmarks.natural_long_context import (
+    PUBLISHED_METADATA_ROOT, _array, corpus_payload_root, digest, get_manifest, resolve_manifest_path,
+)
 from apps.data.benchmark_datasets.prepare_natural_long_context import (
     BLOCK_SIZE, DEFAULT_TOKENIZER, MAX_CONTEXT, MIN_TOKENS, ROOT, FastBPETokenizer,
-    byte_level_pieces, exact_byte_lengths, file_hash, load_candidate, load_overlap_report,
+    byte_level_pieces, ensure_build_directory, exact_byte_lengths, file_hash, load_candidate, load_overlap_report,
     sha256, target_positions, write_array, write_manifest,
 )
 
 V1_HASH = '248d301bf18e05640ddaa9a1974bff012b556ad641f4ce5d6158fb3d579860f7'
-OUTPUT = ROOT / 'data/natural_long_context_v2'
+OUTPUT = ROOT / 'benchmarks/data/builds/natural_long_context_v2'
 DOMAINS = ('LongCode', 'LongScience', 'LongFantasy', 'LongNovel', 'LongJournal',
            'LongTechnical', 'LongEducation', 'LongHistory', 'LongGovernment')
 STANDARD_LIMIT = 54
@@ -108,9 +110,11 @@ def write_inventory(output, documents, rejected):
 
 
 def prepare(args):
-    output, legacy_path = args.output.resolve(), args.legacy.resolve()
-    if output == legacy_path.parent:
+    output, legacy_path = args.output.resolve(), resolve_manifest_path(args.legacy)
+    legacy_root = corpus_payload_root(legacy_path)
+    if output in (legacy_path.parent, legacy_root):
         raise ValueError('V2 output must not replace the immutable v1 corpus')
+    ensure_build_directory(output)
     legacy = get_manifest(legacy_path)
     if legacy['corpus_hash'] != V1_HASH:
         raise ValueError('Expected the pinned v1 corpus and target positions')
@@ -136,6 +140,8 @@ def prepare(args):
     if not fragments:
         raise ValueError('No v2 candidate fragments found')
     audit_path = output / 'training_overlap.json'
+    if output == OUTPUT and not audit_path.exists():
+        audit_path = PUBLISHED_METADATA_ROOT / 'v2/training_overlap.json'
     audit = {} if args.pre_audit else load_overlap_report(audit_path)
     for name in ('sources', 'arrays'):
         (output / name).mkdir(parents=True, exist_ok=True)
@@ -156,7 +162,7 @@ def prepare(args):
             if domain == 'LongCode':
                 row['repository_url'] = 'https://github.com/sqlite/sqlite'
             for path_key, hash_key in [('token_path', 'token_sequence_hash'), ('byte_path', 'byte_sequence_hash')]:
-                inherit_array(legacy_path.parent, output, original, path_key, hash_key)
+                inherit_array(legacy_root, output, original, path_key, hash_key)
         else:
             metadata, text = load_candidate(spec, None, {}, output / 'sources', args.download)
             if '\ufffd' in text or '\x00' in text or not text.strip():
@@ -224,7 +230,7 @@ def prepare(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=OUTPUT)
-    parser.add_argument('--legacy', type=Path, default=ROOT / 'data/natural_long_context/manifest.json')
+    parser.add_argument('--legacy', type=Path, default=PUBLISHED_METADATA_ROOT / 'v1/manifest.json')
     parser.add_argument('--candidate-dir', type=Path, default=ROOT / 'benchmarks/datasets/natural_long_context')
     parser.add_argument('--tokenizer', type=Path, default=DEFAULT_TOKENIZER)
     parser.add_argument('--download', action='store_true')

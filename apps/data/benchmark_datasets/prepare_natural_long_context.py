@@ -7,7 +7,7 @@ Arrow cache first (or --pg19 with an Arrow/Parquet file), then the pinned Parque
 snapshot. PG19 requires pyarrow, and PDF sources require Poppler's pdftotext.
 Raw sources and .npy arrays stay local, alongside the generated manifest.
 
-The overlap audit can write data/natural_long_context/training_overlap.json, or
+The overlap audit can write training_overlap.json into a separate build directory, or
 pass --overlap-report. Its format is {"documents": {"<doc_id>": {"status":
 "unknown" | "known_overlap" | "probable_holdout" | "verified_holdout",
 "evidence": ...}}}. Non-unknown findings require evidence; known overlaps are
@@ -33,11 +33,12 @@ from xml.etree import ElementTree
 import numpy as np
 import tokenizers
 
+from benchmarks.natural_long_context import PUBLISHED_METADATA_ROOT, corpus_payload_root
 from mini_llm.tokenizer.tokenizer import FastBPETokenizer
 
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_TOKENIZER = ROOT / "checkpoints/model_b_parallel_fork_migration_long/tokenizer.json"
-DEFAULT_OUTPUT = ROOT / "data/natural_long_context"
+DEFAULT_OUTPUT = ROOT / "benchmarks/data/builds/natural_long_context"
 DEFAULT_CANDIDATES = ROOT / "benchmarks/datasets/natural_long_context/natural_long_context_candidates.json"
 MAX_CONTEXT = 65_536
 BLOCK_SIZE = 128
@@ -47,6 +48,15 @@ TIER_TARGETS = {"smoke": 1, "standard": 4, "full": 16}
 STANDARD_DOCUMENT_LIMIT = 10
 # Four interleaved quartiles in the standard prefix, all 16 points in full.
 TARGET_PRIORITY = (9, 1, 13, 5, 11, 3, 15, 7, 8, 0, 12, 4, 10, 2, 14, 6)
+
+
+def ensure_build_directory(output: Path) -> None:
+    output = output.resolve()
+    published = [PUBLISHED_METADATA_ROOT]
+    for version in ('v1', 'v2'):
+        published.append(corpus_payload_root(PUBLISHED_METADATA_ROOT / version / 'manifest.json'))
+    if any(output.is_relative_to(root) for root in published):
+        raise ValueError('Build output must not replace a published corpus; choose a separate --output directory')
 
 
 def sha256(data: bytes) -> str:
@@ -326,6 +336,7 @@ def select_tier_documents(documents: list[dict], priority: list[str]) -> dict[st
 
 
 def prepare(args: argparse.Namespace) -> dict:
+    ensure_build_directory(args.output)
     candidates = json.loads(args.candidates.read_text(encoding="utf-8"))
     specs = candidates["documents"]
     domain_labels = candidates.get("domain_labels", {})
@@ -334,6 +345,8 @@ def prepare(args: argparse.Namespace) -> dict:
         raise ValueError("candidate doc_id values must be unique lowercase slugs")
     priority = list(dict.fromkeys([*candidates["tier_priority"], *ids]))
     audit_path = args.overlap_report or args.output / "training_overlap.json"
+    if args.overlap_report is None and args.output.resolve() == DEFAULT_OUTPUT and not audit_path.exists():
+        audit_path = PUBLISHED_METADATA_ROOT / 'v1/training_overlap.json'
     audit_used = args.overlap_report is not None or audit_path.exists()
     audit = load_overlap_report(audit_path) if audit_used else {}
 

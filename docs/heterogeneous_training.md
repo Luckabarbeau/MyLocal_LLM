@@ -65,7 +65,7 @@ on each invocation. EOF or timeout aborts the run and terminates sibling workers
 
 ## Configuration
 
-`configs/heterogeneous_smoke.json` contains this machine's working runtime paths,
+`ops/training/heterogeneous/configs/heterogeneous_smoke.json` contains this machine's working runtime paths,
 per-device batch/context caps, a named AMD anchor, and explicit Triton selectors.
 The reduced model preserves production's 16 query / 4 KV heads of width 64,
 512-token local window, and aligned pooling blocks. It reduces depth to two
@@ -76,13 +76,13 @@ This is a passing synthetic GPU example, not a production configuration.
 Runtime-only preflight (CuPy matmul, not model training):
 
 ```sh
-.venv/bin/python scripts/preflight_heterogeneous.py --config configs/heterogeneous_smoke.json
+.venv/bin/python -m ops.preflight.heterogeneous.preflight_heterogeneous --config ops/training/heterogeneous/configs/heterogeneous_smoke.json
 ```
 
 Verified two-update BF16 CUDA+HIP model smoke invocation:
 
 ```sh
-OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 .venv/bin/python train_heterogeneous.py --config configs/heterogeneous_smoke.json --steps 2
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 .venv/bin/python train_heterogeneous.py --config ops/training/heterogeneous/configs/heterogeneous_smoke.json --steps 2
 ```
 
 Production mode requires `smoke: false`, explicit `train_shards` (a list of packed

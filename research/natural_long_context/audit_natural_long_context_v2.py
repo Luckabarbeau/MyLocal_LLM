@@ -19,6 +19,9 @@ from zipfile import ZipFile
 import numpy as np
 from tokenizers import Tokenizer
 
+from apps.data.benchmark_datasets.prepare_natural_long_context import ensure_build_directory
+from benchmarks.natural_long_context import PUBLISHED_METADATA_ROOT, corpus_payload_root, resolve_manifest_path
+
 ROOT = Path(__file__).resolve().parents[2]
 ENSEMBLE = ROOT / 'token_shards_ensemble_32k_mixed'
 PACKED = ('technical_docs', 'c_edu', 'cpp_edu')
@@ -365,8 +368,10 @@ def scan_packed(name, directory, source, blocks):
 
 
 def audit(args):
-    raw = args.manifest.read_bytes()
+    manifest_path = resolve_manifest_path(args.manifest)
+    raw = manifest_path.read_bytes()
     manifest = json.loads(raw)
+    payload_root = corpus_payload_root(manifest_path)
     prepared = {}
     for row in records(manifest):
         ident = doc_id(row)
@@ -396,7 +401,7 @@ def audit(args):
     blocks, skipped = {}, {}
     for ident, row in prepared.items():
         try:
-            blocks[ident], reason = eval_blocks(row, manifest, args.manifest.parent, canonical)
+            blocks[ident], reason = eval_blocks(row, manifest, payload_root, canonical)
         except OSError as exc:
             reason = str(exc)
         if reason:
@@ -491,7 +496,7 @@ def audit(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--manifest', type=Path, default=ROOT / 'data/natural_long_context_v2/manifest.json')
+    parser.add_argument('--manifest', type=Path, default=PUBLISHED_METADATA_ROOT / 'v2/manifest.json')
     parser.add_argument('--training-root', type=Path, default=ENSEMBLE)
     parser.add_argument('--checkpoints', type=Path, default=ROOT / 'checkpoints')
     parser.add_argument('--repo-root', type=Path, help='optional directory of historical repo checkouts; hints only')
@@ -501,8 +506,10 @@ def main():
     parser.add_argument('--output', type=Path, help='write overlay atomically; omit for stdout')
     args = parser.parse_args()
     try:
-        if args.output and args.manifest.resolve() == args.output.resolve():
-            raise ValueError('audit output must not replace the prepared manifest')
+        if args.output:
+            if resolve_manifest_path(args.manifest) == args.output.resolve():
+                raise ValueError('audit output must not replace the prepared manifest')
+            ensure_build_directory(args.output.resolve().parent)
         report = audit(args)
     except (OSError, ValueError) as exc:
         parser.exit(1, f'audit: {exc}\n')

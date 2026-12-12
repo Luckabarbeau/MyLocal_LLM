@@ -12,9 +12,26 @@ from benchmarks.prepare_natural_long_context_v2 import DOMAINS, V1_HASH, members
 from mini_llm.tokenizer.tokenizer import FastBPETokenizer
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / 'data'
-LEGACY = DATA / 'natural_long_context/manifest.json'
-EXPANDED = DATA / 'natural_long_context_v2/manifest.json'
+PUBLISHED = ROOT / 'benchmarks/datasets/natural_long_context'
+LEGACY = PUBLISHED / 'v1/manifest.json'
+EXPANDED = PUBLISHED / 'v2/manifest.json'
+
+
+@pytest.mark.parametrize(('canonical', 'name'), [(LEGACY, 'natural_long_context'),
+                                                (EXPANDED, 'natural_long_context_v2')])
+def test_published_manifest_layout_keeps_legacy_paths(canonical, name):
+    from apps.data.benchmark_datasets.prepare_natural_long_context import ensure_build_directory
+    from benchmarks.natural_long_context import corpus_payload_root, resolve_manifest_path
+
+    legacy_path = ROOT / 'data' / name / 'manifest.json'
+    payload = ROOT / 'benchmarks/data' / name
+    for path in (legacy_path, payload / 'manifest.json', canonical):
+        assert resolve_manifest_path(path) == canonical
+        assert corpus_payload_root(path) == payload.resolve()
+        assert get_manifest(path) == get_manifest(canonical)
+    for path in (canonical.parent, payload):
+        with pytest.raises(ValueError, match='must not replace'):
+            ensure_build_directory(path)
 
 
 def test_candidate_inputs_keep_the_legacy_paths():
@@ -74,8 +91,10 @@ def test_audited_manifest_versions_and_exclusions():
 
 
 def test_local_expanded_arrays_and_fixed_target_grid():
+    from benchmarks.natural_long_context import corpus_payload_root
+
     tokenizer_file = ROOT / 'checkpoints/model_b_parallel_fork_migration_long/tokenizer.json'
-    if not tokenizer_file.is_file() or not (EXPANDED.parent / 'arrays').is_dir():
+    if not tokenizer_file.is_file() or not (corpus_payload_root(EXPANDED) / 'arrays').is_dir():
         pytest.skip('requires local Model B tokenizer and expanded corpus arrays')
     tokenizer = FastBPETokenizer.load(str(tokenizer_file))
     _, rows = load_corpus(EXPANDED, tokenizer, tier='full_v2')

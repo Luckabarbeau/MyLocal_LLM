@@ -75,7 +75,7 @@ tests/htmlcov/
 # Ignore diagnostics for archived files (they're not part of the main codebase)
 /archive/
 
-# Generated data in project root (not mini_llm/data/ which is source)
+# Ignore accidental regeneration of the retired root data directory
 /data/
 /output/
 /results/
@@ -108,7 +108,7 @@ archive/
 tokenizer_*.json
 tokenizer_*.meta.json
 
-# Benchmark data and generated outputs; put new captures under benchmarks/results/.
+# Local benchmark payloads and rebuilds; put new captures under benchmarks/results/.
 benchmarks/data/
 benchmarks/results/
 benchmarks/*.csv

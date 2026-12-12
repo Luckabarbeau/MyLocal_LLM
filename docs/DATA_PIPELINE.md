@@ -81,7 +81,7 @@ shards before a strict resume.
 ## 2. Pinned long-form Model B run-family identity
 
 The current long-form mixture extension is pinned by
-`configs/common_pile_longform_v01.json` to:
+`apps/data/configs/common_pile_longform_v01.json` to:
 
 | Field | Pinned value |
 |---|---|
@@ -104,7 +104,7 @@ match the pinned configuration.
 
 ## 3. Create a new mixed-shard run family
 
-Use `prepare_ensemble_mixture.py` for the current multi-source workflow. It is
+Use `python -m apps.data.prepare_ensemble_mixture` for the current multi-source workflow. The root `prepare_ensemble_mixture.py` command still works. It is
 the sole public entry point for shared-tokenizer training, per-source packed
 shards, resumable source-level orchestration, and the root mixture manifest.
 The former context-truncating single-corpus generator and standalone tokenizer
@@ -115,7 +115,7 @@ tokenizer inside an existing mixture or checkpoint family.
 
 ### 3.1 Define the source mixture
 
-`configs/pretraining_coding_mix.json` is the current example schema. Each source
+`apps/data/configs/pretraining_coding_mix.json` is the current example schema. Each source
 has a relative raw-data path plus independent tokenizer-training and pretraining
 weights. Preserve the config file and its SHA with run records.
 
@@ -124,7 +124,7 @@ weights. Preserve the config file and its SHA with run records.
 ```bash
 RAYON_NUM_THREADS=16 .venv/bin/python prepare_ensemble_mixture.py tokenizer \
   --data-root ../pretraining_data \
-  --mix-config configs/pretraining_coding_mix.json \
+  --mix-config apps/data/configs/pretraining_coding_mix.json \
   --output-root /absolute/path/to/new_mixture_root \
   --vocab-size 32768 \
   --sample-documents 200000 \
@@ -150,7 +150,7 @@ run family and requires retokenizing every source.
 ```bash
 .venv/bin/python prepare_ensemble_mixture.py shards \
   --data-root ../pretraining_data \
-  --mix-config configs/pretraining_coding_mix.json \
+  --mix-config apps/data/configs/pretraining_coding_mix.json \
   --output-root /absolute/path/to/new_mixture_root \
   --workers 8 \
   --pending-batches 16 \
@@ -200,7 +200,7 @@ Only after this validation should the root be supplied to
 ```bash
 .venv/bin/python prepare_ensemble_mixture.py reweight \
   --data-root ../pretraining_data \
-  --mix-config configs/pretraining_coding_mix.json \
+  --mix-config apps/data/configs/pretraining_coding_mix.json \
   --output-root /absolute/path/to/new_mixture_root
 ```
 

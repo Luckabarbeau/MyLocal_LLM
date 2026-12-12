@@ -26,8 +26,11 @@ environment already provides the dependencies, it may be used instead, but
 
 This directory owns task banks (`tasks/`), suite definitions (`configs/`), and
 published benchmark inputs. `datasets/natural_long_context/` contains the
-candidate definitions used to build that corpus. Dataset preparation commands
-live in `apps/data/benchmark_datasets/`. Low-level performance tools and
+candidate definitions and published v1/v2 manifests, overlap records, and
+inventory. The raw downloads and arrays are local under `benchmarks/data/`.
+The evaluator recognizes the historical manifest paths in unchanged suite files;
+there is no root `data/` directory. Dataset preparation commands live in
+`apps/data/benchmark_datasets/` and default to `benchmarks/data/builds/`. Low-level performance tools and
 reference implementations live under `devtools/`, not in the suite tree.
 The live scheduler and unmigrated scorers are still here, along with compatibility
 entry points. See [`AGENTS.md`](../AGENTS.md) for the current migration status.

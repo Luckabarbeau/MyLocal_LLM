@@ -97,6 +97,25 @@ def tiny_corpus(tmp_path):
     return manifest, _Tokenizer(tokenizer_config), tokens
 
 
+def test_published_metadata_and_legacy_alias_read_the_same_payload(tiny_corpus, monkeypatch):
+    from benchmarks import natural_long_context as scorer
+
+    manifest, tokenizer, expected = tiny_corpus
+    metadata = manifest.parent / 'published'
+    canonical = metadata / 'v1/manifest.json'
+    canonical.parent.mkdir(parents=True)
+    manifest.rename(canonical)
+    manifest.symlink_to(canonical)
+    monkeypatch.setattr(scorer, 'PUBLISHED_METADATA_ROOT', metadata)
+    monkeypatch.setattr(scorer, '_PUBLISHED_PAYLOADS', {'v1': manifest.parent})
+
+    for path in (manifest, canonical):
+        corpus, rows = load_corpus(path, tokenizer, tier='smoke')
+        assert corpus == get_manifest(canonical)
+        for row, tokens, _ in rows:
+            np.testing.assert_array_equal(tokens, expected[row['document_id']])
+
+
 def _run(model, corpus, dest, contexts, **kwargs):
     manifest, tokenizer, _ = corpus
     return run_natural_long_context(model, tokenizer, dest=dest, manifest=manifest,
@@ -279,19 +298,22 @@ def test_counterfactuals_preserve_targets_and_recent_history_deterministically(m
 
 def test_prepared_corpus_validates_when_arrays_are_installed():
     root = Path(__file__).resolve().parents[1]
-    manifest = root / 'data' / 'natural_long_context' / 'manifest.json'
-    if not manifest.exists():
-        pytest.skip('prepared natural long-context corpus is not installed')
+    from benchmarks.natural_long_context import PUBLISHED_METADATA_ROOT, corpus_payload_root
+
+    manifest = PUBLISHED_METADATA_ROOT / 'v1/manifest.json'
+    payload = corpus_payload_root(manifest)
     metadata = get_manifest(manifest)
-    paths = [manifest.parent / row[key] for row in metadata['documents']
+    paths = [payload / row[key] for row in metadata['documents']
              for key in ('token_path', 'byte_path') if key in row]
     if paths and not any(path.exists() for path in paths):
         pytest.skip('prepared natural long-context arrays are not installed')
 
     from mini_llm.tokenizer.tokenizer import FastBPETokenizer
 
-    tokenizer = FastBPETokenizer.load(str(root / 'checkpoints' / 'model_b_parallel_fork_migration_long'
-                                         / 'tokenizer.json'))
+    tokenizer_path = root / 'checkpoints/model_b_parallel_fork_migration_long/tokenizer.json'
+    if not tokenizer_path.is_file():
+        pytest.skip('requires the original Model B checkpoint tokenizer')
+    tokenizer = FastBPETokenizer.load(str(tokenizer_path))
     corpus, documents = load_corpus(manifest, tokenizer, tier='full')
     assert corpus['max_context'] == max(CONTEXTS)
     assert [row['document_id'] for row, _, _ in documents] == sorted(

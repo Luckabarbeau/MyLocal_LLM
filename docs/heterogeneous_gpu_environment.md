@@ -21,7 +21,8 @@ timeout. A failed worker does not prevent checking the remaining workers.
 Repository root on this machine:
 `/home/lucka/Documents/my_local_LLM/MyLocal_LLM`.
 
-The existing AMD launcher is `scripts/run_r9700_preflight.sh`. With its default
+The AMD launcher is `ops/preflight/rocm/run_r9700_preflight.sh`; the historical
+`scripts/run_r9700_preflight.sh` path still works. With its default
 ROCm location and no inherited library path, its effective settings are:
 
 | Setting | AMD | NVIDIA |

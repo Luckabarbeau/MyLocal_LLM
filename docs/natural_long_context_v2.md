@@ -4,7 +4,7 @@ V2 adds a separate corpus without changing the [legacy configuration or results]
 
 ## Corpus
 
-**90 documents, 89 independent clusters, 20,802,272 tokens.** Lengths are measured with the exact 32,768-token Model B tokenizer after extraction. A qualifying document has at least 67,584 tokens. The shortest retained one has 72,067. The [inventory](../data/natural_long_context_v2/inventory.csv), [domain statistics](../data/natural_long_context_v2/domain_statistics.csv), and [manifest](../data/natural_long_context_v2/manifest.json) identify each work, its revision and license where applicable, and the source, processed-text, and token hashes. Raw downloads and reusable NPY arrays are local; they are not distributed in Git.
+**90 documents, 89 independent clusters, 20,802,272 tokens.** Lengths are measured with the exact 32,768-token Model B tokenizer after extraction. A qualifying document has at least 67,584 tokens. The shortest retained one has 72,067. The [inventory](../benchmarks/datasets/natural_long_context/v2/inventory.csv), [domain statistics](../benchmarks/datasets/natural_long_context/v2/domain_statistics.csv), and [manifest](../benchmarks/datasets/natural_long_context/v2/manifest.json) identify each work, its revision and license where applicable, and the source, processed-text, and token hashes. Raw downloads and reusable NPY arrays are local; they are not distributed in Git.
 
 | Domain | Documents | Works / independent clusters | Total tokens | Min | Median | Max | Standard v2 docs |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -22,17 +22,17 @@ Code spans 19 distinct projects and 14 languages, including CPython, pandas, Pos
 
 ### Contamination
 
-The [audit](natural_long_context_v2_audit.md) scanned 12 source provenance indexes, three smaller packed training sources, and targeted train passages for matched long-form records. Two OpenStax Physics volumes were **known overlaps** and removed. The original nine overlapping PG19 works remain excluded and are not counted as v2 candidates. All 90 v2 documents are **unknown**, with **zero verified or probable holdouts** in every domain. Incomplete indexes for FineWeb, FineWeb-Edu, FinePDFs, PeS2o and GitHub prevent a clean validation claim; recent source revisions can preserve old passages. The [v2 validation exclusions](../data/natural_long_context_v2/validation_exclusions.json) give future dataset builders document/work identities and hashes to check against, not a change to the active training pipeline.
+The [audit](natural_long_context_v2_audit.md) scanned 12 source provenance indexes, three smaller packed training sources, and targeted train passages for matched long-form records. Two OpenStax Physics volumes were **known overlaps** and removed. The original nine overlapping PG19 works remain excluded and are not counted as v2 candidates. All 90 v2 documents are **unknown**, with **zero verified or probable holdouts** in every domain. Incomplete indexes for FineWeb, FineWeb-Edu, FinePDFs, PeS2o and GitHub prevent a clean validation claim; recent source revisions can preserve old passages. The [v2 validation exclusions](../benchmarks/datasets/natural_long_context/v2/validation_exclusions.json) give future dataset builders document/work identities and hashes to check against, not a change to the active training pipeline.
 
 ## Reproduce and run
 
-From the repository root. The v2 builder reuses, but does not write to, the pinned v1 corpus. If its v1 arrays are not present, first prepare them using the [legacy instructions](natural_long_context.md). Use the same checkpoint tokenizer and extractor versions recorded in the manifest (including `pdftotext` for PDFs); a changed pinned asset fails verification. The local builds used `tokenizers` 0.23.2.
+From the repository root. The v2 builder reuses, but does not write to, the pinned v1 corpus. If the local v1 arrays are not present, first prepare v1 using the [legacy instructions](natural_long_context.md), then pass `--legacy benchmarks/data/builds/natural_long_context/manifest.json` to the v2 builder. V2 output defaults to `benchmarks/data/builds/natural_long_context_v2`; select that rebuilt manifest explicitly in a copied suite to evaluate it. Use the same checkpoint tokenizer and extractor versions recorded in the manifest (including `pdftotext` for PDFs); a changed pinned asset fails verification. The local builds used `tokenizers` 0.23.2.
 
 ```sh
-# Reuse the checked-in audit overlay and cached pinned source assets:
-MINI_LLM_BACKEND=numpy .venv/bin/python -m benchmarks.prepare_natural_long_context_v2
+# Reuse the checked-in audit overlay; use --download if the build cache is empty:
+MINI_LLM_BACKEND=numpy .venv/bin/python -m apps.data.benchmark_datasets.prepare_natural_long_context_v2
 # Fetch any missing v2 source assets on another machine:
-MINI_LLM_BACKEND=numpy .venv/bin/python -m benchmarks.prepare_natural_long_context_v2 --download
+MINI_LLM_BACKEND=numpy .venv/bin/python -m apps.data.benchmark_datasets.prepare_natural_long_context_v2 --download
 ```
 
 To repeat contamination screening from local training data, follow the [pre-audit, audit, and rebuild commands](natural_long_context_v2_audit.md#rerun-after-preparation). A fresh offline v2 build produced a byte-identical manifest. The v1 manifest was byte-identical before and after.
@@ -111,6 +111,6 @@ The standard run completed **3,456 forwards**, using **56,401,920 input tokens**
 - `benchmarks/prepare_natural_long_context_v2.py`, `benchmarks/natural_v2_{code,literary,science,technical}_candidates.json`: pinned acquisition, length checks, immutable legacy reuse, independent tier selection, inventory and exclusions.
 - `benchmarks/audit_natural_long_context_v2.py`: reproducible index/shard audit and checkpoint-source provenance.
 - `benchmarks/natural_long_context.py`, `benchmarks/natural_long_context_report.py`: versioned tier dispatch, positive/degradation gains, exact monotonicity, effective context, group-aware bootstrap, and comparisons from saved arrays.
-- `benchmarks/configs/natural_long_context_utilization_v2.json` and `data/natural_long_context_v2/`: opt-in configuration, versioned manifest, audit overlay, inventory, statistics and exclusions.
+- `benchmarks/configs/natural_long_context_utilization_v2.json` and `benchmarks/datasets/natural_long_context/v2/`: opt-in configuration, versioned manifest, audit overlay, inventory, statistics and exclusions.
 
 Validated with **86 CPU tests**, including v1 version boundaries, actual v2 array hashes and alignment, deterministic balanced selection, known-overlap filtering, gain/monotonicity/effective-context arithmetic, cluster bootstrap and resume behavior. The production v2 standard run independently verified Model B's 65K GPU execution across the expanded selection.

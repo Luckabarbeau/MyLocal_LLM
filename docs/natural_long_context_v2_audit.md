@@ -2,7 +2,7 @@
 
 ## Benchmark decision (local snapshot, 2026-11-30)
 
-The final [audit overlay](../data/natural_long_context_v2/training_overlap.json) covers **92 qualifying documents before exclusions**. It confirmed overlap for **OpenStax University Physics volumes 1 and 2**: 7 and 11 target blocks, respectively, contain 24-word normalized passages found inside the corresponding `long_pressbooks` training spans. No full 128-token target matched verbatim. Both volumes were excluded from v2; the third volume did not have a confirmed hit and remains `unknown` (not an independent clean source). The other 89 retained documents are also `unknown`. The final manifest binds the audit and source-pin hashes. Neither the legacy corpus nor any training corpus was changed.
+The final [audit overlay](../benchmarks/datasets/natural_long_context/v2/training_overlap.json) covers **92 qualifying documents before exclusions**. It confirmed overlap for **OpenStax University Physics volumes 1 and 2**: 7 and 11 target blocks, respectively, contain 24-word normalized passages found inside the corresponding `long_pressbooks` training spans. No full 128-token target matched verbatim. Both volumes were excluded from v2; the third volume did not have a confirmed hit and remains `unknown` (not an independent clean source). The other 89 retained documents are also `unknown`. The final manifest binds the audit and source-pin hashes. Neither the legacy corpus nor any training corpus was changed.
 
 The repeatable scan found **20 `unknown`, 0 confirmed** in the legacy **replacement** manifest. As a positive control, a temporary reconstruction of the nine original PG19 rows found **all nine** by Gutenberg train identity and reproduced the [previous audit](natural_long_context_data_audit.md): **94** exact 128-token targets, with normalized passage anchors in all 16 targets apiece for the two zero-exact books. Those nine are known train-corpus overlaps if reintroduced. This does not prove that training sampled those particular documents or targets. Loader compatibility, candidate isolation, a positive packed-shard passage, and a title-only negative control were also checked.
 
@@ -13,17 +13,17 @@ The first acquisition preview (`natural_v2_code_candidates.json`, 18 rows) found
 From the repository root, with the project's `numpy` and `tokenizers` installed:
 
 ```sh
-MINI_LLM_BACKEND=numpy .venv/bin/python -m benchmarks.prepare_natural_long_context_v2 --pre-audit
-MINI_LLM_BACKEND=numpy .venv/bin/python -m benchmarks.audit_natural_long_context_v2 \
-  --manifest data/natural_long_context_v2/pre_audit_manifest.json \
+MINI_LLM_BACKEND=numpy .venv/bin/python -m apps.data.benchmark_datasets.prepare_natural_long_context_v2 --pre-audit
+MINI_LLM_BACKEND=numpy .venv/bin/python -m research.natural_long_context.audit_natural_long_context_v2 \
+  --manifest benchmarks/data/builds/natural_long_context_v2/pre_audit_manifest.json \
   --screen-candidates --index-source opencoder_snippets --index-source opencoder_algorithmic \
   --index-source codenet_accepted --index-source apps_train --index-source taco_train \
-  --output data/natural_long_context_v2/training_overlap.json
-MINI_LLM_BACKEND=numpy .venv/bin/python -m benchmarks.prepare_natural_long_context_v2
+  --output benchmarks/data/builds/natural_long_context_v2/training_overlap.json
+MINI_LLM_BACKEND=numpy .venv/bin/python -m apps.data.benchmark_datasets.prepare_natural_long_context_v2
 ```
 
 1. Point `--manifest` at the **combined prepared, unfiltered** manifest. Audit before applying an existing exclusion overlay, or preserve the unfiltered manifest as the audit input so reruns can still see excluded IDs. The script never uses existing contamination labels as evidence.
-2. Review `known_overlap` separately, then rerun preparation with the overlay. The loader consumes `documents[id] = {status, evidence}`; `candidate_screen` is advisory and never adds a loader entry or exclusion. Omitting `--output` prints the report without writing files. To test before v2 preparation, substitute `data/natural_long_context/manifest.json` and write to `/tmp` or stdout, **not** to the v2 overlay.
+2. Review `known_overlap` separately, then rerun preparation with the overlay. The loader consumes `documents[id] = {status, evidence}`; `candidate_screen` is advisory and never adds a loader entry or exclusion. Omitting `--output` prints the report without writing files. To test before v2 preparation, substitute `benchmarks/datasets/natural_long_context/v1/manifest.json` and write to `/tmp` or stdout, **not** to the v2 overlay.
 3. `--training-root` and `--checkpoints` can point at another copy of the ensemble and checkpoint metadata. Optionally pass `--repo-root /media/lucka/Transcend/local_llm_stuff/pretraining_data/repos` for archived Git remote/HEAD/date hints. The default manifest contract is the legacy-shaped `documents` list (or ID-keyed mapping), `doc_id`/`document_id`, and, for passage checks, `token_path` relative to the manifest, `token_sequence_hash`, `tokenizer_hash`, and `target_block_positions`. Missing tokenizer/array compatibility disables passage comparisons, not metadata screening; corrupt array hashes or out-of-range target positions fail the audit. A missing prepared manifest fails without replacing the overlay.
 
 ## Evidence rules and coverage

@@ -17,6 +17,12 @@ CONTEXTS = (512, 1024, 2048, 4096, 8192, 16384, 32768, 65536)
 TIER_BLOCKS = {'smoke': 1, 'standard': 4, 'full': 16, 'standard_v2': 8, 'full_v2': 16}
 STATUSES = {'verified_holdout', 'probable_holdout', 'unknown'}
 PROTOCOL_VERSION = 1
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+PUBLISHED_METADATA_ROOT = _REPO_ROOT / 'benchmarks/datasets/natural_long_context'
+_PUBLISHED_PAYLOADS = {
+    'v1': _REPO_ROOT / 'benchmarks/data/natural_long_context',
+    'v2': _REPO_ROOT / 'benchmarks/data/natural_long_context_v2',
+}
 PARAMETERS = {'manifest', 'tier', 'contexts', 'domains', 'contamination_statuses', 'block_size',
               'exact_reference_tokens', 'counterfactual_contexts', 'counterfactual_docs_per_domain',
               'historical_chunk_size', 'bootstrap_samples', 'seed', 'unchanged_tolerance',
@@ -32,8 +38,17 @@ def array_digest(array):
     return hashlib.sha256(array.tobytes()).hexdigest()
 
 
+def resolve_manifest_path(path):
+    """Keep frozen suites' former root-data paths valid without a filesystem alias."""
+    path = Path(path).resolve()
+    for version, payload in _PUBLISHED_PAYLOADS.items():
+        if path in (payload / 'manifest.json', _REPO_ROOT / 'data' / payload.name / 'manifest.json'):
+            return PUBLISHED_METADATA_ROOT / version / 'manifest.json'
+    return path
+
+
 def get_manifest(path):
-    path = Path(path)
+    path = resolve_manifest_path(path)
     manifest = json.loads(path.read_text(encoding='utf-8'))
     if manifest.get('schema_version') != 1:
         raise ValueError(f'{path}: expected corpus schema 1')
@@ -41,6 +56,15 @@ def get_manifest(path):
     if actual != manifest.get('corpus_hash'):
         raise ValueError(f'{path}: corpus manifest checksum mismatch')
     return manifest
+
+
+def corpus_payload_root(manifest_path):
+    """Resolve payloads for the two checked-in manifests; local builds are self-contained."""
+    path = resolve_manifest_path(manifest_path)
+    for version, root in _PUBLISHED_PAYLOADS.items():
+        if path == PUBLISHED_METADATA_ROOT / version / 'manifest.json':
+            return root.resolve()
+    return path.parent
 
 
 def _array(root, name, expected, size):
@@ -54,7 +78,7 @@ def _array(root, name, expected, size):
 
 
 def load_corpus(path, tokenizer, *, tier, domains=None, statuses=STATUSES):
-    path = Path(path).resolve()
+    root = corpus_payload_root(path)
     corpus = get_manifest(path)
     if tier.endswith('_v2') and (corpus.get('corpus_version') != 'v2'
                                   or corpus.get('preparation', {}).get('state') != 'audited'):
@@ -85,10 +109,10 @@ def load_corpus(path, tokenizer, *, tier, domains=None, statuses=STATUSES):
         if (size < minimum or len(starts) != TIER_BLOCKS['full'] or ordered[0] < maximum
                 or ordered[-1] + block > size or any(b - a < block for a, b in zip(ordered, ordered[1:]))):
             raise ValueError(f'{ident}: invalid length or target blocks')
-        tokens = _array(path.parent, row['token_path'], sha, size)
+        tokens = _array(root, row['token_path'], sha, size)
         if tokens.max() >= len(tokenizer):
             raise ValueError(f'{ident}: token outside checkpoint vocabulary')
-        byte_lengths = (_array(path.parent, row['byte_path'], row['byte_sequence_hash'], size)
+        byte_lengths = (_array(root, row['byte_path'], row['byte_sequence_hash'], size)
                         if row.get('byte_path') else None)
         if byte_lengths is not None and int(byte_lengths.sum()) != row['text_utf8_bytes']:
             raise ValueError(f'{ident}: token byte counts do not sum to document byte count')

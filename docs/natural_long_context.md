@@ -7,10 +7,10 @@ This benchmark measures how supplied history changes next-token log loss on the 
 From the repository root, with the checkpoint tokenizer, project virtual environment and CuPy available:
 
 ```sh
-# Already prepared on this machine. Rebuild from the local source cache:
-MINI_LLM_BACKEND=numpy .venv/bin/python -m benchmarks.prepare_natural_long_context
+# Rebuild in benchmarks/data/builds/natural_long_context (or pass --output):
+MINI_LLM_BACKEND=numpy .venv/bin/python -m apps.data.benchmark_datasets.prepare_natural_long_context
 # On a new machine, fetch missing pinned assets; PDF extraction needs pdftotext:
-MINI_LLM_BACKEND=numpy .venv/bin/python -m benchmarks.prepare_natural_long_context --download
+MINI_LLM_BACKEND=numpy .venv/bin/python -m apps.data.benchmark_datasets.prepare_natural_long_context --download
 
 # One document per domain; 4K, 8K and 65K:
 CUDA_VISIBLE_DEVICES=1 MINI_LLM_BACKEND=cupy .venv/bin/python -m benchmarks.run_checkpoint_suite \
@@ -57,7 +57,9 @@ The baseline is step **23,250** (48,782,081,516 supervised tokens); training at 
 
 ## Corpus and contamination
 
-The [manifest](../data/natural_long_context/manifest.json) contains **20 natural documents, 4,499,653 tokens**, with a range of **81,043–735,233** tokens using the exact 32,768-token checkpoint tokenizer. Every document meets the conservative minimum of 67,584 tokens, enough for all targets to support the exact 65K reference. Each sequence is one natural work or source file. The two SQLite examples are single non-amalgamated C files from a pinned distribution; the benchmark does not mix them with a repository-serialization category. Extracted PDF text preserves full document order but does not represent complex page layout or mathematical typesetting losslessly.
+The checked-in manifest and audit records are separate from the local arrays and downloads. Existing arrays and source downloads live under `benchmarks/data/`. The scorer still accepts the historical manifest names in frozen suites even though root `data/` is gone. To evaluate a rebuild, point a copy of the suite at the rebuilt manifest; do not replace the published files or edit a live suite in place.
+
+The [manifest](../benchmarks/datasets/natural_long_context/v1/manifest.json) contains **20 natural documents, 4,499,653 tokens**, with a range of **81,043–735,233** tokens using the exact 32,768-token checkpoint tokenizer. Every document meets the conservative minimum of 67,584 tokens, enough for all targets to support the exact 65K reference. Each sequence is one natural work or source file. The two SQLite examples are single non-amalgamated C files from a pinned distribution; the benchmark does not mix them with a repository-serialization category. Extracted PDF text preserves full document order but does not represent complex page layout or mathematical typesetting losslessly.
 
 | Domain in reports | Docs | Min–max tokens | Document IDs |
 |---|---:|---:|---|
@@ -71,7 +73,7 @@ The [manifest](../data/natural_long_context/manifest.json) contains **20 natural
 | LongHistory | 1 | 295,323 | `nasa-sp-4214` |
 | LongGovernment | 4 | 205,669–735,233 | `us-pl117-169`, `us-pl117-58`, `us-j6-report`, `us-erp-2025` |
 
-The audit found all nine initially selected PG19 test books in indexed Gutenberg training, including exact or normalized matches in target regions. [The overlap records](../data/natural_long_context/training_overlap.json) exclude them before tier selection. The retained sources are not established holdouts: they all have **unknown** training overlap, particularly in web, PDF and code sources without complete searchable provenance. These are preliminary diagnostic scores, not a clean estimate of out-of-sample generalization. The [candidate pins](../benchmarks/natural_long_context_candidates.json) record source and license information. The generated [validation exclusions](../data/natural_long_context/validation_exclusions.json) are for future dataset builders; this benchmark does not modify the sampler or automatically filter existing data. Match identities and overlapping editions/excerpts, not just hashes.
+The audit found all nine initially selected PG19 test books in indexed Gutenberg training, including exact or normalized matches in target regions. [The overlap records](../benchmarks/datasets/natural_long_context/v1/training_overlap.json) exclude them before tier selection. The retained sources are not established holdouts: they all have **unknown** training overlap, particularly in web, PDF and code sources without complete searchable provenance. These are preliminary diagnostic scores, not a clean estimate of out-of-sample generalization. The [candidate pins](../benchmarks/natural_long_context_candidates.json) record source and license information. The generated [validation exclusions](../benchmarks/datasets/natural_long_context/v1/validation_exclusions.json) are for future dataset builders; this benchmark does not modify the sampler or automatically filter existing data. Match identities and overlapping editions/excerpts, not just hashes.
 
 The tiers are nested by both document and target position: smoke has **9** documents × **128** targets, standard **10** × **512**, and full **20** × **2,048**. This is smaller than the requested production-scale corpus; most domains currently have too few documents to support strong conclusions about the domain. Candidate additions must pass the same length and provenance checks without padding. Books of different genres, scientific dissertations and monographs, and non-SQLite code are useful priorities.
 

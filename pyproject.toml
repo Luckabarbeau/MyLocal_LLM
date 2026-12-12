@@ -59,5 +59,6 @@ markers = [
 ]
 
 [tool.setuptools.package-data]
+"apps.data" = ["configs/*.json"]
 "mini_llm_eval" = ["generation_prompts_v1.json"]
 "mini_llm.ops" = ["native_packed_cpu.cpp", "gguf_codebooks.h", "ggml_packed_cpu.cpp", "q2_cpu_simd.h"]

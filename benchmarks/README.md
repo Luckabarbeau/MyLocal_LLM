@@ -41,9 +41,16 @@ The exploratory PyTorch Model B harness and its results are also preserved at
 
 ## Primary entry point: unified generation and evaluation
 
-`benchmarks/run_unified.py` is the common launcher for native checkpoints,
-registered local GGUF/Safetensors models, and registered OpenAI-compatible remote
-models. It uses the shared model-loading and evaluation engine. Existing specialist
+`mini-llm-benchmark` (or `python -m apps.benchmark.run_unified`) is the common
+launcher for native checkpoints, registered local GGUF/Safetensors models, and
+registered OpenAI-compatible remote models. It uses the shared model-loading and
+evaluation engine. The checkout command `python -m benchmarks.run_unified` and
+its direct script path still work. Installed generation runs can start from any
+working directory using explicit registry/checkpoint and output paths; the
+installed app includes the default prompt bank. The `--legacy-suite` adapter
+still requires the source checkout and its existing repository-relative paths.
+
+Existing specialist
 WikiText, code, capability, and retrieval scorers remain authoritative and are
 available through `--legacy-suite`; the adapter does not change their scoring.
 

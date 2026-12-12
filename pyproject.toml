@@ -42,8 +42,11 @@ external = [
     "Jinja2>=3.1.6,<4",
 ]
 
+[project.scripts]
+mini-llm-benchmark = "apps.benchmark.run_unified:main"
+
 [tool.setuptools.packages.find]
-include = ["mini_llm*"]
+include = ["mini_llm", "mini_llm.*", "mini_llm_eval", "mini_llm_eval.*", "apps", "apps.*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -56,4 +59,5 @@ markers = [
 ]
 
 [tool.setuptools.package-data]
+"mini_llm_eval" = ["generation_prompts_v1.json"]
 "mini_llm.ops" = ["native_packed_cpu.cpp", "gguf_codebooks.h", "ggml_packed_cpu.cpp", "q2_cpu_simd.h"]

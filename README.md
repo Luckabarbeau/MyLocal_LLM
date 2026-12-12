@@ -283,16 +283,22 @@ hardened multi-tenant deployment.
 ## Repository layout
 
 ```text
-mini_llm/       model, ops, optimizer, data, checkpoint, inference, specialists
-train_model.py  production foundation training entry point
-inference.py    native autoregressive inference CLI
-serve.py        OpenAI-compatible serving entry point
-scripts/        profile auditors, regression runners, guarded workflows
-benchmarks/     performance and evaluation programs
+mini_llm/       models, kernels, training, inference, data, and checkpoints
+mini_llm_eval/  shared generation evaluation, metrics, and reporting
+apps/           inference, serving, benchmark, and selected data/training CLIs
+ops/            deployment preflights; production launch paths are still pinned
+devtools/       CPU regression runner and developer performance tools
+research/       study-specific code, starting with Model B KV/attention
+benchmarks/     versioned suite assets and evaluators not yet migrated
+scripts/        pinned operational scripts, unmigrated tools, and compatibility paths
 configs/        checked-in configuration artifacts
-docs/           current guides, development log, and retained research artifacts
+docs/           user guides, development log, and retained research artifacts
 tests/          numerical, integration, checkpoint, and GPU regressions
 ```
+
+See [`AGENTS.md`](AGENTS.md) for ownership rules, migration status, and the full
+move map. The legacy `inference.py` and `serve.py` commands still work, and
+`train_model.py` remains the production foundation training entry point.
 
 Generated checkpoints, logs, token shards, downloaded weights, and benchmark
 results are runtime state. Do not delete, relocate, repeatedly hash, or reuse
@@ -304,7 +310,7 @@ Run the permanent bounded CPU gate:
 
 ```bash
 MINI_LLM_BACKEND=numpy .venv/bin/python \
-  scripts/run_0103a_regressions.py \
+  -m devtools.ci.run_0103a_regressions \
   --mode cpu \
   --report /tmp/model_b_cpu_regressions.json
 ```

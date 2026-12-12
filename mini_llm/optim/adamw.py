@@ -46,6 +46,7 @@ class AdamW:
         beta2=DEFAULT_ADAM_BETA2, eps=DEFAULT_ADAM_EPS,
         weight_decay=0.1, numerical_debug=False,
         unembedding_lr_ratio=1.0, unembedding_parameter_name="output_proj.W",
+        *, shared_master_weights=None,
     ):
         # 0074C: reject invalid optimizer hyperparameters at construction,
         # including direct Python callers that do not use the training CLI.
@@ -86,7 +87,14 @@ class AdamW:
 
         # 0055C optionally stores FP32 master weights in pinned host RAM.
         self.master_weights = []
-        if not self.master_weights_offloaded:
+        if shared_master_weights is not None:
+            self.master_weights = list(shared_master_weights)
+            if len(self.master_weights) != len(self.parameters) or any(
+                w.shape != p.data.shape or w.dtype.name != "float32"
+                for w, p in zip(self.master_weights, self.parameters)
+            ):
+                raise ValueError("Shared AdamW masters must match the parameter shapes and use FP32")
+        elif not self.master_weights_offloaded:
             self.master_weights = [
                 p.data.astype("float32", copy=True) for p in self.parameters
             ]
@@ -117,7 +125,7 @@ class AdamW:
                 raise RuntimeError("NumPy is required for optimizer moment offload")
             self._init_pinned_moments()
             self._init_offload_staging()
-            if self.master_weights_offloaded:
+            if self.master_weights_offloaded and shared_master_weights is None:
                 self._init_pinned_master_weights()
         else:
             for p in self.parameters:

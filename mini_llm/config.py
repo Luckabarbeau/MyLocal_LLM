@@ -1464,6 +1464,12 @@ class ModelConfig:
         ))
 
     @classmethod
+    def model_b(cls):
+        """Model B with independent token-level keys and values."""
+        base = cls.dual_resolution_matrix_pool_sparse_1024_20l()
+        return replace(base, n_kv_heads=base.n_q_heads)
+
+    @classmethod
     def ensemble_1024_20l_dense_direct_full_history_64k(cls):
         """One 64K rectangular head plus 15 local-512 heads in every layer."""
         base = cls.ensemble_1024_20l_dense_historical_hybrid_64k()

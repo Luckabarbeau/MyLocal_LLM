@@ -793,7 +793,8 @@ class MatrixPoolDualResolutionAttention:
     def backward(self, dy, cache, output_scale=None,
                  return_output_scale_grad=False, shared_context_kv_grad=None,
                  return_shared_context_kv_grad=False,
-                 accumulate_parameter_grads=True, materialize_zero_residual=True):
+                 accumulate_parameter_grads=True, materialize_zero_residual=True,
+                 token_kv_only=False):
         if output_scale is not None or return_output_scale_grad:
             raise NotImplementedError("Model B does not support progressive residual gates")
         if shared_context_kv_grad is not None or return_shared_context_kv_grad:
@@ -948,12 +949,13 @@ class MatrixPoolDualResolutionAttention:
                 dlocal_context, cache["q"], cache["k"], cache["v"],
                 cache["local_cache"], cache["metadata"]["document_ids"],
             )
+        del dlocal_context
         with matrix_pool_detail_scope("matrix_pool.local_rope.backward"):
-            dq_pre = rope_backward(dq, cache["q_rope_cache"])
-            dk_pre = rope_backward(dk, cache["k_rope_cache"])
-        # RoPE backward has consumed these full-context intermediates. Keeping
-        # them through QKV packing adds 576 MiB at Model B's 65K geometry.
-        del dlocal_context, dq, dk
+            # These buffers have no other consumers after sparse/local backward.
+            dq_pre = rope_backward(dq, cache["q_rope_cache"], allow_inplace=True)
+            del dq
+            dk_pre = rope_backward(dk, cache["k_rope_cache"], allow_inplace=True)
+            del dk
         q_width = self.n_q_heads * self.d_head
         kv_width = self.n_kv_heads * self.d_head
         with matrix_pool_detail_scope("matrix_pool.local_qkv_projection.backward"):
@@ -961,7 +963,8 @@ class MatrixPoolDualResolutionAttention:
                 dx_norm = self._packed_main.backward(
                     (dq_pre.reshape(-1, q_width), dk_pre.reshape(-1, kv_width),
                      dv.reshape(-1, kv_width)),
-                    cache["x"], accumulate_parameter_grads,
+                    cache["x"], accumulate_parameter_grads or token_kv_only,
+                    wgrad_from=1 if token_kv_only else 0,
                 )
             else:
                 dx_norm = _linear_backward(
@@ -970,11 +973,11 @@ class MatrixPoolDualResolutionAttention:
                 )
                 dx_norm += _linear_backward(
                     dk_pre.reshape(batch, length, kv_width), cache["x"], self.Wk,
-                    accumulate_parameter_grads,
+                    accumulate_parameter_grads or token_kv_only,
                 )
                 dx_norm += _linear_backward(
                     dv.reshape(batch, length, kv_width), cache["x"], self.Wv,
-                    accumulate_parameter_grads,
+                    accumulate_parameter_grads or token_kv_only,
                 )
         # These projection/attention gradients have no consumers after QKV
         # backward. Drop them before combining the two full-context branches.

@@ -15,16 +15,19 @@ behavior over hidden framework machinery or scale for its own sake.
 
 ## Current status
 
-The current foundation is **Model B**: registry ID
-`model_b_348m_sparse16`, training preset
-`dual-resolution-matrix-pool-sparse-1024-20l`, and **348,261,376 parameters**.
-It is a 20-layer, width-1,024 decoder with a 4,096-wide dense FFN,
-matrix-pooled history, and deterministic stride-16 sparse retrieval.
+The default training preset, **Model B** (`--model model-b`), has 16 independent
+KV heads and **379,718,656 parameters**. The production checkpoint lineage uses
+four shared KV heads (**348,261,376 parameters**, registry ID
+`model_b_348m_sparse16`); select it explicitly with
+`--model dual-resolution-matrix-pool-sparse-1024-20l`. Both are 20-layer,
+width-1,024 decoders with a 4,096-wide dense FFN, matrix-pooled history, and
+deterministic stride-16 sparse retrieval. Resume always follows the saved
+architecture; switching the preset is not a checkpoint migration.
 
-[`docs/CURRENT_BASELINE.md`](docs/CURRENT_BASELINE.md) is the sole authority for
-its exact architecture, pinned production profile, protected external-run
-status, and verification boundary. Older 338M and 500M families are historical
-research, not the current model.
+See [`docs/MODEL_B_INDEPENDENT_KV.md`](docs/MODEL_B_INDEPENDENT_KV.md) for the
+migration and validation report, and
+[`docs/CURRENT_BASELINE.md`](docs/CURRENT_BASELINE.md) for the pinned four-KV
+production baseline. No production checkpoint or launch profile has been changed.
 
 The independent native WP8 generation worker is **experimental**, with **WP7
 OPEN** and no HTTP/production enablement. See

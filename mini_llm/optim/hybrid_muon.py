@@ -263,6 +263,7 @@ class HybridMuonAdamW:
         self.ns_steps = self.muon.ns_steps
         self.matmul_precision = self.muon.matmul_precision
         self._step_index = 0
+        self.kv_adamw = None
         self.lr = lr
         self.moments_offloaded = self.adam.moments_offloaded
         self.master_weights_offloaded = self.adam.master_weights_offloaded
@@ -286,13 +287,43 @@ class HybridMuonAdamW:
         self.adam.step_index = int(value)
         self.muon.step_index = int(value)
 
-    def step(self, lr=None, active_parameter_names=None):
+    def enable_kv_adamw(self, parameters, state, *, expected_step):
+        """Use dedicated AdamW slots over the existing Muon FP32 masters."""
+        params = list(parameters)
+        names = {p.name for p in params}
+        if self.kv_adamw is not None or not names or not names <= self.muon_names:
+            raise ValueError("KV AdamW must be enabled once on a subset of the Muon matrices")
+        m, v = state.get("kv_adam_m", {}), state.get("kv_adam_v", {})
+        if expected_step == 0:
+            if any(key in state for key in ("kv_adam_step", "kv_adam_m", "kv_adam_v")):
+                raise ValueError("A new KV AdamW phase requires fresh moment slots")
+        elif state.get("kv_adam_step") != expected_step or m.keys() != names or v.keys() != names:
+            raise ValueError("Missing or inconsistent saved KV AdamW state")
+        opt = AdamW(params, lr=self.lr, beta1=self.beta1, beta2=self.beta2, eps=self.eps,
+                    weight_decay=self.weight_decay, numerical_debug=self.adam.numerical_debug,
+                    shared_master_weights=[self.muon.master_weights[self._locations[p.name][1]] for p in params])
+        if expected_step:
+            for i, p in enumerate(params):
+                if not opt.restore_moments(i, m[p.name], v[p.name]):
+                    raise ValueError(f"KV AdamW moment shape mismatch: {p.name}")
+        opt.step_index = expected_step
+        self.kv_adamw = opt
+        self.offload_host_bytes += opt.offload_host_bytes
+        self.offload_stage_bytes += opt.offload_stage_bytes
+
+    def step(self, lr=None, active_parameter_names=None, *, freeze_adam_clock=False):
         if lr is not None:
             self.lr = float(lr)
         active = (
             None if active_parameter_names is None
             else frozenset(str(name) for name in active_parameter_names)
         )
+        if self.kv_adamw is not None:
+            if not freeze_adam_clock or active != {p.name for p in self.kv_adamw.parameters}:
+                raise ValueError("KV AdamW requires the exact KV-only parameter set and frozen production Adam clock")
+            self.kv_adamw.step(lr=self.lr)
+            self._step_index += 1
+            return
         if active is not None:
             known = {p.name for p in self.parameters}
             unknown = active - known
@@ -302,7 +333,11 @@ class HybridMuonAdamW:
             muon_names = active & self.muon_names
         else:
             adam_names = muon_names = None
-        self.adam.step(lr=self.lr, active_parameter_names=adam_names)
+        if freeze_adam_clock:
+            if active is None or adam_names:
+                raise ValueError("Adam clock can only be frozen for Muon-only updates")
+        else:
+            self.adam.step(lr=self.lr, active_parameter_names=adam_names)
         self.muon.step(eta=self.lr, active_parameter_names=muon_names)
         self._step_index += 1
 
@@ -333,8 +368,9 @@ class HybridMuonAdamW:
         return self.adam.restore_parameter_birth_steps(state)
 
     def checkpoint_state(self):
-        return {
+        state = {
             "step": self.step_index,
+            **({"adam_step": self.adam.step_index} if self.adam.step_index != self.step_index else {}),
             "master_weights": {
                 p.name: opt.master_weights[i]
                 for opt in (self.adam, self.muon)
@@ -344,6 +380,12 @@ class HybridMuonAdamW:
             "v": {p.name: self.adam.v[i] for i, p in enumerate(self.adam.parameters)},
             "muon_m": {p.name: self.muon.m[i] for i, p in enumerate(self.muon.parameters)},
         }
+        opt = self.kv_adamw
+        if opt is not None:
+            state.update(kv_adam_step=opt.step_index,
+                         kv_adam_m={p.name: opt.m[i] for i, p in enumerate(opt.parameters)},
+                         kv_adam_v={p.name: opt.v[i] for i, p in enumerate(opt.parameters)})
+        return state
 
     def restore_checkpoint(self, state, *, from_hybrid):
         if from_hybrid:
@@ -380,4 +422,7 @@ class HybridMuonAdamW:
                     raise ValueError("Muon momentum shape mismatch: " + p.name)
                 restored_muon += 1
         self.step_index = int(state.get("step", 0))
+        self.adam.step_index = int(state.get("adam_step", self.step_index))
+        if not 0 <= self.adam.step_index <= self.step_index:
+            raise ValueError("Invalid Adam clock in hybrid optimizer checkpoint")
         return count_master, restored_adam, restored_muon

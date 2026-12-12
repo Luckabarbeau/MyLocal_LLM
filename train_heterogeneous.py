@@ -34,10 +34,10 @@ class Channel:
         self.sock.sendall(json.dumps(message, allow_nan=False).encode() + b"\n")
 
     def receive(self, timeout):
-        deadline = time.monotonic() + timeout
+        deadline = None if timeout is None else time.monotonic() + timeout
         while b"\n" not in self.buffer:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0 or not select.select([self.sock], [], [], remaining)[0]:
+            remaining = None if deadline is None else deadline - time.monotonic()
+            if (remaining is not None and remaining <= 0) or not select.select([self.sock], [], [], remaining)[0]:
                 raise TimeoutError("worker control channel timed out")
             data = self.sock.recv(65536)
             if not data:
@@ -327,10 +327,9 @@ def worker_main(config, index, fd):
         raise ValueError("only BF16 mixed or FP32 training is supported")
     if dtype == "bfloat16":
         validate_bfloat16_backend()
-    model_config = replace(registry.config("model_b_348m_sparse16"), dtype=dtype)
+    model_config = replace(registry.config(config.get("model_id", "model_b")), dtype=dtype)
     if config.get("smoke"):
-        # Keep the production attention ABI: Triton specializes 16 Q / 4 KV
-        # heads of width 64, local window 512, and aligned pooling blocks.
+        # Keep 16 query heads of width 64, local window 512, and aligned pooling blocks.
         model_config = replace(model_config, tokenizer_vocab_size=64, context_length=512,
             n_layers=2, d_ff=128,
             dual_resolution=replace(model_config.dual_resolution,

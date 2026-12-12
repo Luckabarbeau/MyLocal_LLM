@@ -39,4 +39,10 @@ def _model_b_config():
     return ModelConfig.dual_resolution_matrix_pool_sparse_1024_20l()
 
 
+def _model_b_independent_config():
+    from .config import ModelConfig
+    return ModelConfig.model_b()
+
+
+registry.register("model_b", _model_b_independent_config)
 registry.register("model_b_348m_sparse16", _model_b_config)

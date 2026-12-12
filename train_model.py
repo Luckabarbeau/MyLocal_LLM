@@ -184,6 +184,7 @@ def parse_args(argv=None, *, capture_explicit=False):
             "ensemble-1024-20l-dense-historical-hybrid-64k",
             "dual-resolution-1024-20l",
             "dual-resolution-matrix-pool-1024-20l",
+            "model-b",
             "dual-resolution-matrix-pool-sparse-1024-20l",
             "ensemble-1024-20l-dense-direct-full-history-64k",
             "ensemble-1024-22l-dense-historical-hybrid-64k",
@@ -193,8 +194,8 @@ def parse_args(argv=None, *, capture_explicit=False):
             "ensemble-medium-wide-768-dense-memory-64k",
             "large",
         ],
-        default="mini",
-        help="Model size configuration",
+        default="model-b",
+        help="Model preset (model-b: 16 KV heads; dual-resolution-matrix-pool-sparse-1024-20l: legacy 4 KV heads)",
     )
     parser.add_argument(
         "--backend",
@@ -250,6 +251,29 @@ def parse_args(argv=None, *, capture_explicit=False):
     parser.add_argument("--packed-backward-chunk-tokens", type=int, default=None,
                         help="QKV gradient packing/GEMM row chunk (e.g. 8192); 0 uses full packing")
     parser.add_argument("--dual-resolution-checkpoint-threshold", type=int)
+    parser.add_argument("--block-replay-segment-threshold", type=int, default=None,
+                        help="Use four-layer replay segments for matrix-pool dense batches at or above this length; 0 disables")
+    parser.add_argument("--trainable-parameters", choices=("all", "token-kv-only"), default="all")
+    parser.add_argument("--kv-adaptation-lr", type=float, default=3e-4)
+    parser.add_argument("--kv-adaptation-adamw-lr", type=float,
+                        help="Set a new KV-only AdamW peak LR on a fresh fork; retain existing AdamW moments")
+    parser.add_argument("--kv-adaptation-start-lr", type=float)
+    parser.add_argument("--kv-adaptation-end-lr", type=float)
+    parser.add_argument("--kv-adaptation-warmup", type=int, default=25)
+    parser.add_argument("--kv-adaptation-intensive", type=int, default=400)
+    parser.add_argument("--kv-adaptation-stabilization", type=int, default=100)
+    parser.add_argument("--kv-adaptation-token-budget", type=int, default=100_000_000,
+                        help="Stop after the first update crossing this exposure; 0 disables the token cap")
+    parser.add_argument("--kv-adaptation-initial-momentum", choices=("preserve", "reset"), default="preserve")
+    parser.add_argument("--kv-adaptation-return-momentum", choices=("retain", "reset", "restore"), default="reset")
+    parser.add_argument("--kv-adaptation-original-checkpoint", type=Path)
+    parser.add_argument("--allow-intermediate-kv-transition", action="store_true")
+    parser.add_argument("--kv-adaptation-diagnostic-interval", type=int, default=0)
+    parser.add_argument("--kv-adaptation-max-relative-update", type=float, default=0.0)
+    parser.add_argument("--block-replay-offload-threshold", type=int, default=None,
+                        help="Offload interior matrix-pool block inputs to pinned RAM on long CUDA batches; 0 disables")
+    parser.add_argument("--block-replay-offload-keep-layers", type=int, default=None,
+                        help="Saved inputs kept on GPU during offload: first plus final inputs (default 2; minimum 2)")
     parser.add_argument("--lm-head-chunk", type=int)
     parser.add_argument("--lm-head-cache-logits", action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument("--streamed-lm-head-training", action=argparse.BooleanOptionalAction, default=None,
@@ -729,6 +753,8 @@ def parse_args(argv=None, *, capture_explicit=False):
 _ONE_SHOT_OPTIONS = frozenset({
     "resume_from", "init_from", "block_proposal_init_from_v1", "checkpoint_dir",
     "log_file", "max_run_steps", "allow_nonexact_resume", "allow_streaming_fork",
+    "allow_intermediate_kv_transition", "kv_adaptation_return_momentum", "kv_adaptation_original_checkpoint",
+    "kv_adaptation_adamw_lr",
     "reset_remote_cursors", "acknowledge_heterogeneous_fork", "heterogeneous_peer_config",
     "benchmark_supervised_tokens_offset", "full_history_only_steps",
 })
@@ -744,6 +770,9 @@ _RUNTIME_OPTIONS = {
     "gpu_memory_trim_before_long_batch": "MINI_LLM_GPU_MEMORY_TRIM_BEFORE_LONG_BATCH",
     "activation_checkpoint": "MINI_LLM_ACTIVATION_CHECKPOINT",
     "dual_resolution_checkpoint_threshold": "MINI_LLM_DUAL_RESOLUTION_CHECKPOINT_THRESHOLD",
+    "block_replay_segment_threshold": "MINI_LLM_BLOCK_REPLAY_SEGMENT_THRESHOLD",
+    "block_replay_offload_threshold": "MINI_LLM_BLOCK_REPLAY_OFFLOAD_THRESHOLD",
+    "block_replay_offload_keep_layers": "MINI_LLM_BLOCK_REPLAY_OFFLOAD_KEEP_LAYERS",
     "local_query_chunk": "MINI_LLM_LOCAL_ATTN_QUERY_CHUNK",
     "packed_backward_chunk_tokens": "MINI_LLM_DUAL_RESOLUTION_PACKED_BACKWARD_CHUNK_TOKENS",
     "lm_head_chunk": "MINI_LLM_LM_HEAD_CHUNK_TOKENS",
@@ -991,6 +1020,8 @@ def model_config_from_name(name: str) -> ModelConfig:
         return ModelConfig.dual_resolution_1024_20l()
     if name == "dual-resolution-matrix-pool-1024-20l":
         return ModelConfig.dual_resolution_matrix_pool_1024_20l()
+    if name == "model-b":
+        return ModelConfig.model_b()
     if name == "dual-resolution-matrix-pool-sparse-1024-20l":
         return ModelConfig.dual_resolution_matrix_pool_sparse_1024_20l()
     if name == "ensemble-1024-20l-dense-direct-full-history-64k":
@@ -1482,6 +1513,68 @@ def main():
         with resume_metadata.open(encoding="utf8") as handle:
             saved_objective_state = json.load(handle)
     args, sources, saved_options = resolve_training_options(parsed, saved_objective_state or {})
+    from mini_llm.optim.kv_adaptation import KVAdaptation, KV_ARCHIVE_MARKER, KV_MILESTONES, set_kv_momentum
+    token_kv_only = args.trainable_parameters == "token-kv-only"
+    phase_state = (saved_objective_state or {}).get("kv_adaptation")
+    phase = KVAdaptation.restore(phase_state) if phase_state else None
+    entering = token_kv_only and phase is None
+    returning = not token_kv_only and phase is not None and phase.status != "returned"
+    forking_kv_adamw = args.kv_adaptation_adamw_lr is not None
+    if forking_kv_adamw:
+        if (not token_kv_only or entering or phase.status not in {"intermediate", "intermediate_token_budget"}
+                or phase.updates >= phase.total_updates - phase.stabilization):
+            raise ValueError("KV AdamW LR fork requires an ongoing KV-only checkpoint before stabilization")
+        if phase.adamw_start_update is not None and not args.allow_nonexact_resume:
+            raise ValueError("Changing a saved KV AdamW learning rate requires --allow-nonexact-resume")
+    if token_kv_only or returning:
+        if BACKEND_NAME not in {"numpy", "cupy"} or args.objective not in (None, "ar") or not args.resume_from or not args.checkpoint_dir:
+            raise ValueError("KV adaptation/return requires native AR, --resume-from and --checkpoint-dir")
+        if args.kv_adaptation_diagnostic_interval < 0 or not np.isfinite(args.kv_adaptation_max_relative_update) or args.kv_adaptation_max_relative_update < 0:
+            raise ValueError("Invalid KV adaptation diagnostic interval or update limit")
+        dst = Path(args.checkpoint_dir).expanduser().resolve()
+        source = checkpoint_path.resolve()
+        resuming_branch = (not entering and not returning and not forking_kv_adamw
+                           and dst == Path(resume_from).expanduser().resolve()
+                           and not (source / KV_ARCHIVE_MARKER).exists())
+        if not resuming_branch:
+            previous = dst.with_name(dst.name + ".previous")
+            if dst.is_relative_to(source) or dst.exists() or previous.exists():
+                raise ValueError("Use a fresh checkpoint directory when starting, forking or returning from KV adaptation")
+        if saved_options.get("grad_accum_steps") is None or saved_options.get("optimizer") != "hybrid-muon":
+            raise ValueError("KV adaptation/return requires a production accumulation setting and Hybrid Muon state")
+        if returning:
+            if phase.status != "complete" and not args.allow_intermediate_kv_transition:
+                raise ValueError(f"KV adaptation is {phase.status}; finish stabilization or explicitly allow the transition")
+            if "grad_accum_steps" in parsed._explicit and args.grad_accum_steps != phase.production_accumulation:
+                raise ValueError("Return must restore the original production accumulation")
+            args.grad_accum_steps = phase.production_accumulation
+            sources["grad_accum_steps"] = "pre-adaptation checkpoint"
+            if (args.kv_adaptation_return_momentum == "restore" and
+                    args.kv_adaptation_original_checkpoint is None):
+                raise ValueError("Restoring KV momentum needs --kv-adaptation-original-checkpoint")
+        elif entering and "grad_accum_steps" not in parsed._explicit:
+            args.grad_accum_steps = 32
+            sources["grad_accum_steps"] = "KV adaptation default"
+        if not entering and token_kv_only and phase.status in {"complete", "returned"}:
+            raise ValueError("KV adaptation has finished; explicitly select --trainable-parameters all to continue production")
+        if token_kv_only and not entering and phase.status == "intermediate_token_budget":
+            if ("kv_adaptation_token_budget" not in parsed._explicit or
+                    (args.kv_adaptation_token_budget != 0 and args.kv_adaptation_token_budget <= phase.supervised_tokens)):
+                raise ValueError("Token cap reached before stabilization; raise the cap explicitly to resume")
+        if token_kv_only and not entering and args.grad_accum_steps != saved_options.get("grad_accum_steps"):
+            if not (forking_kv_adamw and args.allow_nonexact_resume):
+                raise ValueError("Changing KV adaptation accumulation requires a fresh AdamW fork and --allow-nonexact-resume")
+        if token_kv_only or returning:
+            for key in ("optimizer", "peak_lr", "warmup_steps", "total_steps", "weight_decay",
+                        "muon_momentum", "muon_ns_steps", "muon_matmul_precision", "adam_beta1", "adam_beta2",
+                        "adam_eps", "grad_clip", "unembedding_lr_ratio", "batch_size", "context_length",
+                        "mixed_shard_root", "source_sampling_weighting", "gradient_accumulation_weighting"):
+                if key in parsed._explicit and key in saved_options and getattr(args, key) != saved_options[key]:
+                    raise ValueError(f"Keep saved production {key} unchanged during KV adaptation/return")
+        if forking_kv_adamw:
+            adamw_start = phase.updates if phase.adamw_start_update is None else phase.adamw_start_update
+            phase = dataclasses.replace(phase, adamw_start_update=adamw_start,
+                                        adamw_peak_lr=args.kv_adaptation_adamw_lr)
     if BACKEND_NAME == "pytorch":
         if args.source_sampling_weighting != "documents":
             raise ValueError("supervised-token source sampling requires the native NumPy/CuPy trainer")
@@ -2495,6 +2588,7 @@ def main():
         seq_length=run_context_length,
         grad_accum_steps=args.grad_accum_steps,
         gradient_accumulation_weighting=gradient_weighting,
+        token_kv_only=token_kv_only,
         warmup_steps=args.warmup_steps,
         total_steps=args.total_steps,
         peak_lr=args.peak_lr,
@@ -2554,6 +2648,30 @@ def main():
         local_mixture_manifest_sha256=mixture_sha,
         training_objective=training_objective,
     )
+    if entering:
+        production_lr = trainer.scheduler(start_step)
+        phase = KVAdaptation(
+            start_step=int(start_step), production_accumulation=int(saved_options['grad_accum_steps']),
+            start_lr=production_lr if args.kv_adaptation_start_lr is None else args.kv_adaptation_start_lr,
+            peak_lr=args.kv_adaptation_lr,
+            end_lr=production_lr if args.kv_adaptation_end_lr is None else args.kv_adaptation_end_lr,
+            warmup=args.kv_adaptation_warmup, intensive=args.kv_adaptation_intensive,
+            stabilization=args.kv_adaptation_stabilization, token_budget=args.kv_adaptation_token_budget,
+            initial_momentum=args.kv_adaptation_initial_momentum,
+            source_state_sha256=hashlib.sha256(resume_metadata.read_bytes()).hexdigest(),
+        )
+    elif token_kv_only:
+        from dataclasses import replace as replace_phase
+        for key, attr in (("lr", "peak_lr"), ("start_lr", "start_lr"), ("end_lr", "end_lr"),
+                          ("warmup", "warmup"), ("intensive", "intensive"), ("stabilization", "stabilization"),
+                          ("initial_momentum", "initial_momentum")):
+            option = "kv_adaptation_" + key
+            if option in parsed._explicit and getattr(args, option) != getattr(phase, attr):
+                raise ValueError(f"Do not change {option} on adaptation resume")
+        phase = replace_phase(phase, token_budget=args.kv_adaptation_token_budget)
+    trainer.kv_adaptation = phase
+    trainer.kv_update_diagnostic_interval = args.kv_adaptation_diagnostic_interval
+    trainer.kv_max_relative_update = args.kv_adaptation_max_relative_update
     trainer.training_options = training_options
     trainer.failure_capture_checkpoint_reference = {
         "path": str(checkpoint_path) if checkpoint_path is not None else None,
@@ -2619,6 +2737,11 @@ def main():
         trainer.restore_routing_mode_stats(training_state.get("routing_mode_metrics"))
 
     trainer.step = start_step
+    trainer.executed_tokens_total = int((training_state or {}).get("executed_tokens_total", tokens_processed))
+    trainer.executed_tokens_provenance = (training_state or {}).get(
+        "executed_tokens_provenance", "legacy_processed_prefix_plus_measured" if start_step else "measured")
+    if phase_state and trainer.production_schedule_step() != training_state.get("production_schedule_step"):
+        raise ValueError("Saved production schedule counter disagrees with adaptation state")
     trainer.tokens_processed = tokens_processed
     if training_state and "supervised_tokens_total" in training_state:
         trainer.supervised_tokens_total = float(training_state["supervised_tokens_total"])
@@ -2671,6 +2794,16 @@ def main():
                 if name in trainer.val_source_batch_counts:
                     trainer.val_source_batch_counts[name] = int(value)
 
+    if token_kv_only or returning:
+        if stored_optimizer_state is None or saved_kind != "hybrid-muon":
+            raise ValueError("KV adaptation/return requires the complete saved Hybrid Muon optimizer")
+        for group, parameters in (("master_weights", trainer.optimizer.parameters),
+                                  ("muon_m", trainer.optimizer.muon.parameters),
+                                  ("m", trainer.optimizer.adam.parameters),
+                                  ("v", trainer.optimizer.adam.parameters)):
+            missing = {p.name for p in parameters} - stored_optimizer_state.get(group, {}).keys()
+            if missing:
+                raise ValueError(f"Incomplete saved Hybrid Muon {group}: {', '.join(sorted(missing))}")
     if stored_optimizer_state is not None:
         trainer.optimizer.step_index = int(
             stored_optimizer_state.get("step", start_step)
@@ -2692,6 +2825,9 @@ def main():
                   f"Muon momenta={muon_restored}")
             birth_state = (training_state or {}).get("optimizer_parameter_birth_steps", {})
             trainer.optimizer.restore_parameter_birth_steps(birth_state)
+            if token_kv_only and phase.adamw_start_update is not None:
+                trainer.optimizer.enable_kv_adamw(trainer.token_kv_parameters, stored_optimizer_state,
+                                                  expected_step=phase.updates - phase.adamw_start_update)
             stored_optimizer_state.clear()
             stored_optimizer_state = None
             optimizer_state = None
@@ -2782,6 +2918,25 @@ def main():
             if get_pool is not None:
                 get_pool().free_all_blocks()
 
+    if entering:
+        set_kv_momentum(trainer.optimizer, trainer.token_kv_parameters, phase.initial_momentum)
+    if returning:
+        from mini_llm.optim.kv_adaptation import select_token_kv
+        set_kv_momentum(trainer.optimizer, select_token_kv(model), args.kv_adaptation_return_momentum,
+                        reference=args.kv_adaptation_original_checkpoint, state_sha256=phase.source_state_sha256)
+        phase.return_momentum = args.kv_adaptation_return_momentum
+        print(f"Restored full-model training at production schedule step {trainer.production_schedule_step()}; "
+              f"KV momentum policy: {phase.return_momentum}")
+    if token_kv_only:
+        print(f"KV adaptation: {len(trainer.token_kv_parameters)} trainable tensors, "
+              f"{sum(p.size for p in trainer.token_kv_parameters):,} trainable scalars; "
+              f"production schedule paused at {trainer.production_schedule_step()}")
+        for p in trainer.token_kv_parameters:
+            print(f"  {p.name} {p.shape}")
+        if phase.adamw_start_update is not None:
+            print(f"KV-only AdamW: peak LR={phase.adamw_peak_lr:g}, "
+                  f"separate AdamW step={trainer.optimizer.kv_adamw.step_index}; production optimizer frozen")
+
     if rng_states is not None:
         trainer.train_rng.bit_generator.state = rng_states["train"]
         trainer.val_rng.bit_generator.state = rng_states["val"]
@@ -2815,15 +2970,17 @@ def main():
         )
 
     try:
+        remaining = (phase.total_updates - phase.updates if token_kv_only
+                     else args.total_steps - trainer.production_schedule_step())
         losses = trainer.train(
-            num_steps=(min(args.total_steps - start_step, args.max_run_steps)
-                       if args.max_run_steps is not None
-                       else args.total_steps - start_step),
+            num_steps=min(remaining, args.max_run_steps) if args.max_run_steps is not None else remaining,
             log_interval=args.log_interval,
         )
         # A short invocation may finish between periodic checkpoint saves.
         # Snapshot active streamed segments before closing their backing cache.
-        if args.checkpoint_dir and trainer.step % trainer.save_interval != 0:
+        if args.checkpoint_dir and trainer.step % trainer.save_interval != 0 and (
+            not token_kv_only or phase.updates not in KV_MILESTONES
+        ):
             trainer.save()
     finally:
         try:
@@ -2837,8 +2994,12 @@ def main():
     print()
     print("=" * 60)
     print("Training Complete!")
-    print(f"Final loss: {losses[-1]:.4f}")
-    print(f"Average loss: {np.mean(losses):.4f}")
+    if losses:
+        print(f"Final loss: {losses[-1]:.4f}")
+        print(f"Average loss: {np.mean(losses):.4f}")
+    if token_kv_only:
+        print(f"KV adaptation status: {phase.status}; {phase.updates}/{phase.total_updates} updates; "
+              f"{phase.supervised_tokens:,.0f} added supervised tokens")
 
     if args.checkpoint_dir:
         print(f"Final checkpoint saved to: {Path(args.checkpoint_dir)}")

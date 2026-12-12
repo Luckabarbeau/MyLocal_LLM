@@ -782,18 +782,25 @@ class ExpertFFN:
             g = cache["g"]
             u = cache["u"]
 
-        # Recompute only the down-projection input.  The fused BF16 path
-        # produces H directly from cached G/U and avoids materializing A.
-        with moe_detail_scope("moe.expert.recompute"):
-            h = _fused_swiglu_forward(g, u)
-            fused_swiglu = h is not None
-            if not fused_swiglu:
-                a = silu(g)
-                h = a * u
+        # Only down-weight and router gradients need H. Input-only backward
+        # needs G/U and dH, not the forward SwiGLU output.
+        needs_h = accumulate_parameter_grads or (route_weights is not None and return_route_dweights)
+        if needs_h:
+            with moe_detail_scope("moe.expert.recompute"):
+                h = _fused_swiglu_forward(g, u)
+                fused_swiglu = h is not None
+                if not fused_swiglu:
+                    a = silu(g)
+                    h = a * u
+            h_2d = h.reshape(-1, h.shape[-1])
+        else:
+            # Try the fused backward directly, without running a forward kernel
+            # just to discover whether fusion is supported.
+            fused_swiglu = True
 
         raw_dy_2d = dy.reshape(-1, dy.shape[-1])
-        x_2d = x.reshape(-1, x.shape[-1])
-        h_2d = h.reshape(-1, h.shape[-1])
+        if accumulate_parameter_grads:
+            x_2d = x.reshape(-1, x.shape[-1])
         route_dweights = None
 
         if route_weights is not None:
@@ -812,7 +819,7 @@ class ExpertFFN:
             with moe_detail_scope("moe.expert.down_wgrad"):
                 self.W_down.grad += _down_projection_wgrad(h_2d, weighted_dy_2d)
 
-        if route_weights_2d is None:
+        if needs_h and route_weights_2d is None:
             # H was last used by the down weight gradient. Release it before
             # allocating dH, not after: each is 512 MiB at 65K Model B width.
             del h_2d, h
@@ -837,7 +844,7 @@ class ExpertFFN:
 
         # The down-projection and optional router gradients are done with H.
         # Release both views before allocating the full-size SwiGLU gradients.
-        if route_weights_2d is not None:
+        if needs_h and route_weights_2d is not None:
             del h_2d, h
         with moe_detail_scope("moe.expert.swiglu_bwd"):
             owned_replay = (route_weights_2d is None

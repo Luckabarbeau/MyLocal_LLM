@@ -5,6 +5,7 @@ from copy import deepcopy
 from dataclasses import replace
 import json
 import sys
+import time
 
 import numpy as np
 import pytest
@@ -93,6 +94,21 @@ def _session(trainer, native, training_state=None):
         if session is not None:
             session.close()
             trainer.accumulation_peer = None
+
+
+def test_peer_survives_owner_idle_longer_than_round_timeout(native, tmp_path):
+    config_path = native[2]
+    config = json.loads(config_path.read_text())
+    config["timeout_s"] = 3
+    config_path.write_text(json.dumps(config))
+    owner = _trainer(native, tmp_path)
+
+    with _session(owner, native) as session:
+        owner.train_step()
+        time.sleep(config["timeout_s"] + 0.25)
+        assert session.process.poll() is None
+        owner.train_step()
+        assert owner.step == owner.optimizer.step_index == 2
 
 
 def _weights(trainer):

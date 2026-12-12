@@ -1,0 +1,640 @@
+{
+  "suite_name": "foundation_capabilities_0097_progressive_with_reasoning_v2_full",
+  "version": 1,
+  "output_root": "./benchmarks/results/foundation_capabilities_0097_progressive",
+  "on_error": "raise",
+  "benchmarks": [
+    {
+      "id": "wikitext_1024",
+      "type": "wikitext",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "data": "../benchmarks/wikitext-2-raw/wiki.test.raw",
+        "context_length": 1024,
+        "stride": 1024,
+        "document_mode": "continuous"
+      }
+    },
+    {
+      "id": "wikitext_4096",
+      "type": "wikitext",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "data": "../benchmarks/wikitext-2-raw/wiki.test.raw",
+        "context_length": 4096,
+        "stride": 4096,
+        "document_mode": "continuous"
+      }
+    },
+    {
+      "id": "ptb_1024",
+      "type": "corpus",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "data": "../benchmarks/ptb/ptb.test.txt",
+        "data_format": "text",
+        "dataset_name": "Penn Treebank test",
+        "context_length": 1024,
+        "stride": 1024,
+        "batch_size": 8
+      }
+    },
+    {
+      "id": "pg19_4096",
+      "type": "corpus",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "data": "../benchmarks/pg19-test/pg19_test.jsonl",
+        "data_format": "jsonl",
+        "text_field": "text",
+        "dataset_name": "PG-19 test",
+        "context_length": 4096,
+        "stride": 4096,
+        "batch_size": 8
+      }
+    },
+    {
+      "id": "c4_validation_4096",
+      "type": "corpus",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "data": "../benchmarks/c4-validation/c4_validation_first_5000.jsonl",
+        "data_format": "jsonl",
+        "text_field": "text",
+        "dataset_name": "C4 validation fixed 5000",
+        "context_length": 4096,
+        "stride": 4096,
+        "batch_size": 8
+      }
+    },
+    {
+      "id": "lambada_openai",
+      "type": "lambada",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "data": "../benchmarks/lambada-openai/lambada_test_en.jsonl",
+        "text_field": "text",
+        "context_length": 4096
+      }
+    },
+    {
+      "id": "generation_full",
+      "type": "generation",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "prompt_suite": "benchmarks/generation_prompts_v1.json",
+        "seeds": [
+          42,
+          123,
+          879
+        ],
+        "strategies": [
+          "greedy",
+          "top-k"
+        ],
+        "max_new_tokens": 128,
+        "temperature": 0.8,
+        "top_k": 40,
+        "use_kv_cache": true,
+        "max_context": 512,
+        "require_native_cuda_graph_decode": true,
+        "prefer_native_cuda_graph_decode": true,
+        "print_generations": true
+      }
+    },
+    {
+      "id": "reference_token_only_0095",
+      "type": "reference_continuation",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "references": "benchmarks/tasks/reference_texts_v2.json",
+        "top_k_predictions": 10,
+        "cutoffs": [],
+        "generation_tokens": 0,
+        "seeds": [],
+        "strategy": "top-k",
+        "temperature": 0.8,
+        "top_k": 40,
+        "max_context": 4096,
+        "use_kv_cache": true,
+        "branch_top_k": 0
+      }
+    },
+    {
+      "id": "reference_full_0095",
+      "type": "reference_continuation",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "references": "benchmarks/tasks/reference_texts_v2.json",
+        "top_k_predictions": 10,
+        "cutoffs": [
+          0.25,
+          0.5,
+          0.75
+        ],
+        "generation_tokens": 96,
+        "seeds": [
+          42
+        ],
+        "strategy": "top-k",
+        "temperature": 0.8,
+        "top_k": 40,
+        "max_context": 512,
+        "use_kv_cache": true,
+        "branch_top_k": 3,
+        "require_native_cuda_graph_decode": true,
+        "prefer_native_cuda_graph_decode": true
+      }
+    },
+    {
+      "id": "python_syntax",
+      "type": "python_code",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/python_basic_0095.json",
+        "run_tests": false,
+        "max_new_tokens": 160,
+        "seeds": [
+          42
+        ],
+        "strategy": "greedy",
+        "use_kv_cache": true,
+        "require_native_cuda_graph_decode": true,
+        "prefer_native_cuda_graph_decode": true
+      }
+    },
+    {
+      "id": "python_correctness",
+      "type": "python_code",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/python_basic_0095.json",
+        "run_tests": true,
+        "max_new_tokens": 160,
+        "seeds": [
+          42
+        ],
+        "strategy": "greedy",
+        "use_kv_cache": true,
+        "require_native_cuda_graph_decode": true,
+        "prefer_native_cuda_graph_decode": true
+      }
+    },
+    {
+      "id": "cpp_code",
+      "type": "cpp_code",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/cpp_basic_0095.json",
+        "run_tests": true,
+        "max_new_tokens": 192,
+        "seeds": [
+          42
+        ],
+        "strategy": "greedy",
+        "use_kv_cache": true,
+        "require_native_cuda_graph_decode": true,
+        "prefer_native_cuda_graph_decode": true
+      }
+    },
+    {
+      "id": "math_basic",
+      "type": "math",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/math_basic_0095.json",
+        "scoring": "mean"
+      }
+    },
+    {
+      "id": "logic_basic",
+      "type": "logic",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/logic_basic_0095.json",
+        "scoring": "mean"
+      }
+    },
+    {
+      "id": "terminal_basic",
+      "type": "terminal",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/terminal_basic_0095.json",
+        "seeds": [
+          42
+        ],
+        "max_new_tokens": 48,
+        "strategy": "greedy",
+        "use_kv_cache": true,
+        "require_native_cuda_graph_decode": true,
+        "prefer_native_cuda_graph_decode": true
+      }
+    },
+    {
+      "id": "narrative_basic",
+      "type": "narrative",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/narrative_basic_0095.json",
+        "seeds": [
+          42
+        ],
+        "max_new_tokens": 96,
+        "strategy": "top-k",
+        "use_kv_cache": true,
+        "require_native_cuda_graph_decode": true,
+        "prefer_native_cuda_graph_decode": true
+      }
+    },
+    {
+      "id": "narrative_challenge_scored_0096",
+      "type": "narrative",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/narrative_challenge_0096.json",
+        "scoring": "mean",
+        "max_context": 4096,
+        "max_new_tokens": 0,
+        "seeds": []
+      }
+    },
+    {
+      "id": "narrative_challenge_generation_0096",
+      "type": "narrative",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/narrative_challenge_0096.json",
+        "scoring": "mean",
+        "max_context": 4096,
+        "max_new_tokens": 96,
+        "seeds": [
+          42
+        ],
+        "task_ids": [
+          "delayed_01",
+          "delayed_02",
+          "delayed_03",
+          "update_01",
+          "update_02",
+          "update_03",
+          "binding_01",
+          "binding_02",
+          "binding_03",
+          "belief_01",
+          "belief_02",
+          "belief_03",
+          "order_01",
+          "order_02",
+          "order_03",
+          "twohop_01",
+          "twohop_02",
+          "twohop_03",
+          "negation_01",
+          "negation_02",
+          "negation_03"
+        ],
+        "use_kv_cache": true,
+        "require_native_cuda_graph_decode": true,
+        "prefer_native_cuda_graph_decode": true
+      }
+    },
+    {
+      "id": "reference_harder_scored_0096",
+      "type": "reference_continuation",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "references": "benchmarks/tasks/reference_texts_harder_0096.json",
+        "cutoffs": [],
+        "generation_tokens": 0,
+        "seeds": [],
+        "top_k_predictions": 10,
+        "max_context": 4096
+      }
+    },
+    {
+      "id": "reference_harder_branches_0096",
+      "type": "reference_continuation",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "references": "benchmarks/tasks/reference_texts_harder_0096.json",
+        "cutoffs": [
+          0.3,
+          0.6,
+          0.85
+        ],
+        "generation_tokens": 96,
+        "seeds": [
+          42
+        ],
+        "top_k_predictions": 10,
+        "max_context": 512,
+        "use_kv_cache": true,
+        "require_native_cuda_graph_decode": true,
+        "prefer_native_cuda_graph_decode": true
+      }
+    },
+    {
+      "id": "math_ladders_0097",
+      "type": "math",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/math_ladders_0097.json",
+        "scoring": "mean"
+      }
+    },
+    {
+      "id": "logic_ladders_0097",
+      "type": "logic",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/logic_ladders_0097.json",
+        "scoring": "mean"
+      }
+    },
+    {
+      "id": "narrative_ladders_0097",
+      "type": "narrative",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/narrative_ladders_0097.json",
+        "scoring": "mean",
+        "max_new_tokens": 0,
+        "seeds": []
+      }
+    },
+    {
+      "id": "terminal_advanced_0097",
+      "type": "terminal",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/terminal_advanced_0097.json",
+        "seeds": [
+          42
+        ],
+        "strategy": "greedy",
+        "max_new_tokens": 48,
+        "use_kv_cache": true,
+        "require_native_cuda_graph_decode": true,
+        "prefer_native_cuda_graph_decode": true
+      }
+    },
+    {
+      "id": "python_advanced_0097",
+      "type": "python_code",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/python_advanced_0097.json",
+        "run_tests": true,
+        "seeds": [
+          42
+        ],
+        "strategy": "greedy",
+        "max_new_tokens": 320,
+        "use_kv_cache": true,
+        "require_native_cuda_graph_decode": true,
+        "prefer_native_cuda_graph_decode": true
+      }
+    },
+    {
+      "id": "cpp_advanced_0097",
+      "type": "cpp_code",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/cpp_advanced_0097.json",
+        "run_tests": true,
+        "seeds": [
+          42
+        ],
+        "strategy": "greedy",
+        "max_new_tokens": 320,
+        "use_kv_cache": true,
+        "require_native_cuda_graph_decode": true,
+        "prefer_native_cuda_graph_decode": true
+      }
+    },
+    {
+      "id": "reference_advanced_tokens_0097",
+      "type": "reference_continuation",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "references": "benchmarks/tasks/reference_texts_advanced_0097.json",
+        "top_k_predictions": 10,
+        "max_context": 4096,
+        "generation_tokens": 0,
+        "seeds": [],
+        "cutoffs": []
+      }
+    },
+    {
+      "id": "reference_advanced_branches_0097",
+      "type": "reference_continuation",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "references": "benchmarks/tasks/reference_texts_advanced_0097.json",
+        "top_k_predictions": 10,
+        "max_context": 512,
+        "generation_tokens": 96,
+        "seeds": [
+          42
+        ],
+        "cutoffs": [
+          0.3,
+          0.6,
+          0.85
+        ],
+        "strategy": "top-k",
+        "top_k": 40,
+        "use_kv_cache": true,
+        "require_native_cuda_graph_decode": true,
+        "prefer_native_cuda_graph_decode": true
+      }
+    },
+    {
+      "id": "long_retrieval_0097",
+      "type": "long_retrieval",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/long_retrieval_0097.json",
+        "distances": [
+          1000,
+          4000,
+          8000,
+          16000,
+          24000,
+          32000
+        ],
+        "include_counterfactual": false,
+        "skip_unsupported_distances": true,
+        "repetitions": 2
+      }
+    },
+    {
+      "id": "natural_standard",
+      "type": "natural_long_context_utilization",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "manifest": "data/natural_long_context/manifest.json",
+        "tier": "standard",
+        "allow_native_context_extension": true
+      }
+    },
+    {
+      "id": "natural_standard_v2",
+      "type": "natural_long_context_utilization",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "manifest": "data/natural_long_context_v2/manifest.json",
+        "tier": "standard_v2",
+        "allow_native_context_extension": true
+      }
+    },
+    {
+      "id": "natural_full_v2",
+      "type": "natural_long_context_utilization",
+      "enabled": true,
+      "every_supervised_tokens": 3000000000,
+      "parameters": {
+        "manifest": "data/natural_long_context_v2/manifest.json",
+        "tier": "full_v2",
+        "allow_native_context_extension": true,
+        "ranks": true
+      }
+    },
+    {
+      "id": "long_retrieval_exhaustive_0097",
+      "type": "long_retrieval",
+      "enabled": false,
+      "every_supervised_tokens": 30000000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/long_retrieval_0097.json",
+        "distances": [
+          1000,
+          4000,
+          6000,
+          8000,
+          12000,
+          16000,
+          24000,
+          32000
+        ],
+        "include_counterfactual": false,
+        "skip_unsupported_distances": true,
+        "repetitions": 2
+      }
+    },
+    {
+      "id": "long_retrieval_counterfactual_0097",
+      "type": "long_retrieval",
+      "enabled": false,
+      "every_supervised_tokens": 30000000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/long_retrieval_0097.json",
+        "distances": [
+          1000,
+          4000,
+          6000,
+          8000,
+          12000,
+          16000,
+          24000,
+          32000
+        ],
+        "include_counterfactual": true,
+        "skip_unsupported_distances": true,
+        "repetitions": 2,
+        "task_ids": [
+          "archive_00",
+          "archive_01"
+        ]
+      }
+    },
+    {
+      "id": "math_reasoning_v2_full",
+      "type": "reasoning_v2",
+      "enabled": true,
+      "every_supervised_tokens": 5000000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/math_reasoning_v2_full.json",
+        "tier": "full",
+        "modes": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ],
+        "fewshot_examples": 2,
+        "fewshot_cases": null,
+        "explanation_cases": null,
+        "explanation_max_new_tokens": 128,
+        "max_context": 2048,
+        "max_new_tokens": 64,
+        "top_k_predictions": 10,
+        "prefer_native_cuda_graph_decode": true
+      }
+    },
+    {
+      "id": "logic_reasoning_v2_full",
+      "type": "reasoning_v2",
+      "enabled": true,
+      "every_supervised_tokens": 5000000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/logic_reasoning_v2_full.json",
+        "tier": "full",
+        "modes": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ],
+        "fewshot_examples": 2,
+        "fewshot_cases": null,
+        "explanation_cases": null,
+        "explanation_max_new_tokens": 128,
+        "max_context": 2048,
+        "max_new_tokens": 32,
+        "top_k_predictions": 10,
+        "prefer_native_cuda_graph_decode": true
+      }
+    }
+  ],
+  "required": [
+    "math_reasoning_v2_full",
+    "logic_reasoning_v2_full"
+  ]
+}

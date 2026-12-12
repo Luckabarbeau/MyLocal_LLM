@@ -24,7 +24,7 @@ except ImportError as exc:  # pragma: no cover - exercised by capability probe
 
 
 N_Q_HEADS = 16
-N_KV_HEADS = 4
+
 HEAD_DIM = 64
 LOCAL_WINDOW = 512
 _LOG2E = 1.4426950408889634
@@ -73,6 +73,7 @@ def _fwd_kernel(
     head_begin: tl.constexpr,
     head_count: tl.constexpr,
     use_head_indices: tl.constexpr,
+    group_size: tl.constexpr,
     window: tl.constexpr,
     block_m: tl.constexpr,
     block_n: tl.constexpr,
@@ -85,7 +86,7 @@ def _fwd_kernel(
         head = tl.load(head_indices + head_slot)
     else:
         head = head_begin + head_slot
-    kv_head = head // 4
+    kv_head = head // group_size
     enabled = True
 
     offs_m = pid_m * block_m + tl.arange(0, block_m)
@@ -274,6 +275,7 @@ def _dq_kernel(
     head_begin: tl.constexpr,
     head_count: tl.constexpr,
     use_head_indices: tl.constexpr,
+    group_size: tl.constexpr,
     window: tl.constexpr,
     block_m: tl.constexpr,
     block_n: tl.constexpr,
@@ -287,7 +289,7 @@ def _dq_kernel(
         head = tl.load(head_indices + head_slot)
     else:
         head = head_begin + head_slot
-    kv_head = head // 4
+    kv_head = head // group_size
     enabled = True
     offs_m = pid_m * block_m + tl.arange(0, block_m)
     offs_n = tl.arange(0, block_n)
@@ -425,6 +427,8 @@ def _dkdv_kernel(
     long_window: tl.constexpr,
     long_heads: tl.constexpr,
     skip_head: tl.constexpr,
+    kv_heads: tl.constexpr,
+    group_size: tl.constexpr,
     block_m: tl.constexpr,
     block_n: tl.constexpr,
     split_query_heads: tl.constexpr = False,
@@ -434,13 +438,13 @@ def _dkdv_kernel(
     if split_query_heads:
         batch = pid_bkv // 16
         output_head = pid_bkv % 16
-        kv_head = output_head // 4
+        kv_head = output_head // group_size
         first_head = output_head
     else:
-        batch = pid_bkv // 4
-        kv_head = pid_bkv % 4
+        batch = pid_bkv // kv_heads
+        kv_head = pid_bkv % kv_heads
         output_head = kv_head
-        first_head = kv_head * 4
+        first_head = kv_head * group_size
     offs_n = pid_n * block_n + tl.arange(0, block_n)
     offs_m_base = tl.arange(0, block_m)
     offs_d = tl.arange(0, 64)
@@ -468,7 +472,7 @@ def _dkdv_kernel(
     dk_acc = tl.zeros((block_n, 64), tl.float32)
     dv_acc = tl.zeros((block_n, 64), tl.float32)
 
-    for group_offset in tl.static_range(0, 1 if split_query_heads else 4):
+    for group_offset in tl.static_range(0, 1 if split_query_heads else group_size):
         original_head = first_head + group_offset
         head_enabled = ((active_mask & (1 << original_head)) != 0) & (original_head != skip_head)
         is_long_head = (original_head < long_heads).to(tl.int1)
@@ -603,8 +607,9 @@ def _validate(q, k, v, documents, *, window, long_window, long_heads, scale):
         raise TypeError("Triton local attention requires CuPy arrays")
     if q.ndim != 4 or q.shape[2:] != (16, 64):
         raise ValueError("Triton local Q must have shape [B,T,16,64]")
-    if k.shape != v.shape or k.shape != q.shape[:2] + (4, 64):
-        raise ValueError("Triton local K/V must have shape [B,T,4,64]")
+    if (k.shape != v.shape or k.shape[:2] != q.shape[:2]
+            or k.shape[2:] not in ((4, 64), (16, 64))):
+        raise ValueError("Triton local K/V must have shape [B,T,4 or 16,64]")
     if documents.shape != q.shape[:2]:
         raise ValueError("document IDs must have shape [B,T]")
     if any(str(array.dtype) != "bfloat16" for array in (q, k, v)):
@@ -672,7 +677,8 @@ def local_attention_forward(
             *qs[:3], *ks[:3], *vs[:3], *ds[:2], *os[:3], *ls[:3],
             n_ctx=length, scale_log2=float(scale) * _LOG2E,
             active_mask=0xFFFF, head_begin=head_begin, head_count=head_count,
-            use_head_indices=False, window=head_window, block_m=64, block_n=64,
+            use_head_indices=False, group_size=N_Q_HEADS // int(k.shape[2]),
+            window=head_window, block_m=64, block_n=64,
             num_warps=4, num_stages=3,
         )
     cache = LocalAttentionCache(
@@ -683,7 +689,7 @@ def local_attention_forward(
 
 
 def local_attention_backward(d_out, cache):
-    """Return FP32 dQ, dK, dV; KV gradients sum all four query groups."""
+    """Return FP32 dQ, dK, dV; each KV head owns its query-group sum."""
     import cupy as cp
     q, k, v, docs = cache.q, cache.k, cache.v, cache.documents
     dtype = str(d_out.dtype)
@@ -691,6 +697,8 @@ def local_attention_backward(d_out, cache):
             or (dtype == 'bfloat16' and cp.cuda.runtime.is_hip)):
         raise ValueError('local Triton backward requires Q-shaped FP32 d_out (BF16 also on CUDA)')
     batch, length = map(int, q.shape[:2])
+    kv_heads = int(k.shape[2])
+    group_size = N_Q_HEADS // kv_heads
     dq = cp.empty(q.shape, dtype=cp.float32)
     dk = cp.empty(k.shape, dtype=cp.float32)
     dv = cp.empty(v.shape, dtype=cp.float32)
@@ -737,18 +745,19 @@ def local_attention_backward(d_out, cache):
             *dels[:3], *dqs[:3],
             n_ctx=length, scale=cache.scale, scale_log2=cache.scale * _LOG2E,
             active_mask=0xFFFF, head_begin=head_begin, head_count=head_count,
-            use_head_indices=False, window=head_window,
+            use_head_indices=False, group_size=group_size, window=head_window,
             block_m=backward_tile, block_n=backward_tile, num_warps=4, num_stages=3,
             loop_stages=(1 if cp.cuda.runtime.is_hip and environ.get(
                 'MINI_LLM_HIP_DQ_LOOP_STAGES', '1') == '1' else 2),
         )
-    if (cp.cuda.runtime.is_hip
+    # The HIP GQA reduction specializations are unnecessary for one query per KV.
+    if (group_size == 4 and cp.cuda.runtime.is_hip
             and environ.get('MINI_LLM_HIP_SPLIT_KV_BACKWARD', '2') == '2'):
         from .triton_hip_local_kv import backward as hip_kv_backward
         dk, dv = hip_kv_backward(d_out, cache, delta=delta)
         return dq, dk, dv
     split_query_heads = (
-        cp.cuda.runtime.is_hip
+        group_size == 4 and cp.cuda.runtime.is_hip
         and environ.get('MINI_LLM_HIP_SPLIT_KV_BACKWARD', '2') == '1'
     )
     if split_query_heads:
@@ -758,7 +767,7 @@ def local_attention_backward(d_out, cache):
         dks, dvs = map(_element_strides, (partial_dk, partial_dv))
     else:
         kv_dk, kv_dv = dk, dv
-    _dkdv_kernel[(backward_grid, batch * (16 if split_query_heads else 4))](
+    _dkdv_kernel[(backward_grid, batch * (N_Q_HEADS if split_query_heads else kv_heads))](
         _ptr(q), _ptr(k), _ptr(v), _ptr(docs), _ptr(d_out),
         _ptr(cache.lse_log2), _ptr(delta), _ptr(kv_dk), _ptr(kv_dv),
         *qs[:3], *ks[:3], *vs[:3], *ds[:2], *dos[:3], *ls[:3], *dels[:3],
@@ -766,7 +775,7 @@ def local_attention_backward(d_out, cache):
         n_ctx=length, scale=cache.scale, scale_log2=cache.scale * _LOG2E,
         active_mask=0xFFFF, local_window=cache.window,
         long_window=cache.long_window, long_heads=cache.long_heads,
-        skip_head=cache.skip_head,
+        skip_head=cache.skip_head, kv_heads=kv_heads, group_size=group_size,
         block_m=backward_tile, block_n=backward_tile,
         split_query_heads=split_query_heads, num_warps=4, num_stages=3,
     )

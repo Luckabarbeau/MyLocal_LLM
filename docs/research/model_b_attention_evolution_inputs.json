@@ -1,0 +1,34 @@
+{
+  "checkpoints": {
+    "A": "checkpoints/model_b_65k_supervised_token_mix",
+    "M": "checkpoints/model_b_kv_trial_29150_reset",
+    "O275": "checkpoints/model_b_65k_supervised_token_mix_extended_kv",
+    "O276": "checkpoints/model_b_kv_async_offload_smoke_29276",
+    "B": "checkpoints/model_b_kv_adaptation_validation/source_30085",
+    "K25": "checkpoints/model_b_kv_adapt_lr1e3_10k/adapt.kv-update-0025",
+    "K100": "checkpoints/model_b_kv_adapt_lr1e3_10k/adapt.kv-update-0100",
+    "K200": "checkpoints/model_b_kv_adapt_lr1e3_10k/adapt.kv-update-0200",
+    "K300": "checkpoints/model_b_kv_adapt_lr1e3_10k/adapt.kv-update-0300",
+    "K400": "checkpoints/model_b_kv_adapt_lr1e3_10k/adapt.kv-update-0400",
+    "K525": "checkpoints/model_b_kv_adapt_lr1e3_10k/adapt.kv-update-0525",
+    "K2215": "checkpoints/model_b_kv_adapt_adamw_lr1e4/from_muon",
+    "K2715": "checkpoints/model_b_kv_adapt_adamw_lr1e3/adapt",
+    "C": "checkpoints/model_b_kv_adapt_adamw_lr3e4_resume/adapt"
+  },
+  "rolling": "checkpoints/model_b_65k_supervised_token_mix_extended_kv_offload_after_kv_adapt",
+  "expected_steps": {"A": 29150, "M": 29150, "O275": 29275, "O276": 29276, "B": 30085, "C": 35950},
+  "early_steps": [35980, 35986],
+  "early_partial": "logs/model_b_65k_supervised_token_mix_extended_kv_offload_after_kv_adapt.kv_motion_step_35985.json",
+  "checkpoint_search": "checkpoints",
+  "production_log_stem": "logs/model_b_65k_supervised_token_mix_extended_kv_offload_after_kv_adapt",
+  "benchmark_configs": [
+    "benchmarks/configs/foundation_capabilities_0097_with_reasoning_v2_full.json",
+    "benchmarks/configs/foundation_capabilities_0097_with_reasoning_v2_full_after_kv_adapt.json"
+  ],
+  "previous_validation": [
+    "logs/model_b_65k_supervised_token_mix_extended_kv_offload.val_fixed_mixed.csv",
+    "logs/model_b_kv_adapt_lr1e3_10k/adapt.val_fixed_mixed.csv",
+    "logs/model_b_kv_adapt_adamw_lr1e3/adapt.val_fixed_mixed.csv",
+    "logs/model_b_kv_adapt_adamw_lr3e4_resume/adapt.val_fixed_mixed.csv"
+  ]
+}

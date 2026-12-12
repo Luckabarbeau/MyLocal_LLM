@@ -386,7 +386,7 @@ class TransformerBlock:
     
     def backward(self, dy, cache, *, shared_context_kv_grad=None,
                  return_shared_context_kv_grad=False,
-                 backbone_parameter_grads=True):
+                 backbone_parameter_grads=True, token_kv_only=False):
         """
         Backward pass through the Transformer block.
         
@@ -446,15 +446,16 @@ class TransformerBlock:
         # Fused BF16 RMSNorm consumes the BF16 branch gradient directly and emits
         # an FP32 residual gradient; the reference fallback preserves the old
         # explicit promotion internally.
+        norm_kwargs = {"accumulate_parameter_grads": False} if token_kv_only else {}
         with performance_scope("block.norm2.backward"):
             if self.use_fp32_residual and hasattr(self.norm2, "backward_residual"):
                 dx_norm2_through_ffn = self.norm2.backward_residual(
-                    dnorm2_out, norm2_cache
+                    dnorm2_out, norm2_cache, **norm_kwargs
                 )
             else:
                 if self.use_fp32_residual:
                     dnorm2_out = dnorm2_out.astype("float32", copy=False)
-                dx_norm2_through_ffn = self.norm2.backward(dnorm2_out, norm2_cache)
+                dx_norm2_through_ffn = self.norm2.backward(dnorm2_out, norm2_cache, **norm_kwargs)
         if self.use_fp32_residual:
             dx_norm2_through_ffn = dx_norm2_through_ffn.astype("float32", copy=False)
         
@@ -500,6 +501,8 @@ class TransformerBlock:
             }
             if self.matrix_pool_dual:
                 attn_kwargs["materialize_zero_residual"] = False
+                if token_kv_only:
+                    attn_kwargs["token_kv_only"] = True
             if getattr(self, "residual_gates", False):
                 result = self.attention.backward(
                     dattn_out, cache["attn_cache"],
@@ -534,12 +537,12 @@ class TransformerBlock:
         with performance_scope("block.norm1.backward"):
             if self.use_fp32_residual and hasattr(self.norm1, "backward_residual"):
                 dx_norm1 = self.norm1.backward_residual(
-                    dnorm1_out, cache["norm1_cache"]
+                    dnorm1_out, cache["norm1_cache"], **norm_kwargs
                 )
             else:
                 if self.use_fp32_residual:
                     dnorm1_out = dnorm1_out.astype("float32", copy=False)
-                dx_norm1 = self.norm1.backward(dnorm1_out, cache["norm1_cache"])
+                dx_norm1 = self.norm1.backward(dnorm1_out, cache["norm1_cache"], **norm_kwargs)
         if self.use_fp32_residual:
             dx_norm1 = dx_norm1.astype("float32", copy=False)
         

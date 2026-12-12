@@ -237,10 +237,11 @@ class _PackedProjection:
         out = out.reshape(value.shape[:-1] + (self.ends[-1],))
         return tuple(out[..., self.ends[i]:self.ends[i+1]] for i in range(len(self.widths)))
 
-    def backward(self, grads, value, accumulate_parameter_grads):
+    def backward(self, grads, value, accumulate_parameter_grads, *, wgrad_from=0):
         if not self.valid:
             self.refresh()
         pieces = [g.reshape(-1, g.shape[-1]) for g in grads]
+        wgrad_start = self.ends[wgrad_from]
         data = value.reshape(-1, value.shape[-1])
         # 0102V: at long contexts, packing all Q/K/V gradients requires a
         # temporary [B*T, total_width] buffer (192 MiB in BF16 at 65K).
@@ -277,8 +278,8 @@ class _PackedProjection:
                 else:
                     data_chunk = _work_array(data_chunk)
                 if accumulate_parameter_grads:
-                    dw = data_chunk.T @ packed
-                    self.gradient += dw.astype(self.gradient.dtype, copy=False)
+                    dw = data_chunk.T @ packed[:, wgrad_start:]
+                    self.gradient[:, wgrad_start:] += dw.astype(self.gradient.dtype, copy=False)
                 if direct_dx:
                     xp.matmul(packed, weight.T, out=dx[lo:hi])
                 else:
@@ -300,8 +301,8 @@ class _PackedProjection:
             data = _work_array(data)
             combined = xp.concatenate(pieces, axis=-1)
         if accumulate_parameter_grads:
-            dw = data.T @ combined
-            self.gradient += dw.astype(self.gradient.dtype, copy=False)
+            dw = data.T @ combined[:, wgrad_start:]
+            self.gradient[:, wgrad_start:] += dw.astype(self.gradient.dtype, copy=False)
         dx = combined @ (self.weight if data.dtype == self.weight.dtype
                          else _work_array(self.weight)).T
         return dx.reshape(value.shape)

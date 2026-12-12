@@ -260,11 +260,16 @@ class ProductionPeerSession:
         }
         self.directory = tempfile.TemporaryDirectory(prefix="production-peer-", dir=config.get("work_dir"))
         directory = Path(self.directory.name)
-        self.parameters = list(trainer.model.parameters())
+        all_parameters = list(trainer.model.parameters())
+        selective = getattr(trainer, "token_kv_only", False)
+        self.parameters = trainer.token_kv_parameters if selective else all_parameters
         schema = [(p.name, list(p.shape)) for p in self.parameters]
         count = sum(int(p.size) for p in self.parameters)
-        self.buffers = {name: np.memmap(directory / name, mode="w+", dtype=np.float32, shape=(count,))
-                        for name in ("weights", "peer-gradient")}
+        slots = {"weights": count, "peer-gradient": count}
+        if selective:
+            slots["initial-weights"] = sum(int(p.size) for p in all_parameters)
+        self.buffers = {name: np.memmap(directory / name, mode="w+", dtype=np.float32, shape=(size,))
+                        for name, size in slots.items()}
         try:
             trainer.failure_capture_run_id = diagnostic_settings["run_id"]
             trainer.failure_capture_role = _diagnostic_role("owner")
@@ -279,11 +284,13 @@ class ProductionPeerSession:
                 seq_length=config.get("context_length", trainer.seq_length), grad_accum_steps=1,
                 gradient_accumulation_weighting="supervised_tokens", eos_token_id=trainer.eos_token_id,
                 rng_seed=config.get("seed", 104729), optimizer_enabled=False,
-                total_steps=trainer.total_steps, optimizer_kind=trainer.optimizer.kind,
+                total_steps=trainer.total_steps, warmup_steps=trainer.scheduler.warmup_steps,
+                optimizer_kind=trainer.optimizer.kind,
                 local_mixture_manifest_sha256=trainer.local_mixture_manifest_sha256,
             )
             setup = dict(model_config=asdict(trainer.model.config), trainer_kwargs=_json_value(kwargs),
-                         schema=schema, count=count, directory=str(directory), config=config,
+                         schema=schema, count=count, slots=slots, token_kv_only=selective,
+                         directory=str(directory), config=config,
                          sampler_state=saved.get("peer_sampler") if saved else None,
                          pending_draws=pending_draws,
                          step=trainer.step, diagnostics=diagnostic_settings,
@@ -318,9 +325,12 @@ class ProductionPeerSession:
             ready = self._expect("ready")
             if ready.get("event") != "ready" or ready["schema"] != _json_value(schema):
                 raise ValueError("peer parameter schema mismatch")
-            _copy(self.parameters, self.buffers["weights"], "data", True)
+            _copy(all_parameters, self.buffers["initial-weights" if selective else "weights"], "data", True)
             self.channel.send(command="initialize")
             self._expect("synced")
+            if selective:
+                del self.buffers["initial-weights"]
+                (directory / "initial-weights").unlink()
             self.channel.send(command="warmup", count=warmup_count)
             warmup(trainer, warmup_count)
             self._expect("warmed")
@@ -390,7 +400,8 @@ class ProductionPeerSession:
         bad_ranges = []
         for index, parameter in enumerate(self.parameters):
             size = int(parameter.size)
-            flat = parameter.grad.reshape(-1)
+            gradient = parameter.grad
+            flat = gradient.reshape(-1)
             flat *= supervised_tokens / total
             nan_count = inf_count = 0
             for start in range(0, size, 1048576):
@@ -400,6 +411,8 @@ class ProductionPeerSession:
                     nan_count += int(np.isnan(host).sum())
                     inf_count += int(np.isinf(host).sum())
                 flat[start:stop] += xp.asarray(host) * (peer_tokens / total)
+            if not gradient.flags.c_contiguous:
+                gradient[...] = flat.reshape(gradient.shape)
             if nan_count or inf_count:
                 bad_ranges.append((parameter.name or f"parameter_{index}", offset, size,
                                    nan_count, inf_count))
@@ -735,7 +748,7 @@ class _PeerHooks:
 
     def synchronize_gradients(self, trainer, *, avg_loss, supervised_tokens, executed_tokens,
                               microbatches, source_observations):
-        parameters = list(trainer.model.parameters())
+        parameters = trainer.token_kv_parameters if trainer.token_kv_only else list(trainer.model.parameters())
         diagnostics = getattr(trainer, "gpu_diagnostic_log", None)
         with diagnostics.stage("gradient_export") if diagnostics else nullcontext():
             _copy(parameters, self.buffers["peer-gradient"], "grad", True)
@@ -748,6 +761,7 @@ class _PeerHooks:
                           microbatches=microbatches,
                           nominal_tokens=trainer.batch_size * trainer.target_seq_length * microbatches,
                           source_metrics=_sources(source_observations), compute_export_s=time.monotonic() - self.started,
+                          **({"batch_trace": trainer._kv_batch_trace} if trainer.token_kv_only else {}),
                           **({"draw_pool": self.pool_report} if self.pool_report is not None else {}))
         with diagnostics.stage("await_owner_update") if diagnostics else nullcontext():
             message = self.channel.receive(self.timeout)
@@ -788,7 +802,7 @@ def peer_main(fd, setup_path):
             raise RuntimeError("unexpected peer GPU runtime")
     model_config = ModelConfig(**setup["model_config"])
     model = DecoderLanguageModel(model_config, rng_seed=104729, dtype=model_config.dtype)
-    trainer = ExtendedTrainer(model, **setup["trainer_kwargs"])
+    trainer = ExtendedTrainer(model, **setup["trainer_kwargs"], token_kv_only=setup.get("token_kv_only", False))
     if setup["sampler_state"]:
         restore_sampler(trainer, setup["sampler_state"])
     trainer.step = setup["step"]
@@ -799,14 +813,16 @@ def peer_main(fd, setup_path):
     if diagnostics is not None:
         print(f"Per-GPU diagnostic log: {diagnostics.path}", flush=True)
     channel = Channel(socket.socket(fileno=fd))
-    buffers = {name: np.memmap(Path(setup["directory"]) / name, dtype=np.float32, mode="r+", shape=(setup["count"],))
-               for name in ("weights", "peer-gradient")}
-    schema = [(p.name, list(p.shape)) for p in model.parameters()]
+    slots = setup.get("slots", {name: setup["count"] for name in ("weights", "peer-gradient")})
+    buffers = {name: np.memmap(Path(setup["directory"]) / name, dtype=np.float32, mode="r+", shape=(size,))
+               for name, size in slots.items()}
+    schema = [(p.name, list(p.shape)) for p in (trainer.token_kv_parameters if trainer.token_kv_only else model.parameters())]
     channel.send(event="ready", schema=schema)
     hooks = _PeerHooks(channel, setup, buffers)
     trainer.accumulation_peer = hooks
+    command_timeout = hooks.timeout
     while True:
-        message = channel.receive(float(config.get("timeout_s", 1800)))
+        message = channel.receive(command_timeout)
         command = message["command"]
         if command == "stop":
             if diagnostics is not None:
@@ -814,12 +830,17 @@ def peer_main(fd, setup_path):
                 diagnostics.close()
             return
         if command == "initialize":
-            _copy(list(model.parameters()), buffers["weights"], "data", False)
+            _copy(list(model.parameters()), buffers["initial-weights" if trainer.token_kv_only else "weights"], "data", False)
+            if trainer.token_kv_only:
+                del buffers["initial-weights"]
             model.refresh_compute_buffers()
             channel.send(event="synced")
         elif command == "warmup":
             warmup(trainer, message["count"])
             channel.send(event="warmed")
+            # Between steps the owner may run benchmarks or save a checkpoint.
+            # Wait for its next command or socket closure, not a round deadline.
+            command_timeout = None
         elif command == "begin":
             if message["step"] != trainer.step:
                 raise ValueError("owner/peer step mismatch")

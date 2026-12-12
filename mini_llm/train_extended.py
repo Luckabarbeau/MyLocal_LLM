@@ -14,6 +14,7 @@ import os
 import hashlib
 import csv
 import gc
+import json
 import math
 import time
 from collections import OrderedDict
@@ -43,6 +44,7 @@ from mini_llm.optim.adamw import (
     AdamW, DEFAULT_ADAM_BETA1, DEFAULT_ADAM_BETA2, DEFAULT_ADAM_EPS,
 )
 from mini_llm.optim.hybrid_muon import HybridMuonAdamW
+from mini_llm.optim.kv_adaptation import KV_MILESTONES, archive_kv_milestone
 from mini_llm.optim.grad_clip import (
     audit_gradients, clip_grad_global_norm, _array_to_float,
 )
@@ -173,6 +175,7 @@ class ExtendedTrainer:
         training_objective=None,
         optimizer_enabled: bool = True,
         source_sampling_stats: Optional[dict] = None,
+        token_kv_only: bool = False,
     ):
         """
         Initialize the extended trainer.
@@ -625,6 +628,12 @@ class ExtendedTrainer:
         
         # Initialize optimizer with weight decay
         # Loss scaling is handled entirely by the trainer
+        self.token_kv_only = bool(token_kv_only)
+        self.kv_adaptation = None
+        self.kv_update_diagnostic_interval = 0
+        self.kv_max_relative_update = 0.0
+        self.executed_tokens_total = 0
+        self.executed_tokens_provenance = "measured"
         self.optimization_parameters = list(
             model.optimization_parameters() if self.training_objective is None
             else self.training_objective.parameters()
@@ -640,6 +649,13 @@ class ExtendedTrainer:
         if ((self.full_history_only_start_step is None)
                 != (self.full_history_only_until_step is None)):
             raise ValueError("full-history-only schedule requires both start and end steps")
+        if self.token_kv_only:
+            from .optim.kv_adaptation import select_token_kv
+            if self.training_objective is not None or optimizer_kind != "hybrid-muon" or gradient_accumulation_weighting != "supervised_tokens":
+                raise ValueError("KV-only requires AR, Hybrid Muon and supervised-token weighting")
+            self.token_kv_parameters = select_token_kv(model)
+        else:
+            self.token_kv_parameters = None
         self.full_history_only_parameters = [
             p for p in self.optimization_parameters if ".full_history." in p.name
         ]
@@ -1000,8 +1016,13 @@ class ExtendedTrainer:
             and phase_start <= self.step < phase_end
         )
 
+    def production_schedule_step(self):
+        return self.step - (self.kv_adaptation.updates if self.kv_adaptation is not None else 0)
+
     def _optimizer_step_parameters(self):
         """Parameters eligible for the current optimizer update."""
+        if getattr(self, "token_kv_only", False):
+            return self.token_kv_parameters
         if self._full_history_only_active():
             return self.full_history_only_parameters
         return self.optimization_parameters
@@ -2892,7 +2913,15 @@ class ExtendedTrainer:
         memory_active = self._memory_profile_due()
         mode_memory_peaks = {}
         step_memory_token_stats = self._empty_memory_token_stats()
-        backbone_parameter_grads = not self._full_history_only_active()
+        backbone_parameter_grads = not (self._full_history_only_active() or self.token_kv_only)
+        selective_backward = {"token_kv_only": True} if self.token_kv_only else {}
+        step_parameters = self._optimizer_step_parameters()
+        lr = (self.kv_adaptation.learning_rate() if self.token_kv_only and self.kv_adaptation is not None
+              else self.scheduler(self.production_schedule_step()))
+        self.optimizer.lr = lr
+        if self.token_kv_only:
+            self._kv_batch_trace = []
+            kv_step_started = time.perf_counter()
         noise = self.gradient_noise
         noise_active = noise is not None and noise.begin(self.step)
         convergence = self.gradient_convergence
@@ -3037,10 +3066,6 @@ class ExtendedTrainer:
                 for layer, router in enumerate(active_routers):
                     router.usage_collector = expert_collector if sampled else None
                     router.usage_layer = layer
-            # Get learning rate for this step (use final lr of accumulated batch)
-            lr = self.scheduler(self.step)
-            self.optimizer.lr = lr
-            
             # Get batch
             if budget_batch is not None:
                 source, inputs, targets, batch_metadata = budget_batch
@@ -3074,6 +3099,16 @@ class ExtendedTrainer:
             valid_tokens = self._supervised_token_weight(targets, loss_mask)
             supervised_tokens_in_step += valid_tokens
             sampled_microbatches = int((batch_metadata or {}).get("sampled_microbatches", 1))
+            if self.token_kv_only:
+                digest = hashlib.sha256()
+                for arr in (inputs, targets, loss_mask):
+                    if arr is not None:
+                        arr = np.ascontiguousarray(arr.get() if hasattr(arr, "get") else arr)
+                        digest.update(repr((arr.shape, arr.dtype.str)).encode("ascii"))
+                        digest.update(memoryview(arr).cast("B"))
+                self._kv_batch_trace.append(dict(source=source, sequence_length=int(inputs.shape[1]),
+                                                 draws=sampled_microbatches, supervised=valid_tokens,
+                                                 sha256=digest.hexdigest()))
             coverage = batch_coverage(
                 batch_size=int(inputs.shape[0]), source_length=self.seq_length,
                 target_shape=(self.batch_size, self.target_seq_length)
@@ -3312,7 +3347,7 @@ class ExtendedTrainer:
                 if self.loss_scale * microbatch_weight != 1.0:
                     d_logits = d_logits * (self.loss_scale * microbatch_weight)
                 with performance_scope("train.model_backward"), (diagnostics.stage("backward") if diagnostics else nullcontext()):
-                    self.model.backward(d_logits, cache)
+                    self.model.backward(d_logits, cache, **selective_backward)
                 del d_logits
             else:
                 target_slice = cache.get("target_slice")
@@ -3381,6 +3416,7 @@ class ExtendedTrainer:
                         self.model.backward_body(
                             dx_head, cache,
                             backbone_parameter_grads=backbone_parameter_grads,
+                            **selective_backward,
                         )
                     except Exception as exc:
                         detail = (
@@ -3492,8 +3528,9 @@ class ExtendedTrainer:
         convergence_rows = convergence.finish() if convergence_active else []
 
         # Scale down gradients by loss_scale to cancel out the scaling
+        normalize_params = step_parameters if self.token_kv_only else self.optimization_parameters
         if self.loss_scale != 1.0:
-            for p in self.optimization_parameters:
+            for p in normalize_params:
                 if p.grad is not None:
                     p.grad[...] = p.grad / self.loss_scale
         
@@ -3502,7 +3539,7 @@ class ExtendedTrainer:
         # all accumulation microsteps. This is normalized BEFORE gradient clip.
         # In both modes the optimizer sees an average, not a raw gradient sum.
         if accumulation_weight_sum != 1.0:
-            for p in self.optimization_parameters:
+            for p in normalize_params:
                 if p.grad is not None:
                     p.grad[...] = p.grad / accumulation_weight_sum
         
@@ -3541,12 +3578,26 @@ class ExtendedTrainer:
         # During full-history settling, clipping and finite checks use only the
         # parameters that can actually update. Backbone gradients are still
         # computed to preserve every path into the attached history heads.
-        step_parameters = self._optimizer_step_parameters()
+        captured_kv = None
+        kv_phase = self.kv_adaptation
+        if self.token_kv_only and kv_phase is not None and (
+            self.kv_max_relative_update > 0 or (self.kv_update_diagnostic_interval > 0 and
+                kv_phase.updates % self.kv_update_diagnostic_interval == 0)
+        ):
+            from .diagnostics.kv_adaptation import capture_raw
+            captured_kv = capture_raw(self.optimizer, step_parameters)
         with performance_scope("train.grad_clip"), (diagnostics.stage("gradient_clip") if diagnostics else nullcontext()):
             grad_norm_backend, grad_scale, is_finite = clip_grad_global_norm(
                 step_parameters, max_norm=self.grad_clip
             )
         
+        if self.token_kv_only and not math.isfinite(avg_loss):
+            self.optimizer.zero_grad()
+            if component_updates_active:
+                component_updates.cancel()
+            if peer is not None:
+                peer.finish_step(self, updated=False)
+            raise FloatingPointError("Nonfinite loss during KV adaptation; no checkpoint published")
         if not is_finite:
             rejected_norm = float(_array_to_float(grad_norm_backend)) if grad_norm_backend is not None else 0.0
             # Only rejected rounds pay for the scale-stable audit. Detailed
@@ -3602,8 +3653,22 @@ class ExtendedTrainer:
             component_updates.capture_before(
                 step_parameters, learning_rate=lr, clip_scale=grad_scale,
             )
+        if self.token_kv_only:
+            kv_opt_started = time.perf_counter()
         with performance_scope("train.optimizer_step"), (diagnostics.stage("optimizer_update") if diagnostics else nullcontext()):
-            self.optimizer.step(lr=lr, active_parameter_names=active_names)
+            self.optimizer.step(lr=lr, active_parameter_names=active_names,
+                                **({"freeze_adam_clock": True} if self.token_kv_only else {}))
+        if self.token_kv_only:
+            synchronize()
+            kv_optimizer_s = time.perf_counter() - kv_opt_started
+        kv_rows = None
+        if captured_kv is not None:
+            from .diagnostics.kv_adaptation import summarize_updates
+            kv_rows = summarize_updates(self.model, self.optimizer, captured_kv, float(_array_to_float(grad_norm_backend)))
+            biggest = max((row['relative_update'] or 0.0 for row in kv_rows), default=0.0)
+            if 0 < self.kv_max_relative_update < biggest:
+                raise FloatingPointError(f"KV relative update {biggest:.5g} exceeds safety limit; no checkpoint published")
+            del captured_kv
         if component_updates_active:
             component_update_rows = component_updates.finish()
         if memory_active:
@@ -3670,6 +3735,24 @@ class ExtendedTrainer:
             self._merge_routing_mode_stats(self.routing_modes_total, step_routing_modes)
             self._merge_routing_mode_stats(self._routing_modes_interval, step_routing_modes)
         self.step += 1
+        if self.token_kv_only and self.kv_adaptation is not None:
+            self.kv_adaptation.advance(self._last_step_supervised_tokens, self._last_step_executed_tokens)
+            if self.log_file is not None:
+                peer_info = getattr(peer, "last_report", {}) or {}
+                payload = dict(step=self.step, production_schedule_step=self.production_schedule_step(),
+                               adaptation_updates=self.kv_adaptation.updates, status=self.kv_adaptation.status,
+                               kv_optimizer="adamw" if self.kv_adaptation.adamw_start_update is not None else "muon",
+                               loss=avg_loss, learning_rate=lr, clip_scale=grad_scale,
+                               gradient_norm=float(_array_to_float(grad_norm_backend)),
+                               supervised_tokens=self._last_step_supervised_tokens,
+                               executed_tokens=self._last_step_executed_tokens,
+                               wall_s=time.perf_counter()-kv_step_started, optimizer_s=kv_optimizer_s,
+                               owner_draws=actual_completed, peer_draws=peer_info.get("microbatches", 0),
+                               peer_reduce_s=peer_info.get("reduce_s"), batches=self._kv_batch_trace,
+                               peer_batches=peer_info.get("batch_trace"), heads=kv_rows)
+                path = self.log_file.with_name(self.log_file.stem + ".kv_adaptation.jsonl")
+                with path.open("a") as handle:
+                    handle.write(json.dumps(payload, allow_nan=False) + "\n")
         if component_updates_active:
             component_updates.commit(component_update_rows)
         if noise_active:
@@ -4111,6 +4194,10 @@ class ExtendedTrainer:
             "step": self.step,
             "tokens_processed": self.tokens_processed,  # Source capacity (legacy)
             "supervised_tokens_total": self.supervised_tokens_total,
+            "executed_tokens_total": self.executed_tokens_total,
+            "executed_tokens_provenance": self.executed_tokens_provenance,
+            "production_schedule_step": self.production_schedule_step(),
+            "kv_adaptation": self.kv_adaptation.state_dict() if self.kv_adaptation else None,
             "supervised_tokens_provenance": self.supervised_tokens_provenance,
             "gradient_accumulation_weighting": self.gradient_accumulation_weighting,
             "ar_accum_length_buckets": bool(self.ar_accum_length_buckets),
@@ -4223,6 +4310,10 @@ class ExtendedTrainer:
             optimizer_state=optimizer_state,
             training_state=training_state,
         )
+        if self.token_kv_only and self.kv_adaptation is not None:
+            phase = self.kv_adaptation
+            if phase.updates in KV_MILESTONES or phase.status == "complete":
+                archive_kv_milestone(self.checkpoint_dir, phase)
         if self.streaming_cache is not None:
             self.streaming_cache.prune_checkpoint_snapshots(
                 self.checkpoint_dir, saved_stream,
@@ -4305,6 +4396,8 @@ class ExtendedTrainer:
         if self.streaming_cache is not None:
             self.streaming_cache.prefetch()
         for step in range(num_steps):
+            if self.token_kv_only and self.kv_adaptation.status != "intermediate":
+                break
             # Growth step N means: complete N optimizer updates at the previous
             # depth, then activate the next exact-identity block before update
             # N+1.  Calling this before every step makes resume idempotent.
@@ -4315,6 +4408,8 @@ class ExtendedTrainer:
             completed_before = self.step
             loss, grad_norm = self.train_step()
             if self.step == completed_before:
+                if self.token_kv_only:
+                    raise FloatingPointError("KV adaptation stopped on rejected update; last saved checkpoint is unchanged")
                 # train_step() can skip an update on non-finite gradients.
                 # Never count its sampled tokens or schedule an evaluation.
                 continue
@@ -4348,6 +4443,7 @@ class ExtendedTrainer:
             # Count effective supervised weight only after the successful update.
             # train_step() may skip nonfinite gradients without advancing step.
             self.supervised_tokens_total += float(self._last_step_supervised_tokens)
+            self.executed_tokens_total += int(self._last_step_executed_tokens)
 
             # train_step() increments self.step after a successful optimizer
             # update.  Therefore self.step is already the completed 1-based
@@ -4626,7 +4722,9 @@ class ExtendedTrainer:
                 self.live_benchmark_scheduler.maybe_run(self)
 
             # Save using the completed optimizer-step count.
-            if self.step % self.save_interval == 0:
+            if self.step % self.save_interval == 0 or (
+                self.token_kv_only and self.kv_adaptation.updates in KV_MILESTONES
+            ):
                 self._gpu_memory_boundary("before_checkpoint_save")
                 self.save()
                 self._gpu_memory_boundary("after_checkpoint_save")

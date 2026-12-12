@@ -11,14 +11,15 @@ from mini_llm.backend import BACKEND_NAME
 pytestmark = pytest.mark.skipif(BACKEND_NAME != "cupy", reason="CUDA graph GPU test")
 
 
-def test_model_b_native_graph_activates_and_matches_fallback(monkeypatch):
+@pytest.mark.parametrize("kv_heads", [4, 16])
+def test_model_b_native_graph_activates_and_matches_fallback(monkeypatch, kv_heads):
     cp = pytest.importorskip("cupy")
     from mini_llm.config import ModelConfig
     from mini_llm.inference_model import InferenceModel
     from mini_llm.model.decoder_lm import DecoderLanguageModel
 
     base = ModelConfig.dual_resolution_matrix_pool_sparse_1024_20l()
-    config = replace(base, tokenizer_vocab_size=64)
+    config = replace(base, tokenizer_vocab_size=64, n_kv_heads=kv_heads)
     training = DecoderLanguageModel(config, rng_seed=1217, dtype="bfloat16")
     engine = InferenceModel(config, dtype="bfloat16")
     engine.set_weights(training)
@@ -44,6 +45,12 @@ def test_model_b_native_graph_activates_and_matches_fallback(monkeypatch):
     expected = engine.decode_one(token, reference)
     actual = engine.decode_one(token, captured)
     cp.cuda.get_current_stream().synchronize()
+    # Layer 2 samples phase zero. Its first sparse entry must come from the
+    # actual KV head that serves query head 1, even after they specialize.
+    sparse_kv_head = 1 // (16 // kv_heads)
+    for sparse, local in ((captured.dual_sparse_k_cache, captured.k_cache),
+                          (captured.dual_sparse_v_cache, captured.v_cache)):
+        cp.testing.assert_array_equal(sparse[2, 0, 0, 0], local[2, 0, sparse_kv_head, 0])
     np.testing.assert_allclose(
         cp.asnumpy(actual).astype(np.float32),
         cp.asnumpy(expected).astype(np.float32),

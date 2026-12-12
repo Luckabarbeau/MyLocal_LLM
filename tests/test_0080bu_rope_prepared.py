@@ -139,11 +139,18 @@ def test_fused_rope_backward_bf16_factor_parity(monkeypatch, batched_positions):
 
     monkeypatch.setenv("MINI_LLM_FUSED_ROPE_BACKWARD", "0")
     reference = rope_backward(dy, cache)
+    fallback = rope_backward(dy, cache, allow_inplace=True)
+    assert fallback is not dy
+    np.testing.assert_array_equal(asnumpy(fallback), asnumpy(reference))
     monkeypatch.setenv("MINI_LLM_FUSED_ROPE_BACKWARD", "1")
     fused = _fused_rope_backward(dy, prepared.cos, prepared.sin)
     assert fused is not None, "fused RoPE backward must compile and launch"
     optimized = rope_backward(dy, cache)
     np.testing.assert_array_equal(asnumpy(optimized), asnumpy(fused))
+    owned = dy.copy()
+    rotated = rope_backward(owned, cache, allow_inplace=True)
+    assert rotated is owned, "fused inverse RoPE must reuse the owned gradient buffer"
+    np.testing.assert_array_equal(asnumpy(rotated), asnumpy(optimized))
 
     np.testing.assert_allclose(
         asnumpy(optimized), asnumpy(reference), rtol=2e-6, atol=2e-6

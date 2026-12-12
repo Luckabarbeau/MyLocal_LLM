@@ -1,6 +1,8 @@
 """0080BZ: deterministic periodic idle-pool trim at optimizer boundaries."""
 from types import SimpleNamespace
 
+import pytest
+
 from mini_llm import train_extended
 
 
@@ -67,6 +69,56 @@ def test_pool_trim_reclaims_only_idle_blocks_even_without_audit(monkeypatch):
     assert record["cupy_reserved_mib"] == 100
     assert record["cupy_idle_mib"] == 0
     assert record["trimmed"] == 1
+
+
+@pytest.mark.parametrize("advance", [False, True])
+def test_peer_trims_only_after_completed_owner_update(advance):
+    from mini_llm.heterogeneous_production import _run_peer_training_step
+    calls = []
+    trainer = SimpleNamespace(step=20)
+
+    def train_step():
+        calls.append("train")
+        trainer.step += int(advance)
+
+    trainer.train_step = train_step
+    trainer._gpu_memory_maybe_trim_after_training_step = lambda: calls.append("trim")
+    _run_peer_training_step(trainer)
+    assert calls == (["train", "trim"] if advance else ["train"])
+
+
+def test_peer_does_not_trim_during_failed_backward():
+    from mini_llm.heterogeneous_production import _run_peer_training_step
+    calls = []
+
+    def fail():
+        raise RuntimeError("backward failed")
+
+    trainer = SimpleNamespace(step=20, train_step=fail,
+                             _gpu_memory_maybe_trim_after_training_step=lambda: calls.append("trim"))
+    with pytest.raises(RuntimeError, match="backward failed"):
+        _run_peer_training_step(trainer)
+    assert not calls
+
+
+@pytest.mark.parametrize("shape,expected", [((1, 8192), False), ((2, 4096), False),
+                                          ((1, 8193), True), ((1, 65536), True)])
+def test_grouped_long_batch_trims_before_forward_only(monkeypatch, shape, expected):
+    trainer = _trainer(1)
+    trainer.short_batch_tokens = 8192
+    trainer.gpu_memory_trim_before_long_batch = True
+    calls = []
+    monkeypatch.setattr(trainer, "_gpu_memory_boundary", lambda *a, **kw: calls.append((a, kw)))
+    trainer._prepare_grouped_long_batch_memory(SimpleNamespace(shape=shape))
+    assert calls == ([(('before_grouped_long_batch',), {'trim_idle_pool': True})] if expected else [])
+    calls.clear()
+    trainer.gpu_memory_trim_before_long_batch = False
+    trainer._prepare_grouped_long_batch_memory(SimpleNamespace(shape=shape))
+    assert not calls
+    trainer.gpu_memory_trim_before_long_batch = True
+    trainer.short_batch_tokens = 0
+    trainer._prepare_grouped_long_batch_memory(SimpleNamespace(shape=shape))
+    assert not calls
 
 
 def test_trim_cpu_backend_is_noop(monkeypatch):

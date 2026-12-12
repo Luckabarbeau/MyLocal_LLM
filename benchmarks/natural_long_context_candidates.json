@@ -1,0 +1,197 @@
+{
+  "pg19": {
+    "dataset": "emozilla/pg19-test",
+    "revision": "c5e39bf32e33f9111323aa68d7d9000d22722035",
+    "parquet_url": "https://huggingface.co/datasets/emozilla/pg19-test/resolve/c5e39bf32e33f9111323aa68d7d9000d22722035/data/test-00000-of-00001-29a571947c0b5ccc.parquet",
+    "parquet_sha256": "9aae5ddf035760257458cff08d2575d78a15f84eff867af7a87eff0681b01bfc",
+    "license": "Public domain in the United States (underlying book); Project Gutenberg terms apply to use of its name and distribution of its editions",
+    "license_url": "https://www.gutenberg.org/policy/license.html"
+  },
+  "domain_labels": {
+    "fiction": "LongNovel", "fantasy": "LongFantasy", "memoir": "LongJournal",
+    "education": "LongEducation", "history": "LongHistory", "code": "LongCode", "science": "LongScience",
+    "law": "LongGovernment", "government_reports": "LongGovernment", "economics": "LongGovernment",
+    "engineering": "LongTechnical", "software_documentation": "LongTechnical", "internet_standards": "LongTechnical"
+  },
+  "tier_priority": ["se-last-and-first-men", "se-charwomans-shadow", "se-storm-of-steel", "forallx-calgary", "nasa-sp-4214", "sqlite-35102-btree", "usgs-mcs-2026", "us-erp-2025", "us-pl117-169", "gnu-bash-5-3-reference", "rfc9110", "nasa-sp-2016-6105", "us-j6-report", "se-maltese-falcon"],
+  "documents": [
+    {"doc_id": "pg19-28988", "domain": "fiction", "subgroup": "novel", "pg19_row": 18, "source_sha256": "8efc3c261f1df059c79cb6ce041cc2c84288de652ad8d6d2914c8e598a1da624"},
+    {"doc_id": "pg19-4047", "domain": "fiction", "subgroup": "detective novel", "pg19_row": 49, "source_sha256": "2f22199045a05c62731ecb92eab417e54bd92d1b0d7d0d0c68ed27e4c8bd7467"},
+    {"doc_id": "pg19-33756", "domain": "memoir", "subgroup": "diary", "pg19_row": 33, "source_sha256": "54fbb1f91be211d3bd02242de8456a5bd45ddaf6849dff25d8b60881ccd28b5e"},
+    {"doc_id": "pg19-10356", "domain": "memoir", "subgroup": "travel narrative", "pg19_row": 2, "source_sha256": "fcb8aa4bc4bdbbe3d74a2bfb584fc305d4c9f317cf46a1c0ca2296fea59eddbc"},
+    {"doc_id": "pg19-47068", "domain": "history", "subgroup": "constitutional history", "pg19_row": 65, "source_sha256": "d36a780edc3461ca2e0c9fa8b956448bfc523b33eb2342500a0f604ab1003645"},
+    {"doc_id": "pg19-26493", "domain": "history", "subgroup": "biography", "pg19_row": 14, "source_sha256": "ee44901b96edbfb5731f45e73d8a0e20f5703662f37e7cb056010ade63c14f90"},
+    {"doc_id": "pg19-3754", "domain": "science", "subgroup": "natural history", "pg19_row": 43, "source_sha256": "b36a8ad66238edc05a1ea6ae27de504fce2f2b83ff3c6efe87fd495d4392998d"},
+    {"doc_id": "pg19-46915", "domain": "arts", "subgroup": "painting treatise", "pg19_row": 64, "source_sha256": "0bd55f37f200603153fb3098a34301672cd4af28f511bec0761f6fd30bef7df3"},
+    {"doc_id": "pg19-30754", "domain": "arts", "subgroup": "architectural criticism", "pg19_row": 23, "source_sha256": "96b4a09053a9a4df29ca58c42d398553276bbf5820607e7ade88271a2d547077"},
+    {
+      "doc_id": "us-pl117-169", "domain": "law", "subcategory": "law", "subgroup": "enacted federal statute",
+      "title": "Public Law 117-169 (Inflation Reduction Act of 2022)", "publication_year": 2022,
+      "source": "U.S. Government Publishing Office / GovInfo",
+      "source_url": "https://www.govinfo.gov/content/pkg/PLAW-117publ169/html/PLAW-117publ169.htm",
+      "license": "Public domain (U.S. federal statute)", "license_url": "https://www.govinfo.gov/about/policies",
+      "kind": "html", "filename": "us-pl117-169.htm", "source_sha256": "434fc6a6ce14a952520b0ea027ca5be5837782c77d197e89efc91b6c5847fbac"
+    },
+    {
+      "doc_id": "us-pl117-58", "domain": "law", "subcategory": "law", "subgroup": "enacted federal statute",
+      "title": "Public Law 117-58 (Infrastructure Investment and Jobs Act)", "publication_year": 2021,
+      "source": "U.S. Government Publishing Office / GovInfo",
+      "source_url": "https://www.govinfo.gov/content/pkg/PLAW-117publ58/html/PLAW-117publ58.htm",
+      "license": "Public domain (U.S. federal statute)", "license_url": "https://www.govinfo.gov/about/policies",
+      "kind": "html", "filename": "us-pl117-58.htm", "source_sha256": "499a9de0f18d77beb514ceb245a78e84afb8f398418d189c78c466ba72708d83"
+    },
+    {
+      "doc_id": "us-j6-report", "domain": "government_reports", "subcategory": "report", "subgroup": "Congressional inquiry",
+      "title": "Final Report of the Select Committee to Investigate the January 6th Attack on the United States Capitol", "publication_year": 2022,
+      "source": "U.S. House of Representatives / GovInfo",
+      "source_url": "https://www.govinfo.gov/content/pkg/GPO-J6-REPORT/pdf/GPO-J6-REPORT.pdf",
+      "license": "U.S. government work (report's official authorship); third-party material may have separate rights",
+      "license_url": "https://www.govinfo.gov/about/policies",
+      "kind": "pdf", "filename": "us-j6-report.pdf", "source_sha256": "132c8833fa1dd3bee62c37a7ad2611798f1a57949c40f20698c7561a07f69ced"
+    },
+    {
+      "doc_id": "nasa-sp-2016-6105", "domain": "engineering", "subgroup": "engineering handbook",
+      "title": "NASA Systems Engineering Handbook, Revision 2", "publication_year": 2016,
+      "source": "NASA Technical Reports Server (20170001761)",
+      "source_url": "https://ntrs.nasa.gov/api/citations/20170001761/downloads/20170001761.pdf",
+      "license": "Public use permitted (NTRS rights determination)", "license_url": "https://ntrs.nasa.gov/citations/20170001761",
+      "kind": "pdf", "filename": "nasa-sp-2016-6105.pdf", "source_sha256": "3153ae2e53e29452d5997efafe280a5f05cd21b43a047e988a17e1dd5207a38e"
+    },
+    {
+      "doc_id": "gnu-bash-5-3-reference", "domain": "software_documentation", "subgroup": "shell reference manual",
+      "title": "GNU Bash Reference Manual, Edition 5.3", "publication_year": 2025,
+      "source": "Free Software Foundation / GNU Bash 5.3 release",
+      "source_url": "https://ftp.gnu.org/gnu/bash/bash-5.3.tar.gz",
+      "license": "GFDL-1.3-or-later, no Invariant Sections or Cover Texts", "license_url": "https://www.gnu.org/licenses/fdl-1.3.html",
+      "kind": "tar_html", "filename": "bash-5.3.tar.gz", "archive_member": "bash-5.3/doc/bashref.html", "source_sha256": "0d5cd86965f869a26cf64f4b71be7b96f90a3ba8b3d74e27e8e9d9d5550f31ba"
+    },
+    {
+      "doc_id": "rfc9110", "domain": "internet_standards", "subgroup": "application protocol",
+      "title": "RFC 9110: HTTP Semantics", "publication_year": 2022,
+      "source": "RFC Editor / IETF", "source_url": "https://www.rfc-editor.org/rfc/rfc9110.txt",
+      "license": "IETF Trust Legal Provisions; see RFC copyright notice", "license_url": "https://trustee.ietf.org/license-info/",
+      "kind": "text", "filename": "rfc9110.txt", "source_sha256": "21c1cdce6ab0e5509b04d84a28000836c7a087cf786efe6f04877ebfff47232a"
+    },
+    {
+      "doc_id": "rfc9000", "domain": "internet_standards", "subgroup": "transport protocol",
+      "title": "RFC 9000: QUIC: A UDP-Based Multiplexed and Secure Transport", "publication_year": 2021,
+      "source": "RFC Editor / IETF", "source_url": "https://www.rfc-editor.org/rfc/rfc9000.txt",
+      "license": "IETF Trust Legal Provisions; see RFC copyright notice", "license_url": "https://trustee.ietf.org/license-info/",
+      "kind": "text", "filename": "rfc9000.txt", "source_sha256": "f88aae47f8b18e102024916e975e919201d8dde689cba79b01079eaedd402e22"
+    },
+    {
+      "doc_id": "se-maltese-falcon", "domain": "fiction", "subgroup": "hard-boiled detective novel",
+      "title": "The Maltese Falcon, by Dashiell Hammett", "publication_year": 1930,
+      "source": "Standard Ebooks",
+      "source_url": "https://codeload.github.com/standardebooks/dashiell-hammett_the-maltese-falcon/tar.gz/4a60e0bdd58bc9ffb1b258b654daff4dec1bf0df",
+      "license": "Public domain in the United States (book); CC0 (Standard Ebooks contributions)", "license_url": "https://standardebooks.org/uncopyright",
+      "kind": "tar_epub_spine", "filename": "se-maltese-falcon.tar.gz", "source_revision": "4a60e0bdd58bc9ffb1b258b654daff4dec1bf0df",
+      "archive_member": "dashiell-hammett_the-maltese-falcon-4a60e0bdd58bc9ffb1b258b654daff4dec1bf0df/src/epub/content.opf", "source_sha256": "8ba7b3c34e605a72183f721610092b0dc9347558608c7a918506ce0568d3b3e1"
+    },
+    {
+      "doc_id": "se-strong-poison", "domain": "fiction", "subgroup": "detective novel",
+      "title": "Strong Poison, by Dorothy L. Sayers", "publication_year": 1930,
+      "source": "Standard Ebooks",
+      "source_url": "https://codeload.github.com/standardebooks/dorothy-l-sayers_strong-poison/tar.gz/1641ea1bf8618426cc8ffeebeabff6e8644ec7e8",
+      "license": "Public domain in the United States (book); CC0 (Standard Ebooks contributions)", "license_url": "https://standardebooks.org/uncopyright",
+      "kind": "tar_epub_spine", "filename": "se-strong-poison.tar.gz", "source_revision": "1641ea1bf8618426cc8ffeebeabff6e8644ec7e8",
+      "archive_member": "dorothy-l-sayers_strong-poison-1641ea1bf8618426cc8ffeebeabff6e8644ec7e8/src/epub/content.opf", "source_sha256": "a85f02596d5d65dd93adf633f15277dce07952947cca3152cd1b9c2a0b5a6da4"
+    },
+    {
+      "doc_id": "se-murder-at-the-vicarage", "domain": "fiction", "subgroup": "detective novel",
+      "title": "The Murder at the Vicarage, by Agatha Christie", "publication_year": 1930,
+      "source": "Standard Ebooks",
+      "source_url": "https://codeload.github.com/standardebooks/agatha-christie_the-murder-at-the-vicarage/tar.gz/74564a0fc5f048afb82bf4a462feabb587316444",
+      "license": "Public domain in the United States (book); CC0 (Standard Ebooks contributions)", "license_url": "https://standardebooks.org/uncopyright",
+      "kind": "tar_epub_spine", "filename": "se-murder-at-the-vicarage.tar.gz", "source_revision": "74564a0fc5f048afb82bf4a462feabb587316444",
+      "archive_member": "agatha-christie_the-murder-at-the-vicarage-74564a0fc5f048afb82bf4a462feabb587316444/src/epub/content.opf", "source_sha256": "702751b5d3a67efb90c2d92db3766b2249d85303dbfbc05c7bb0af6511d32942"
+    },
+    {
+      "doc_id": "se-last-and-first-men", "domain": "fiction", "subgroup": "speculative fiction",
+      "title": "Last and First Men, by Olaf Stapledon", "publication_year": 1930,
+      "source": "Standard Ebooks",
+      "source_url": "https://codeload.github.com/standardebooks/olaf-stapledon_last-and-first-men/tar.gz/1c9b0122db3b33cd4080b0b06cf4e7cf18eec4aa",
+      "license": "Public domain in the United States (book); CC0 (Standard Ebooks contributions)", "license_url": "https://standardebooks.org/uncopyright",
+      "kind": "tar_epub_spine", "filename": "se-last-and-first-men.tar.gz", "source_revision": "1c9b0122db3b33cd4080b0b06cf4e7cf18eec4aa",
+      "archive_member": "olaf-stapledon_last-and-first-men-1c9b0122db3b33cd4080b0b06cf4e7cf18eec4aa/src/epub/content.opf", "source_sha256": "f46f00c5b5075f755fe958a0b2d9abf127fbb60dad309dc6e21feb4053b79478"
+    },
+    {
+      "doc_id": "se-as-i-lay-dying", "domain": "fiction", "subgroup": "modernist novel",
+      "title": "As I Lay Dying, by William Faulkner", "publication_year": 1930,
+      "source": "Standard Ebooks",
+      "source_url": "https://codeload.github.com/standardebooks/william-faulkner_as-i-lay-dying/tar.gz/ea97a92f59a7cc1400a91261488c81d70be99b61",
+      "license": "Public domain in the United States (book); CC0 (Standard Ebooks contributions)", "license_url": "https://standardebooks.org/uncopyright",
+      "kind": "tar_epub_spine", "filename": "se-as-i-lay-dying.tar.gz", "source_revision": "ea97a92f59a7cc1400a91261488c81d70be99b61",
+      "archive_member": "william-faulkner_as-i-lay-dying-ea97a92f59a7cc1400a91261488c81d70be99b61/src/epub/content.opf", "source_sha256": "3c7312efed9ecc58a8e7277a6af70b28b322a00796ab3056590f9dd08efb2b01"
+    },
+    {
+      "doc_id": "sqlite-35102-btree", "domain": "code", "subgroup": "LongCode: storage engine", "language": "c",
+      "title": "SQLite 3.51.2: src/btree.c", "publication_year": 2026,
+      "source": "SQLite GitHub mirror, release 3.51.2 (non-amalgamated C source)",
+      "source_url": "https://raw.githubusercontent.com/sqlite/sqlite/ba76c160c735437de974c6ea24c890a663214c6b/src/btree.c",
+      "license": "SQLite public-domain dedication", "license_url": "https://www.sqlite.org/copyright.html",
+      "kind": "code", "filename": "sqlite-35102-btree.c", "repository_path": "src/btree.c",
+      "source_revision": "ba76c160c735437de974c6ea24c890a663214c6b", "source_sha256": "f4ba4287040a7e1bbf31e8146837974850a9c75bc747b49428ac52b214de56e5"
+    },
+    {
+      "doc_id": "sqlite-35102-vdbe", "domain": "code", "subgroup": "LongCode: virtual machine", "language": "c",
+      "title": "SQLite 3.51.2: src/vdbe.c", "publication_year": 2026,
+      "source": "SQLite GitHub mirror, release 3.51.2 (non-amalgamated C source)",
+      "source_url": "https://raw.githubusercontent.com/sqlite/sqlite/ba76c160c735437de974c6ea24c890a663214c6b/src/vdbe.c",
+      "license": "SQLite public-domain dedication", "license_url": "https://www.sqlite.org/copyright.html",
+      "kind": "code", "filename": "sqlite-35102-vdbe.c", "repository_path": "src/vdbe.c",
+      "source_revision": "ba76c160c735437de974c6ea24c890a663214c6b", "source_sha256": "4b48c880d07fe4e181100e7989f534cd0e834651d2204bb663d782d1140bc09d"
+    },
+    {
+      "doc_id": "usgs-mcs-2026", "domain": "science", "subgroup": "geology and mineral resources",
+      "title": "USGS Mineral Commodity Summaries 2026, Version 1.3", "publication_year": 2026,
+      "source": "U.S. Geological Survey (doi:10.3133/mcs2026)",
+      "source_url": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026.pdf",
+      "license": "U.S. government work (official authorship); third-party material may have separate rights",
+      "license_url": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
+      "kind": "pdf", "filename": "usgs-mcs-2026.pdf", "source_sha256": "595e6e66674236dea40125a03eb1ea6b347f331c0bcf3411a1e77eba53c0d391"
+    },
+    {
+      "doc_id": "us-erp-2025", "domain": "economics", "subcategory": "report", "subgroup": "economic policy and statistics",
+      "title": "Economic Report of the President, January 2025", "publication_year": 2025,
+      "source": "U.S. Council of Economic Advisers / GovInfo (ERP-2025)",
+      "source_url": "https://www.govinfo.gov/content/pkg/ERP-2025/pdf/ERP-2025.pdf",
+      "license": "U.S. government work (official authorship); third-party material may have separate rights", "license_url": "https://www.govinfo.gov/about/policies",
+      "kind": "pdf", "filename": "us-erp-2025.pdf", "source_sha256": "ee118f2ee9138c33c3b7973880424b52a89bc5c053d1f40f12499dc4b4985d42"
+    },
+    {
+      "doc_id": "se-charwomans-shadow", "domain": "fantasy", "subgroup": "standalone historical fantasy novel",
+      "title": "The Charwoman’s Shadow, by Lord Dunsany", "publication_year": 1926,
+      "source": "Standard Ebooks",
+      "source_url": "https://codeload.github.com/standardebooks/lord-dunsany_the-charwomans-shadow/tar.gz/351c7b7715881f6e7b0637f81990025c0b89d953",
+      "license": "Public domain in the United States (book); CC0 (Standard Ebooks contributions)", "license_url": "https://standardebooks.org/uncopyright",
+      "kind": "tar_epub_spine", "filename": "se-charwomans-shadow.tar.gz", "source_revision": "351c7b7715881f6e7b0637f81990025c0b89d953",
+      "archive_member": "lord-dunsany_the-charwomans-shadow-351c7b7715881f6e7b0637f81990025c0b89d953/src/epub/content.opf", "source_sha256": "e223013c7fa32ca88dceb957f8d646eb93f9bcabe5945cc3270f03239ae2185e"
+    },
+    {
+      "doc_id": "se-storm-of-steel", "domain": "memoir", "subgroup": "chronological wartime memoir adapted from diaries",
+      "title": "The Storm of Steel, by Ernst Jünger (Basil Creighton translation)", "publication_year": 1929,
+      "source": "Standard Ebooks",
+      "source_url": "https://codeload.github.com/standardebooks/ernst-junger_the-storm-of-steel_basil-creighton/tar.gz/b07068795d3fed16b2bf9cbff33f767e64b93399",
+      "license": "Public domain in the United States (English edition); CC0 (Standard Ebooks contributions)", "license_url": "https://standardebooks.org/uncopyright",
+      "kind": "tar_epub_spine", "filename": "se-storm-of-steel.tar.gz", "source_revision": "b07068795d3fed16b2bf9cbff33f767e64b93399",
+      "archive_member": "ernst-junger_the-storm-of-steel_basil-creighton-b07068795d3fed16b2bf9cbff33f767e64b93399/src/epub/content.opf", "source_sha256": "b1a4942e7714cae721bf0913ccfe030c3971da67c8ccfa430c8de8480cd7f885"
+    },
+    {
+      "doc_id": "forallx-calgary", "domain": "education", "subgroup": "formal logic textbook with exercises",
+      "title": "forall x: Calgary, An Introduction to Formal Logic (Fall 2025 edition)", "publication_year": 2025,
+      "source": "Open Logic Project / University of Calgary",
+      "source_url": "https://forallx.openlogicproject.org/forallxyyc.pdf",
+      "license": "CC BY 4.0 (P. D. Magnus, Tim Button, Robert Trueman, and Richard Zach, with contributions by J. Robert Loftis and Aaron Thomas-Bolduc)", "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "kind": "pdf", "filename": "forallx-calgary.pdf", "source_sha256": "759edf4277f17349e8ad318b67177a339a9892f09f81e652666dbfb7dbc54f96"
+    },
+    {
+      "doc_id": "nasa-sp-4214", "domain": "history", "subgroup": "history of space exploration",
+      "title": "Where No Man Has Gone Before: A History of Apollo Lunar Exploration Missions, by William David Compton", "publication_year": 1989,
+      "source": "NASA History Series (SP-4214; NTRS 19890016575)",
+      "source_url": "https://www.nasa.gov/wp-content/uploads/2023/03/sp-4214.pdf",
+      "license": "Public use permitted (NTRS rights determination for official publication); separately credited artwork is not included in the token sequence", "license_url": "https://ntrs.nasa.gov/citations/19890016575",
+      "kind": "pdf", "filename": "nasa-sp-4214.pdf", "source_sha256": "5212f019472e41ceba465539486709fa9a58024ff69d5eecdd8969712640ce51"
+    }
+  ]
+}

@@ -212,6 +212,74 @@ template<int F> __global__ void q8_linear(const unsigned char* w,const unsigned 
     float sum=row_dot<F>(w+(long long)row*rowbytes,q+(long long)blockIdx.y*(k/32)*36,k,lane,grid);
     if(!lane) out[(long long)blockIdx.y*n+row]=sum;
 }
+// Four prompt rows share each packed-weight decode. Each row keeps exactly
+// row_dot's per-lane part order and XOR reduction, not a GEMM reassociation.
+template<int F> __global__ void q8_linear_rows(const unsigned char* w,const unsigned char* q,
+        float* out,int n,int k,int rowbytes,int rows) {
+#ifdef SHARED_IQ_GRID
+    __shared__ __align__(16) unsigned char grid[F==0?8192:F==1?2048:F==2?1024:1];
+    init_grid<F>(grid);
+#else
+    const unsigned char* grid=nullptr;
+#endif
+    int row=blockIdx.x*4+threadIdx.x/32,lane=threadIdx.x%32;
+    if(row>=n) return;
+    int token=blockIdx.y*4;
+    const unsigned char* weight=w+(long long)row*rowbytes;
+    float sums[4]={0.f,0.f,0.f,0.f};
+    for(int p=lane;p<n_parts<F>(k);p+=32) {
+        #pragma unroll
+        for(int t=0;t<4;++t) {
+            if(token+t<rows) sums[t]=__fadd_rn(sums[t],
+                part<F>(weight,q+(long long)(token+t)*(k/32)*36,p,grid));
+        }
+    }
+    #pragma unroll
+    for(int t=0;t<4;++t) {
+        #pragma unroll
+        for(int off=16;off;off>>=1)
+            sums[t]=__fadd_rn(sums[t],__shfl_xor_sync(0xffffffffu,sums[t],off));
+        if(!lane && token+t<rows) out[(long long)(token+t)*n+row]=sums[t];
+    }
+}
+extern "C" __global__ void q6_unpack_codes(const unsigned char* w,int* codes,int parts,int rowbytes,int total) {
+    int index=blockIdx.x*blockDim.x+threadIdx.x;
+    if(index>=total) return;
+    int row=index/parts,j=index%32;
+    const unsigned char* b=w+(long long)row*rowbytes+(long long)((index%parts)/32)*210;
+    unsigned int vl=u32(b+4*j),vh=u32(b+128+4*(8*(j/16)+j%8))>>(2*((j%16)/8));
+    #pragma unroll
+    for(int i=0;i<2;++i) {
+        unsigned int lo=(vl>>(4*i))&0x0f0f0f0f,hi=((vh>>(4*i))<<4)&0x30303030;
+        codes[(long long)index*2+i]=(int)__vsubss4(lo|hi,0x20202020);
+    }
+}
+extern "C" __global__ void q6_linear_decoded(const unsigned char* w,const int* codes,
+        const unsigned char* q,float* out,int n,int k,int rowbytes) {
+    int row=blockIdx.x*4+threadIdx.x/32,lane=threadIdx.x%32;
+    if(row>=n) return;
+    const unsigned char* weight=w+(long long)row*rowbytes;
+    const unsigned char* activation=q+(long long)blockIdx.y*(k/32)*36;
+    float acc=0.f;
+    for(int p=lane;p<k/8;p+=32) {
+        const unsigned char* b=weight+(long long)(p/32)*210;
+        const unsigned char* a=activation+(long long)(p/32)*8*36;
+        int j=p%32,off=4*(j/16)+(j%16)/8,scale=8*(j/16)+(j%16)/4;
+        float sum=0.f;
+        #pragma unroll
+        for(int i=0;i<2;++i) {
+            const unsigned char* ai=a+(off+2*i)*36;
+            int dot=__dp4a(codes[((long long)row*(k/8)+p)*2+i],(int)u32(ai+4+4*(j%8)),0);
+            float dx=__half2float(__ushort_as_half((unsigned short)u16(ai)));
+            sum+=dx*(float)(dot*(int)((const signed char*)b)[192+scale+4*i]);
+        }
+        float value=__half2float(__ushort_as_half((unsigned short)u16(b+208)))*sum;
+        acc=__fadd_rn(acc,value);
+    }
+    #pragma unroll
+    for(int off=16;off;off>>=1) acc=__fadd_rn(acc,__shfl_xor_sync(0xffffffffu,acc,off));
+    if(!lane) out[(long long)blockIdx.y*n+row]=acc;
+}
 template<int F> __global__ void q8_partials(const unsigned char* w,const unsigned char* q,float* out,int n,int k,int rowbytes) {
     int i=blockIdx.x*128+threadIdx.x,parts=n_parts<F>(k);
     if(i<n*parts) out[i]=part<F>(w+(long long)(i/parts)*rowbytes,q,i%parts);
@@ -257,7 +325,9 @@ def module(device, formats, shared_grid=False):
     names=[]
     for fmt in set(formats):
         i=FORMAT_ID[fmt]
-        names += [f'q8_linear<{i}>',f'q8_partials<{i}>',f'q8_down<{i}>']
+        names += [f'q8_linear<{i}>',f'q8_linear_rows<{i}>',f'q8_partials<{i}>',f'q8_down<{i}>']
+        if fmt == 'Q6_K':
+            names += ['q6_unpack_codes', 'q6_linear_decoded']
     if len(formats)==3:
         names.append(f'q8_gate_up<{FORMAT_ID[formats[0]]},{FORMAT_ID[formats[1]]}>')
     with cp.cuda.Device(device):
@@ -294,8 +364,24 @@ def linear_packed(packed,weight,*,out=None):
         m=packed.size//packed.shape[-1]
         if m>65535: raise ValueError('Too many Q8 rows')
         i=FORMAT_ID[weight.quant_type]
-        module(device,(weight.quant_type,),os.environ.get('MINI_LLM_Q8_SHARED_GRID','0')=='1').get_function(f'q8_linear<{i}>')(((n+3)//4,m),(128,),
-            (weight.data,packed,result,np.int32(n),np.int32(k),np.int32(weight.data.nbytes//n)))
+        row_tile = os.environ.get('MINI_LLM_Q8_ROW_TILE', '1')
+        if row_tile not in ('1', '4'):
+            raise ValueError('MINI_LLM_Q8_ROW_TILE must be 1 or 4')
+        mod = module(device,(weight.quant_type,),os.environ.get('MINI_LLM_Q8_SHARED_GRID','0')=='1')
+        args = (weight.data,packed,result,np.int32(n),np.int32(k),np.int32(weight.data.nbytes//n))
+        if row_tile == '4' and m >= 16 and weight.quant_type == 'Q6_K' and n*k <= 64*1024**2:
+            # One byte per weight, bounded to this projection and consumed on
+            # the same stream. Scales remain in the canonical packed weight.
+            codes = cp.empty((n, k//8, 2), cp.int32)
+            total = n*(k//8)
+            mod.get_function('q6_unpack_codes')(((total+255)//256,), (256,),
+                (weight.data, codes, np.int32(k//8), np.int32(weight.data.nbytes//n), np.int32(total)))
+            mod.get_function('q6_linear_decoded')(((n+3)//4,m), (128,),
+                (weight.data, codes, packed, result, np.int32(n), np.int32(k), np.int32(weight.data.nbytes//n)))
+        elif row_tile == '4' and m >= 4:
+            mod.get_function(f'q8_linear_rows<{i}>')(((n+3)//4,(m+3)//4),(128,),args+(np.int32(m),))
+        else:
+            mod.get_function(f'q8_linear<{i}>')(((n+3)//4,m),(128,),args)
     return result
 
 

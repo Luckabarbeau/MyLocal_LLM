@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import numpy as np
 
-from benchmarks.cudnn_sdpa_0086c import (
+from scripts.benchmark_support.cudnn_sdpa_0086c import (
     kv_split_plan,
     probe_cudnn_environment,
     regular16_plan,
     resolve_active_heads,
     zero_mask_local_dout,
 )
-from benchmarks.reference_fused_attention_oracle import (
+from scripts.benchmark_support.reference_fused_attention_oracle import (
     backward_reference,
     forward_reference,
 )

@@ -89,6 +89,53 @@ def test_longer_sliding_window():
 
 
 
+@pytest.mark.parametrize('sparse', [False, True])
+def test_cuda_bf16_upstream_matches_expanded_projection_gradient(sparse):
+    cp = _available()
+    if cp.cuda.runtime.is_hip:
+        pytest.skip('direct BF16 upstream is CUDA-only')
+    from mini_llm.ops.triton_dual_resolution_local import local_attention_forward, local_attention_backward
+    from mini_llm.ops.sparse_stride_history_0102z import sparse_forward, sparse_backward
+
+    rng = cp.random.RandomState(12)
+    length = 641
+    def random(shape):
+        return rng.standard_normal(shape, dtype=cp.float32).astype('bfloat16')
+
+    q = random((2, length, 16, 64))
+    k = random((2, length, 4, 64))
+    v = random(k.shape)
+    upstream = random(q.shape)
+    docs = cp.zeros(q.shape[:2], dtype=cp.int32)
+    docs[0, 121:] = 1
+    docs[1, 442:] = 1
+    output, cache = local_attention_forward(
+        q, k, v, docs, window=512, long_window=4096, long_heads=1,
+        skip_head=1 if sparse else -1,
+    )
+    if sparse:
+        _, sparse_cache = sparse_forward(
+            q[:, :, 1:2], k[:, :, :1], v[:, :, :1], docs,
+            stride=16, phase=15, scale=.125, kernel='triton',
+            out=output[:, :, 1:2], lse=cache.lse_log2[:, :, 1:2],
+        )
+
+    def grads(dout):
+        dq, dk, dv = local_attention_backward(dout, cache)
+        if sparse:
+            sparse_backward(
+                dout[:, :, 1:2], sparse_cache, kernel='triton',
+                dq=dq[:, :, 1:2], dk=dk[:, 15::16, :1], dv=dv[:, 15::16, :1],
+                add_dkdv=True,
+            )
+        return dq, dk, dv
+
+    for actual, expected in zip(grads(upstream), grads(upstream.astype(cp.float32))):
+        assert actual.dtype == cp.float32
+        assert bool(cp.all(cp.isfinite(actual)))
+        assert float(cp.linalg.norm(actual - expected) / cp.linalg.norm(expected)) < 3e-5
+
+
 def test_integrated_dual_resolution_forward_backward():
     """Exercise projections, local/global fusion, compressor, and input gradients."""
     cp = _available()

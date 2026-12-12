@@ -15,16 +15,24 @@ behavior over hidden framework machinery or scale for its own sake.
 
 ## Current status
 
-The current foundation is **Model B**: registry ID
-`model_b_348m_sparse16`, training preset
-`dual-resolution-matrix-pool-sparse-1024-20l`, and **348,261,376 parameters**.
-It is a 20-layer, width-1,024 decoder with a 4,096-wide dense FFN,
-matrix-pooled history, and deterministic stride-16 sparse retrieval.
+The default training preset, **Model B** (`--model model-b`), has 16 independent
+KV heads and **379,718,656 parameters**. The production checkpoint lineage uses
+four shared KV heads (**348,261,376 parameters**, registry ID
+`model_b_348m_sparse16`); select it explicitly with
+`--model dual-resolution-matrix-pool-sparse-1024-20l`. Both are 20-layer,
+width-1,024 decoders with a 4,096-wide dense FFN, matrix-pooled history, and
+deterministic stride-16 sparse retrieval. Resume always follows the saved
+architecture; switching the preset is not a checkpoint migration.
 
-[`docs/CURRENT_BASELINE.md`](docs/CURRENT_BASELINE.md) is the sole authority for
-its exact architecture, pinned production profile, protected external-run
-status, and verification boundary. Older 338M and 500M families are historical
-research, not the current model.
+See [`docs/MODEL_B_INDEPENDENT_KV.md`](docs/MODEL_B_INDEPENDENT_KV.md) for the
+migration and validation report, and
+[`docs/CURRENT_BASELINE.md`](docs/CURRENT_BASELINE.md) for the pinned four-KV
+production baseline. No production checkpoint or launch profile has been changed.
+
+The independent native WP8 generation worker is **experimental**, with **WP7
+OPEN** and no HTTP/production enablement. See
+[`WP8_GENERATION.md`](docs/native_engine/WP8_GENERATION.md) for ownership,
+pending-token semantics, bounded queues, and measured validation limits.
 
 ## Philosophy
 
@@ -129,6 +137,23 @@ MINI_LLM_BACKEND=cupy python inference.py \
 `inference.py` accepts native checkpoints. GGUF and Safetensors models use the
 external loader, unified benchmark runner, or `serve.py`.
 
+### Experimental native CUDA payload uploads
+
+The isolated `mini_llm.native` API supports native GGUF payload leases and
+`Engine.upload(lease) -> UploadedTensor`. Uploads preserve **exact stored bytes**
+for dense and packed formats: no implicit decoding or precision conversion.
+Completion uses CUDA event `query()` / `wait()`; native shared ownership keeps
+source mappings and the engine safe across public close until retirement.
+The shared engine budget counts live uploaded device bytes plus session device
+and pinned buffers, with peak tracking; uploads use no application-managed pinned
+staging. Pageable mmap `cudaMemcpyAsync` may block the host, so host return is **not
+guaranteed asynchronous**. No whole-model pinning or production Qwen/training
+integration is introduced. This is not model inference or full WP2 completion.
+
+Build, API, accounting exclusions, and the explicit caller-buffer test-only
+readback are documented in [`mini_llm/native_cpp/README.md`](mini_llm/native_cpp/README.md)
+and [`docs/native_engine/WP2_WEIGHT_UPLOADS.md`](docs/native_engine/WP2_WEIGHT_UPLOADS.md).
+
 ## Training safety
 
 The complete launch and resume workflow lives in
@@ -149,6 +174,55 @@ active training run. New runs need new checkpoint and log destinations.
 from compatible weights. Read
 [`docs/CHECKPOINT_COMPATIBILITY.md`](docs/CHECKPOINT_COMPATIBILITY.md) before
 either operation.
+
+For the NumPy/CuPy trainer, restart settings are resolved from built-in defaults,
+then runtime profile defaults, then checkpoint settings, then explicit CLI flags.
+Older checkpoints can only restore settings they recorded; pass any missing data
+paths or run options explicitly. Startup reports setting sources and changes.
+
+Add `--auto-context-runtime` on a fresh run or restart to use the optimized
+consumer-GPU path at up to 8192 tokens and block activation recomputation with
+lower-memory chunking above 8192. In a long dual-resolution run, block replay
+is applied only to microbatches whose actual sequence length exceeds 8192.
+`--dual-resolution-checkpoint-threshold 0` replays every microbatch when block
+checkpointing is enabled. BF16 Model B batches with at most 8192 total rows
+also use the short-context LM head and retain dense gate/up activations;
+larger batches keep the low-memory settings. The policy is reapplied after
+resolving `--context-length`; explicit runtime flags win. Use
+`--no-auto-context-runtime` to stop applying the policy on a later restart.
+For long-context BF16 Model B, automatic mode releases idle CuPy pool blocks
+after each completed update and before grouped execution batches above 8192
+rows, on both owner and peer. The pre-long-batch boundary also addresses pool
+fragmentation accumulated within a single update. Live model state and
+accumulated gradients are preserved. `--gpu-memory-trim-train-interval 0`
+disables step-boundary trimming; `--no-gpu-memory-trim-before-long-batch`
+disables the grouped long-batch boundary. `--gpu-memory-audit` logs live,
+reserved, and driver-free memory at these safe boundaries.
+
+For dense dual-resolution AR with `--batch-size 1` and supervised-token
+accumulation, add `--short-batch-tokens 8192` to group independent short
+documents toward 8192 padded token rows per execution batch. The factor is
+approximately `floor(8192 / padded_document_length)`, bounded by the documents
+available from the same source in each grouping window (default 128 draws).
+`--short-batch-window 512` allows better-filled groups at accumulation 512,
+without increasing the 8192-row execution budget. Long documents stay
+singletons; documents are never concatenated or truncated. Accumulation and
+peer caps still count original source draws, not grouped execution batches.
+Grouping is opt-in, applies on both GPUs, and may change floating-point reduction
+order and timing-dependent peer membership. The peer drains its sampled window
+before exporting. Its lookahead is capped at 128 draws even when the owner's
+window is larger, to bound end-of-update wait time. `--short-batch-tokens 0` disables it.
+
+### Capture the next training failure
+
+Add `--failure-capture-dir ./logs/failure_captures` to retain bounded host batch
+history on both GPUs, independently of `NATIVE_GPU_LOG=0`. Optional limits are
+`--failure-capture-max-mib 256` and `--failure-capture-max-batches 128` per process.
+On failure, the original exception includes the saved diagnostic bundle path.
+No automatic retry or production-checkpoint overwrite is performed. Captures
+contain training token data; keep them local/private. They are not numerical
+checkpoints and may have truncated history.
+See [capture/replay details](docs/training_failure_capture_replay.md).
 
 ## Serve native and pretrained models locally
 
@@ -209,16 +283,22 @@ hardened multi-tenant deployment.
 ## Repository layout
 
 ```text
-mini_llm/       model, ops, optimizer, data, checkpoint, inference, specialists
-train_model.py  production foundation training entry point
-inference.py    native autoregressive inference CLI
-serve.py        OpenAI-compatible serving entry point
-scripts/        profile auditors, regression runners, guarded workflows
-benchmarks/     performance and evaluation programs
+mini_llm/       models, kernels, training, inference, data, and checkpoints
+mini_llm_eval/  shared generation evaluation, metrics, and reporting
+apps/           inference, serving, benchmark, and selected data/training CLIs
+ops/            deployment preflights; production launch paths are still pinned
+devtools/       CPU regression runner and developer performance tools
+research/       study-specific code, starting with Model B KV/attention
+benchmarks/     versioned suite assets and evaluators not yet migrated
+scripts/        pinned operational scripts, unmigrated tools, and compatibility paths
 configs/        checked-in configuration artifacts
-docs/           current guides, development log, and retained research artifacts
+docs/           user guides, development log, and retained research artifacts
 tests/          numerical, integration, checkpoint, and GPU regressions
 ```
+
+See [`AGENTS.md`](AGENTS.md) for ownership rules, migration status, and the full
+move map. The legacy `inference.py` and `serve.py` commands still work, and
+`train_model.py` remains the production foundation training entry point.
 
 Generated checkpoints, logs, token shards, downloaded weights, and benchmark
 results are runtime state. Do not delete, relocate, repeatedly hash, or reuse
@@ -230,7 +310,7 @@ Run the permanent bounded CPU gate:
 
 ```bash
 MINI_LLM_BACKEND=numpy .venv/bin/python \
-  scripts/run_0103a_regressions.py \
+  -m devtools.ci.run_0103a_regressions \
   --mode cpu \
   --report /tmp/model_b_cpu_regressions.json
 ```

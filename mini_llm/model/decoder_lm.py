@@ -1494,6 +1494,34 @@ class DecoderLanguageModel:
         block_caches = [] if (return_cache and not checkpoint_blocks) else None
         block_checkpoints = [] if checkpoint_blocks else None
         active_layers = int(self.active_layers)
+        segment_size = 1
+        replay_offload = None
+        first_tail_layer = active_layers - 1
+        if (checkpoint_blocks and self.config.dual_resolution.enabled
+                and self.config.dual_resolution.compression_mode == "matrix_pool"
+                and self.config.ffn_mode == "dense"):
+            threshold = int(os.environ.get("MINI_LLM_BLOCK_REPLAY_SEGMENT_THRESHOLD", "0"))
+            offload_threshold = int(os.environ.get("MINI_LLM_BLOCK_REPLAY_OFFLOAD_THRESHOLD", "0"))
+            if min(threshold, offload_threshold) < 0:
+                raise ValueError("Block replay thresholds must be nonnegative")
+            if 0 < threshold <= x.shape[1]:
+                segment_size = 4
+            if (0 < offload_threshold <= x.shape[1]
+                    and BACKEND_NAME == "cupy" and not xp.cuda.runtime.is_hip):
+                from .block_replay_offload import BlockReplayOffload, PINNED_BUDGET
+                keep = int(os.environ.get("MINI_LLM_BLOCK_REPLAY_OFFLOAD_KEEP_LAYERS", "2"))
+                if keep < 2:
+                    raise ValueError("Block replay offload must keep at least two layer inputs")
+                first_tail_layer = active_layers - (keep - 1)
+                offloaded_layers = first_tail_layer - cache_start_layer - 1
+                # The embedding can be BF16; subsequent residuals are FP32.
+                bytes_per_token = offloaded_layers * x.shape[0] * x.shape[2] * max(4, x.dtype.itemsize)
+                if 0 < bytes_per_token * x.shape[1] <= PINNED_BUDGET:
+                    # Use a stable allocation size across long batches so the
+                    # pinned allocator reuses the slab instead of caching many sizes.
+                    capacity = min(PINNED_BUDGET, bytes_per_token * max(x.shape[1], self.config.context_length))
+                    replay_offload = BlockReplayOffload(capacity)
+                    segment_size = 1
         # 0080AY: optional observational memory probe, disabled by default.
         # It deliberately exits before backward when the chosen layer limit
         # is reached, so this can diagnose an otherwise OOM-ing full-cache run.
@@ -1505,7 +1533,11 @@ class DecoderLanguageModel:
         for i, block in enumerate(self.blocks[:active_layers]):
             retain_block = bool(return_cache and i >= cache_start_layer)
             if checkpoint_blocks and retain_block:
-                block_checkpoints.append(x)
+                if (i - cache_start_layer) % segment_size == 0:
+                    if replay_offload is not None and cache_start_layer < i < first_tail_layer:
+                        block_checkpoints.append(replay_offload.save(x))
+                    else:
+                        block_checkpoints.append(x)
                 with performance_scope(f"model.layer{i}.forward"):
                     x = block.forward(
                         x,
@@ -1602,6 +1634,9 @@ class DecoderLanguageModel:
         }
         if checkpoint_blocks:
             cache["block_checkpoints"] = block_checkpoints
+            cache["block_replay_segment_size"] = segment_size
+            if replay_offload is not None:
+                cache["block_replay_offload"] = replay_offload
             # Replay must use exactly the same explicit source positions.
             cache["position_ids"] = effective_position_ids
             cache["terminal_memory"] = terminal_memory
@@ -1683,23 +1718,10 @@ class DecoderLanguageModel:
             cache["output_proj_full_shape"] = tuple(head_input.shape)
         return logits, cache
 
-    def chunked_lm_head_loss_forward(
-        self,
-        head_input,
-        targets,
-        *,
-        chunk_tokens=512,
-        loss_mask=None,
-        return_device_loss=False,
-        finite_trace=None,
-        target_slice=None,
+    def _prepare_chunked_lm_head(
+        self, head_input, targets, *, chunk_tokens, loss_mask,
+        target_slice=None, normalizer_count=None,
     ):
-        """Chunked projection+CE, optionally on target hidden rows only.
-
-        0058's hierarchical-memory path copies only ``target_slice`` out of the
-        full active hidden tensor before vocabulary projection.  Backward later
-        scatters the target gradient into an all-zero active-sequence gradient.
-        """
         full_head_shape = None
         selected_head = head_input
         normalized_slice = None
@@ -1729,16 +1751,51 @@ class DecoderLanguageModel:
             mask_f32 = xp.asarray(loss_mask, dtype=xp.float32).reshape(-1)
             if mask_f32.shape[0] != n:
                 raise ValueError("loss_mask must match the number of token rows")
-            normalizer_count = float(xp.sum(mask_f32).item())
-            if normalizer_count <= 0.0:
-                raise ValueError("loss_mask must select at least one target token")
+            if normalizer_count is None:
+                normalizer_count = float(xp.sum(mask_f32).item())
+            if not 0.0 < normalizer_count < float("inf"):
+                raise ValueError("loss_mask must select a positive finite target weight")
 
+        return {
+            "head_input": selected_head,
+            "targets": flat_targets,
+            "loss_mask_f32": mask_f32,
+            "normalizer_count": normalizer_count,
+            "chunk_tokens": chunk_tokens,
+            "target_slice": normalized_slice,
+            "full_head_shape": full_head_shape,
+        }
+
+    def chunked_lm_head_loss_forward(
+        self,
+        head_input,
+        targets,
+        *,
+        chunk_tokens=512,
+        loss_mask=None,
+        return_device_loss=False,
+        finite_trace=None,
+        target_slice=None,
+    ):
+        """Chunked projection+CE, optionally on target hidden rows only."""
+        cache = self._prepare_chunked_lm_head(
+            head_input, targets, chunk_tokens=chunk_tokens, loss_mask=loss_mask,
+            target_slice=target_slice,
+        )
+        selected_head = cache["head_input"]
+        flat_x = selected_head.reshape(-1, selected_head.shape[-1])
+        flat_targets = cache["targets"]
+        mask_f32 = cache["loss_mask_f32"]
+        normalizer_count = cache["normalizer_count"]
+        chunk_tokens = cache["chunk_tokens"]
+        n = int(flat_x.shape[0])
         loss_sum = xp.asarray(0.0, dtype=xp.float32)
         finite_ok = None
         cache_logits = os.environ.get(
             "MINI_LLM_LM_HEAD_CACHE_LOGITS", "0"
         ).strip().lower() in {"1", "true", "yes", "on"}
-        logits_chunks = [] if cache_logits else None
+        cache_limit = int(os.environ.get("MINI_LLM_LM_HEAD_CACHE_LOGITS_MAX_ROWS", "0"))
+        logits_chunks = [] if cache_logits or n <= cache_limit else None
         for start in range(0, n, chunk_tokens):
             end = min(start + chunk_tokens, n)
             with performance_scope("model.output_projection.chunk_forward"):
@@ -1760,17 +1817,29 @@ class DecoderLanguageModel:
 
         if finite_trace is not None:
             finite_trace.append(("logits", finite_ok))
-        cache = {
-            "head_input": selected_head,
-            "targets": flat_targets,
-            "loss_mask_f32": mask_f32,
-            "normalizer_count": normalizer_count,
-            "chunk_tokens": chunk_tokens,
-            "logits_chunks": logits_chunks,
-            "target_slice": normalized_slice,
-            "full_head_shape": full_head_shape,
-        }
+        cache["logits_chunks"] = logits_chunks
         return (loss_sum if return_device_loss else float(loss_sum.item())), cache
+
+    def chunked_lm_head_loss_and_backward(
+        self, head_input, targets, *, chunk_tokens, loss_mask,
+        normalizer_count, grad_scale=1.0, frozen_output_projection=False,
+    ):
+        """Consume each logits tile before projecting the next one.
+
+        The caller supplies the verified mask sum and the accumulation scale,
+        so no host read of a GPU reduction is needed before executing the head.
+        Returns the device loss and the gradient for the trunk.
+        """
+        cache = self._prepare_chunked_lm_head(
+            head_input, targets, chunk_tokens=chunk_tokens, loss_mask=loss_mask,
+            normalizer_count=normalizer_count,
+        )
+        loss_sum = xp.asarray(0.0, dtype=xp.float32)
+        dx = self._chunked_lm_head_backward(
+            cache, grad_scale=grad_scale,
+            frozen_output_projection=frozen_output_projection, loss_sum=loss_sum,
+        )
+        return loss_sum, dx
 
     def chunked_lm_head_backward(self, loss_cache, *, grad_scale=1.0,
                                  frozen_output_projection=False):
@@ -1780,6 +1849,14 @@ class DecoderLanguageModel:
         hidden representation but never into the shared frozen vocabulary head.
         The default maintains the original autoregressive training behavior.
         """
+        return self._chunked_lm_head_backward(
+            loss_cache, grad_scale=grad_scale,
+            frozen_output_projection=frozen_output_projection,
+        )
+
+    def _chunked_lm_head_backward(
+        self, loss_cache, *, grad_scale, frozen_output_projection, loss_sum=None,
+    ):
         head_input = loss_cache.pop("head_input")
         flat_x = head_input.reshape(-1, head_input.shape[-1])
         targets = loss_cache["targets"]
@@ -1812,18 +1889,27 @@ class DecoderLanguageModel:
             end = min(start + chunk_tokens, n)
             x_chunk = flat_x[start:end]
             if logits_chunks is None:
-                with performance_scope("model.output_projection.chunk_recompute"):
+                scope = ("model.output_projection.chunk_forward" if loss_sum is not None
+                         else "model.output_projection.chunk_recompute")
+                with performance_scope(scope):
                     logits = x_chunk @ W
             else:
                 logits = logits_chunks[chunk_index]
             with performance_scope("model.loss.chunk_backward"):
-                d_logits = chunked_bf16_cross_entropy_grad_inplace(
+                ce = chunked_bf16_cross_entropy_grad_inplace(
                     logits,
                     targets[start:end],
                     loss_mask=None if mask_f32 is None else mask_f32[start:end],
                     normalizer_count=normalizer_count,
                     grad_scale=grad_scale,
+                    return_loss=loss_sum is not None,
                 )
+                if loss_sum is None:
+                    d_logits = ce
+                else:
+                    d_logits, tile_loss = ce
+                    loss_sum += tile_loss
+                del ce
             with performance_scope("model.output_projection.chunk_backward"):
                 if staged_weight_gradient:
                     if weight_scratch is None:
@@ -1973,7 +2059,7 @@ class DecoderLanguageModel:
 
     def backward_body(
         self, dx, cache, *, shared_context_kv_grads=None,
-        backbone_parameter_grads=True,
+        backbone_parameter_grads=True, token_kv_only=False,
     ):
         """Backpropagate from the final-normalized hidden representation.
 
@@ -1985,9 +2071,13 @@ class DecoderLanguageModel:
         """
         checkpoint_mode = cache.get("activation_checkpoint", "none")
 
+        if token_kv_only:
+            backbone_parameter_grads = False
+        selective = {"token_kv_only": True} if token_kv_only else {}
+        norm_kwargs = {"accumulate_parameter_grads": False} if token_kv_only else {}
         final_norm_cache = cache.pop("final_norm_cache")
         with performance_scope("model.final_norm.backward"):
-            dx = self.final_norm.backward(dx, final_norm_cache)
+            dx = self.final_norm.backward(dx, final_norm_cache, **norm_kwargs)
         del final_norm_cache
 
         active_layers = int(cache.pop("active_layers", self.active_layers))
@@ -1996,6 +2086,7 @@ class DecoderLanguageModel:
 
         if checkpoint_mode == "block":
             block_checkpoints = cache.pop("block_checkpoints")
+            replay_offload = cache.pop("block_replay_offload", None)
             position_ids = cache.pop("position_ids", None)
             terminal_memory = cache.pop("terminal_memory", None)
             historical_state = cache.pop("historical_state", None)
@@ -2008,40 +2099,60 @@ class DecoderLanguageModel:
             block_valid_mask = cache.pop("block_valid_mask", None)
             dual_resolution_metadata = cache.pop("dual_resolution_metadata", None)
             cache_start_layer = int(cache.pop("block_cache_start_layer", 0))
-            expected = active_layers - cache_start_layer
+            segment_size = int(cache.pop("block_replay_segment_size", 1))
+            expected = (active_layers - cache_start_layer + segment_size - 1) // segment_size
             if len(block_checkpoints) != expected:
                 raise ValueError(
                     "block activation checkpoint count does not match retained depth"
                 )
-            for original_idx in range(active_layers - 1, cache_start_layer - 1, -1):
-                block_input = block_checkpoints.pop()
-                # 0080AQ: backward checkpoint replay is not a new observed
-                # training token; exclude it from expert-utilization counts.
-                replay_router = getattr(self.blocks[original_idx].moe, "router", None)
-                original_collector = (
-                    None if replay_router is None else replay_router.usage_collector
-                )
+            replay_options = (
+                {"allow_dense_ffn_cache_only": True}
+                if os.environ.get("MINI_LLM_DENSE_FFN_CACHE_ONLY_REPLAY", "0") == "1"
+                else {}
+            )
+
+            def replay_forward(layer, value, *, return_cache):
+                # Replay is not a new observed training token for expert utilization.
+                block = self.blocks[layer]
+                replay_router = getattr(block.moe, "router", None)
                 if replay_router is not None:
+                    original_collector = replay_router.usage_collector
                     replay_router.usage_collector = None
                 try:
-                    with performance_scope(f"model.layer{original_idx}.recompute"):
-                        recomputed_output, block_cache = self.blocks[original_idx].forward(
-                            block_input, finite_trace=None, layer_idx=original_idx,
-                            return_cache=True, position_ids=position_ids,
-                        terminal_memory=(
-                            terminal_memory if original_idx == self.memory_attention_layer else None
-                        ),
+                    return block.forward(
+                        value, finite_trace=None, layer_idx=layer,
+                        return_cache=return_cache, position_ids=position_ids,
+                        terminal_memory=(terminal_memory if layer == self.memory_attention_layer else None),
                         attention_allow_mask=attention_allow_mask,
                         block_context_length=block_context_length,
-                            block_valid_mask=block_valid_mask,
-                            historical_state=historical_state,
-                            full_history_positions=full_history_positions,
-                            full_history_current_valid_mask=full_history_current_valid_mask,
-                            dual_resolution_metadata=dual_resolution_metadata,
-                        )
+                        block_valid_mask=block_valid_mask,
+                        historical_state=historical_state,
+                        full_history_positions=full_history_positions,
+                        full_history_current_valid_mask=full_history_current_valid_mask,
+                        dual_resolution_metadata=dual_resolution_metadata,
+                        **(replay_options if return_cache else {}),
+                    )
                 finally:
                     if replay_router is not None:
                         replay_router.usage_collector = original_collector
+
+            segment_inputs = []
+            for original_idx in range(active_layers - 1, cache_start_layer - 1, -1):
+                if not segment_inputs:
+                    segment_inputs.append(block_checkpoints.pop())
+                    start = original_idx - (original_idx - cache_start_layer) % segment_size
+                    # Rematerialize only residual inputs; hold a full cache for
+                    # one layer at a time, as in ordinary block replay.
+                    for layer in range(start, original_idx):
+                        with performance_scope(f"model.layer{layer}.segment_replay"):
+                            segment_inputs.append(replay_forward(layer, segment_inputs[-1], return_cache=False))
+                block_input = segment_inputs.pop()
+                if replay_offload is not None:
+                    block_input, restore_slot = replay_offload.take(block_input)
+                    if block_checkpoints:
+                        replay_offload.prefetch(block_checkpoints[-1])
+                with performance_scope(f"model.layer{original_idx}.recompute"):
+                    recomputed_output, block_cache = replay_forward(original_idx, block_input, return_cache=True)
                 # The backward only needs the reconstructed cache; dropping the
                 # replay output before launching backward minimizes transient VRAM.
                 del recomputed_output, block_input
@@ -2053,14 +2164,19 @@ class DecoderLanguageModel:
                             else shared_context_kv_grads[original_idx]
                         ),
                         backbone_parameter_grads=backbone_parameter_grads,
+                        **selective,
                     )
                 del block_cache
+                if replay_offload is not None:
+                    replay_offload.retire(restore_slot)
                 if (
                     self.hierarchical_memory_enabled
+                    and self.config.memory_context.integration_mode == "terminal_landmark"
                     and self.config.memory_context.memory_training == "router_only"
-                    and original_idx == self.memory_attention_layer
                 ):
                     break
+            if replay_offload is not None:
+                replay_offload.close()
         elif checkpoint_mode == "none":
             block_caches = cache.pop("block_caches")
             cache_start_layer = int(cache.pop("block_cache_start_layer", 0))
@@ -2077,6 +2193,7 @@ class DecoderLanguageModel:
                             else shared_context_kv_grads[original_idx]
                         ),
                         backbone_parameter_grads=backbone_parameter_grads,
+                        **selective,
                     )
                 del block_cache
                 if (
@@ -2110,7 +2227,7 @@ class DecoderLanguageModel:
             del embed_cache
         return None
 
-    def backward(self, d_logits, cache):
+    def backward(self, d_logits, cache, *, token_kv_only=False):
         """Full historical backward from a materialized logits gradient."""
         d_logits_compute = (
             d_logits.astype(self.dtype, copy=False)
@@ -2118,7 +2235,7 @@ class DecoderLanguageModel:
         )
         output_proj_cache = cache.pop("output_proj_cache")
         with performance_scope("model.output_projection.backward"):
-            if (
+            if token_kv_only or (
                 self.hierarchical_memory_enabled
                 and self.config.memory_context.memory_training == "router_only"
             ):
@@ -2137,5 +2254,5 @@ class DecoderLanguageModel:
             dx = xp.zeros(full_shape, dtype=dx_target.dtype)
             dx[:, start:stop, :] = dx_target
             del dx_target
-        return self.backward_body(dx, cache)
+        return self.backward_body(dx, cache, **({"token_kv_only": True} if token_kv_only else {}))
 

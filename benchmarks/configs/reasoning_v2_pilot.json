@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "suite_name": "reasoning_v2_pilot",
+  "output_root": "benchmarks/results/reasoning_v2_pilot",
+  "on_error": "raise",
+  "benchmarks": [
+    {
+      "id": "math_reasoning_v2_pilot",
+      "type": "reasoning_v2_pilot",
+      "enabled": true,
+      "every_supervised_tokens": 500000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/math_reasoning_v2_pilot.json",
+        "max_context": 1024,
+        "max_new_tokens": 32,
+        "top_k_predictions": 10,
+        "prefer_native_cuda_graph_decode": true
+      }
+    },
+    {
+      "id": "logic_reasoning_v2_pilot",
+      "type": "reasoning_v2_pilot",
+      "enabled": true,
+      "every_supervised_tokens": 500000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/logic_reasoning_v2_pilot.json",
+        "max_context": 1024,
+        "max_new_tokens": 32,
+        "top_k_predictions": 10,
+        "prefer_native_cuda_graph_decode": true
+      }
+    }
+  ]
+}

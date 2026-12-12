@@ -65,6 +65,22 @@ class PackedExpertSlotArena:
         self.promotions = 0
         self.transfer_bytes = 0
 
+    def release_unused(self):
+        """Release a removable segment only after every projection lease retires.
+
+        A failed check leaves the backing intact, including for external views.
+        The caller must already have retired graph and asynchronous consumers.
+        """
+        with self._lock:
+            stats = self.statistics()
+            if stats['leased_slots'] or self._quarantined:
+                raise RuntimeError('Cannot release expert segment with outstanding leases or quarantined DMA')
+            self._stream.synchronize()
+            released = self.nbytes
+            self._data = self._host = self._pinned = None
+            self.nbytes = 0
+            return released
+
     def reservation_size(self,total):
         if self._free_by_size is None:
             if total>self.stride_bytes: raise MemoryError('Complete expert bundle exceeds slot stride')
@@ -82,6 +98,8 @@ class PackedExpertSlotArena:
             (self._free if self._free_by_size is None else self._free_by_size[self._sizes[slot]]).append(slot)
 
     def materialize(self, weights):
+        if self._data is None:
+            raise RuntimeError('Expert segment has been released')
         if len(weights) != 3 or not all(isinstance(w, PackedGGUFWeight) for w in weights):
             raise TypeError('A slot requires complete packed gate/up/down weights')
         gate, up, down = weights

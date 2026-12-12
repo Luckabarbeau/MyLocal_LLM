@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from benchmarks.reference_fused_attention_oracle import (
+from scripts.benchmark_support.reference_fused_attention_oracle import (
     backward_reference,
     forward_reference,
 )

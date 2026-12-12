@@ -1,0 +1,246 @@
+{
+  "schema_version": 1,
+  "corpus_hash": "248d301bf18e05640ddaa9a1974bff012b556ad641f4ce5d6158fb3d579860f7",
+  "purpose": "Exclude these works and overlapping editions or segments when curating future training data.",
+  "documents": [
+    {
+      "document_id": "us-pl117-169",
+      "title": "Public Law 117-169 (Inflation Reduction Act of 2022)",
+      "source_url": "https://www.govinfo.gov/content/pkg/PLAW-117publ169/html/PLAW-117publ169.htm",
+      "provenance": {
+        "format": "html",
+        "source_file_sha256": "434fc6a6ce14a952520b0ea027ca5be5837782c77d197e89efc91b6c5847fbac"
+      },
+      "text_utf8_sha256": "2093d5b8cb7b55ad8f23ef8dcce0900034541b3781485dacc1b08111440ab112",
+      "token_sequence_hash": "1c29a07c3be27f2f24253fd2ae23abc8caac55603a6246e8b3c939f0064cde65"
+    },
+    {
+      "document_id": "us-pl117-58",
+      "title": "Public Law 117-58 (Infrastructure Investment and Jobs Act)",
+      "source_url": "https://www.govinfo.gov/content/pkg/PLAW-117publ58/html/PLAW-117publ58.htm",
+      "provenance": {
+        "format": "html",
+        "source_file_sha256": "499a9de0f18d77beb514ceb245a78e84afb8f398418d189c78c466ba72708d83"
+      },
+      "text_utf8_sha256": "7a9e9169b5154331abaadad77eb03d06d7471c607338510f5d03d6ae75fa03ed",
+      "token_sequence_hash": "0cbdbcd5419ae3f2fa3c54eb8515f4ac714afe844c2f7176409eeeff27b61900"
+    },
+    {
+      "document_id": "us-j6-report",
+      "title": "Final Report of the Select Committee to Investigate the January 6th Attack on the United States Capitol",
+      "source_url": "https://www.govinfo.gov/content/pkg/GPO-J6-REPORT/pdf/GPO-J6-REPORT.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "132c8833fa1dd3bee62c37a7ad2611798f1a57949c40f20698c7561a07f69ced"
+      },
+      "text_utf8_sha256": "12ba6b80793523337d7fefeb173d4ee3b4ba0cb89e283e65d76464e9a3e48484",
+      "token_sequence_hash": "ca3da590efab87e2e6b03a42b3a93e74fa610af65723a7f900aba8aec07ea338"
+    },
+    {
+      "document_id": "nasa-sp-2016-6105",
+      "title": "NASA Systems Engineering Handbook, Revision 2",
+      "source_url": "https://ntrs.nasa.gov/api/citations/20170001761/downloads/20170001761.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "3153ae2e53e29452d5997efafe280a5f05cd21b43a047e988a17e1dd5207a38e"
+      },
+      "text_utf8_sha256": "304b7fb87c2371d61f9437f703347c2e39a9a4fe98a1e1922ca24a8c04ee9b2f",
+      "token_sequence_hash": "46e916a8ae0d2388e0beac0be50a1f0a7bc9eba6e50322f30bcc3946c687a9c7"
+    },
+    {
+      "document_id": "gnu-bash-5-3-reference",
+      "title": "GNU Bash Reference Manual, Edition 5.3",
+      "source_url": "https://ftp.gnu.org/gnu/bash/bash-5.3.tar.gz",
+      "provenance": {
+        "format": "tar_html",
+        "source_file_sha256": "0d5cd86965f869a26cf64f4b71be7b96f90a3ba8b3d74e27e8e9d9d5550f31ba",
+        "archive_member": "bash-5.3/doc/bashref.html"
+      },
+      "text_utf8_sha256": "707b62029f1041e571c7ca4a8479ad1e57ada11634da7acf0296f136e0a997e2",
+      "token_sequence_hash": "077f8baca5af259fa01a9d3730e4e44e34be5091d8dd77e473e709176d5f8c21"
+    },
+    {
+      "document_id": "rfc9110",
+      "title": "RFC 9110: HTTP Semantics",
+      "source_url": "https://www.rfc-editor.org/rfc/rfc9110.txt",
+      "provenance": {
+        "format": "text",
+        "source_file_sha256": "21c1cdce6ab0e5509b04d84a28000836c7a087cf786efe6f04877ebfff47232a"
+      },
+      "text_utf8_sha256": "ece31a8ceb8b834ec8f39d4e02740ada212569db2feb8cc2284b88640987fe92",
+      "token_sequence_hash": "9e8d2d02a6052bd2558cd0ae0804c455b908c900ea8cfebec1e13acbfe906bf4"
+    },
+    {
+      "document_id": "rfc9000",
+      "title": "RFC 9000: QUIC: A UDP-Based Multiplexed and Secure Transport",
+      "source_url": "https://www.rfc-editor.org/rfc/rfc9000.txt",
+      "provenance": {
+        "format": "text",
+        "source_file_sha256": "f88aae47f8b18e102024916e975e919201d8dde689cba79b01079eaedd402e22"
+      },
+      "text_utf8_sha256": "c8289968af2ce4f34b6d3398e23cd83982b0c37046c3be49ff788679d600fb2f",
+      "token_sequence_hash": "21d07bc215ee5e4188725e90679f65b389466a0f9f0b1cd1f745ad559401cd9a"
+    },
+    {
+      "document_id": "se-maltese-falcon",
+      "title": "The Maltese Falcon, by Dashiell Hammett",
+      "source_url": "https://codeload.github.com/standardebooks/dashiell-hammett_the-maltese-falcon/tar.gz/4a60e0bdd58bc9ffb1b258b654daff4dec1bf0df",
+      "provenance": {
+        "format": "tar_epub_spine",
+        "source_file_sha256": "8ba7b3c34e605a72183f721610092b0dc9347558608c7a918506ce0568d3b3e1",
+        "archive_member": "dashiell-hammett_the-maltese-falcon-4a60e0bdd58bc9ffb1b258b654daff4dec1bf0df/src/epub/content.opf",
+        "source_revision": "4a60e0bdd58bc9ffb1b258b654daff4dec1bf0df"
+      },
+      "text_utf8_sha256": "1c93ba94ebb0c87654da344160a4028277bea087d740e34cb3e9b00b44bde185",
+      "token_sequence_hash": "a7440fbff524a1a0740a978e5c756b953be2a122e422faf8f95d31c33a308b76"
+    },
+    {
+      "document_id": "se-strong-poison",
+      "title": "Strong Poison, by Dorothy L. Sayers",
+      "source_url": "https://codeload.github.com/standardebooks/dorothy-l-sayers_strong-poison/tar.gz/1641ea1bf8618426cc8ffeebeabff6e8644ec7e8",
+      "provenance": {
+        "format": "tar_epub_spine",
+        "source_file_sha256": "a85f02596d5d65dd93adf633f15277dce07952947cca3152cd1b9c2a0b5a6da4",
+        "archive_member": "dorothy-l-sayers_strong-poison-1641ea1bf8618426cc8ffeebeabff6e8644ec7e8/src/epub/content.opf",
+        "source_revision": "1641ea1bf8618426cc8ffeebeabff6e8644ec7e8"
+      },
+      "text_utf8_sha256": "6bc30e9b17ccf5773dca1e45f47ae140f2cd043c6caa335c6acdb1955d8ec0bc",
+      "token_sequence_hash": "4dd1f6b51c315cd089fc2f6c30f2fb02613de8a5f6c0da28a148b25a811164c4"
+    },
+    {
+      "document_id": "se-murder-at-the-vicarage",
+      "title": "The Murder at the Vicarage, by Agatha Christie",
+      "source_url": "https://codeload.github.com/standardebooks/agatha-christie_the-murder-at-the-vicarage/tar.gz/74564a0fc5f048afb82bf4a462feabb587316444",
+      "provenance": {
+        "format": "tar_epub_spine",
+        "source_file_sha256": "702751b5d3a67efb90c2d92db3766b2249d85303dbfbc05c7bb0af6511d32942",
+        "archive_member": "agatha-christie_the-murder-at-the-vicarage-74564a0fc5f048afb82bf4a462feabb587316444/src/epub/content.opf",
+        "source_revision": "74564a0fc5f048afb82bf4a462feabb587316444"
+      },
+      "text_utf8_sha256": "09db2aae148dde2e89e7e4008193d9f8b4cde1b869e98ffe693d44846640dc05",
+      "token_sequence_hash": "2ed431a047e6bbee6de74735178d59729c5b4b0b0752dc725813ea6a9f40eaa2"
+    },
+    {
+      "document_id": "se-last-and-first-men",
+      "title": "Last and First Men, by Olaf Stapledon",
+      "source_url": "https://codeload.github.com/standardebooks/olaf-stapledon_last-and-first-men/tar.gz/1c9b0122db3b33cd4080b0b06cf4e7cf18eec4aa",
+      "provenance": {
+        "format": "tar_epub_spine",
+        "source_file_sha256": "f46f00c5b5075f755fe958a0b2d9abf127fbb60dad309dc6e21feb4053b79478",
+        "archive_member": "olaf-stapledon_last-and-first-men-1c9b0122db3b33cd4080b0b06cf4e7cf18eec4aa/src/epub/content.opf",
+        "source_revision": "1c9b0122db3b33cd4080b0b06cf4e7cf18eec4aa"
+      },
+      "text_utf8_sha256": "8cf806a9b8d45cbd4fcf914026082681149f7e9fb02a4744f07c7ec30a48f479",
+      "token_sequence_hash": "1e9d793b9fe982939f9ae24347e69071637e9a80d52729c865845070dc8e52f0"
+    },
+    {
+      "document_id": "se-as-i-lay-dying",
+      "title": "As I Lay Dying, by William Faulkner",
+      "source_url": "https://codeload.github.com/standardebooks/william-faulkner_as-i-lay-dying/tar.gz/ea97a92f59a7cc1400a91261488c81d70be99b61",
+      "provenance": {
+        "format": "tar_epub_spine",
+        "source_file_sha256": "3c7312efed9ecc58a8e7277a6af70b28b322a00796ab3056590f9dd08efb2b01",
+        "archive_member": "william-faulkner_as-i-lay-dying-ea97a92f59a7cc1400a91261488c81d70be99b61/src/epub/content.opf",
+        "source_revision": "ea97a92f59a7cc1400a91261488c81d70be99b61"
+      },
+      "text_utf8_sha256": "d950b49d037c2f51446934d9e193b563993adf0e2312d91c3146e7c7a14a680d",
+      "token_sequence_hash": "2a2e36ca20a9bfcc95393b6c564b409f1c3909ee0fe74f8e86429d25ea3c6f3a"
+    },
+    {
+      "document_id": "sqlite-35102-btree",
+      "title": "SQLite 3.51.2: src/btree.c",
+      "source_url": "https://raw.githubusercontent.com/sqlite/sqlite/ba76c160c735437de974c6ea24c890a663214c6b/src/btree.c",
+      "provenance": {
+        "format": "code",
+        "source_file_sha256": "f4ba4287040a7e1bbf31e8146837974850a9c75bc747b49428ac52b214de56e5",
+        "source_revision": "ba76c160c735437de974c6ea24c890a663214c6b",
+        "repository_path": "src/btree.c"
+      },
+      "text_utf8_sha256": "f4ba4287040a7e1bbf31e8146837974850a9c75bc747b49428ac52b214de56e5",
+      "token_sequence_hash": "6cd67f2c5990767afda3fc2123cd8f9d42951e9d043c1b447e59d692d5dd14ab"
+    },
+    {
+      "document_id": "sqlite-35102-vdbe",
+      "title": "SQLite 3.51.2: src/vdbe.c",
+      "source_url": "https://raw.githubusercontent.com/sqlite/sqlite/ba76c160c735437de974c6ea24c890a663214c6b/src/vdbe.c",
+      "provenance": {
+        "format": "code",
+        "source_file_sha256": "4b48c880d07fe4e181100e7989f534cd0e834651d2204bb663d782d1140bc09d",
+        "source_revision": "ba76c160c735437de974c6ea24c890a663214c6b",
+        "repository_path": "src/vdbe.c"
+      },
+      "text_utf8_sha256": "4b48c880d07fe4e181100e7989f534cd0e834651d2204bb663d782d1140bc09d",
+      "token_sequence_hash": "fd1d29304370cd1b553faa868c597b6915cd7054624186c909c9ef972424c4a7"
+    },
+    {
+      "document_id": "usgs-mcs-2026",
+      "title": "USGS Mineral Commodity Summaries 2026, Version 1.3",
+      "source_url": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "595e6e66674236dea40125a03eb1ea6b347f331c0bcf3411a1e77eba53c0d391"
+      },
+      "text_utf8_sha256": "20be4e37293c86fcf75f5203592505b15b65989106f3362e55ec8261275ecd3d",
+      "token_sequence_hash": "66e4c50eaae8074a1b7ecc40eba2774639329b2f993e5bcc98d30bded8ebb6cd"
+    },
+    {
+      "document_id": "us-erp-2025",
+      "title": "Economic Report of the President, January 2025",
+      "source_url": "https://www.govinfo.gov/content/pkg/ERP-2025/pdf/ERP-2025.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "ee118f2ee9138c33c3b7973880424b52a89bc5c053d1f40f12499dc4b4985d42"
+      },
+      "text_utf8_sha256": "449ae730cccccd6580db35064b25365b533a38c9731c00020114da1dd9a1070d",
+      "token_sequence_hash": "c6e01f7de51ec7c74668bfab02d6b460bd746a9f174ed755e05afbdb13aba776"
+    },
+    {
+      "document_id": "se-charwomans-shadow",
+      "title": "The Charwoman’s Shadow, by Lord Dunsany",
+      "source_url": "https://codeload.github.com/standardebooks/lord-dunsany_the-charwomans-shadow/tar.gz/351c7b7715881f6e7b0637f81990025c0b89d953",
+      "provenance": {
+        "format": "tar_epub_spine",
+        "source_file_sha256": "e223013c7fa32ca88dceb957f8d646eb93f9bcabe5945cc3270f03239ae2185e",
+        "archive_member": "lord-dunsany_the-charwomans-shadow-351c7b7715881f6e7b0637f81990025c0b89d953/src/epub/content.opf",
+        "source_revision": "351c7b7715881f6e7b0637f81990025c0b89d953"
+      },
+      "text_utf8_sha256": "31e1c7ddaff3ad14cb32842012dc6b4c3e0b31836190e37d3414c5cc590be372",
+      "token_sequence_hash": "540256040e64fbf76b292d6ff2cfaed8b5808d825bd73e00b2f43ec13aa2ad98"
+    },
+    {
+      "document_id": "se-storm-of-steel",
+      "title": "The Storm of Steel, by Ernst Jünger (Basil Creighton translation)",
+      "source_url": "https://codeload.github.com/standardebooks/ernst-junger_the-storm-of-steel_basil-creighton/tar.gz/b07068795d3fed16b2bf9cbff33f767e64b93399",
+      "provenance": {
+        "format": "tar_epub_spine",
+        "source_file_sha256": "b1a4942e7714cae721bf0913ccfe030c3971da67c8ccfa430c8de8480cd7f885",
+        "archive_member": "ernst-junger_the-storm-of-steel_basil-creighton-b07068795d3fed16b2bf9cbff33f767e64b93399/src/epub/content.opf",
+        "source_revision": "b07068795d3fed16b2bf9cbff33f767e64b93399"
+      },
+      "text_utf8_sha256": "ab38680355f06d5f9b1a731ea8812a7a9b020fe8afaa0ea96ecdb28911bf9bad",
+      "token_sequence_hash": "07326579180b633084f73e3cac698cd4c178a8ec5a948ee1b37dcd17252b86c0"
+    },
+    {
+      "document_id": "forallx-calgary",
+      "title": "forall x: Calgary, An Introduction to Formal Logic (Fall 2025 edition)",
+      "source_url": "https://forallx.openlogicproject.org/forallxyyc.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "759edf4277f17349e8ad318b67177a339a9892f09f81e652666dbfb7dbc54f96"
+      },
+      "text_utf8_sha256": "d75293812f65c103f032b745488332a083e6aa41a2e4a3b3276b4327d7f4bd49",
+      "token_sequence_hash": "525929b030fb27f7952967829dfc68fdf98f2ce67c67fcd671e13b8422057faa"
+    },
+    {
+      "document_id": "nasa-sp-4214",
+      "title": "Where No Man Has Gone Before: A History of Apollo Lunar Exploration Missions, by William David Compton",
+      "source_url": "https://www.nasa.gov/wp-content/uploads/2023/03/sp-4214.pdf",
+      "provenance": {
+        "format": "pdf",
+        "source_file_sha256": "5212f019472e41ceba465539486709fa9a58024ff69d5eecdd8969712640ce51"
+      },
+      "text_utf8_sha256": "f3b4754bed3fd22a3efa9e1d86760d6ea92fa01168df977937e3d88eb9be6a8e",
+      "token_sequence_hash": "b11a78c731cbf1d9e5b3b307939a4ba11a4fd768d06c441aa7151eacaa0640ac"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "date": "2026-11-25",
+  "historical_scope": "Initial smoke measurements before routing/shared-worker changes. Superseded implementation status: see IMPLEMENTATION_STATUS.md performance-recovery section and NATIVE_WARM_BENCHMARK.json. These runs were execution smoke tests, not numerical acceptance.",
+  "corrections": "The broad-suite device-ordinal failure has no established cause; isolated success does not establish a flake. The CPU/GPU arithmetic-path explanation below is a hypothesis, not a complete placement-divergence diagnosis. Matching top1 does not establish numerical correctness. The current validation entry point correctly rejects differences outside unchanged rtol=2e-4, atol=2e-4.",
+  "machine": {
+    "gpu": "RTX 5080 16GB (sm_120, driver 580.178.04, CUDA toolkit 13.4 nvcc)",
+    "cuda_architectures": "120 (MANDATORY: nvcc default compute_75 PTX is rejected by driver 580.178.04)",
+    "cpu": "Intel Core Ultra 9 285K, 24 cores",
+    "ram_gib_total": 62,
+    "ram_gib_available_at_run": 22,
+    "library": "/tmp/mini-llm-native-build/libmini_llm_native.so (Release, arch 120, HEAD native sources)"
+  },
+  "baseline_test_results": {
+    "moe_and_cpu_experts_cupy": "46 passed, 9 skipped in 6.13s",
+    "moe_checkpoint_gated": "63 passed in 15.73s",
+    "broad_native_suites": "259 passed, 16 skipped, 1 flaky (test_paired_attention_ffn_collapse[1-1-False-0]: invalid device ordinal under suite ordering; passes in isolation 16/16 in 0.91s)",
+    "decoder_checkpoint_strict": "FAILED at layer 7 hc_ffn_read maxabs=0.00155842304 relL2=0.000535675091 — EXACTLY reproduces documented WP7 baseline (WP7_DIVERGENCE.md section 8); pre-existing, not perf-work-induced"
+  },
+  "full_model_smoke": {
+    "checkpoint": "Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S (77.88GiB, 2 shards, mmap)",
+    "command": ".venv/bin/python scripts/validate_native_resource_bounded.py --stages full-model-compare [--reverse] --checkpoint <shard1> --placement static --expert-budget 1610612736 --tokens 1 7 1 7 --trace-layers 0 6 23 --allow-full-model --gpu-budget 12884901888",
+    "capacity": 256, "threads": 4, "gpu_budget_bytes": 12884901888,
+    "resident_experts_static_1_5GiB": 788,
+    "resident_bytes": 1610342400,
+    "peak_rss_bytes_max_observed": 8518791168,
+    "major_faults_per_run_range": "21088-31341 (SSD cold page cache dominates; NVMe backed)",
+    "step_seconds": {
+      "static_first_cold_then_none_warm": {
+        "static": [0.688, 0.404, 0.355, 0.257],
+        "none": [0.319, 0.259, 0.238, 0.194]
+      },
+      "none_first_cold_then_static_warm": {
+        "none": [0.937, 0.586, 0.492, 0.322],
+        "static": [0.168, 0.129, 0.136, 0.132]
+      }
+    },
+    "honest_interpretation": "Step-time comparison is PAGE-CACHE-order dominated on this machine (routed experts 46.8GiB mmap > page cache). Warm all-CPU ~0.19-0.32 s/step; warm 1.5GiB-resident ~0.13-0.17 s/step. No clean production-speedup claim possible from a 4-token smoke; the residency benefit and CPU-expert cost are both real but confounded by 23GiB page cache vs 46.8GiB expert working set.",
+    "numerics_none_vs_static": {
+      "top1_identical": true,
+      "logit_relL2_range": [0.0133, 0.1475],
+      "layer0_post_moe_relL2": 0.000101,
+      "layer6_post_moe_relL2": 0.0013,
+      "layer23_post_moe_relL2": 0.033,
+      "determinism": "bitwise-identical diffs across repeat runs and run orders",
+      "explanation": "GPU-resident experts use FP32-dequant arithmetic; CPU GGML experts use quantized activations. This is a plausible contributor to depth-amplified differences, but a complete identical-input diagnosis of these full-model placement differences has not been performed. Same-placement component tests pass; that does not establish placement-independent full-model parity.",
+      "policy": "placement=none remains the configuration compared against the Python reference for strict WP7 numerical gates; placement=static validated at owner level against the exact dequant reference."
+    }
+  },
+  "status": {
+    "A1_factory": "IMPLEMENTED (decoder.py gpu_expert_placement/budget wiring verified end-to-end on real checkpoint)",
+    "A2_planner": "IMPLEMENTED (mini_llm/native/placement.py; 788 experts at 1.5GiB; exact per-expert packed sizes)",
+    "A3_realistic_budget_tests": "PARTIAL — full-model opens at 0/1.5GiB validated; synthetic multi-budget residency pytest still pending",
+    "A4_moe_residency_tests": "PENDING (tests/test_native_moe_residency.py not yet written)",
+    "I_full_model_strict": "BLOCKED pre-existing (WP7 Q8_K lineage amplification, unchanged by this work)"
+  }
+}

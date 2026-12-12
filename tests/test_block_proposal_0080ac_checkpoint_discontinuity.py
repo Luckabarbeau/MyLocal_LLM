@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 from mini_llm.backend import BACKEND_NAME, asnumpy
-from benchmarks.audit_decoder_checkpoint_discontinuity import (
+from scripts.benchmark_support.audit_decoder_checkpoint_discontinuity import (
     fresh_initial_decoder, temporarily_replace_decoder_packs_with_initial,
 )
 from test_block_proposal_0080n_production import _trainer, _docs, _close
@@ -40,7 +40,7 @@ def test_initialization_era_swap_is_reversible(monkeypatch, tmp_path):
 @pytest.mark.skipif(BACKEND_NAME != 'numpy', reason='CPU regression')
 def test_loaded_proposal_decoder_weights_equal_checkpoint_and_masters(tmp_path):
     from mini_llm.block_proposal.checkpoint import load_two_stage_checkpoint
-    from benchmarks.audit_decoder_checkpoint_discontinuity import check_decoder_saved_weights
+    from scripts.benchmark_support.audit_decoder_checkpoint_discontinuity import check_decoder_saved_weights
     data = _docs(tmp_path)
     ckpt = tmp_path / 'saved'
     trainer = _trainer(data, checkpoint_dir=str(ckpt))

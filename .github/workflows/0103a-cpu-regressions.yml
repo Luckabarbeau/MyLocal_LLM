@@ -18,9 +18,9 @@ jobs:
       - name: Install project and test dependencies
         run: python -m pip install -e '.[dev]'
       - name: Compile Python source
-        run: python -m compileall -q mini_llm scripts tests
+        run: python -m compileall -q mini_llm mini_llm_eval apps benchmarks devtools ops research scripts tests
       - name: Run isolated Model B CPU regression gates
-        run: python scripts/run_0103a_regressions.py --mode cpu --report 0103a_cpu_report.json
+        run: python -m devtools.ci.run_0103a_regressions --mode cpu --report 0103a_cpu_report.json
       - name: Upload machine-readable test summary
         if: always()
         uses: actions/upload-artifact@v4

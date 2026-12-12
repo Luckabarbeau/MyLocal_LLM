@@ -200,7 +200,7 @@ Update1.53 s, total22.86 s. This is not an 8K optimizer-throughput or stability 
 Final warmed benchmark (AMD):
 
 ```sh
-sh scripts/run_r9700_preflight.sh -u benchmarks/benchmark_dual_resolution_full_model_0102d.py \
+sh scripts/run_r9700_preflight.sh -u scripts/benchmark_dual_resolution_full_model_0102d.py \
   --architecture matrix-pool-sparse --context 8192 --model-context 65536 \
   --score-last-k 8192 --head-chunk-tokens 8192 --activation-checkpoint none \
   --runtime-profile consumer-gpu --query-chunk 1536 \

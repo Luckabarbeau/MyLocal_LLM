@@ -12,8 +12,9 @@ from mini_llm.ops.rope import get_rope_cos_sin
 class QSAFrontendGraph:
     pool_limit_bytes = 2*1024**2
 
-    def __init__(self, attention):
+    def __init__(self, attention, *, include_index=False):
         self.attention = attention
+        self.include_index = include_index
         self.graph = None
         self.table = None
 
@@ -36,6 +37,10 @@ class QSAFrontendGraph:
         raw = a._project('index_key', hidden, check_finite=False)
         q = self._rotate(a.norms[0].forward(qg[:, :c.head_dim]), cos, sin)
         k = self._rotate(a.norms[1].forward(raw_k), cos, sin)
+        if self.include_index:
+            raw_iq = a._project('index_query', hidden, check_finite=False).reshape(c.index_heads, c.index_dim)
+            iq = self._rotate(a.norms[2].forward(raw_iq), cos, sin)
+            return qg, raw_k, v, raw, q, k, raw_iq, iq
         return qg, raw_k, v, raw, q, k
 
     def forward(self, hidden, position):

@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "audit_date": "2026-11-25",
+  "source_commit": "712fec6b4297c9cfd32ab43daaa2979a9aa01edf",
+  "source_root": "mini_llm/native_cpp/third_party/strata-712fec6b4297",
+  "status": "SOURCE_LEVEL_VERIFIED",
+  "historical_kernel_selection": "UNVERIFIED",
+  "gpu_parity": "NOT_RUN",
+  "inference": "NOT_RUN",
+  "build": "NOT_RUN",
+  "binary_identity_authority": "STRATA_REFERENCE_IDENTITY.json",
+  "binary_reproducible_build_proof": false,
+  "validation_scope": "Explicit S:path:line citations checked for existence and line bounds; cited source file SHA256 checked against local recorded provenance. This is not semantic citation validation, upstream authentication, a whole-tree audit, or proof of binary compiler inputs. Local O: files are working-tree snapshots.",
+  "explicit_citation_count": 65,
+  "source_files": {
+    "src/program/generate.cpp": {
+      "sha256": "5cc12387c3f48306ed2cd7e2d7885164575081a872d0f73ce05206668094f85e",
+      "manifest_sha256": "5cc12387c3f48306ed2cd7e2d7885164575081a872d0f73ce05206668094f85e",
+      "matches_manifest": true,
+      "line_count": 21583
+    },
+    "src/core/layer.cpp": {
+      "sha256": "86ce7cd55355f140efe8604a21dbb09505923f9432cd74c0418cff9799295f49",
+      "manifest_sha256": "86ce7cd55355f140efe8604a21dbb09505923f9432cd74c0418cff9799295f49",
+      "matches_manifest": true,
+      "line_count": 1652
+    },
+    "src/core/verify.cpp": {
+      "sha256": "ce39395e90ce7dc726c44da13d1aa941d9f149523811c19be4334c4e45052faf",
+      "manifest_sha256": "ce39395e90ce7dc726c44da13d1aa941d9f149523811c19be4334c4e45052faf",
+      "matches_manifest": true,
+      "line_count": 5454
+    },
+    "include/strata/core/verify.hpp": {
+      "sha256": "592a40eeabdfa8d7930ac6eb94d82aee626f01e368d5b707085c776157260d1e",
+      "manifest_sha256": "592a40eeabdfa8d7930ac6eb94d82aee626f01e368d5b707085c776157260d1e",
+      "matches_manifest": true,
+      "line_count": 776
+    },
+    "src/kernels/cuda/iq_kernels.cu": {
+      "sha256": "35e4c7cc31ab40121bb5056c867fe1178839d3a321b68e6c45cbb7ed0e58c467",
+      "manifest_sha256": "35e4c7cc31ab40121bb5056c867fe1178839d3a321b68e6c45cbb7ed0e58c467",
+      "matches_manifest": true,
+      "line_count": 7105
+    },
+    "src/core/expert_source.cpp": {
+      "sha256": "e1e695fd6f1dc911af0ffaeb1d08817f0f95e46f9dc71c5efb5db970392da57b",
+      "manifest_sha256": "e1e695fd6f1dc911af0ffaeb1d08817f0f95e46f9dc71c5efb5db970392da57b",
+      "matches_manifest": true,
+      "line_count": 6761
+    },
+    "src/kernels/cpu/pool.cpp": {
+      "sha256": "f4156be6fd07638fa184aa972093d9ab657448be0a830decdb8418391b0a8f5f",
+      "manifest_sha256": "f4156be6fd07638fa184aa972093d9ab657448be0a830decdb8418391b0a8f5f",
+      "matches_manifest": true,
+      "line_count": 1476
+    },
+    "src/kernels/cpu/native_expert.cpp": {
+      "sha256": "7c204942a7c9191fe277b34470e4ef2fe97bcc84c328266fac1aadf822fa7986",
+      "manifest_sha256": "7c204942a7c9191fe277b34470e4ef2fe97bcc84c328266fac1aadf822fa7986",
+      "matches_manifest": true,
+      "line_count": 727
+    },
+    "src/kernels/cuda/native_mmvq.cu": {
+      "sha256": "5fb3dde666b64380cc803618f25b079d80a47b29b1dadf7650afad3932fd6a9f",
+      "manifest_sha256": "5fb3dde666b64380cc803618f25b079d80a47b29b1dadf7650afad3932fd6a9f",
+      "matches_manifest": true,
+      "line_count": 4005
+    },
+    "include/strata/kernels/q8_1_finite.hpp": {
+      "sha256": "346e8d2e17f015f7b4bd1234d811a866b545fb376d69b25e02bb7b50253f0ca7",
+      "manifest_sha256": "346e8d2e17f015f7b4bd1234d811a866b545fb376d69b25e02bb7b50253f0ca7",
+      "matches_manifest": true,
+      "line_count": 50
+    },
+    "src/kernels/cpu/iq_avx2.cpp": {
+      "sha256": "d4eac96e8152cc857f6b6374ef199ffffd0eb68390aff324f21d288a1451fea8",
+      "manifest_sha256": "d4eac96e8152cc857f6b6374ef199ffffd0eb68390aff324f21d288a1451fea8",
+      "matches_manifest": true,
+      "line_count": 663
+    },
+    "src/kernels/cpu/iq_avx2_rows.inl": {
+      "sha256": "aa26e91cb2c630305e5b429d0b3bbbaf2c7ec5dd17635ab3e892b2d16beeb591",
+      "manifest_sha256": "aa26e91cb2c630305e5b429d0b3bbbaf2c7ec5dd17635ab3e892b2d16beeb591",
+      "matches_manifest": true,
+      "line_count": 659
+    },
+    "src/kernels/cpu/q2_avx2.cpp": {
+      "sha256": "ce92563c3706433845aaee48488ccac2d817eb69ae1a48d44ea3a3be1c093dec",
+      "manifest_sha256": "ce92563c3706433845aaee48488ccac2d817eb69ae1a48d44ea3a3be1c093dec",
+      "matches_manifest": true,
+      "line_count": 271
+    },
+    "src/kernels/cpu/expert_layout.cpp": {
+      "sha256": "b9ddac214a53cbe024ad23da76f5a42ebdfda5228df00aadc6d1f99695cc848c",
+      "manifest_sha256": "b9ddac214a53cbe024ad23da76f5a42ebdfda5228df00aadc6d1f99695cc848c",
+      "matches_manifest": true,
+      "line_count": 653
+    },
+    "src/kernels/cuda/native_moe.cu": {
+      "sha256": "c5d5b2af2d59379c113c128fcabe6c43c80a8d58b57b614a588fa2c9ec058986",
+      "manifest_sha256": "c5d5b2af2d59379c113c128fcabe6c43c80a8d58b57b614a588fa2c9ec058986",
+      "matches_manifest": true,
+      "line_count": 233
+    },
+    "src/kernels/cpu/expert.cpp": {
+      "sha256": "bc5c2b7c360e665bb84bc29756f9b56d5059e96eb0ebcb92c6e2136610aecb47",
+      "manifest_sha256": "bc5c2b7c360e665bb84bc29756f9b56d5059e96eb0ebcb92c6e2136610aecb47",
+      "matches_manifest": true,
+      "line_count": 681
+    },
+    "src/kernels/cuda/native_bf16.cu": {
+      "sha256": "5ad93a5b0e978f0dfd1e4f686292fa8af1cce4ce8cbd1a690f51f42cf2402d0a",
+      "manifest_sha256": "5ad93a5b0e978f0dfd1e4f686292fa8af1cce4ce8cbd1a690f51f42cf2402d0a",
+      "matches_manifest": true,
+      "line_count": 521
+    },
+    "src/kernels/cuda/native_router.cu": {
+      "sha256": "89131c17bb9809e7ed02d08d2e3b03d2a2b0e077885d2f82df9471a7b8bf2256",
+      "manifest_sha256": "89131c17bb9809e7ed02d08d2e3b03d2a2b0e077885d2f82df9471a7b8bf2256",
+      "matches_manifest": true,
+      "line_count": 329
+    },
+    "src/kernels/cuda/shared_expert.cu": {
+      "sha256": "8168fc598e974c423e8c09ee632d2c9fc67321b3beddcd001b4408b932ebcc79",
+      "manifest_sha256": "8168fc598e974c423e8c09ee632d2c9fc67321b3beddcd001b4408b932ebcc79",
+      "matches_manifest": true,
+      "line_count": 512
+    },
+    "src/kernels/cuda/router_top10.cu": {
+      "sha256": "4fa8260d101ba1d5c82e9ee1ee6260ca3f8a7d8020493254682dd0e597c5e94a",
+      "manifest_sha256": "4fa8260d101ba1d5c82e9ee1ee6260ca3f8a7d8020493254682dd0e597c5e94a",
+      "matches_manifest": true,
+      "line_count": 497
+    },
+    "include/strata/kernels/iq_kernels.hpp": {
+      "sha256": "763b1e030e8d6ed2453ad44fa08e5080cc347419b7120c2fca73619a2b07a026",
+      "manifest_sha256": "763b1e030e8d6ed2453ad44fa08e5080cc347419b7120c2fca73619a2b07a026",
+      "matches_manifest": true,
+      "line_count": 146
+    },
+    "src/core/arch_defaults.cpp": {
+      "sha256": "cbfc2d43ea2ba11eb782349dfba565f47e49001a10cc6f77745638a25f812716",
+      "manifest_sha256": "cbfc2d43ea2ba11eb782349dfba565f47e49001a10cc6f77745638a25f812716",
+      "matches_manifest": true,
+      "line_count": 379
+    },
+    "cmake/strata_gpu_engine.cmake": {
+      "sha256": "dc377db7a8b32570ee8380d6d9d4f45a64d0689a61b73ac7b75375638146582b",
+      "manifest_sha256": "dc377db7a8b32570ee8380d6d9d4f45a64d0689a61b73ac7b75375638146582b",
+      "matches_manifest": true,
+      "line_count": 1463
+    }
+  },
+  "local_working_tree_sha256": {
+    "mini_llm/native_cpp/CMakeLists.txt": "58218c03b678a61988983747505c363281143da94e34e5af8286aab6dbdc443f",
+    "mini_llm/native_cpp/cpu_expert_runtime.inc": "bd8884c8074c79ffc86b7c4103e9450237fbacb0a92c2d854e4361a70133c32a",
+    "mini_llm/native_cpp/moe.cu": "c5a80113ef6e200b989ddde309842b668eb7e335b5189dd0a5005be149c5cf35",
+    "mini_llm/native_cpp/moe_runtime.inc": "59bb4916b5f49f9cb2b4708a91cae6cc682b83c9fb876bff03a909304ee29b62",
+    "mini_llm/native_cpp/qsa_projection.cu": "f8a8dfc8c03708ebeeb2295d46d76dca1e7d5f837b66f7d1883680ef1f7b6241",
+    "mini_llm/ops/ggml_packed_cpu.cpp": "a4c9bfadb6d27ceb82570cb71bc0b98ee596e1c2e8ba1328ce5d619ba228cb0d",
+    "mini_llm/ops/mixed_q8_gpu.py": "83f0b858ce5308c1682bd9c09d365fee95c45700fe0b2f24dc959cd18c63938c",
+    "mini_llm/ops/q8_1_gpu.py": "ddac0a01563f94d3d178b965d0334ee2fdc7880dc72ff7e04ed21b9e3431e567"
+  },
+  "errors": []
+}

@@ -142,7 +142,164 @@ reproducibility; CPU fixed-membership resume tests cover state continuity.
 - Post-save metadata/inventory/parent-hash audit: **passed**, results in the audit
   JSON above.
 
-The first post-save inspection incorrectly assumed a component CSV must already
+- The first post-save inspection incorrectly assumed a component CSV must already
 exist. Inspection of the monitor's completed-step cadence established that it is
 not due at 15,701; the corrected audit passed without changing the monitor or
 training code.
+
+## Streamed vocabulary head: RTX 5080 + RTX 5070 Ti, 65K context
+
+To opt in on the grouped BF16 CUDA production run, add
+`--streamed-lm-head-training --lm-head-chunk 4096` to the owner invocation.
+The owner passes the resolved runtime settings to its peer. Keep
+`NATIVE_GPU_LOG=0` for this throughput mode. Use the CLI on resume: checkpoint
+bootstrap clears inherited `MINI_LLM_*` environment flags before loading the
+saved runtime, so an environment-only opt-in does not override a checkpoint.
+
+The streamed head projects one tile, computes CE and overwrites the logits in
+place with their gradient, and applies the two head backward GEMMs before
+moving to the next tile. It skips replay of the vocabulary projection on long
+contexts and retains the grouped trainer's original supervised-token
+normalization. Validation, finite tracing, and per-GPU diagnostics keep the
+existing two-pass path. The production default is unchanged. Remove both trial
+settings to roll back. The different long-context tile size changes the order
+of BF16 gradient accumulation; this is not a bitwise-equivalent resume.
+
+A bounded real-data A/B resumed both cases from step 27,200. Both executed 512
+owner draws, 512 capped peer draws, and 3,151,112 supervised tokens. The live
+benchmark scheduler was bypassed in both legs because this checkout lacks
+`benchmarks.reasoning_v2`; the production checkpoint was not a save destination.
+
+| Run | Step time | Supervised tok/s |
+|---|---:|---:|
+| Two-pass, 1,024-row long tiles | 93.13 s | 33,837 |
+| Two-pass, 4,096-row tiles | 89.90 s | 35,052 |
+
+A later activation check found that the original environment-only streaming
+switch was cleared on resume. This **3.6% gain on one matched update** measures
+the tile setting, not the streamed path. The `--alternate-streamed-lm-head` option in
+`scripts/benchmark_dual_resolution_full_model_0102d.py` also permits fixed-shape
+A/B runs with all labels scored (`--score-last-k` equal to `--context`).
+
+### Follow-up: dense replay, peer drain, and the checkpoint cutoff
+
+Keep the streamed-head settings above and add `--dense-ffn-cache-only-replay`.
+Long-context block replay can then omit the dense FFN output when backward
+already recomputes gate/up from its input. This is independent of the LM-head
+change. `--alternate-dense-replay-cache` measured **13.4–13.9%** higher fixed-shape
+65K throughput. The earlier real-shard replay comparison used environment-only
+flags and did not activate the change. See the verified CLI A/B below.
+
+For the peer window, copy the peer JSON to a new trial file, change its log path,
+and add `"MINI_LLM_SHORT_BATCH_WINDOW": "32"` to its `env` object. Leave the
+owner's `--short-batch-window 512` unchanged. A smaller peer window reduces the
+already-sampled work that must drain after the owner finishes. An earlier
+three-step A/B with 4,096-row head tiles measured **36,678** supervised tok/s
+with the 128-draw peer window and **39,056** with 32. The peer
+included fewer draws and the updates are not bitwise comparable.
+
+`--dual-resolution-checkpoint-threshold 16384` keeps block replay above 16K but
+skips it for intermediate lengths. This measured about **9%** higher throughput
+in fixed 16K runs on both cards. With the 32-draw peer window, a two-update
+real-shard A/B processed the same 5,080,768 supervised tokens: **38,407** tok/s at
+8K versus **39,052** tok/s at 16K. Sampled device usage with the 16K cutoff reached
+14,124 MiB on the RTX 5080 and 13,840 MiB on the RTX 5070 Ti. These are not exact
+peaks. The synthetic 24K no-replay case left under 700 MiB on the 5080, so keep
+more headroom rather than raising the cutoff further. A separate two-update
+trial with a **16-draw** peer window and the 16K cutoff reached **39,781 supervised
+tok/s**, with different peer membership. Compare logged batch sizes and
+validation before adopting the smaller window for a continuation.
+
+The code now also avoids allocating a zero residual gradient inside Model B
+blocks and reuses the packed QKV gradient workspace. Keep the packed backward
+chunk at 8,192 rows; 16K and 32K chunks did not improve the fixed 65K pass.
+`MINI_LLM_MATRIX_POOL_BF16_LOCAL_UPSTREAM=1` is a separate experimental CUDA
+option: it improved the 65K synthetic pass by about 1%, but has small gradient
+rounding differences. The environment-only switch did not activate it in the
+earlier real-shard resume trials. Leave it off for the recipe above. The existing 64-wide CUDA
+local-backward tile beat both tested alternatives; enabling empty-global-tile
+skipping was also slower in the 65K case.
+
+These were short A/B runs from the production checkpoint, not sustained
+throughput, memory-stability, or convergence tests. Both legs bypassed the
+unavailable live benchmark scheduler; production checkpoint metadata was
+verified unchanged.
+
+### Follow-up: reuse of long-context SwiGLU scratch
+
+The CUDA BF16 dense FFN backward path now overwrites a private, recomputed gate
+activation with its gradient after the last read. There is no new launch flag.
+It does not modify retained or routed activations, and the targeted CUDA tests
+compared both the hidden and parameter gradients bit for bit. The full-size 65K
+A/B measured 512 MiB less live allocation at each SwiGLU backward boundary;
+full-model compute throughput was effectively unchanged.
+
+With that change active, two mixed-shard updates from step 27,200 compared the
+16K and 20K activation-checkpoint cutoffs on exactly 5,080,768 supervised tokens:
+
+| Cutoff | Training time | Supervised tok/s | Max sampled RTX 5080 memory |
+|---|---:|---:|---:|
+| `16384` | 130.07 s | 39,062 | 14,432 MiB |
+| `20480` | 129.34 s | 39,282 | 14,768 MiB |
+
+The 20K cutoff is an optional test, not a new default: the 0.6% increase comes
+with higher sampled VRAM, and the two-update trial does not establish long-run
+stability. Keep 16K for more memory headroom. The packed gate/up path was slower
+on both GPUs, and FFN backward row tiling did not improve throughput in the
+operator screen. Increasing the streamed LM-head tile to 8K or 16K improved
+the fixed 65K pass by less than 1%; the real-shard recipe keeps the 4,096-row tile.
+
+### Verified resume flags and short-group FFN padding
+
+Keep `--dual-resolution-checkpoint-threshold 16384` and the 32-draw peer window.
+Use the owner flags `--streamed-lm-head-training --dense-ffn-cache-only-replay
+--compact-grouped-ffn-padding` with `--lm-head-chunk 4096`. The padding option
+skips only trailing padding rows in batched, non-checkpointed Model B FFNs once
+padding reaches 10%. Genuine context rows remain even if their CE label is
+masked. Attention shapes, source accounting and supervised-token weighting do
+not change. GEMM rounding can differ slightly.
+
+| Matched real update | Supervised tok/s |
+|---|---:|
+| Both fast paths off | 39,790 |
+| Streamed head and cache-only replay, verified active | 43,292 |
+| Fresh full-FFN control, both fast paths active | 43,359 |
+| Same control with padding compaction | 44,402 |
+
+All four cases used 512 owner draws and the same 384 capped peer draws. The
+compacted run omitted 70,530 padding rows per owner FFN layer. A separate
+three-update run with the production peer cap reached **44,304 supervised tok/s**
+across 8,111,849 supervised tokens. Max sampled usage was **14,063 MiB / 13,780
+MiB** on the 5080 / 5070 Ti. These samples are not peak guarantees and the
+trials did not cover validation. `--benchmark-suite ''` kept the unavailable
+live benchmark scheduler off; the production checkpoint was read-only.
+
+### Optional peer draw pool: 512 initial, 16-draw refills
+
+To try the carry-over scheduler, change only `--heterogeneous-peer-config` to
+`./configs/model_b_5070ti_peer_pool512.json`. Keep the owner at a 512-draw
+window and the activation-checkpoint cutoff at `16384`. The peer's
+`draw_pool` setting replaces its fixed sampling window, not its execution cap
+or the 8,192-row short-batch budget.
+
+The peer regroups carried draws with enough new draws to reach 512 at the start
+of each update. Group order favors the oldest pending draw after grouping by
+source and length. If all groups finish before the owner, the peer draws 16 more
+at a time. The peer checks for `finish` between execution groups and waits for
+its CUDA stream before submitting the next one. Unstarted draws carry forward;
+only completed groups contribute gradients and counters.
+
+Checkpoints store pending shard offsets in `heterogeneous_state.peer_pending_draws`,
+not token arrays or GPU activations. Resume with the matching local dataset and
+pool configuration. Switching to the fixed-window peer while draws are pending
+is rejected rather than silently dropping them. Rejected-step replay restores
+both the sampler and its pending queue. Inspect `peer_carried_in`,
+`peer_new_draws`, `peer_refills`, `peer_pending`, and `peer_drain_s` in the
+`HETEROGENEOUS` log line.
+
+A short real-shard run carried 6 draws into the second update, topped up with
+506, and saved 50 pending draws. Resuming from that trial checkpoint restored
+all 50 and added exactly 462 new draws. The first two updates averaged 43,757
+supervised tok/s versus 44,041 in a previous fixed-32 trial over the same owner
+updates, with different peer membership. This verifies the scheduler and real
+resume, not a speedup over the fixed window.

@@ -14,6 +14,7 @@ import os
 import hashlib
 import csv
 import gc
+import json
 import math
 import time
 from collections import OrderedDict
@@ -43,11 +44,13 @@ from mini_llm.optim.adamw import (
     AdamW, DEFAULT_ADAM_BETA1, DEFAULT_ADAM_BETA2, DEFAULT_ADAM_EPS,
 )
 from mini_llm.optim.hybrid_muon import HybridMuonAdamW
+from mini_llm.optim.kv_adaptation import KV_MILESTONES, archive_kv_milestone
 from mini_llm.optim.grad_clip import (
     audit_gradients, clip_grad_global_norm, _array_to_float,
 )
 from mini_llm.optim.schedule import WarmupCosineSchedule
 from mini_llm.backend import synchronize
+from mini_llm.diagnostics.failure_capture import capture_batch, capture_training_failures
 from mini_llm.diagnostics.gradient_noise import GradientNoiseMonitor
 from mini_llm.diagnostics.gradient_convergence import GradientConvergenceMonitor
 from mini_llm.diagnostics.component_updates import ComponentUpdateMonitor
@@ -171,6 +174,8 @@ class ExtendedTrainer:
         val_fixed_mixed_seed: int = 78078,
         training_objective=None,
         optimizer_enabled: bool = True,
+        source_sampling_stats: Optional[dict] = None,
+        token_kv_only: bool = False,
     ):
         """
         Initialize the extended trainer.
@@ -355,6 +360,27 @@ class ExtendedTrainer:
             model.config.dual_resolution if model.config.dual_resolution.enabled else None
         )
         self.eos_token_id = None if eos_token_id is None else int(eos_token_id)
+        self.source_sampling = {"mode": "documents"}
+        self.source_sampling_metrics = None
+        if source_sampling_stats is not None:
+            if (self.train_source_shards is None or self.streaming_cache is not None
+                    or not self.dual_document_first or self.memory_context is not None
+                    or self.training_objective is not None):
+                raise ValueError("supervised-token source sampling requires local mixed packed dual-resolution AR")
+            stats = source_sampling_stats
+            if (stats["mode"] != "supervised_tokens" or stats["context_length"] != self.seq_length
+                    or stats["eos_token_id"] != self.eos_token_id
+                    or stats["manifest_sha256"] != self.local_mixture_manifest_sha256
+                    or set(stats["sources"]) != set(self._source_names)
+                    or any(not np.isclose(stats["sources"][name]["weight"], self.source_weights[name],
+                                          rtol=1e-14, atol=0) for name in self._source_names)):
+                raise ValueError("source calibration does not match the trainer's mixture, context, or EOS")
+            self.source_sampling = stats
+            self._train_source_probabilities = np.asarray(
+                [stats["sources"][name]["probability"] for name in self._source_names], dtype=np.float64,
+            )
+            from mini_llm.diagnostics.source_sampling import SourceSamplingMetrics
+            self.source_sampling_metrics = SourceSamplingMetrics(stats)
         raw_growth_steps = [] if progressive_growth_steps is None else list(progressive_growth_steps)
         self.progressive_growth_steps = tuple(int(x) for x in raw_growth_steps)
         if any(x <= 0 for x in self.progressive_growth_steps):
@@ -519,6 +545,38 @@ class ExtendedTrainer:
             0, int(os.environ.get("MINI_LLM_LM_HEAD_CHUNK_TOKENS", "0"))
         )
 
+        self.gpu_memory_trim_before_long_batch = os.environ.get(
+            "MINI_LLM_GPU_MEMORY_TRIM_BEFORE_LONG_BATCH", "0"
+        ).strip().lower() in {"1", "true", "yes", "on"}
+        self.short_batch_window = int(os.environ.get("MINI_LLM_SHORT_BATCH_WINDOW", "128"))
+        if not 1 <= self.short_batch_window <= 2048:
+            raise ValueError("short-batch-window must be in [1, 2048]")
+        self.short_batch_tokens = int(os.environ.get("MINI_LLM_SHORT_BATCH_TOKENS", "0"))
+        self.streamed_lm_head_training = (
+            BACKEND_NAME == "cupy" and not xp.cuda.runtime.is_hip
+            and os.environ.get("MINI_LLM_STREAMED_LM_HEAD_TRAINING", "0") == "1"
+        )
+        self.compact_grouped_ffn_padding = (
+            BACKEND_NAME == "cupy" and not xp.cuda.runtime.is_hip
+            and getattr(self.dual_resolution_config, "compression_mode", None) == "matrix_pool"
+            and os.environ.get("MINI_LLM_COMPACT_GROUPED_FFN_PADDING", "0") == "1"
+        )
+        if self.short_batch_tokens < 0 or self.short_batch_tokens > 8192:
+            raise ValueError("short-batch-tokens must be in [0, 8192]")
+        if self.short_batch_tokens and (
+            self.batch_size != 1 or self.dual_resolution_config is None
+            or self.training_objective is not None
+            or getattr(self.model.config, "ffn_mode", None) != "dense"
+            or self.gradient_accumulation_weighting != "supervised_tokens"
+            or self.ar_accum_length_buckets or self.dual_accum_length_buckets
+            or gradient_noise_monitor or gradient_convergence_monitor
+        ):
+            raise ValueError("short-batch-tokens requires dense dual-resolution AR, batch-size 1, "
+                             "supervised_tokens weighting, and no other bucketing or gradient monitors")
+        self.short_batch_lm_head_chunk_tokens = int(os.environ.get(
+            "MINI_LLM_SHORT_BATCH_LM_HEAD_CHUNK_TOKENS", "0"
+        ))
+
         # 0057: block-level activation checkpoint/recompute.  ``none`` keeps
         # the established full backward caches.  ``block`` stores only each
         # Transformer block input and replays that block once during backward.
@@ -570,6 +628,12 @@ class ExtendedTrainer:
         
         # Initialize optimizer with weight decay
         # Loss scaling is handled entirely by the trainer
+        self.token_kv_only = bool(token_kv_only)
+        self.kv_adaptation = None
+        self.kv_update_diagnostic_interval = 0
+        self.kv_max_relative_update = 0.0
+        self.executed_tokens_total = 0
+        self.executed_tokens_provenance = "measured"
         self.optimization_parameters = list(
             model.optimization_parameters() if self.training_objective is None
             else self.training_objective.parameters()
@@ -585,6 +649,13 @@ class ExtendedTrainer:
         if ((self.full_history_only_start_step is None)
                 != (self.full_history_only_until_step is None)):
             raise ValueError("full-history-only schedule requires both start and end steps")
+        if self.token_kv_only:
+            from .optim.kv_adaptation import select_token_kv
+            if self.training_objective is not None or optimizer_kind != "hybrid-muon" or gradient_accumulation_weighting != "supervised_tokens":
+                raise ValueError("KV-only requires AR, Hybrid Muon and supervised-token weighting")
+            self.token_kv_parameters = select_token_kv(model)
+        else:
+            self.token_kv_parameters = None
         self.full_history_only_parameters = [
             p for p in self.optimization_parameters if ".full_history." in p.name
         ]
@@ -763,6 +834,9 @@ class ExtendedTrainer:
                     f"{len(self.val_source_shards[name])} val shards"
                 )
         print(f"  Batch size: {batch_size} (effective: {self.effective_batch_size})")
+        if self.short_batch_tokens:
+            print(f"  Short-document batches: <= {self.short_batch_tokens:,} padded rows, "
+                  f"same-source groups within {self.short_batch_window} draws; long documents stay solo")
         if self.gpu_memory_trim_train_interval:
             print(
                 "  GPU idle-pool trim: every "
@@ -942,8 +1016,13 @@ class ExtendedTrainer:
             and phase_start <= self.step < phase_end
         )
 
+    def production_schedule_step(self):
+        return self.step - (self.kv_adaptation.updates if self.kv_adaptation is not None else 0)
+
     def _optimizer_step_parameters(self):
         """Parameters eligible for the current optimizer update."""
+        if getattr(self, "token_kv_only", False):
+            return self.token_kv_parameters
         if self._full_history_only_active():
             return self.full_history_only_parameters
         return self.optimization_parameters
@@ -1067,7 +1146,7 @@ class ExtendedTrainer:
         )
 
     def _choose_train_source(self, rng) -> str:
-        if self.streaming_cache is None:
+        if self._train_source_probabilities is self._source_probabilities:
             return self._choose_source(rng)
         index = int(rng.choice(len(self._train_source_names), p=self._train_source_probabilities))
         return self._train_source_names[index]
@@ -1606,22 +1685,34 @@ class ExtendedTrainer:
             index = cache.pop(cache_key)
             cache[cache_key] = index
             return index
-        index = load_or_build_packed_document_index(
-            path, shard_data, self.eos_token_id, write_sidecar=True
-        )
+        if self.source_sampling["mode"] == "supervised_tokens" and cache is self.document_indices:
+            from mini_llm.data.source_sampling import source_sampling_document_index
+            index = source_sampling_document_index(
+                path, shard_data, self.eos_token_id,
+                trust_existing_indices=self.source_sampling["trust_existing_indices"],
+            )
+        else:
+            index = load_or_build_packed_document_index(
+                path, shard_data, self.eos_token_id, write_sidecar=True
+            )
         cache[cache_key] = index
         while len(cache) > self.document_index_cache_size:
             cache.popitem(last=False)
         return index
     
     def get_train_batch(self, return_metadata: bool = False, *,
-                        prepare_dual_resolution_metadata: bool = True):
+                        prepare_dual_resolution_metadata: bool = True,
+                        defer_accounting: bool = False):
         """Get one reproducible training batch.
 
         Hierarchical-memory batches are EOS/document bounded.  A compact
         sidecar index is built lazily for existing packed shards, so no
         retokenization or dataset regeneration is required.
         """
+        if defer_accounting and (self.batch_size != 1 or self.dual_resolution_config is None
+                or self.streaming_cache is not None or self.training_objective is not None
+                or not return_metadata or prepare_dual_resolution_metadata):
+            raise ValueError("deferred draws require raw local batch-one dual-resolution AR samples")
         if self.train_source_shards is not None:
             source = self._choose_train_source(self.train_rng)
             if self.streaming_cache is not None and source in self.streaming_cache.sources:
@@ -1652,7 +1743,8 @@ class ExtendedTrainer:
                 self.current_train_source_shard_idx[source] = (
                     shard_idx + 1
                 ) % len(paths)
-                self.train_source_batch_counts[source] += 1
+                if not defer_accounting:
+                    self.train_source_batch_counts[source] += 1
         else:
             shard_idx = self.current_train_shard_idx
             cache_key = shard_idx
@@ -1770,6 +1862,10 @@ class ExtendedTrainer:
 
         source_name = source if self.train_source_shards is not None else "local"
         self._last_train_batch_source = source_name
+        if defer_accounting:
+            metadata["draw_shard_index"] = int(shard_idx)
+            metadata["draw_shard_path"] = str(shard_path)
+            return inputs, targets, metadata
         supervised = (
             int((np.asarray(metadata["target_valid_lengths"]) > 0).sum())
             if metadata is not None and "target_valid_lengths" in metadata
@@ -2184,6 +2280,92 @@ class ExtendedTrainer:
                     f"released reserved peak={_mib('released', 'pool_reserved'):.0f} MiB"
                 )
         print()
+
+    def restore_deferred_train_draw(self, draw):
+        """Rebuild one local draw saved by the peer pool without advancing sampling."""
+        from mini_llm.data.token_shards import materialize_dual_resolution_spans
+
+        source, index = draw["source"], draw["shard_index"]
+        if self.train_source_shards is None:
+            paths = self.train_shard_paths if source == "local" else ()
+            cache_key = index
+        else:
+            paths = self.train_source_shards.get(source, ())
+            cache_key = (source, index)
+        if not 0 <= index < len(paths) or str(paths[index]) != draw["shard_path"]:
+            raise ValueError("pending peer draw no longer matches its local training shard")
+        data = self._get_cached_shard(self.shards, cache_key, paths[index], self.load_train_shard)
+        return materialize_dual_resolution_spans(
+            data, [draw["span"]], self.seq_length,
+            eos_token_id=self.eos_token_id, shape_bucket=draw["shape_bucket"],
+        )
+
+    def _token_budget_batches(self, microsteps):
+        """Use bounded sampler windows, or the production peer's carry pool."""
+        from itertools import islice
+        from mini_llm.data.dual_resolution_length_buckets import (
+            regroup_dual_resolution_document_batches,
+        )
+        microsteps = iter(microsteps)
+        peer = getattr(self, "accumulation_peer", None)
+        if getattr(peer, "draw_pool", None) is not None:
+            for group in peer.pooled_batches(self):
+                yield self._prepare_token_budget_batch(group)
+            return
+        window = min(self.short_batch_window,
+                     getattr(peer, "short_batch_window_limit", self.short_batch_window))
+        while True:
+            sampled = []
+            for _ in islice(microsteps, window):
+                inputs, targets, metadata = self.get_train_batch(
+                    return_metadata=True, prepare_dual_resolution_metadata=False,
+                )
+                sampled.append((self._last_train_batch_source, inputs, targets, metadata))
+            if not sampled:
+                return
+            grouped, stats = regroup_dual_resolution_document_batches(
+                sampled, batch_size=1, context_length=self.seq_length,
+                eos_token_id=self.eos_token_id, target_batch_tokens=self.short_batch_tokens,
+            )
+            self.tokens_processed += stats["bucketed_rows"] - stats["original_rows"]
+            del sampled
+            while grouped:
+                yield self._prepare_token_budget_batch(grouped.pop(0))
+
+    def _prepare_token_budget_batch(self, group):
+        # Prepare device metadata only for a group selected for execution.
+        source, inputs, targets, metadata = group
+        sampler_mask = metadata["target_loss_mask"]
+        metadata.update(self._dual_resolution_batch_metadata(inputs))
+        metadata["target_loss_mask"] *= sampler_mask
+        dual = metadata["dual_resolution_metadata"]
+        lengths = metadata["target_valid_lengths"]
+        if dual["block_indices"].shape[1]:
+            ends = dual["block_indices"][:, :, -1]
+            dual["block_valid"] &= ends < lengths[:, None]
+        if (getattr(self, "compact_grouped_ffn_padding", False)
+                and inputs.shape[0] > 1 and not self._use_block_activation_checkpoint(inputs)
+                and 10 * int(lengths.sum()) <= 9 * inputs.size):
+            # Causal attention cannot read this suffix from any valid
+            # row. Keep all genuine context rows, not just CE targets.
+            keep = np.arange(inputs.shape[1])[None, :] < lengths[:, None]
+            dual["dense_ffn_active_rows"] = xp.asarray(np.flatnonzero(keep), dtype=xp.int32)
+        return source, inputs, targets, metadata
+
+    def _prepare_grouped_long_batch_memory(self, inputs):
+        if (self.gpu_memory_trim_before_long_batch and self.short_batch_tokens
+                and int(inputs.shape[0]) * int(inputs.shape[1]) > 8192):
+            # No forward cache exists yet. Preserve accumulated gradients but
+            # release idle blocks from earlier, differently shaped groups.
+            return self._gpu_memory_boundary("before_grouped_long_batch", trim_idle_pool=True)
+        return None
+
+    def _training_lm_head_chunk(self, inputs):
+        base_chunk = self.lm_head_chunk_tokens
+        short_chunk = self.short_batch_lm_head_chunk_tokens
+        if base_chunk > 0 and inputs.shape[0] * inputs.shape[1] <= short_chunk:
+            return short_chunk
+        return base_chunk
 
     def _use_block_activation_checkpoint(self, inputs):
         """Select block replay for this physical microbatch shape."""
@@ -2698,6 +2880,7 @@ class ExtendedTrainer:
             raise ValueError("a training microbatch must have positive finite supervised-token weight")
         return count
 
+    @capture_training_failures
     def train_step(self) -> Tuple[float, float]:
         """
         Perform one training step with gradient accumulation.
@@ -2730,7 +2913,15 @@ class ExtendedTrainer:
         memory_active = self._memory_profile_due()
         mode_memory_peaks = {}
         step_memory_token_stats = self._empty_memory_token_stats()
-        backbone_parameter_grads = not self._full_history_only_active()
+        backbone_parameter_grads = not (self._full_history_only_active() or self.token_kv_only)
+        selective_backward = {"token_kv_only": True} if self.token_kv_only else {}
+        step_parameters = self._optimizer_step_parameters()
+        lr = (self.kv_adaptation.learning_rate() if self.token_kv_only and self.kv_adaptation is not None
+              else self.scheduler(self.production_schedule_step()))
+        self.optimizer.lr = lr
+        if self.token_kv_only:
+            self._kv_batch_trace = []
+            kv_step_started = time.perf_counter()
         noise = self.gradient_noise
         noise_active = noise is not None and noise.begin(self.step)
         convergence = self.gradient_convergence
@@ -2865,7 +3056,9 @@ class ExtendedTrainer:
                 ]
 
         microsteps = peer.microsteps(self) if peer is not None else range(self.grad_accum_steps)
-        for accum_step in microsteps:
+        budget_batches = self._token_budget_batches(microsteps) if self.short_batch_tokens else None
+        execution_steps = enumerate(budget_batches) if budget_batches is not None else ((step, None) for step in microsteps)
+        for accum_step, budget_batch in execution_steps:
             if diagnostics is not None:
                 diagnostics.microbatch_begin(self, accum_step + 1)
             if expert_collector is not None:
@@ -2873,12 +3066,10 @@ class ExtendedTrainer:
                 for layer, router in enumerate(active_routers):
                     router.usage_collector = expert_collector if sampled else None
                     router.usage_layer = layer
-            # Get learning rate for this step (use final lr of accumulated batch)
-            lr = self.scheduler(self.step)
-            self.optimizer.lr = lr
-            
             # Get batch
-            if prefetched_batches is None:
+            if budget_batch is not None:
+                source, inputs, targets, batch_metadata = budget_batch
+            elif prefetched_batches is None:
                 with performance_scope("train.data_batch"), (diagnostics.stage("sample") if diagnostics else nullcontext()):
                     inputs, targets, batch_metadata = self.get_train_batch(
                         return_metadata=True
@@ -2889,6 +3080,8 @@ class ExtendedTrainer:
             batch_metadata = self._configure_routed_prefix_metadata(
                 batch_metadata, training=True
             )
+            if budget_batch is not None:
+                self._prepare_grouped_long_batch_memory(inputs)
             executed_tokens_in_step += int(np.prod(inputs.shape))
             if self.ar_compact_target:
                 ar_compact_executed += int(batch_metadata.get(
@@ -2905,8 +3098,19 @@ class ExtendedTrainer:
             )
             valid_tokens = self._supervised_token_weight(targets, loss_mask)
             supervised_tokens_in_step += valid_tokens
+            sampled_microbatches = int((batch_metadata or {}).get("sampled_microbatches", 1))
+            if self.token_kv_only:
+                digest = hashlib.sha256()
+                for arr in (inputs, targets, loss_mask):
+                    if arr is not None:
+                        arr = np.ascontiguousarray(arr.get() if hasattr(arr, "get") else arr)
+                        digest.update(repr((arr.shape, arr.dtype.str)).encode("ascii"))
+                        digest.update(memoryview(arr).cast("B"))
+                self._kv_batch_trace.append(dict(source=source, sequence_length=int(inputs.shape[1]),
+                                                 draws=sampled_microbatches, supervised=valid_tokens,
+                                                 sha256=digest.hexdigest()))
             coverage = batch_coverage(
-                batch_size=self.batch_size, source_length=self.seq_length,
+                batch_size=int(inputs.shape[0]), source_length=self.seq_length,
                 target_shape=(self.batch_size, self.target_seq_length)
                 if self.ar_compact_target else targets.shape,
                 loss_mask=loss_mask,
@@ -2914,6 +3118,8 @@ class ExtendedTrainer:
                                if self.memory_context is not None else 0),
                 target_length=self.target_seq_length, metadata=batch_metadata,
             )
+            if budget_batch is not None:
+                coverage["microbatches"] = sampled_microbatches
             if self.gradient_accumulation_weighting == "supervised_tokens":
                 microbatch_weight = valid_tokens / nominal_microbatch_tokens
             else:
@@ -2924,7 +3130,14 @@ class ExtendedTrainer:
             self._accumulate_memory_batch_token_stats(
                 step_memory_token_stats, batch_metadata, loss_mask
             )
-            
+            capture_batch(
+                self, inputs=inputs, targets=targets, metadata=batch_metadata,
+                loss_mask=loss_mask, source=source, execution_batch=accum_step + 1,
+                valid_tokens=valid_tokens, microbatch_weight=microbatch_weight,
+                activation_checkpoint=(self._use_block_activation_checkpoint(inputs)
+                                       if self.training_objective is None else False),
+            )
+
             if self.training_objective is not None:
                 # Objective-specific math delegates to the existing 0080
                 # single-pass trainer; optimizer/accumulation remain here.
@@ -3010,7 +3223,8 @@ class ExtendedTrainer:
                 and self.finite_trace_start <= self.step <= self.finite_trace_end
             )
             finite_trace = [] if trace_active else None
-            chunked_head = self.lm_head_chunk_tokens > 0
+            lm_head_chunk = self._training_lm_head_chunk(inputs)
+            chunked_head = lm_head_chunk > 0
             use_block_checkpoint = self._use_block_activation_checkpoint(inputs)
             if diagnostics is not None:
                 diagnostics.batch_ready(
@@ -3133,64 +3347,94 @@ class ExtendedTrainer:
                 if self.loss_scale * microbatch_weight != 1.0:
                     d_logits = d_logits * (self.loss_scale * microbatch_weight)
                 with performance_scope("train.model_backward"), (diagnostics.stage("backward") if diagnostics else nullcontext()):
-                    self.model.backward(d_logits, cache)
+                    self.model.backward(d_logits, cache, **selective_backward)
                 del d_logits
             else:
-                # The chunked head owns projection+CE.  No full logits tensor or
-                # persistent probability cache is created.  Only the scalar loss
-                # and compact hidden representation survive forward.
-                with performance_scope("train.loss_forward"), (diagnostics.stage("loss_forward") if diagnostics else nullcontext()):
-                    target_slice = cache.get("target_slice")
-                    loss_backend, loss_cache = self.model.chunked_lm_head_loss_forward(
-                        head_input,
-                        targets,
-                        chunk_tokens=self.lm_head_chunk_tokens,
-                        loss_mask=loss_mask,
-                        return_device_loss=True,
-                        finite_trace=finite_trace,
-                        target_slice=target_slice,
-                    )
-                loss_sum_backend += loss_backend * microbatch_weight
-                if target_slice is not None:
-                    # The loss cache owns a compact copy of target hidden rows;
-                    # release the full active final-normalized output now.
-                    del head_input
-                if memory_active:
-                    self._record_memory_snapshot(memory_records, "after_loss_forward")
-                    self._record_memory_snapshot(memory_records, "after_logits_release")
-
-                if finite_trace is not None:
-                    final_ok = bool(finite_trace[-1][1].item())
-                    if not final_ok:
-                        first_bad = None
-                        print(f"\nFINITE TRACE FAILURE at optimizer step {self.step}, accumulation microstep {accum_step}")
-                        for label, ok_backend in finite_trace:
-                            ok = bool(ok_backend.item())
-                            state = "OK" if ok else "NONFINITE"
-                            print(f"  {label}: {state}")
-                            if first_bad is None and not ok:
-                                first_bad = label
-                        raise ValueError(
-                            f"Nonfinite forward tensor at step {self.step}, "
-                            f"microstep {accum_step}; first bad stage: {first_bad}"
+                target_slice = cache.get("target_slice")
+                grad_scale = self.loss_scale * microbatch_weight
+                if (self.streamed_lm_head_training and budget_batch is not None
+                        and target_slice is None and finite_trace is None
+                        and not memory_active and diagnostics is None
+                        and str(head_input.dtype) == "bfloat16"):
+                    # Regrouped AR uses binary CPU masks, so valid_tokens is
+                    # exactly the denominator the head would reduce on device.
+                    with performance_scope("train.loss_forward_backward"):
+                        loss_backend, dx_head = self.model.chunked_lm_head_loss_and_backward(
+                            head_input, targets, chunk_tokens=lm_head_chunk,
+                            loss_mask=loss_mask, normalizer_count=valid_tokens,
+                            grad_scale=grad_scale,
+                            frozen_output_projection=not backbone_parameter_grads,
                         )
-
-                with performance_scope("train.loss_backward"), (diagnostics.stage("loss_backward") if diagnostics else nullcontext()):
-                    dx_head = self.model.chunked_lm_head_backward(
-                        loss_cache,
-                        grad_scale=self.loss_scale * microbatch_weight,
-                        frozen_output_projection=not backbone_parameter_grads,
-                    )
-                if memory_active:
-                    self._record_memory_snapshot(memory_records, "after_loss_backward")
-                with performance_scope("train.model_backward"), (diagnostics.stage("backward") if diagnostics else nullcontext()):
-                    self.model.backward_body(
-                        dx_head, cache,
-                        backbone_parameter_grads=backbone_parameter_grads,
-                    )
-                del dx_head
-                if target_slice is None:
+                    loss_cache = None
                     del head_input
+                else:
+                    with performance_scope("train.loss_forward"), (diagnostics.stage("loss_forward") if diagnostics else nullcontext()):
+                        loss_backend, loss_cache = self.model.chunked_lm_head_loss_forward(
+                            head_input,
+                            targets,
+                            chunk_tokens=lm_head_chunk,
+                            loss_mask=loss_mask,
+                            return_device_loss=True,
+                            finite_trace=finite_trace,
+                            target_slice=target_slice,
+                        )
+                    if target_slice is not None:
+                        # The loss cache owns only a compact copy of target rows.
+                        del head_input
+                    if memory_active:
+                        self._record_memory_snapshot(memory_records, "after_loss_forward")
+                        self._record_memory_snapshot(memory_records, "after_logits_release")
+
+                    if finite_trace is not None:
+                        final_ok = bool(finite_trace[-1][1].item())
+                        if not final_ok:
+                            first_bad = None
+                            print(f"\nFINITE TRACE FAILURE at optimizer step {self.step}, accumulation microstep {accum_step}")
+                            for label, ok_backend in finite_trace:
+                                ok = bool(ok_backend.item())
+                                state = "OK" if ok else "NONFINITE"
+                                print(f"  {label}: {state}")
+                                if first_bad is None and not ok:
+                                    first_bad = label
+                            raise ValueError(
+                                f"Nonfinite forward tensor at step {self.step}, "
+                                f"microstep {accum_step}; first bad stage: {first_bad}"
+                            )
+
+                    with performance_scope("train.loss_backward"), (diagnostics.stage("loss_backward") if diagnostics else nullcontext()):
+                        dx_head = self.model.chunked_lm_head_backward(
+                            loss_cache, grad_scale=grad_scale,
+                            frozen_output_projection=not backbone_parameter_grads,
+                        )
+                    if target_slice is None:
+                        del head_input
+                    if memory_active:
+                        self._record_memory_snapshot(memory_records, "after_loss_backward")
+                loss_sum_backend += loss_backend * microbatch_weight
+                with performance_scope("train.model_backward"), (diagnostics.stage("backward") if diagnostics else nullcontext()):
+                    try:
+                        self.model.backward_body(
+                            dx_head, cache,
+                            backbone_parameter_grads=backbone_parameter_grads,
+                            **selective_backward,
+                        )
+                    except Exception as exc:
+                        detail = (
+                            f"Training backward: update={self.step + 1}, "
+                            f"execution_batch={accum_step + 1}, source={source}, "
+                            f"shape={tuple(inputs.shape)}, grouped={budget_batch is not None}, "
+                            f"completed_draws={actual_completed}, "
+                            f"current_draws={sampled_microbatches}, "
+                            f"block_recompute={use_block_checkpoint}"
+                        )
+                        get_pool = getattr(xp, "get_default_memory_pool", None)
+                        if get_pool is not None:
+                            pool = get_pool()
+                            detail += (f", pool_live_bytes={pool.used_bytes()}, "
+                                       f"pool_reserved_bytes={pool.total_bytes()}")
+                        exc.add_note(detail)
+                        raise
+                del dx_head
 
             # Retain only a scalar on device, without per-microbatch GPU sync.
             # Raw CE is not scaled by loss_scale / gradient accumulation policy.
@@ -3214,6 +3458,12 @@ class ExtendedTrainer:
             # old locals.  Without these deletes, the previous microbatch's
             # entire backward cache and CE gradient can stay alive during the
             # next microbatch forward, artificially doubling activation peak.
+            if budget_batch is not None:
+                # enumerate() can retain the CPU batch tuple after the loop
+                # body; detach its disposable device cache before advancing.
+                dual_metadata = batch_metadata.get("dual_resolution_metadata", {})
+                dual_metadata.pop("_dual_resolution_device_metadata_0102f", None)
+                del dual_metadata
             del cache, loss_cache, inputs, targets, batch_metadata, loss_mask
             if memory_active:
                 snap = self._record_memory_snapshot(memory_records, "after_microbatch_release")
@@ -3222,7 +3472,15 @@ class ExtendedTrainer:
                     "released", snap,
                 )
 
-            actual_completed += 1
+            actual_completed += sampled_microbatches
+            if budget_batch is not None:
+                # enumerate() and the generator must not keep the completed
+                # batch's prepared attention metadata alive into the next one.
+                budget_batch = None
+                if (accum_step + 1) % 32 == 0:
+                    role = "Owner" if self.optimizer_enabled else "Peer"
+                    print(f"{role} execution step={self.step + 1} "
+                          f"group={accum_step + 1} completed_draws={actual_completed}", flush=True)
             if diagnostics is not None:
                 diagnostics.emit("microbatch_complete", source=source, valid_tokens=valid_tokens,
                                  accumulated_supervised_tokens=supervised_tokens_in_step)
@@ -3270,8 +3528,9 @@ class ExtendedTrainer:
         convergence_rows = convergence.finish() if convergence_active else []
 
         # Scale down gradients by loss_scale to cancel out the scaling
+        normalize_params = step_parameters if self.token_kv_only else self.optimization_parameters
         if self.loss_scale != 1.0:
-            for p in self.optimization_parameters:
+            for p in normalize_params:
                 if p.grad is not None:
                     p.grad[...] = p.grad / self.loss_scale
         
@@ -3280,7 +3539,7 @@ class ExtendedTrainer:
         # all accumulation microsteps. This is normalized BEFORE gradient clip.
         # In both modes the optimizer sees an average, not a raw gradient sum.
         if accumulation_weight_sum != 1.0:
-            for p in self.optimization_parameters:
+            for p in normalize_params:
                 if p.grad is not None:
                     p.grad[...] = p.grad / accumulation_weight_sum
         
@@ -3319,12 +3578,26 @@ class ExtendedTrainer:
         # During full-history settling, clipping and finite checks use only the
         # parameters that can actually update. Backbone gradients are still
         # computed to preserve every path into the attached history heads.
-        step_parameters = self._optimizer_step_parameters()
+        captured_kv = None
+        kv_phase = self.kv_adaptation
+        if self.token_kv_only and kv_phase is not None and (
+            self.kv_max_relative_update > 0 or (self.kv_update_diagnostic_interval > 0 and
+                kv_phase.updates % self.kv_update_diagnostic_interval == 0)
+        ):
+            from .diagnostics.kv_adaptation import capture_raw
+            captured_kv = capture_raw(self.optimizer, step_parameters)
         with performance_scope("train.grad_clip"), (diagnostics.stage("gradient_clip") if diagnostics else nullcontext()):
             grad_norm_backend, grad_scale, is_finite = clip_grad_global_norm(
                 step_parameters, max_norm=self.grad_clip
             )
         
+        if self.token_kv_only and not math.isfinite(avg_loss):
+            self.optimizer.zero_grad()
+            if component_updates_active:
+                component_updates.cancel()
+            if peer is not None:
+                peer.finish_step(self, updated=False)
+            raise FloatingPointError("Nonfinite loss during KV adaptation; no checkpoint published")
         if not is_finite:
             rejected_norm = float(_array_to_float(grad_norm_backend)) if grad_norm_backend is not None else 0.0
             # Only rejected rounds pay for the scale-stable audit. Detailed
@@ -3380,8 +3653,22 @@ class ExtendedTrainer:
             component_updates.capture_before(
                 step_parameters, learning_rate=lr, clip_scale=grad_scale,
             )
+        if self.token_kv_only:
+            kv_opt_started = time.perf_counter()
         with performance_scope("train.optimizer_step"), (diagnostics.stage("optimizer_update") if diagnostics else nullcontext()):
-            self.optimizer.step(lr=lr, active_parameter_names=active_names)
+            self.optimizer.step(lr=lr, active_parameter_names=active_names,
+                                **({"freeze_adam_clock": True} if self.token_kv_only else {}))
+        if self.token_kv_only:
+            synchronize()
+            kv_optimizer_s = time.perf_counter() - kv_opt_started
+        kv_rows = None
+        if captured_kv is not None:
+            from .diagnostics.kv_adaptation import summarize_updates
+            kv_rows = summarize_updates(self.model, self.optimizer, captured_kv, float(_array_to_float(grad_norm_backend)))
+            biggest = max((row['relative_update'] or 0.0 for row in kv_rows), default=0.0)
+            if 0 < self.kv_max_relative_update < biggest:
+                raise FloatingPointError(f"KV relative update {biggest:.5g} exceeds safety limit; no checkpoint published")
+            del captured_kv
         if component_updates_active:
             component_update_rows = component_updates.finish()
         if memory_active:
@@ -3438,6 +3725,8 @@ class ExtendedTrainer:
             for name, observation in step_source.items():
                 merge_record(self.source_metrics.setdefault(name, empty_record()), observation)
                 merge_record(self._source_metrics_interval.setdefault(name, empty_record()), observation)
+            if self.source_sampling_metrics is not None:
+                self.source_sampling_metrics.observe(self.step + 1, step_source)
 
         if step_routing_modes["microbatches"]:
             if self.routing_modes_since_step is None:
@@ -3446,6 +3735,24 @@ class ExtendedTrainer:
             self._merge_routing_mode_stats(self.routing_modes_total, step_routing_modes)
             self._merge_routing_mode_stats(self._routing_modes_interval, step_routing_modes)
         self.step += 1
+        if self.token_kv_only and self.kv_adaptation is not None:
+            self.kv_adaptation.advance(self._last_step_supervised_tokens, self._last_step_executed_tokens)
+            if self.log_file is not None:
+                peer_info = getattr(peer, "last_report", {}) or {}
+                payload = dict(step=self.step, production_schedule_step=self.production_schedule_step(),
+                               adaptation_updates=self.kv_adaptation.updates, status=self.kv_adaptation.status,
+                               kv_optimizer="adamw" if self.kv_adaptation.adamw_start_update is not None else "muon",
+                               loss=avg_loss, learning_rate=lr, clip_scale=grad_scale,
+                               gradient_norm=float(_array_to_float(grad_norm_backend)),
+                               supervised_tokens=self._last_step_supervised_tokens,
+                               executed_tokens=self._last_step_executed_tokens,
+                               wall_s=time.perf_counter()-kv_step_started, optimizer_s=kv_optimizer_s,
+                               owner_draws=actual_completed, peer_draws=peer_info.get("microbatches", 0),
+                               peer_reduce_s=peer_info.get("reduce_s"), batches=self._kv_batch_trace,
+                               peer_batches=peer_info.get("batch_trace"), heads=kv_rows)
+                path = self.log_file.with_name(self.log_file.stem + ".kv_adaptation.jsonl")
+                with path.open("a") as handle:
+                    handle.write(json.dumps(payload, allow_nan=False) + "\n")
         if component_updates_active:
             component_updates.commit(component_update_rows)
         if noise_active:
@@ -3576,6 +3883,14 @@ class ExtendedTrainer:
             "ar_accum_length_buckets": bool(self.ar_accum_length_buckets),
             "dual_accum_length_buckets": bool(self.dual_accum_length_buckets),
             "dual_shape_bucket": self.dual_shape_bucket,
+            # Architectural execution semantics (Model B local/global branch
+            # topology).  Recorded so an intentional legacy<->parallel migration
+            # is auditable provenance; geometry and identity live in the model
+            # contract, not here.
+            "attention_branch_mode": str(getattr(
+                getattr(self.model.config, "dual_resolution", None),
+                "attention_branch_mode", "legacy",
+            )),
             "parameter_signature_sha256": hashlib.sha256(
                 signature.encode("utf-8")
             ).hexdigest(),
@@ -3625,6 +3940,13 @@ class ExtendedTrainer:
         }
         mismatches = []
         for key in sorted(set(expected) | set(actual)):
+            if key == "attention_branch_mode" and expected.get(key) is None:
+                # A pre-fork checkpoint records no branch mode; the graph it
+                # actually executed was "legacy", so resuming on "legacy" is
+                # not drift.  An explicit "parallel" migration does show up as
+                # an intentional, auditable contract change.
+                if actual.get(key, "legacy") == "legacy":
+                    continue
             if expected.get(key) != actual.get(key):
                 mismatches.append({
                     "field": key,
@@ -3872,6 +4194,10 @@ class ExtendedTrainer:
             "step": self.step,
             "tokens_processed": self.tokens_processed,  # Source capacity (legacy)
             "supervised_tokens_total": self.supervised_tokens_total,
+            "executed_tokens_total": self.executed_tokens_total,
+            "executed_tokens_provenance": self.executed_tokens_provenance,
+            "production_schedule_step": self.production_schedule_step(),
+            "kv_adaptation": self.kv_adaptation.state_dict() if self.kv_adaptation else None,
             "supervised_tokens_provenance": self.supervised_tokens_provenance,
             "gradient_accumulation_weighting": self.gradient_accumulation_weighting,
             "ar_accum_length_buckets": bool(self.ar_accum_length_buckets),
@@ -3879,6 +4205,9 @@ class ExtendedTrainer:
             "gradient_weighting_history": getattr(self, "gradient_weighting_history", []),
             "training_resume_contract": self.training_resume_contract(),
             "resume_contract_history": list(self.resume_contract_history),
+            "source_sampling": self.source_sampling,
+            "source_sampling_metrics": (self.source_sampling_metrics.state_dict()
+                                        if self.source_sampling_metrics is not None else None),
             "total_steps": self.total_steps,
             "current_train_shard_idx": self.current_train_shard_idx,
             "current_val_shard_idx": self.current_val_shard_idx,
@@ -3970,6 +4299,8 @@ class ExtendedTrainer:
             training_state["heterogeneous_state"] = peer.state_dict(self)
 
         # Issue #12: Include RNG states
+        if hasattr(self, "training_options"):
+            training_state["training_options"] = self.training_options
         training_state["train_rng_state"] = self.train_rng.bit_generator.state
         training_state["val_rng_state"] = self.val_rng.bit_generator.state
         
@@ -3979,6 +4310,10 @@ class ExtendedTrainer:
             optimizer_state=optimizer_state,
             training_state=training_state,
         )
+        if self.token_kv_only and self.kv_adaptation is not None:
+            phase = self.kv_adaptation
+            if phase.updates in KV_MILESTONES or phase.status == "complete":
+                archive_kv_milestone(self.checkpoint_dir, phase)
         if self.streaming_cache is not None:
             self.streaming_cache.prune_checkpoint_snapshots(
                 self.checkpoint_dir, saved_stream,
@@ -4061,6 +4396,8 @@ class ExtendedTrainer:
         if self.streaming_cache is not None:
             self.streaming_cache.prefetch()
         for step in range(num_steps):
+            if self.token_kv_only and self.kv_adaptation.status != "intermediate":
+                break
             # Growth step N means: complete N optimizer updates at the previous
             # depth, then activate the next exact-identity block before update
             # N+1.  Calling this before every step makes resume idempotent.
@@ -4071,6 +4408,8 @@ class ExtendedTrainer:
             completed_before = self.step
             loss, grad_norm = self.train_step()
             if self.step == completed_before:
+                if self.token_kv_only:
+                    raise FloatingPointError("KV adaptation stopped on rejected update; last saved checkpoint is unchanged")
                 # train_step() can skip an update on non-finite gradients.
                 # Never count its sampled tokens or schedule an evaluation.
                 continue
@@ -4104,6 +4443,7 @@ class ExtendedTrainer:
             # Count effective supervised weight only after the successful update.
             # train_step() may skip nonfinite gradients without advancing step.
             self.supervised_tokens_total += float(self._last_step_supervised_tokens)
+            self.executed_tokens_total += int(self._last_step_executed_tokens)
 
             # train_step() increments self.step after a successful optimizer
             # update.  Therefore self.step is already the completed 1-based
@@ -4345,6 +4685,9 @@ class ExtendedTrainer:
                                 "cumulative_since_patch", self.source_metrics_since_step,
                             ))
                         write_source_rows(source_path, rows)
+                        if self.source_sampling_metrics is not None:
+                            sampling_path = self.log_file.with_name(self.log_file.stem + ".source_sampling.csv")
+                            self.source_sampling_metrics.write(sampling_path, self.step)
                     self._source_metrics_interval = {}
 
                 if self._routing_modes_interval["microbatches"]:
@@ -4379,7 +4722,9 @@ class ExtendedTrainer:
                 self.live_benchmark_scheduler.maybe_run(self)
 
             # Save using the completed optimizer-step count.
-            if self.step % self.save_interval == 0:
+            if self.step % self.save_interval == 0 or (
+                self.token_kv_only and self.kv_adaptation.updates in KV_MILESTONES
+            ):
                 self._gpu_memory_boundary("before_checkpoint_save")
                 self.save()
                 self._gpu_memory_boundary("after_checkpoint_save")

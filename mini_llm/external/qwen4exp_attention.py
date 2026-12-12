@@ -6,6 +6,7 @@ axes interleaved, but rotates HALF-prefix lane pairs (not adjacent lanes).
 
 from dataclasses import dataclass
 import math
+import os
 from numbers import Integral
 
 import numpy as np
@@ -15,6 +16,7 @@ from ..ops.qsa_decode_gpu import qsa_decode_gpu
 from ..ops.rmsnorm_inference import RMSNormInference
 from ..ops.rotary_inference import RotaryEmbeddingInference
 from .qwen4exp_hyperconnection import _fp32, _sigmoid
+from . import qwen4exp_hoststate as hoststate
 
 
 def _integer(value, name, minimum=1):
@@ -79,6 +81,9 @@ def select_cells(scores, width, policy="ggml_cpu"):
     if width > scores.size:
         raise ValueError("width exceeds score count")
     values = asnumpy(scores)
+    if policy == 'ggml_cpu' and os.environ.get('MINI_LLM_QSA_NATIVE_SELECT', '0') == '1':
+        from ..ops.native_packed_cpu import qsa_select_native
+        return xp.asarray(qsa_select_native(values, width), dtype=xp.int64)
     if policy == "strata":
         ids = np.lexsort((np.arange(values.size), -values))[:width]
     elif policy == "ggml_cpu":
@@ -108,12 +113,65 @@ def select_cells(scores, width, policy="ggml_cpu"):
 
         for parent in range((width - 2) // 2, -1, -1):
             adjust(parent, ids[parent])
-        for candidate in range(width, values.size):
-            if values[candidate] > values[ids[0]]:
-                adjust(0, candidate)
+        # The heap minimum can only increase. Filter against its value at
+        # each chunk's start, then recheck survivors in original order. This
+        # skips the long Python scan without changing comparisons or ties.
+        for start in range(width, values.size, 4096):
+            candidates = np.flatnonzero(values[start:start+4096] > values[ids[0]]) + start
+            for candidate in candidates:
+                candidate = int(candidate)
+                if values[candidate] > values[ids[0]]:
+                    adjust(0, candidate)
     else:
         raise ValueError("unknown tie policy")
     return xp.asarray(np.sort(ids), dtype=xp.int64)
+
+
+def _decode_select_policy(config):
+    policy = os.environ.get('MINI_LLM_QSA_DECODE_SELECT', 'ggml_cpu')
+    if policy not in ('ggml_cpu', 'source'):
+        raise ValueError('MINI_LLM_QSA_DECODE_SELECT must be ggml_cpu or source')
+    if policy == 'source':
+        if BACKEND_NAME != 'cupy' or xp.cuda.runtime.is_hip:
+            raise NotImplementedError('Source decode selection requires CUDA/CuPy')
+        if config.block_size != 4 or config.index_topk != 2048:
+            raise ValueError('Source decode selection requires block_size=4 and index_topk=2048')
+    return policy
+
+
+def _source_select_cells(block_scores, n, config, *, validation_status=None):
+    """Select a singleton's causal cells without downloading its scores.
+
+    Explicit source policy: descending FP32 score, lower CELL index on ties,
+    then ascending IDs. Retains the existing +1e9 incomplete-tail score rule;
+    it does not force a tail cell above an arbitrarily larger completed score.
+    Only selection changes: pooling, scoring, KV precision and attention do not.
+    Standalone calls check NaNs synchronously. An enclosing validated step may
+    accumulate that check on-device and fence once before canonical commit.
+    """
+    _decode_select_policy(config)
+    n = _integer(n, 'causal cell count')
+    if n > np.iinfo(np.int32).max:
+        raise ValueError('Source decode selection requires INT32 causal cell count')
+    _fp32('block scores', block_scores)
+    completed, tail = divmod(n, 4)
+    if block_scores.shape != (completed + bool(tail),):
+        raise ValueError('block scores must cover exactly the causal blocks')
+    invalid = xp.any(xp.isnan(block_scores))
+    if validation_status is None:
+        if bool(invalid):
+            raise ValueError('block scores must not contain NaNs')
+    else:
+        validation_status |= invalid.astype(xp.uint32)
+    from ..ops.native_qsa_prefill import block_select
+    # The source ABI includes a tail slot even when its cell weight is zero.
+    scores = xp.zeros((1, completed + 1), dtype=xp.float32)
+    scores[0, :block_scores.size] = block_scores
+    if tail:
+        scores[0, completed] += xp.float32(1e9)
+    width = min(n, 2051)
+    steps = xp.asarray([[n - 1, n, completed, width]], dtype=xp.int32)
+    return block_select(scores, steps, cap=width)[0]
 
 
 @dataclass
@@ -126,6 +184,27 @@ class QSAState:
     raw_index: object
     pooled: object
     length: int = 0
+    qsa_state_storage: str = 'device'
+    staged_keys: object = None
+    staged_values: object = None
+    dead_index: object = None
+    staged_prefix_length: int = 0
+    gpu_kv: object = None
+
+
+def sparse_attention_context(q, qg, keys, values, scale):
+    """The validated singleton GEMV graph, with an observation seam."""
+    from ..ops.qsa_sparse_prefill_gpu import _reference_attention, selected_attention_batched
+    policy = os.environ.get('MINI_LLM_QSA_SPARSE_DECODE', '0')
+    if policy not in ('0', 'batched'):
+        raise ValueError('MINI_LLM_QSA_SPARSE_DECODE must be 0 or batched')
+    if policy == 'batched':
+        if BACKEND_NAME != 'cupy' or xp.cuda.runtime.is_hip:
+            raise NotImplementedError('Batched sparse decode requires CUDA/CuPy')
+        return selected_attention_batched(q[None], qg[None], keys[None], values[None], scale)[0]
+    output = xp.empty_like(q)
+    _reference_attention(q[None], qg[None], keys[None], values[None], scale, output[None])
+    return output
 
 
 class Qwen4ExpAttention:
@@ -140,11 +219,12 @@ class Qwen4ExpAttention:
 
     def __init__(self, config, *, query_gate, key, value, output, index_query,
                  index_key, gamma_q, gamma_k, gamma_index_q, gamma_index_k,
-                                  fast_decode=False):
+                 fast_decode=False, qsa_state_storage='device'):
         if not isinstance(config, QSAConfig):
             raise TypeError("config must be QSAConfig")
         self.config = c = config
         self.fast_decode = bool(fast_decode)
+        self.qsa_state_storage = hoststate.state_storage(qsa_state_storage)
         self._owner = object()
         self.projections = {}
         sizes = {"query_gate": (2*c.n_q_heads*c.head_dim, c.d_model),
@@ -199,6 +279,15 @@ class Qwen4ExpAttention:
         c = self.config
         capacity = _integer(max_length, "max_length")
         shape = (capacity, c.n_kv_heads, c.head_dim)
+        if self.qsa_state_storage == 'host':
+            stage_shape = (min(capacity, c.index_topk + c.block_size - 1),
+                           c.n_kv_heads, c.head_dim)
+            return QSAState(self._owner, capacity, np.zeros(shape, dtype=np.float32),
+                np.zeros(shape, dtype=np.float32),
+                np.zeros((capacity, c.index_dim), dtype=np.float32),
+                xp.zeros((capacity // c.block_size + 1, c.index_dim), dtype=xp.float32),
+                qsa_state_storage='host', staged_keys=xp.zeros(stage_shape, dtype=xp.float32),
+                staged_values=xp.zeros(stage_shape, dtype=xp.float32))
         return QSAState(self._owner, capacity, xp.zeros(shape, dtype=xp.float32),
                         xp.zeros(shape, dtype=xp.float32),
                         xp.zeros((capacity, c.index_dim), dtype=xp.float32),
@@ -212,11 +301,27 @@ class Qwen4ExpAttention:
         length = _integer(state.length, "state length", 0)
         if length > cap:
             raise ValueError("invalid state length")
+        if state.qsa_state_storage != self.qsa_state_storage:
+            raise ValueError('state storage mismatch')
+        host = state.qsa_state_storage == 'host'
+        if host:
+            stage_shape = (min(cap, c.index_topk + c.block_size - 1), c.n_kv_heads, c.head_dim)
+            prefix = _integer(state.staged_prefix_length, 'staged_prefix_length', 0)
+            if prefix > min(length, stage_shape[0]):
+                raise ValueError('invalid staged prefix length')
+            for array in (state.staged_keys, state.staged_values):
+                _fp32('staging', array)
+                if array.shape != stage_shape:
+                    raise ValueError('invalid staging shape')
         for array, shape in ((state.keys, (cap, c.n_kv_heads, c.head_dim)),
                              (state.values, (cap, c.n_kv_heads, c.head_dim)),
                              (state.raw_index, (cap, c.index_dim)),
                              (state.pooled, (cap // c.block_size + 1, c.index_dim))):
-            _fp32("cache", array)
+            if host and array is not state.pooled:
+                if not isinstance(array, np.ndarray) or array.dtype != np.float32:
+                    raise TypeError('host cache must be NumPy FP32')
+            else:
+                _fp32("cache", array)
             if array.shape != shape:
                 raise ValueError("invalid cache shape")
 
@@ -225,8 +330,31 @@ class Qwen4ExpAttention:
         for array in (state.keys, state.values, state.raw_index, state.pooled):
             array.fill(0)
         state.length = 0
+        state.dead_index = None
+        state.staged_prefix_length = 0
+        hoststate.gpu_kv_invalidate(state)
 
     def step(self, hidden, state, *, position, diagnostics=False, validation_status=None):
+        mode = os.environ.get('MINI_LLM_QSA_DECODE_ATTN', '0')
+        source = None
+        if mode != '0' or getattr(getattr(state, 'gpu_kv', None), 'source_decode', False):
+            from ..ops import source_qsa_decode
+            enabled = source_qsa_decode.policy(self)
+            self._state(state)
+            if enabled:
+                source = source_qsa_decode.bind(self, state)
+            else:
+                source_qsa_decode.restore_default(state)
+        try:
+            return self._step(hidden, state, position=position, diagnostics=diagnostics,
+                              validation_status=validation_status, source=source)
+        except Exception:
+            if source is not None:
+                source.invalidate()
+            raise
+
+    def _step(self, hidden, state, *, position, diagnostics=False, validation_status=None,
+              source=None):
         """Return output, or (output, diagnostic dict) with copied scores/IDs.
 
         No arbitrary/multimodal position vectors, offsets, holes, sliding window,
@@ -237,25 +365,54 @@ class Qwen4ExpAttention:
         speculatively and that failed request must not be resumed.
         """
         c = self.config
+        select_policy = _decode_select_policy(c)
         self._state(state)
         t = _integer(position, "scalar text position", 0)
         if t != state.length:
             raise ValueError("position must equal state.length (zero-origin contiguous text)")
         if t >= state.max_length:
             raise ValueError("QSA cache capacity exceeded")
+        host = state.qsa_state_storage == 'host'
         batch_validation = self.fast_decode and BACKEND_NAME == 'cupy'
+        source_status = None
+        if source is not None:
+            mode = os.environ.get('MINI_LLM_QSA_DECODE_BATCH_VALIDATE', '0')
+            if mode not in ('0', '1'):
+                raise ValueError('MINI_LLM_QSA_DECODE_BATCH_VALIDATE must be 0 or 1')
+            if mode == '1':
+                source_status = xp.zeros((), dtype=xp.uint32)
         if validation_status is not None and (not batch_validation or diagnostics):
             raise ValueError('Deferred QSA validation requires fast CuPy execution without diagnostics')
         self._array("hidden", hidden, (c.d_model,), check_finite=not batch_validation)
         n = t + 1
-        all_cells = (self.fast_decode and BACKEND_NAME == "cupy" and not diagnostics
+        all_cells = (source is None and self.fast_decode and BACKEND_NAME == "cupy" and not diagnostics
                      and n <= c.index_topk + c.block_size - 1)
-        if self._frontend_graph_enabled and all_cells:
+        sparse_frontend = os.environ.get('MINI_LLM_QSA_SPARSE_FRONTEND_GRAPH', '0')
+        if sparse_frontend not in ('0', '1'):
+            raise ValueError('MINI_LLM_QSA_SPARSE_FRONTEND_GRAPH must be 0 or 1')
+        use_sparse_frontend = (sparse_frontend == '1' and host and batch_validation
+                               and not diagnostics)
+        index_frontend = os.environ.get('MINI_LLM_QSA_INDEX_FRONTEND_GRAPH', '0')
+        if index_frontend not in ('0', '1'):
+            raise ValueError('MINI_LLM_QSA_INDEX_FRONTEND_GRAPH must be 0 or 1')
+        captured_index = False
+        if self._frontend_graph_enabled and (all_cells or use_sparse_frontend):
+            include_index = use_sparse_frontend and not all_cells and index_frontend == '1'
+            if (self._frontend_graph is not None and
+                    self._frontend_graph.include_index != include_index):
+                if self._frontend_graph.graph is not None:
+                    self._frontend_graph.graph.close()
+                self._frontend_graph = None
             if self._frontend_graph is None:
                 from .qwen4exp_qsa_frontend_graph import QSAFrontendGraph
-                self._frontend_graph = QSAFrontendGraph(self)
-            qg, raw_k, v, raw, q, k = self._frontend_graph.forward(hidden, t)
+                self._frontend_graph = QSAFrontendGraph(self, include_index=include_index)
+            frontend = self._frontend_graph.forward(hidden, t)
+            qg, raw_k, v, raw, q, k = frontend[:6]
             projected = [hidden, qg, raw_k, v, raw]
+            if include_index:
+                raw_iq, iq = frontend[6:]
+                projected.append(raw_iq)
+                captured_index = True
         else:
             qg = self._project("query_gate", hidden, check_finite=not batch_validation).reshape(c.n_q_heads, 2*c.head_dim)
             k = self._project("key", hidden, check_finite=not batch_validation).reshape(c.n_kv_heads, c.head_dim)
@@ -264,7 +421,7 @@ class Qwen4ExpAttention:
             projected = [hidden, qg, k, v, raw] if batch_validation else None
             q = self._rotate(self.norms[0].forward(qg[:, :c.head_dim]), t)
             k = self._rotate(self.norms[1].forward(k), t)
-        if not all_cells:
+        if not all_cells and not captured_index:
             iq = self._project("index_query", hidden, check_finite=not batch_validation).reshape(c.index_heads, c.index_dim)
             if batch_validation:
                 projected.append(iq)
@@ -273,10 +430,11 @@ class Qwen4ExpAttention:
         new_pool = None
         if not tail:
             start = n - c.block_size
-            pooled = raw.copy() if c.block_size == 1 else state.raw_index[start].copy()
+            raw_block = (hoststate.upload(state.raw_index[start:t]) if host else state.raw_index[start:t])
+            pooled = raw.copy() if c.block_size == 1 else raw_block[0].copy()
             # Preserve the source's left-to-right block summation.
             for j in range(start + 1, t):
-                pooled += state.raw_index[j]
+                pooled += raw_block[j - start]
             if c.block_size != 1:
                 pooled += raw
             pooled *= xp.float32(1 / c.block_size)
@@ -286,11 +444,21 @@ class Qwen4ExpAttention:
         # every causal cell, independently of scores/ties. Pooling above must
         # still run so later sparse steps see the identical index history.
         if all_cells:
-            gated = qsa_decode_gpu(q, qg, k, v, state.keys, state.values, n, scale)
+            if host:
+                hoststate.stage_prefix(state, t)
+                cache_k, cache_v = state.staged_keys, state.staged_values
+            else:
+                cache_k, cache_v = state.keys, state.values
+            gated = qsa_decode_gpu(q, qg, k, v, cache_k, cache_v, n, scale)
         else:
-            dead = self.norms[3].forward(raw if t == 0 else state.raw_index[0])
+            if host and t > 0:
+                if state.dead_index is None:
+                    state.dead_index = self.norms[3].forward(hoststate.upload(state.raw_index[0]))
+                dead = state.dead_index
+            else:
+                dead = self.norms[3].forward(raw if t == 0 else state.raw_index[0])
             block_scores = xp.empty((completed + bool(tail),), dtype=xp.float32)
-            for b in range(block_scores.size):
+            for b in range(0 if host else block_scores.size):
                 bk = (new_pool if new_pool is not None and b == completed - 1
                       else state.pooled[b]) if b < completed else dead
                 dots = xp.maximum(iq @ bk, xp.float32(0))
@@ -298,30 +466,65 @@ class Qwen4ExpAttention:
                 for h in range(1, c.index_heads):
                     score += dots[h]
                 block_scores[b] = score
-            scores = xp.repeat(block_scores, c.block_size)[:n]
-            scores[completed*c.block_size:] += xp.float32(1e9)
-            # Only [0,t] exists in sequential prefill: the original causal mask is
-            # enforced by construction, independently of the selection mask.
-            ids = select_cells(scores, min(n, c.index_topk + c.block_size - 1), c.tie_policy)
-            contexts = xp.empty((c.n_q_heads, c.head_dim), dtype=xp.float32)
-            old_ids = ids[ids < t]
-            has_current = bool(xp.any(ids == t))
-            for h in range(c.n_q_heads):
-                kh = h // (c.n_q_heads // c.n_kv_heads)
-                # Bounded selected scratch, never concatenate/grow the persistent KV.
-                keys = xp.empty((ids.size, c.head_dim), dtype=xp.float32)
-                vals = xp.empty_like(keys)
-                keys[:old_ids.size] = state.keys[old_ids, kh]
-                vals[:old_ids.size] = state.values[old_ids, kh]
-                if has_current:
-                    keys[-1], vals[-1] = k[kh], v[kh]
-                logits = (keys @ q[h]) * scale
-                probability = xp.exp(logits - xp.max(logits))
-                probability /= xp.sum(probability, dtype=xp.float32)
-                contexts[h] = probability @ vals
-            gated = contexts * _sigmoid(qg[:, c.head_dim:])
+            if host:
+                block_scores = hoststate.block_scores(iq, state.pooled, completed, tail, dead, new_pool)
+            # Only [0,t] exists: both policies retain the original causal mask.
+            if select_policy == 'source':
+                ids = (_source_select_cells(block_scores, n, c) if source_status is None else
+                       _source_select_cells(block_scores, n, c, validation_status=source_status))
+            if select_policy != 'source' or diagnostics:
+                scores = xp.repeat(block_scores, c.block_size)[:n]
+                scores[completed*c.block_size:] += xp.float32(1e9)
+            if select_policy != 'source':
+                ids = select_cells(scores, min(n, c.index_topk + c.block_size - 1), c.tie_policy)
+            if source is not None:
+                gated = source.attend(state, q, qg, k, v, ids, validation_status=source_status)
+            else:
+                old_ids = ids[ids < t]
+                has_current = bool(xp.any(ids == t))
+                if host:
+                    selected_k, selected_v = hoststate.gather(state, old_ids)
+                # Query heads share KV groups. Materialize each selected contiguous
+                # matrix once, retaining the identical per-head GEMV/softmax graph.
+                selected_keys = xp.empty((c.n_kv_heads, ids.size, c.head_dim), dtype=xp.float32)
+                selected_values = xp.empty_like(selected_keys)
+                for kh in range(c.n_kv_heads):
+                    selected_keys[kh, :old_ids.size] = selected_k[:, kh] if host else state.keys[old_ids, kh]
+                    selected_values[kh, :old_ids.size] = selected_v[:, kh] if host else state.values[old_ids, kh]
+                    if has_current:
+                        selected_keys[kh, -1], selected_values[kh, -1] = k[kh], v[kh]
+                gated = sparse_attention_context(q, qg, selected_keys, selected_values, scale)
         result = self._project("output", gated.reshape(-1), check_finite=not batch_validation)
-        if validation_status is not None:
+        if host:
+            # Host mode deliberately fences validation, even when the model has
+            # deferred validation enabled. A poisoned request is never committed.
+            checked = [hidden, qg, k, v, raw, q, result]
+            if not all_cells:
+                checked.append(iq)
+            if new_pool is not None:
+                checked.append(new_pool)
+            if batch_validation:
+                from ..ops.finite_checks_gpu import finite_status_gpu
+                checked.extend(a for a in projected if all(a is not b for b in checked))
+                status = finite_status_gpu(*checked[:8], out=validation_status)
+                for start in range(8, len(checked), 8):
+                    status |= finite_status_gpu(*checked[start:start+8])
+                if source_status is not None:
+                    status |= source_status
+                from ..ops.qsa_host_commit_batch import current as current_host_batch
+                host_batch = current_host_batch()
+                if host_batch is not None:
+                    if source is None or source_status is None or validation_status is None or diagnostics:
+                        raise ValueError('Batched host commit requires source attention, batched and deferred validation')
+                    host_batch.enqueue(state, k, v, raw, new_pool, t, completed)
+                    state.length = n
+                    return result
+                if int(status.item()):
+                    raise ValueError('QSA hidden and projections must be finite and source KV scales representable')
+            elif not all(bool(xp.all(xp.isfinite(a))) for a in checked):
+                raise ValueError('QSA hidden and projections must be finite')
+            hoststate.commit(state, k, v, raw, new_pool, t, completed, cache_prefix=all_cells)
+        elif validation_status is not None:
             from ..ops.finite_checks_gpu import finite_status_gpu
             from ..ops.qsa_commit_gpu import commit_qsa
             finite_status_gpu(*projected,result,out=validation_status)

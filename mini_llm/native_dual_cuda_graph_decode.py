@@ -56,7 +56,7 @@ extern "C" __global__ void dual_qkv_rope_store(
     int* local_start, int* local_count, int* sparse_count,
     const long long* document_position, const long long* absolute_position,
     int n_q_heads, int n_kv_heads, int local_capacity, int sparse_capacity,
-    int sparse_phase)
+    int sparse_phase, int sparse_kv_head)
 {
     const int tid = threadIdx.x;
     __shared__ int local_slot;
@@ -97,7 +97,7 @@ extern "C" __global__ void dual_qkv_rope_store(
         __nv_bfloat16 kb = __float2bfloat16_rn(a*s+b*c);
         long long dst = ((long long)kvh * local_capacity + local_slot) * 64LL + lane;
         local_k[dst] = ka; local_k[dst + 1] = kb;
-        if (sparse_selected && sparse_slot < sparse_capacity && kvh == 0) {
+        if (sparse_selected && sparse_slot < sparse_capacity && kvh == sparse_kv_head) {
             long long sd = (long long)sparse_slot * 64LL + lane;
             sparse_k[sd] = ka; sparse_k[sd + 1] = kb;
         }
@@ -106,7 +106,7 @@ extern "C" __global__ void dual_qkv_rope_store(
         int kvh = col >> 6, lane = col & 63;
         __nv_bfloat16 value = qkv[q_width + kv_width + col];
         local_v[((long long)kvh * local_capacity + local_slot) * 64LL + lane] = value;
-        if (sparse_selected && sparse_slot < sparse_capacity && kvh == 0)
+        if (sparse_selected && sparse_slot < sparse_capacity && kvh == sparse_kv_head)
             sparse_v[(long long)sparse_slot * 64LL + lane] = value;
     }
 }
@@ -184,6 +184,22 @@ extern "C" __global__ void dual_local_state_store(
             residual[col] + __bfloat162float(local_delta[col]));
         local_state[col] = value;
         incomplete[(long long)offset * d_model + col] = value;
+    }
+    __syncthreads();
+    if (tid == 0) incomplete_count[0] = offset + 1;
+}
+
+// Parallel-branch Model B: the pooled history reads the same normalized block
+// input as local Q/K/V, so this stores it directly instead of forming
+// residual + local_delta.  It mirrors the training operator's global_input.
+extern "C" __global__ void dual_shared_input_store(
+    const __nv_bfloat16* normalized, __nv_bfloat16* incomplete,
+    int* incomplete_count, int d_model)
+{
+    const int tid = threadIdx.x;
+    int offset = incomplete_count[0];
+    for (int col = tid; col < d_model; col += blockDim.x) {
+        incomplete[(long long)offset * d_model + col] = normalized[col];
     }
     __syncthreads();
     if (tid == 0) incomplete_count[0] = offset + 1;
@@ -357,7 +373,7 @@ def _module():
         names = (
             "dual_reset_if_pending", "dual_qkv_rope_store",
             "dual_local_attention", "dual_local_state_store",
-            "dual_global_attention", "dual_residual_rmsnorm",
+            "dual_shared_input_store", "dual_global_attention", "dual_residual_rmsnorm",
             "dual_pool_reduce", "dual_summary_store",
             "dual_advance_document",
         )
@@ -370,7 +386,12 @@ def _module():
 
 
 class NativeDualBF16CudaGraphDecoder:
-    """Captured exact-architecture decoder for Model B matrix-pool attention."""
+    """Captured exact-architecture decoder for Model B matrix-pool attention.
+
+    A CUDA Graph bakes in one branch topology, so the parallel (default) and
+    legacy sequential Model B global-attention semantics are chosen when this
+    decoder is built and are then frozen for every captured variant.
+    """
 
     def __init__(self, engine, state):
         if BACKEND_NAME != "cupy" or not is_bfloat16_dtype(resolve_dtype(engine.dtype)):
@@ -388,7 +409,8 @@ class NativeDualBF16CudaGraphDecoder:
             and int(cfg.global_head_dim) == 64 and bool(cfg.global_enabled)
             and int(getattr(cfg, "sparse_retrieval_stride", 0)) == 16
             and int(getattr(cfg, "sparse_retrieval_head", -1)) == 1
-            and engine.d_model == 1024 and engine.n_kv_heads == 4
+            and engine.d_model == 1024 and engine.n_kv_heads in (4, 16)
+            and engine.blocks[0].n_q_heads == 16
             and engine.head_dim == 64 and len(engine.blocks) == 20
         )
         if not expected:
@@ -396,11 +418,18 @@ class NativeDualBF16CudaGraphDecoder:
         if state.eos_token_id is not None and not 0 <= int(state.eos_token_id) < engine.vocab_size:
             raise ValueError("invalid EOS token for dual CUDA Graph decode")
         self.engine, self.state, self.module = engine, state, _module()
+        modes = {bool(getattr(block.attention, "parallel_branches", False))
+                 for block in engine.blocks}
+        if len(modes) != 1:
+            raise ValueError("dual CUDA Graph decode needs one Model B branch mode")
+        self.parallel_branches = modes.pop()
         self.base = _base_module()
         self.d_model = int(engine.d_model)
         self.d_ff = int(engine.blocks[0].d_ff)
         self.n_q = int(engine.blocks[0].n_q_heads)
         self.n_kv = int(engine.n_kv_heads)
+        self.group_size = self.n_q // self.n_kv
+        self.sparse_kv_head = int(cfg.sparse_retrieval_head) // self.group_size
         self.local_capacity = int(state.k_cache.shape[3])
         self.summary_capacity = int(state.dual_summary_k_cache.shape[3])
         self.sparse_capacity = int(state.dual_sparse_k_cache.shape[3])
@@ -417,7 +446,11 @@ class NativeDualBF16CudaGraphDecoder:
         self.q = xp.empty((1, self.d_model), dtype=self.bf)
         self.context = xp.empty_like(self.q)
         self.local_delta = xp.empty_like(self.q)
-        self.local_state = xp.empty_like(self.q)
+        # Only the legacy sequential branch needs a post-local global input.
+        self.local_state = None if self.parallel_branches else xp.empty_like(self.q)
+        # Captured graphs hold buffer addresses, so the global-branch input is
+        # resolved once here: the shared normalized input, or post-local state.
+        self.global_input_source = self.norm if self.parallel_branches else self.local_state
         self.global_q = xp.empty((1, 128), dtype=self.bf)
         self.global_context = xp.empty_like(self.global_q)
         self.global_delta = xp.empty((1, self.d_model), dtype=self.bf)
@@ -494,7 +527,7 @@ class NativeDualBF16CudaGraphDecoder:
         with self.stream:
             bf16_matmul_into(self.norm, layer["wqkv"], self.qkv, context=self.ctx)
             bf16_matmul_into(self.context, layer["wo"], self.local_delta, context=self.ctx)
-            bf16_matmul_into(self.local_state, layer["global_q"], self.global_q, context=self.ctx)
+            bf16_matmul_into(self.global_input_source, layer["global_q"], self.global_q, context=self.ctx)
             bf16_matmul_into(self.global_context, layer["global_o"], self.global_delta, context=self.ctx)
             bf16_matmul_into(self.norm, layer["gate"], self.gate, context=self.ctx)
             bf16_matmul_into(self.norm, layer["up"], self.up, context=self.ctx)
@@ -534,7 +567,7 @@ class NativeDualBF16CudaGraphDecoder:
                     self.state.dual_document_positions, self.absolute_position,
                     np.int32(self.n_q), np.int32(self.n_kv),
                     np.int32(self.local_capacity), np.int32(self.sparse_capacity),
-                    np.int32(layer["phase"]),
+                    np.int32(layer["phase"]), np.int32(self.sparse_kv_head),
                 ),
             )
             module.get_function("dual_local_attention")(
@@ -542,19 +575,29 @@ class NativeDualBF16CudaGraphDecoder:
                     self.q, layer["local_k"], layer["local_v"],
                     layer["sparse_k"], layer["sparse_v"], self.context,
                     layer["local_start"], layer["local_count"], layer["sparse_count"],
-                    np.int32(self.local_capacity), np.int32(self.n_q), np.int32(4),
+                    np.int32(self.local_capacity), np.int32(self.n_q), np.int32(self.group_size),
                     np.int32(layer["phase"]), np.float32(0.125),
                 ),
             )
             bf16_matmul_into(self.context, layer["wo"], self.local_delta, context=self.ctx)
-            module.get_function("dual_local_state_store")(
-                (1,), (threads,), (
-                    self.ra, self.local_delta, self.local_state, layer["incomplete"],
-                    layer["incomplete_count"], np.int32(self.d_model),
-                ),
-            )
+            # `self.norm` is still this layer's pre-attention normalized input
+            # here; it is only rewritten with the norm2 output further below.
+            if self.parallel_branches:
+                module.get_function("dual_shared_input_store")(
+                    (1,), (threads,), (
+                        self.norm, layer["incomplete"],
+                        layer["incomplete_count"], np.int32(self.d_model),
+                    ),
+                )
+            else:
+                module.get_function("dual_local_state_store")(
+                    (1,), (threads,), (
+                        self.ra, self.local_delta, self.local_state, layer["incomplete"],
+                        layer["incomplete_count"], np.int32(self.d_model),
+                    ),
+                )
             if use_global:
-                bf16_matmul_into(self.local_state, layer["global_q"], self.global_q, context=self.ctx)
+                bf16_matmul_into(self.global_input_source, layer["global_q"], self.global_q, context=self.ctx)
                 module.get_function("dual_global_attention")(
                     (2,), (32,), (
                         self.global_q, layer["cos"], layer["sin"],

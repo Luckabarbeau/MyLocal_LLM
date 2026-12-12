@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from benchmarks.evaluate_probability_fusion_checkpoint_0082s import (
+from scripts.benchmark_support.evaluate_probability_fusion_checkpoint_0082s import (
     iter_corpus_windows, iter_lambada_windows, parse_members, score_rows,
     segment_windows, export_one_member,
 )
@@ -113,7 +113,7 @@ def test_export_selects_only_scored_positions_and_keeps_window_order(tmp_path):
 def test_end_to_end_benchmark_streaming_with_fake_members(tmp_path, monkeypatch):
     import argparse
     import json
-    import benchmarks.evaluate_probability_fusion_checkpoint_0082s as bench
+    import scripts.benchmark_support.evaluate_probability_fusion_checkpoint_0082s as bench
 
     models = []
     for mid in (0, 1):

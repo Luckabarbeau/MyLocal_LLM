@@ -235,7 +235,8 @@ def load_checkpoint(
                 contents = {}
                 for array_file in nested.glob("*.npy"):
                     arr = np.load(array_file)
-                    contents[array_file.stem] = (xp.asarray(arr) if BACKEND_NAME == "cupy" else arr)
+                    offloaded_kv = keep_moments_host and nested.name in {"kv_adam_m", "kv_adam_v"}
+                    contents[array_file.stem] = (xp.asarray(arr) if BACKEND_NAME == "cupy" and not offloaded_kv else arr)
                 if (nested / "scalars.json").is_file():
                     contents.update(json.loads((nested / "scalars.json").read_text(encoding="utf-8")))
                 optimizer_state[nested.name] = contents

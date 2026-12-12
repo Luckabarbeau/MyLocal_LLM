@@ -269,3 +269,253 @@ def test_component_monitor_is_bitwise_observational(tmp_path, monkeypatch):
     assert {row["optimizer"] for row in rows} == {"adamw", "muon"}
     assert all(float(row["sample_count"]) > 0 for row in rows)
     assert any(float(row["update_rms"]) > 0 for row in rows)
+
+
+def _resolve_options(argv, state):
+    return train_model.resolve_training_options(
+        train_model.parse_args(argv, capture_explicit=True), state,
+    )
+
+
+def test_context_runtime_round_trip(monkeypatch):
+    # Exercise CuPy policy without allocating GPU model parameters.
+    monkeypatch.setattr(os, "environ", {})
+    config = train_model.model_config_from_name("dual-resolution-matrix-pool-sparse-1024-20l")
+    state = {}
+    for context, options, activation, chunk in (
+        (8192, ["--auto-context-runtime", "--precision", "bf16-mixed"], "none", "8192"),
+        (65536, [], "block", "1024"),
+        (8192, [], "none", "8192"),
+        (65536, ["--activation-checkpoint", "none", "--lm-head-chunk=2048",
+                 "--no-moe-recompute-gate-up"], "none", "2048"),
+    ):
+        args, sources, _ = _resolve_options(["--context-length", str(context), *options], state)
+        _, provenance, _ = train_model.resolve_training_runtime(
+            args, sources, state, config, args.context_length, "cupy",
+        )
+        assert os.environ["MINI_LLM_ACTIVATION_CHECKPOINT"] == activation
+        assert os.environ["MINI_LLM_GPU_MEMORY_TRIM_TRAIN_INTERVAL"] == ("1" if context > 8192 else "0")
+        assert os.environ["MINI_LLM_GPU_MEMORY_TRIM_BEFORE_LONG_BATCH"] == ("1" if context > 8192 else "0")
+        assert os.environ["MINI_LLM_LM_HEAD_CHUNK_TOKENS"] == chunk
+        assert os.environ["MINI_LLM_LM_HEAD_CACHE_LOGITS"] == ("1" if context == 8192 else "0")
+        assert os.environ["MINI_LLM_MOE_RECOMPUTE_GATE_UP"] == (
+            "1" if context > 8192 and activation == "block" else "0"
+        )
+        assert provenance["MINI_LLM_ACTIVATION_CHECKPOINT"] == (
+            "explicit argument" if "--activation-checkpoint" in options else
+            "automatic context configuration"
+        )
+        state = {
+            "training_options": {"auto_context_runtime": args.auto_context_runtime,
+                                 "precision": args.precision},
+            "training_resume_contract": {"seq_length": context, "runtime_environment": dict(os.environ)},
+        }
+    fresh, sources, _ = _resolve_options(["--auto-context-runtime", "--precision=bf16-mixed"], {})
+    train_model.resolve_training_runtime(fresh, sources, {}, config, 65536, "cupy")
+    assert os.environ["MINI_LLM_ACTIVATION_CHECKPOINT"] == "block"
+
+
+@pytest.mark.parametrize("context,override,threshold,expected", [
+    (8192, [], 0, (False, False, False, False)),
+    (65536, [], 8192, (False, False, True, True)),
+    (65536, ["--dual-resolution-checkpoint-threshold=0"], 0, (True, True, True, True)),
+    (65536, ["--activation-checkpoint=none"], 8192, (False, False, False, False)),
+])
+def test_auto_context_replay_uses_actual_microbatch_length(monkeypatch, context, override,
+                                                          threshold, expected):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(os, "environ", {})
+    config = train_model.model_config_from_name("dual-resolution-matrix-pool-sparse-1024-20l")
+    state = {"training_resume_contract": {"runtime_environment": {
+        "MINI_LLM_DUAL_RESOLUTION_CHECKPOINT_THRESHOLD": "0",
+    }}}
+    args, sources, _ = _resolve_options([
+        "--auto-context-runtime", "--precision=bf16-mixed", f"--context-length={context}",
+        *override,
+    ], state)
+    train_model.resolve_training_runtime(args, sources, state, config, context, "cupy")
+    trainer = ExtendedTrainer.__new__(ExtendedTrainer)
+    trainer.activation_checkpoint = os.environ["MINI_LLM_ACTIVATION_CHECKPOINT"]
+    trainer.dual_resolution_checkpoint_threshold = int(
+        os.environ["MINI_LLM_DUAL_RESOLUTION_CHECKPOINT_THRESHOLD"]
+    )
+    trainer.dual_resolution_config = config.dual_resolution
+    assert trainer.dual_resolution_checkpoint_threshold == threshold
+    assert tuple(trainer._use_block_activation_checkpoint(SimpleNamespace(shape=(1, length)))
+                 for length in (704, 8192, 8193, 65536)) == expected
+
+
+def test_auto_context_short_fast_paths_and_explicit_overrides(monkeypatch):
+    from types import SimpleNamespace
+    from mini_llm.runtime_defaults import SHORT_BATCH_OVERRIDES
+
+    monkeypatch.setattr(os, "environ", {})
+    config = train_model.model_config_from_name("dual-resolution-matrix-pool-sparse-1024-20l")
+    cli = ["--auto-context-runtime", "--precision=bf16-mixed", "--context-length=65536"]
+    for overrides, value in (([], "8192"), (["--lm-head-chunk=1024",
+        "--no-lm-head-cache-logits", "--moe-recompute-gate-up"], "0")):
+        args, sources, _ = _resolve_options([*cli, *overrides], {})
+        train_model.resolve_training_runtime(args, sources, {}, config, 65536, "cupy")
+        assert all(os.environ[env] == value for env in SHORT_BATCH_OVERRIDES.values())
+        trainer = ExtendedTrainer.__new__(ExtendedTrainer)
+        trainer.lm_head_chunk_tokens = 1024
+        trainer.short_batch_lm_head_chunk_tokens = int(os.environ[SHORT_BATCH_OVERRIDES["lm_head_chunk"]])
+        assert trainer._training_lm_head_chunk(SimpleNamespace(shape=(2, 4096))) == (8192 if not overrides else 1024)
+        assert trainer._training_lm_head_chunk(SimpleNamespace(shape=(2, 4097))) == 1024
+
+
+@pytest.mark.parametrize("override,expected", [([], "0"), (["--packed-backward-chunk-tokens=8192"], "8192")])
+def test_packed_backward_chunk_cli_overrides_checkpoint_runtime(monkeypatch, override, expected):
+    monkeypatch.setattr(os, "environ", {})
+    state = {"training_resume_contract": {"runtime_environment": {
+        "MINI_LLM_DUAL_RESOLUTION_PACKED_BACKWARD_CHUNK_TOKENS": "0",
+    }}}
+    args, sources, _ = _resolve_options(override, state)
+    config = train_model.model_config_from_name("dual-resolution-matrix-pool-sparse-1024-20l")
+    _, provenance, _ = train_model.resolve_training_runtime(args, sources, state, config, 65536, "numpy")
+    key = "MINI_LLM_DUAL_RESOLUTION_PACKED_BACKWARD_CHUNK_TOKENS"
+    assert os.environ[key] == expected
+    assert provenance[key] == ("explicit argument" if override else "checkpoint")
+
+
+@pytest.mark.parametrize("flag,key", [
+    ("streamed-lm-head-training", "MINI_LLM_STREAMED_LM_HEAD_TRAINING"),
+    ("dense-ffn-cache-only-replay", "MINI_LLM_DENSE_FFN_CACHE_ONLY_REPLAY"),
+    ("compact-grouped-ffn-padding", "MINI_LLM_COMPACT_GROUPED_FFN_PADDING"),
+])
+@pytest.mark.parametrize("prefix,saved,expected", [("", "0", "1"), ("no-", "1", "0"), (None, "1", "1")])
+def test_training_fast_path_cli_overrides_checkpoint_runtime(monkeypatch, flag, key, prefix, saved, expected):
+    monkeypatch.setattr(os, "environ", {})
+    state = {"training_resume_contract": {"runtime_environment": {key: saved}}}
+    cli = ["--auto-context-runtime", "--precision=bf16-mixed", "--context-length=65536"]
+    if prefix is not None:
+        cli.append(f"--{prefix}{flag}")
+    args, sources, _ = _resolve_options(cli, state)
+    config = train_model.model_config_from_name("dual-resolution-matrix-pool-sparse-1024-20l")
+    _, provenance, _ = train_model.resolve_training_runtime(args, sources, state, config, 65536, "cupy")
+    assert os.environ[key] == expected
+    assert provenance[key] == ("checkpoint" if prefix is None else "explicit argument")
+
+
+@pytest.mark.parametrize("interval", [0, 5])
+def test_explicit_pool_trim_overrides_auto_and_checkpoint(monkeypatch, interval):
+    monkeypatch.setattr(os, "environ", {})
+    state = {"training_resume_contract": {"runtime_environment": {
+        "MINI_LLM_GPU_MEMORY_TRIM_TRAIN_INTERVAL": "0",
+        "MINI_LLM_GPU_MEMORY_AUDIT": "0",
+    }}}
+    args, sources, _ = _resolve_options([
+        "--auto-context-runtime", "--precision=bf16-mixed", "--context-length=65536",
+        f"--gpu-memory-trim-train-interval={interval}", "--gpu-memory-audit",
+                "--no-gpu-memory-trim-before-long-batch",
+    ], state)
+    config = train_model.model_config_from_name("dual-resolution-matrix-pool-sparse-1024-20l")
+    _, provenance, _ = train_model.resolve_training_runtime(args, sources, state, config, 65536, "cupy")
+    assert os.environ["MINI_LLM_GPU_MEMORY_TRIM_TRAIN_INTERVAL"] == str(interval)
+    assert os.environ["MINI_LLM_GPU_MEMORY_AUDIT"] == "1"
+    assert os.environ["MINI_LLM_GPU_MEMORY_TRIM_BEFORE_LONG_BATCH"] == "0"
+    assert provenance["MINI_LLM_GPU_MEMORY_TRIM_TRAIN_INTERVAL"] == "explicit argument"
+
+
+def test_failure_capture_cli_wins_over_checkpoint_and_is_independent_of_gpu_log(monkeypatch):
+    monkeypatch.setattr(os, "environ", {"NATIVE_GPU_LOG": "0"})
+    state = {"training_resume_contract": {"runtime_environment": {
+        "MINI_LLM_FAILURE_CAPTURE_DIR": "previous-captures",
+        "MINI_LLM_FAILURE_CAPTURE_MAX_MIB": "16",
+    }}}
+    args, sources, _ = _resolve_options([
+        "--failure-capture-dir=next-captures", "--failure-capture-max-mib=32",
+        "--failure-capture-max-batches=8",
+    ], state)
+    config = train_model.model_config_from_name("micro")
+    _, provenance, _ = train_model.resolve_training_runtime(args, sources, state, config, 32, "numpy")
+    assert os.environ["NATIVE_GPU_LOG"] == "0"
+    for key, expected in (("DIR", "next-captures"), ("MAX_MIB", "32"), ("MAX_BATCHES", "8")):
+        name = "MINI_LLM_FAILURE_CAPTURE_" + key
+        assert os.environ[name] == expected
+        assert provenance[name] == "explicit argument"
+
+
+def test_legacy_configuration_inheritance_and_explicit_default():
+    state = {"training_resume_contract": {
+        "seq_length": 8192, "batch_size": 1, "grad_accum_steps": 512,
+        "weight_decay": 0.2, "model_dtype": "bfloat16",
+        "scheduler": {"total_steps": 100_000, "warmup_steps": 750, "peak_lr": 1.5e-4},
+    }}
+    args, sources, _ = _resolve_options([], state)
+    assert (args.context_length, args.batch_size, args.grad_accum_steps) == (8192, 1, 512)
+    assert (args.total_steps, args.warmup_steps, args.peak_lr) == (100_000, 750, 1.5e-4)
+    assert args.precision == "bf16-mixed"
+    assert sources["peak_lr"] == "checkpoint"
+    args, sources, _ = _resolve_options([
+        "--grad-accum-steps=1", "--peak-lr", "0.0003", "--warmup-steps=1000",
+    ], state)
+    assert (args.grad_accum_steps, args.peak_lr, args.warmup_steps) == (1, 3e-4, 1000)
+    assert sources["peak_lr"] == "explicit argument"
+    assert args.weight_decay == 0.2
+
+
+def test_cli_restart_restores_state_before_training(tmp_path, monkeypatch, capsys):
+    from mini_llm.tokenizer.tokenizer import SimpleBPETokenizer
+
+    monkeypatch.setattr(os, "environ", {})
+    tokenizer = SimpleBPETokenizer()
+    tokenizer.train(["abcd " * 50], vocab_size=16)
+    tokenizer.save(str(tmp_path / "tokenizer.json"))
+    ids = np.asarray(([3, 4, 5, 6] * 8 + [tokenizer.token_to_id[tokenizer.eos_token]]) * 4,
+                     dtype=np.uint16)
+    for split in ("train", "val"):
+        ids.tofile(tmp_path / f"{split}_shard_000.bin")
+    monkeypatch.setattr(train_model, "model_config_from_name", lambda _: _model().config)
+    checkpoint = tmp_path / "checkpoint"
+    monkeypatch.setattr(train_model.sys, "argv", [
+        "train_model.py", "--precision=float32", "--optimizer=hybrid-muon",
+        "--muon-matmul-precision=fp32", "--shard-dir", str(tmp_path),
+        "--context-length=16", "--batch-size=1", "--grad-accum-steps=2",
+        "--warmup-steps=2", "--total-steps=8", "--peak-lr=0.00015",
+        "--weight-decay=0.2", "--val-steps=1", "--max-run-steps=1",
+        "--checkpoint-dir", str(checkpoint),
+    ])
+    train_model.main()
+    weights, optimizer, state = load_checkpoint(checkpoint)
+    assert state["step"] == 1
+    assert "max_run_steps" not in state["training_options"]
+    capsys.readouterr()
+
+    captured = []
+
+    def capture(trainer, **kwargs):
+        captured.append(trainer)
+        return [0.0]
+
+    monkeypatch.setattr(ExtendedTrainer, "train", capture)
+    for overrides in ([], ["--context-length=24", "--grad-accum-steps=1", "--peak-lr=0.0003"]):
+        monkeypatch.setattr(train_model.sys, "argv", [
+            "train_model.py", "--resume-from", str(checkpoint), *overrides,
+        ])
+        train_model.main()
+        trainer = captured[-1]
+        assert (trainer.seq_length, trainer.grad_accum_steps) == ((24, 1) if overrides else (16, 2))
+        assert trainer.step == state["step"]
+        assert trainer.tokens_processed == state["tokens_processed"]
+        assert trainer.supervised_tokens_total == state["supervised_tokens_total"]
+        assert trainer.optimizer.step_index == optimizer["step"]
+        assert trainer.optimizer.weight_decay == 0.2
+        assert trainer.scheduler.warmup_steps == 2
+        assert trainer.scheduler.total_steps == 8
+        assert trainer.scheduler(trainer.step) == (3e-4 if overrides else 1.5e-4)
+        assert trainer.train_rng.bit_generator.state == state["train_rng_state"]
+        assert trainer.val_rng.bit_generator.state == state["val_rng_state"]
+        assert trainer.current_train_shard_idx == state["current_train_shard_idx"]
+        for parameter in trainer.model.parameters():
+            np.testing.assert_array_equal(parameter.data, weights[parameter.name])
+        restored = trainer.optimizer.checkpoint_state()
+        for group in ("master_weights", "m", "v", "muon_m"):
+            for name, value in optimizer[group].items():
+                np.testing.assert_array_equal(restored[group][name], value)
+        output = capsys.readouterr().out
+        assert ("peak_lr=0.0003 [explicit argument]" if overrides else
+                "peak_lr=0.00015 [checkpoint]") in output
+        if overrides:
+            assert "intentional checkpoint change: 16 -> 24" in output

@@ -47,9 +47,9 @@ def test_failed_graph_allocation_never_changes_caller_state():
 
 @pytest.mark.skipif(BACKEND_NAME != 'cupy', reason='Requires CUDA graphs')
 def test_full_tiny_hybrid_model_graph_parity_reset_fork_and_new_requests(tmp_path, monkeypatch):
-    from benchmarks.fixture_0106q_qwen_reference import write_fixture
     from mini_llm.external.qwen3next_gguf import Qwen3NextGGUFIndex
     from mini_llm.external.qwen3next_model import Qwen3NextGGUFModel
+    from scripts.benchmark_support.fixture_0106q_qwen_reference import write_fixture
     fixture = write_fixture(tmp_path / 'fixture')
     index = Qwen3NextGGUFIndex.open(fixture['model_path'])
     monkeypatch.setenv('MINI_LLM_RECURRENT_GRAPH', '0')

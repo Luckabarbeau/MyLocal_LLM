@@ -22,8 +22,8 @@ def _load(name, relative):
     return module
 
 
-profile = _load("profile_0089a_training", "benchmarks/profile_0087a_training.py")
-comparison = _load("compare_0089a_training", "benchmarks/compare_0089a_training.py")
+profile = _load("profile_0089a_training", "scripts/benchmark_support/profile_0087a_training.py")
+comparison = _load("compare_0089a_training", "scripts/benchmark_support/compare_0089a_training.py")
 
 
 def test_triton_scopes_share_the_current_attention_range():

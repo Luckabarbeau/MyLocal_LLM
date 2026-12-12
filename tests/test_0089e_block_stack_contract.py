@@ -16,7 +16,7 @@ ROOT = Path(__file__).parents[1]
 
 
 def _load_runner():
-    path = ROOT / "benchmarks" / "benchmark_0089e_block_stack.py"
+    path = ROOT / "scripts" / "benchmark_support" / "benchmark_0089e_block_stack.py"
     spec = importlib.util.spec_from_file_location("benchmark_0089e_block_stack", path)
     assert spec is not None
     module = importlib.util.module_from_spec(spec)
@@ -82,7 +82,7 @@ def test_valid_depths_are_fail_closed():
 
 def test_depth_one_reuses_exact_0089b_tensor_contract():
     reference = __import__(
-        "benchmarks.reference_0089b_torch_block",
+        "scripts.benchmark_support.reference_0089b_torch_block",
         fromlist=["RESULT_TENSOR_NAMES"],
     )
     assert runner.result_tensor_names(1) == tuple(reference.RESULT_TENSOR_NAMES)
@@ -204,7 +204,7 @@ def test_optional_depth_two_cupy_vs_compiled_torch_smoke(tmp_path):
     if not torch_python.is_file():
         pytest.skip("isolated 0089B Torch environment is not installed")
 
-    benchmark = ROOT / "benchmarks" / "benchmark_0089e_block_stack.py"
+    benchmark = ROOT / "scripts" / "benchmark_support" / "benchmark_0089e_block_stack.py"
     cupy_tensors = tmp_path / "cupy_depth2.npz"
     cupy_json = tmp_path / "cupy_depth2.json"
     torch_tensors = tmp_path / "torch_depth2.npz"

@@ -25,15 +25,15 @@ def _load(name, relative):
 
 reference = _load(
     "reference_0089b_torch_block",
-    "benchmarks/reference_0089b_torch_block.py",
+    "scripts/benchmark_support/reference_0089b_torch_block.py",
 )
 exporter = _load(
     "export_0089b_block_fixture",
-    "benchmarks/export_0089b_block_fixture.py",
+    "scripts/benchmark_support/export_0089b_block_fixture.py",
 )
 runner = _load(
     "benchmark_0089b_block",
-    "benchmarks/benchmark_0089b_block.py",
+    "scripts/benchmark_support/benchmark_0089b_block.py",
 )
 
 
@@ -156,7 +156,7 @@ def test_optional_isolated_torch_full_block_smoke():
         pytest.skip("isolated 0089B Torch environment is not installed")
     code = """
 import torch
-from benchmarks.reference_0089b_torch_block import build_block_mask, build_torch_forward
+from scripts.benchmark_support.reference_0089b_torch_block import build_block_mask, build_torch_forward
 T=17
 mask=build_block_mask(torch,T)
 pos=torch.arange(61440,61440+T,device='cuda')

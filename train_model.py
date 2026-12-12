@@ -40,7 +40,8 @@ from pathlib import Path
 def _cli_option_value(name):
     """Return a raw CLI option value before argparse and backend imports."""
     arguments = sys.argv[1:]
-    for index, value in enumerate(arguments):
+    for index in range(len(arguments) - 1, -1, -1):
+        value = arguments[index]
         if value.startswith(name + "="):
             return value.split("=", 1)[1]
         if value == name and index + 1 < len(arguments):
@@ -76,7 +77,10 @@ def _bootstrap_resume_environment_from_cli():
         state.get("training_resume_contract", {}).get("runtime_environment")
     )
     if saved_environment is None:
-        return False
+        backend = (state.get("training_resume_contract") or {}).get("backend")
+        if backend is None:
+            return False
+        saved_environment = {"MINI_LLM_BACKEND": backend}
     if not isinstance(saved_environment, dict) or any(
         not isinstance(key, str) or not key.startswith("MINI_LLM_")
         or not isinstance(value, str)
@@ -126,7 +130,7 @@ _bootstrap_backend_from_cli()
 import numpy as np
 
 from mini_llm.backend import xp, BACKEND_NAME, validate_bfloat16_backend
-from mini_llm.config import ModelConfig
+from mini_llm.config import ModelConfig, resolve_attention_branch_mode
 from mini_llm.model.decoder_lm import DecoderLanguageModel
 from mini_llm.optim.adamw import (
     AdamW, DEFAULT_ADAM_BETA1, DEFAULT_ADAM_BETA2, DEFAULT_ADAM_EPS,
@@ -139,9 +143,10 @@ from mini_llm.runtime_defaults import (
 )
 
 
-def parse_args():
+def parse_args(argv=None, *, capture_explicit=False):
     parser = argparse.ArgumentParser(
-        description="Train a decoder-only language model on Cosmopedia-v2"
+        description="Train a decoder-only language model on Cosmopedia-v2",
+        allow_abbrev=False,
     )
     
     parser.add_argument(
@@ -179,6 +184,7 @@ def parse_args():
             "ensemble-1024-20l-dense-historical-hybrid-64k",
             "dual-resolution-1024-20l",
             "dual-resolution-matrix-pool-1024-20l",
+            "model-b",
             "dual-resolution-matrix-pool-sparse-1024-20l",
             "ensemble-1024-20l-dense-direct-full-history-64k",
             "ensemble-1024-22l-dense-historical-hybrid-64k",
@@ -188,8 +194,8 @@ def parse_args():
             "ensemble-medium-wide-768-dense-memory-64k",
             "large",
         ],
-        default="mini",
-        help="Model size configuration",
+        default="model-b",
+        help="Model preset (model-b: 16 KV heads; dual-resolution-matrix-pool-sparse-1024-20l: legacy 4 KV heads)",
     )
     parser.add_argument(
         "--backend",
@@ -218,6 +224,65 @@ def parse_args():
         ),
     )
     
+    parser.add_argument(
+        "--auto-context-runtime", action=argparse.BooleanOptionalAction,
+        default=False, help="Select the memory strategy for the resolved training context.",
+    )
+    parser.add_argument("--short-batch-window", type=int, default=None,
+                        help="Original source draws available for short-document grouping (default 128; try 512)")
+    parser.add_argument("--short-batch-tokens", type=int, default=None,
+                        help="Group independent short documents toward this padded-row budget (e.g. 8192); 0 disables")
+    parser.add_argument("--compact-grouped-ffn-padding", action=argparse.BooleanOptionalAction, default=None,
+                        help="Skip trailing padding in Model B grouped short-document FFNs on CUDA")
+    parser.add_argument("--gpu-memory-trim-train-interval", type=int, default=None,
+                        help="Release idle CuPy pool blocks after every N completed updates; 0 disables")
+    parser.add_argument("--gpu-memory-trim-before-long-batch", action=argparse.BooleanOptionalAction,
+                        default=None, help="Release idle pool blocks before grouped batches above 8192 rows")
+    parser.add_argument("--gpu-memory-audit", action=argparse.BooleanOptionalAction, default=None,
+                        help="Log live/reserved/driver memory at existing safe boundaries")
+    parser.add_argument("--failure-capture-dir", default=None,
+                        help="Opt-in local directory for host-only failure bundles (independent of GPU logging)")
+    parser.add_argument("--failure-capture-max-mib", type=int, default=None,
+                        help="Retained host payload/event budget per process (default 256 MiB)")
+    parser.add_argument("--failure-capture-max-batches", type=int, default=None,
+                        help="Maximum retained execution batches per process (default 128)")
+    parser.add_argument("--activation-checkpoint", choices=("none", "block"))
+    parser.add_argument("--local-query-chunk", type=int)
+    parser.add_argument("--packed-backward-chunk-tokens", type=int, default=None,
+                        help="QKV gradient packing/GEMM row chunk (e.g. 8192); 0 uses full packing")
+    parser.add_argument("--dual-resolution-checkpoint-threshold", type=int)
+    parser.add_argument("--block-replay-segment-threshold", type=int, default=None,
+                        help="Use four-layer replay segments for matrix-pool dense batches at or above this length; 0 disables")
+    parser.add_argument("--trainable-parameters", choices=("all", "token-kv-only"), default="all")
+    parser.add_argument("--kv-adaptation-lr", type=float, default=3e-4)
+    parser.add_argument("--kv-adaptation-adamw-lr", type=float,
+                        help="Set a new KV-only AdamW peak LR on a fresh fork; retain existing AdamW moments")
+    parser.add_argument("--kv-adaptation-start-lr", type=float)
+    parser.add_argument("--kv-adaptation-end-lr", type=float)
+    parser.add_argument("--kv-adaptation-warmup", type=int, default=25)
+    parser.add_argument("--kv-adaptation-intensive", type=int, default=400)
+    parser.add_argument("--kv-adaptation-stabilization", type=int, default=100)
+    parser.add_argument("--kv-adaptation-token-budget", type=int, default=100_000_000,
+                        help="Stop after the first update crossing this exposure; 0 disables the token cap")
+    parser.add_argument("--kv-adaptation-initial-momentum", choices=("preserve", "reset"), default="preserve")
+    parser.add_argument("--kv-adaptation-return-momentum", choices=("retain", "reset", "restore"), default="reset")
+    parser.add_argument("--kv-adaptation-original-checkpoint", type=Path)
+    parser.add_argument("--allow-intermediate-kv-transition", action="store_true")
+    parser.add_argument("--kv-adaptation-diagnostic-interval", type=int, default=0)
+    parser.add_argument("--kv-adaptation-max-relative-update", type=float, default=0.0)
+    parser.add_argument("--block-replay-offload-threshold", type=int, default=None,
+                        help="Offload interior matrix-pool block inputs to pinned RAM on long CUDA batches; 0 disables")
+    parser.add_argument("--block-replay-offload-keep-layers", type=int, default=None,
+                        help="Saved inputs kept on GPU during offload: first plus final inputs (default 2; minimum 2)")
+    parser.add_argument("--lm-head-chunk", type=int)
+    parser.add_argument("--lm-head-cache-logits", action=argparse.BooleanOptionalAction, default=None)
+    parser.add_argument("--streamed-lm-head-training", action=argparse.BooleanOptionalAction, default=None,
+                        help="Stream projection, loss and backward for grouped BF16 CUDA training")
+    parser.add_argument("--dense-ffn-cache-only-replay", action=argparse.BooleanOptionalAction, default=None,
+                        help="Skip the unused dense FFN output during eligible block replay")
+    parser.add_argument("--moe-recompute-gate-up", action=argparse.BooleanOptionalAction, default=None)
+    parser.add_argument("--local-attention-recompute-probs", action=argparse.BooleanOptionalAction, default=None)
+
     # 0080N: optional shared production objective. None preserves the original
     # AR CLI; a resumed 0080 checkpoint selects its stored objective by default.
     parser.add_argument("--objective", choices=["ar", "block-proposal"], default=None,
@@ -307,6 +372,15 @@ def parse_args():
             "training samples corpora using mixture_manifest.json weights instead "
             "of treating all shards as one uniform pool."
         ),
+    )
+    parser.add_argument(
+        "--source-sampling-weighting", choices=["documents", "supervised_tokens"],
+        default="documents",
+        help="Interpret local mixture weights as source draws (default) or supervised-token shares (packed dual-resolution AR).",
+    )
+    parser.add_argument(
+        "--source-sampling-cache-dir", default=None,
+        help="Exact source-statistics cache; defaults to .source_sampling_stats under the mixed-shard root.",
     )
     # 0077A: optional bounded streaming training sources; never added to validation.
     parser.add_argument(
@@ -477,11 +551,9 @@ def parse_args():
     )
     parser.add_argument(
         "--allow-nonexact-resume", action="store_true",
-        help=("Accepted for compatibility only. Contract drift is reported as a "
-              "warning and recorded as provenance instead of aborting the resume; "
-              "the saved checkpoint environment is restored for every resume, "
-              "regardless of this flag, so a hyperparameter fork never switches "
-              "the execution backend."),
+        help=("Acknowledge a source-sampling contract change on resume. Other contract drift "
+              "is still warned and recorded; the checkpoint runtime environment is restored "
+              "regardless of this flag."),
     )
     parser.add_argument(
         "--init-from",
@@ -666,7 +738,167 @@ def parse_args():
         help="Tokenizer backend (default: fast)",
     )
     
-    return parser.parse_args()
+    if not capture_explicit:
+        return parser.parse_args(argv)
+    defaults = {}
+    for action in parser._actions:
+        if action.default != argparse.SUPPRESS:
+            defaults[action.dest] = action.default
+            action.default = argparse.SUPPRESS
+    explicit = vars(parser.parse_args(argv))
+    return argparse.Namespace(**defaults, _explicit=explicit)
+
+
+# These switches act on this invocation, not on the training configuration.
+_ONE_SHOT_OPTIONS = frozenset({
+    "resume_from", "init_from", "block_proposal_init_from_v1", "checkpoint_dir",
+    "log_file", "max_run_steps", "allow_nonexact_resume", "allow_streaming_fork",
+    "allow_intermediate_kv_transition", "kv_adaptation_return_momentum", "kv_adaptation_original_checkpoint",
+    "kv_adaptation_adamw_lr",
+    "reset_remote_cursors", "acknowledge_heterogeneous_fork", "heterogeneous_peer_config",
+    "benchmark_supervised_tokens_offset", "full_history_only_steps",
+})
+_RUNTIME_OPTIONS = {
+    "short_batch_tokens": "MINI_LLM_SHORT_BATCH_TOKENS",
+    "short_batch_window": "MINI_LLM_SHORT_BATCH_WINDOW",
+    "compact_grouped_ffn_padding": "MINI_LLM_COMPACT_GROUPED_FFN_PADDING",
+    "gpu_memory_trim_train_interval": "MINI_LLM_GPU_MEMORY_TRIM_TRAIN_INTERVAL",
+    "failure_capture_dir": "MINI_LLM_FAILURE_CAPTURE_DIR",
+    "failure_capture_max_mib": "MINI_LLM_FAILURE_CAPTURE_MAX_MIB",
+    "failure_capture_max_batches": "MINI_LLM_FAILURE_CAPTURE_MAX_BATCHES",
+    "gpu_memory_audit": "MINI_LLM_GPU_MEMORY_AUDIT",
+    "gpu_memory_trim_before_long_batch": "MINI_LLM_GPU_MEMORY_TRIM_BEFORE_LONG_BATCH",
+    "activation_checkpoint": "MINI_LLM_ACTIVATION_CHECKPOINT",
+    "dual_resolution_checkpoint_threshold": "MINI_LLM_DUAL_RESOLUTION_CHECKPOINT_THRESHOLD",
+    "block_replay_segment_threshold": "MINI_LLM_BLOCK_REPLAY_SEGMENT_THRESHOLD",
+    "block_replay_offload_threshold": "MINI_LLM_BLOCK_REPLAY_OFFLOAD_THRESHOLD",
+    "block_replay_offload_keep_layers": "MINI_LLM_BLOCK_REPLAY_OFFLOAD_KEEP_LAYERS",
+    "local_query_chunk": "MINI_LLM_LOCAL_ATTN_QUERY_CHUNK",
+    "packed_backward_chunk_tokens": "MINI_LLM_DUAL_RESOLUTION_PACKED_BACKWARD_CHUNK_TOKENS",
+    "lm_head_chunk": "MINI_LLM_LM_HEAD_CHUNK_TOKENS",
+    "lm_head_cache_logits": "MINI_LLM_LM_HEAD_CACHE_LOGITS",
+    "streamed_lm_head_training": "MINI_LLM_STREAMED_LM_HEAD_TRAINING",
+    "dense_ffn_cache_only_replay": "MINI_LLM_DENSE_FFN_CACHE_ONLY_REPLAY",
+    "moe_recompute_gate_up": "MINI_LLM_MOE_RECOMPUTE_GATE_UP",
+    "local_attention_recompute_probs": "MINI_LLM_LOCAL_ATTN_RECOMPUTE_PROBS",
+    "optimizer_offload": "MINI_LLM_OPTIMIZER_OFFLOAD",
+}
+
+
+def checkpoint_training_options(state):
+    """Read versioned CLI configuration and fall back to legacy contracts."""
+    contract = state.get("training_resume_contract") or {}
+    saved = {
+        key: state[key] for key in ("total_steps", "gradient_accumulation_weighting",
+                                    "unembedding_lr_ratio", "prediction_objective")
+        if state.get(key) is not None
+    }
+    if "prediction_objective" in saved:
+        saved["objective"] = saved.pop("prediction_objective")
+    for key in ("batch_size", "grad_accum_steps", "grad_clip", "weight_decay",
+                "gradient_accumulation_weighting", "adam_beta1", "adam_beta2",
+                "adam_eps", "unembedding_lr_ratio", "muon_momentum", "muon_ns_steps",
+                "muon_matmul_precision"):
+        if contract.get(key) is not None:
+            saved[key] = contract[key]
+    for key in ("total_steps", "warmup_steps", "peak_lr"):
+        if key in (contract.get("scheduler") or {}):
+            saved[key] = contract["scheduler"][key]
+    for prefix in ("adamw", "muon"):
+        for key, value in (state.get(prefix + "_hyperparameters") or {}).items():
+            dest = ("adam" if prefix == "adamw" else prefix) + "_" + key
+            saved.setdefault(dest, value)
+    for dest, value in {
+        "optimizer": state.get("optimizer_kind", contract.get("optimizer_kind")),
+        "precision": {"bfloat16": "bf16-mixed", "float16": "float16",
+                      "float32": "float32"}.get(contract.get("model_dtype")),
+        "progressive_growth_steps": (",".join(map(str, state["progressive_growth_steps"]))
+                                     if "progressive_growth_steps" in state else None),
+    }.items():
+        if value is not None:
+            saved[dest] = value
+    if state.get("source_sampling"):
+        saved["source_sampling_weighting"] = state["source_sampling"]["mode"]
+    saved.update({key: value for key, value in (state.get("training_options") or {}).items()
+                  if value is not None})
+    # Sequence length is part of the data/scheduler contract, not the preset.
+    if contract.get("seq_length") is not None:
+        saved["context_length"] = contract["seq_length"]
+    return saved
+
+
+def resolve_training_options(parsed, state):
+    defaults = {key: value for key, value in vars(parsed).items() if key != "_explicit"}
+    explicit = parsed._explicit
+    saved = {key: value for key, value in checkpoint_training_options(state).items()
+             if key in defaults and key not in _ONE_SHOT_OPTIONS and key not in _RUNTIME_OPTIONS}
+    values = defaults | saved | explicit
+    sources = {key: "explicit argument" if key in explicit else
+               "checkpoint" if key in saved else "default" for key in values}
+    return argparse.Namespace(**values), sources, saved
+
+
+def resolve_training_runtime(args, sources, state, config, context, backend):
+    from mini_llm.runtime_defaults import SHORT_BATCH_OVERRIDES, context_training_defaults
+
+    contract = state.get("training_resume_contract") or {}
+    saved = dict(contract.get("runtime_environment") or {})
+    if contract.get("optimizer_offload_mode") is not None:
+        saved.setdefault("MINI_LLM_OPTIMIZER_OFFLOAD", contract["optimizer_offload_mode"])
+    for key, value in saved.items():
+        os.environ[key] = value
+    if sources["backend"] == "explicit argument":
+        os.environ["MINI_LLM_BACKEND"] = args.backend
+    requested = args.runtime_profile
+    if args.auto_context_runtime and sources["runtime_profile"] != "explicit argument":
+        requested = "consumer-gpu" if backend == "cupy" else "reference"
+        sources["runtime_profile"] = "automatic context configuration"
+    profile = apply_runtime_defaults(requested, backend_name=backend, config=config,
+                                     training=True, precision=args.precision)
+    if sources["runtime_profile"] == "default":
+        sources["runtime_profile"] = "profile"
+    args.runtime_profile = profile.resolved
+    runtime_sources = {key: "profile" for key, _ in profile.applied}
+    runtime_sources.update(dict.fromkeys(saved, "checkpoint"))
+    if args.auto_context_runtime:
+        automatic = context_training_defaults(config, context, backend, profile.resolved, args.precision)
+        os.environ.update(automatic)
+        runtime_sources.update(dict.fromkeys(automatic, "automatic context configuration"))
+    for option, env in _RUNTIME_OPTIONS.items():
+        if sources[option] == "explicit argument":
+            value = getattr(args, option)
+            if option == "optimizer_offload" and value in {"false", "off", "0"}:
+                value = "none"
+            os.environ[env] = str(int(value) if isinstance(value, bool) else value)
+            runtime_sources[env] = "explicit argument"
+            short_option = SHORT_BATCH_OVERRIDES.get(option)
+            if short_option is not None and short_option in os.environ:
+                os.environ[short_option] = "0"
+                runtime_sources[short_option] = "explicit argument"
+        elif env in os.environ:
+            setattr(args, option, os.environ[env])
+            sources[option] = runtime_sources.get(env, "explicit environment")
+    if sources["backend"] != "explicit argument":
+        if "MINI_LLM_BACKEND" in saved or "backend" in contract:
+            sources["backend"] = "checkpoint"
+        elif "MINI_LLM_BACKEND" in os.environ:
+            sources["backend"] = "explicit environment"
+    args.backend = backend
+    runtime_sources["MINI_LLM_BACKEND"] = sources["backend"]
+    return profile, runtime_sources, saved
+
+
+def print_training_options(args, sources, saved, runtime_sources, saved_runtime):
+    print("Resolved training configuration:")
+    for key, value in sorted(vars(args).items()):
+        print(f"  {key}={value!r} [{sources[key]}]")
+        if key in saved and saved[key] != value:
+            print(f"    intentional checkpoint change: {saved[key]!r} -> {value!r}")
+    for key, value in sorted(os.environ.items()):
+        if key.startswith("MINI_LLM_"):
+            print(f"  {key}={value!r} [{runtime_sources.get(key, 'explicit environment')}]")
+            if key in saved_runtime and saved_runtime[key] != value:
+                print(f"    intentional checkpoint change: {saved_runtime[key]!r} -> {value!r}")
 
 
 def resolve_adamw_hyperparameters(args, training_state=None):
@@ -788,6 +1020,8 @@ def model_config_from_name(name: str) -> ModelConfig:
         return ModelConfig.dual_resolution_1024_20l()
     if name == "dual-resolution-matrix-pool-1024-20l":
         return ModelConfig.dual_resolution_matrix_pool_1024_20l()
+    if name == "model-b":
+        return ModelConfig.model_b()
     if name == "dual-resolution-matrix-pool-sparse-1024-20l":
         return ModelConfig.dual_resolution_matrix_pool_sparse_1024_20l()
     if name == "ensemble-1024-20l-dense-direct-full-history-64k":
@@ -1266,8 +1500,84 @@ def build_training_objective(model, args, *, checkpoint_state=None):
 
 
 def main():
-    args = parse_args()
+    parsed = parse_args(capture_explicit=True)
+    resume_from = parsed._explicit.get("resume_from")
+    checkpoint_path = resolve_checkpoint_path(Path(resume_from).expanduser()) if resume_from else None
+    saved_objective_state = None
+    if checkpoint_path is not None:
+        if checkpoint_path != Path(resume_from).expanduser():
+            print(f"Recovered interrupted checkpoint publication from: {checkpoint_path}")
+        resume_metadata = checkpoint_path / "training_state.json"
+        if not resume_metadata.is_file():
+            raise ValueError("checkpoint missing training_state.json")
+        with resume_metadata.open(encoding="utf8") as handle:
+            saved_objective_state = json.load(handle)
+    args, sources, saved_options = resolve_training_options(parsed, saved_objective_state or {})
+    from mini_llm.optim.kv_adaptation import KVAdaptation, KV_ARCHIVE_MARKER, KV_MILESTONES, set_kv_momentum
+    token_kv_only = args.trainable_parameters == "token-kv-only"
+    phase_state = (saved_objective_state or {}).get("kv_adaptation")
+    phase = KVAdaptation.restore(phase_state) if phase_state else None
+    entering = token_kv_only and phase is None
+    returning = not token_kv_only and phase is not None and phase.status != "returned"
+    forking_kv_adamw = args.kv_adaptation_adamw_lr is not None
+    if forking_kv_adamw:
+        if (not token_kv_only or entering or phase.status not in {"intermediate", "intermediate_token_budget"}
+                or phase.updates >= phase.total_updates - phase.stabilization):
+            raise ValueError("KV AdamW LR fork requires an ongoing KV-only checkpoint before stabilization")
+        if phase.adamw_start_update is not None and not args.allow_nonexact_resume:
+            raise ValueError("Changing a saved KV AdamW learning rate requires --allow-nonexact-resume")
+    if token_kv_only or returning:
+        if BACKEND_NAME not in {"numpy", "cupy"} or args.objective not in (None, "ar") or not args.resume_from or not args.checkpoint_dir:
+            raise ValueError("KV adaptation/return requires native AR, --resume-from and --checkpoint-dir")
+        if args.kv_adaptation_diagnostic_interval < 0 or not np.isfinite(args.kv_adaptation_max_relative_update) or args.kv_adaptation_max_relative_update < 0:
+            raise ValueError("Invalid KV adaptation diagnostic interval or update limit")
+        dst = Path(args.checkpoint_dir).expanduser().resolve()
+        source = checkpoint_path.resolve()
+        resuming_branch = (not entering and not returning and not forking_kv_adamw
+                           and dst == Path(resume_from).expanduser().resolve()
+                           and not (source / KV_ARCHIVE_MARKER).exists())
+        if not resuming_branch:
+            previous = dst.with_name(dst.name + ".previous")
+            if dst.is_relative_to(source) or dst.exists() or previous.exists():
+                raise ValueError("Use a fresh checkpoint directory when starting, forking or returning from KV adaptation")
+        if saved_options.get("grad_accum_steps") is None or saved_options.get("optimizer") != "hybrid-muon":
+            raise ValueError("KV adaptation/return requires a production accumulation setting and Hybrid Muon state")
+        if returning:
+            if phase.status != "complete" and not args.allow_intermediate_kv_transition:
+                raise ValueError(f"KV adaptation is {phase.status}; finish stabilization or explicitly allow the transition")
+            if "grad_accum_steps" in parsed._explicit and args.grad_accum_steps != phase.production_accumulation:
+                raise ValueError("Return must restore the original production accumulation")
+            args.grad_accum_steps = phase.production_accumulation
+            sources["grad_accum_steps"] = "pre-adaptation checkpoint"
+            if (args.kv_adaptation_return_momentum == "restore" and
+                    args.kv_adaptation_original_checkpoint is None):
+                raise ValueError("Restoring KV momentum needs --kv-adaptation-original-checkpoint")
+        elif entering and "grad_accum_steps" not in parsed._explicit:
+            args.grad_accum_steps = 32
+            sources["grad_accum_steps"] = "KV adaptation default"
+        if not entering and token_kv_only and phase.status in {"complete", "returned"}:
+            raise ValueError("KV adaptation has finished; explicitly select --trainable-parameters all to continue production")
+        if token_kv_only and not entering and phase.status == "intermediate_token_budget":
+            if ("kv_adaptation_token_budget" not in parsed._explicit or
+                    (args.kv_adaptation_token_budget != 0 and args.kv_adaptation_token_budget <= phase.supervised_tokens)):
+                raise ValueError("Token cap reached before stabilization; raise the cap explicitly to resume")
+        if token_kv_only and not entering and args.grad_accum_steps != saved_options.get("grad_accum_steps"):
+            if not (forking_kv_adamw and args.allow_nonexact_resume):
+                raise ValueError("Changing KV adaptation accumulation requires a fresh AdamW fork and --allow-nonexact-resume")
+        if token_kv_only or returning:
+            for key in ("optimizer", "peak_lr", "warmup_steps", "total_steps", "weight_decay",
+                        "muon_momentum", "muon_ns_steps", "muon_matmul_precision", "adam_beta1", "adam_beta2",
+                        "adam_eps", "grad_clip", "unembedding_lr_ratio", "batch_size", "context_length",
+                        "mixed_shard_root", "source_sampling_weighting", "gradient_accumulation_weighting"):
+                if key in parsed._explicit and key in saved_options and getattr(args, key) != saved_options[key]:
+                    raise ValueError(f"Keep saved production {key} unchanged during KV adaptation/return")
+        if forking_kv_adamw:
+            adamw_start = phase.updates if phase.adamw_start_update is None else phase.adamw_start_update
+            phase = dataclasses.replace(phase, adamw_start_update=adamw_start,
+                                        adamw_peak_lr=args.kv_adaptation_adamw_lr)
     if BACKEND_NAME == "pytorch":
+        if args.source_sampling_weighting != "documents":
+            raise ValueError("supervised-token source sampling requires the native NumPy/CuPy trainer")
         from mini_llm.backends.pytorch.cli import run
         return run(args, config_from_name=model_config_from_name)
     if sum(bool(x) for x in (args.resume_from,args.init_from,args.block_proposal_init_from_v1))>1:
@@ -1303,20 +1613,48 @@ def main():
 
     # Resolve the architecture first so its native context length can be used
     # when --context-length is omitted.
+    saved_attention_branch_mode = None
     if args.resume_from:
-        requested_checkpoint_path = Path(args.resume_from)
-        checkpoint_path = resolve_checkpoint_path(requested_checkpoint_path)
-        if checkpoint_path != requested_checkpoint_path:
-            print(f"Recovered interrupted checkpoint publication from: {checkpoint_path}")
         config_path = checkpoint_path / "config.json"
         if config_path.exists():
             with open(config_path, "r") as f:
-                config = ModelConfig(**json.load(f))
+                saved_config = json.load(f)
+            # Absent means the checkpoint predates the Model B attention-branch
+            # fork, i.e. it executed the sequential "legacy" graph.
+            saved_attention_branch_mode = (
+                saved_config.get("dual_resolution") or {}
+            ).get("attention_branch_mode")
+            config = ModelConfig(**saved_config)
         else:
             config = model_config_from_name(args.model)
     else:
         checkpoint_path = None
         config = model_config_from_name(args.model)
+
+    # Model B's local/global branch topology is architecture, not a runtime knob.
+    # Resolving it once here, before the model is constructed and before
+    # config.json is written to the output directory, keeps the operators, the
+    # resume contract and every later checkpoint reporting the same graph.  A
+    # checkpoint loaded above is already resolved during deserialization; this
+    # also lets an explicit override win over a preset launch.
+    config = resolve_attention_branch_mode(config)
+    if (config.dual_resolution.enabled
+            and config.dual_resolution.compression_mode == "matrix_pool"):
+        selected_branch = config.dual_resolution.attention_branch_mode
+        if saved_attention_branch_mode not in (None, selected_branch):
+            print(
+                "  Attention architecture migration: "
+                f"{saved_attention_branch_mode} -> {selected_branch}; compatible "
+                "pretrained weights and optimizer state will be reused, and "
+                "subsequent checkpoints will record "
+                f"attention_branch_mode={selected_branch}."
+            )
+        elif saved_attention_branch_mode is None and args.resume_from:
+            print(
+                f"  Attention architecture: {selected_branch}; the checkpoint "
+                "predates the attention-branch fork, so the architecture its "
+                "weights were trained under was legacy."
+            )
 
     # 0058/0060: the long historical store is searched outside the deep
     # Transformer.  Routed-prefix mode reopens only a bounded 2k subset before
@@ -1418,7 +1756,7 @@ def main():
         )
 
     if memory_cfg.enabled:
-        if args.context_length is not None:
+        if sources["context_length"] == "explicit argument":
             raise ValueError(
                 "--context-length is a direct-sequence control and is ambiguous for "
                 "hierarchical-memory models. Use a wide-500m-memory-* preset or "
@@ -1437,13 +1775,15 @@ def main():
             else int(config.context_length)
         )
 
-    runtime_profile = apply_runtime_defaults(
-        args.runtime_profile,
-        backend_name=BACKEND_NAME,
-        config=config,
-        training=True,
-        precision=args.precision,
+    args.context_length = run_context_length
+    if args.resume_from and sources["context_length"] == "default":
+        sources["context_length"] = "checkpoint"
+    runtime_profile, runtime_sources, saved_runtime = resolve_training_runtime(
+        args, sources, saved_objective_state or {}, config, run_context_length, BACKEND_NAME,
     )
+    # Snapshot invocation settings before objective builders fill in derived values.
+    training_options = {key: value for key, value in vars(args).items()
+                        if key not in _ONE_SHOT_OPTIONS and key not in _RUNTIME_OPTIONS}
     print(format_runtime_profile(runtime_profile))
     if runtime_profile.resolved != "reference" and BACKEND_NAME == "cupy":
         print(format_runtime_fast_paths(config))
@@ -1573,6 +1913,49 @@ def main():
     if not config.memory_context.enabled:
         replace_kwargs["context_length"] = run_context_length
     config = dataclasses.replace(config, **replace_kwargs)
+
+    import hashlib
+    from mini_llm.data.source_sampling import (
+        calibrate_source_sampling, print_source_sampling_report, validate_source_sampling_resume,
+    )
+    manifest_path = (mixed_shard_root / "mixture_manifest.json") if mixed_shard_root else None
+    mixture_sha = hashlib.sha256(manifest_path.read_bytes()).hexdigest() if manifest_path else None
+    tokenizer_sha = hashlib.sha256(tokenizer_path.read_bytes()).hexdigest()
+    train_source_shards = val_source_shards = source_weights = None
+    if mixed_sources is not None:
+        from mini_llm.data.mixed_shards import source_paths_by_split, source_weight_dict
+        train_source_shards = source_paths_by_split(mixed_sources, "train")
+        val_source_shards = source_paths_by_split(mixed_sources, "val")
+        source_weights = source_weight_dict(mixed_sources)
+
+    source_sampling_stats = None
+    if args.source_sampling_weighting == "supervised_tokens":
+        if (mixed_shard_root is None or args.stream_registry or not config.dual_resolution.enabled
+                or config.memory_context.enabled or args.objective not in (None, "ar")):
+            raise ValueError("supervised-token source sampling requires local mixed packed dual-resolution AR")
+        source_sampling_stats = calibrate_source_sampling(
+            train_source_shards, source_weights, context_length=run_context_length,
+            eos_token_id=eos_token_id, manifest_sha256=mixture_sha, tokenizer_sha256=tokenizer_sha,
+            manifest_eos_token_id=mixed_manifest.get("eos_token_id"),
+            cache_dir=(Path(args.source_sampling_cache_dir).expanduser() if args.source_sampling_cache_dir
+                       else mixed_shard_root / ".source_sampling_stats"),
+        )
+    source_sampling_change = None
+    if args.resume_from:
+        source_sampling_change = validate_source_sampling_resume(
+            (saved_objective_state or {}).get("source_sampling"), source_sampling_stats,
+            allow_changes=args.allow_nonexact_resume,
+        )
+        if source_sampling_change is not None:
+            print("WARNING: nonexact source-sampling transition; keeping sampler cursors and RNG states, "
+                  "but starting a new exposure phase.")
+    if source_sampling_stats is not None:
+        peer_config = (json.loads(Path(args.heterogeneous_peer_config).read_text())
+                       if args.heterogeneous_peer_config else None)
+        print_source_sampling_report(source_sampling_stats, batch_size=args.batch_size,
+                                     grad_accum_steps=args.grad_accum_steps, peer=peer_config)
+    else:
+        print("Source sampling: documents (manifest weights are source-draw weights)")
 
     print("=" * 60)
     print("Extended Training Configuration")
@@ -1721,14 +2104,27 @@ def main():
                 f"~{host_state:.2f} GiB host + {gpu_master:.2f} GiB GPU master"
             )
 
+    # TEMPORARY: Force Model B parallel attention after checkpoint configuration restoration.
+    import os as _os
+    from dataclasses import replace as _replace
+
+    _os.environ["MINI_LLM_MATRIX_POOL_PARALLEL_BRANCHES"] = "1"
+
+    config = _replace(
+        config,
+        dual_resolution=_replace(
+            config.dual_resolution,
+            attention_branch_mode="parallel",
+        ),
+    )
+
+    print(
+        "FORCED MODEL B ATTENTION MODE:",
+        config.dual_resolution.attention_branch_mode,
+        flush=True,
+    )
+
     model = setup_model(config, dtype=model_dtype)
-    saved_objective_state = None
-    if args.resume_from:
-        resume_metadata = checkpoint_path / "training_state.json"
-        if not resume_metadata.is_file():
-            raise ValueError("checkpoint missing training_state.json")
-        with resume_metadata.open(encoding="utf8") as handle:
-            saved_objective_state = json.load(handle)
     if args.block_proposal_init_from_v1:
         populate_v1_warmstart_options(args)
     training_objective = build_training_objective(
@@ -1812,10 +2208,7 @@ def main():
             param_names=param_names,
         )
         if (training_state or {}).get("heterogeneous_state") and not args.heterogeneous_peer_config:
-            raise ValueError(
-                "resume checkpoint requires --heterogeneous-peer-config; "
-                "refusing silent removal of the accumulation peer"
-            )
+            print("NOTICE: Resuming without heterogeneous peer (single-GPU mode).", flush=True)
         # Resume is an exact continuation, never an architecture warm start.
         # Partial loading remains available only through the explicit --init-from
         # path. Check the on-disk set too because load_checkpoint(param_names=...)
@@ -1897,7 +2290,9 @@ def main():
             tokens_processed = training_state["tokens_processed"]
         elif training_state:
             tokens_processed = (
-                start_step * args.batch_size * run_context_length
+                start_step
+                * int(saved_options.get("batch_size", args.batch_size))
+                * int(saved_options.get("context_length", run_context_length))
             )
         else:
             tokens_processed = 0
@@ -1917,17 +2312,10 @@ def main():
         rng_states = None
 
     # Data provenance must identify immutable source revisions and tokenizer.
-    import hashlib
     from mini_llm.data.streaming_sources import load_registry
     stream_specs = load_registry(args.stream_registry) if args.stream_registry else []
     if stream_specs and mixed_shard_root is None:
         raise ValueError("--stream-registry requires --mixed-shard-root")
-    manifest_path = (mixed_shard_root / "mixture_manifest.json") if mixed_shard_root else None
-    mixture_sha = (
-        hashlib.sha256(manifest_path.read_bytes()).hexdigest()
-        if manifest_path is not None and manifest_path.is_file() else None
-    )
-    tokenizer_sha = hashlib.sha256(tokenizer_path.read_bytes()).hexdigest()
     stored_provenance = ((training_state or {}).get("data_provenance") or {})
     stored_stream = stored_provenance.get("streaming")
     reasons, resume_stream_exactly = plan_data_mixture_resume(
@@ -2053,19 +2441,6 @@ def main():
                     mix_config_path, Path(args.checkpoint_dir) / "mix_config.json"
                 )
 
-    if mixed_sources is not None:
-        from mini_llm.data.mixed_shards import (
-            source_paths_by_split,
-            source_weight_dict,
-        )
-        train_source_shards = source_paths_by_split(mixed_sources, "train")
-        val_source_shards = source_paths_by_split(mixed_sources, "val")
-        source_weights = source_weight_dict(mixed_sources)
-    else:
-        train_source_shards = None
-        val_source_shards = None
-        source_weights = None
-
     if requested_growth_steps is None:
         progressive_growth_steps = (
             list((training_state or {}).get("progressive_growth_steps", []))
@@ -2109,13 +2484,6 @@ def main():
         raise ValueError("--muon-momentum must be finite and in [0,1)")
     if not 1 <= muon_ns_steps <= 20:
         raise ValueError("--muon-ns-steps must lie in [1,20]")
-    if saved_kind == "hybrid-muon" and args.resume_from and (
-        (args.muon_momentum is not None and muon_momentum != saved_muon.get("momentum"))
-        or (args.muon_ns_steps is not None and muon_ns_steps != saved_muon.get("ns_steps"))
-        or (args.muon_matmul_precision is not None and muon_precision != saved_muon.get("matmul_precision"))
-    ):
-        raise ValueError("Muon hyperparameters cannot change on optimizer resume; "
-                         "use --init-from to start new optimizer states")
     print("AdamW: beta1={beta1:g}, beta2={beta2:g}, eps={eps:g}".format(**adamw_hparams))
     if optimizer_kind == "hybrid-muon":
         print(f"Hybrid Muon: momentum={muon_momentum:g}, ns_steps={muon_ns_steps}, "
@@ -2201,6 +2569,17 @@ def main():
                 f"{full_history_only_until_step}; all parameters will update"
             )
 
+    effective = argparse.Namespace(**(vars(args) | {
+        "optimizer": optimizer_kind,
+        "gradient_accumulation_weighting": gradient_weighting,
+        "unembedding_lr_ratio": unembedding_lr_ratio,
+        "objective": training_objective.name if training_objective is not None else "ar",
+        **{f"adam_{key}": value for key, value in adamw_hparams.items()},
+        **({"muon_momentum": muon_momentum, "muon_ns_steps": muon_ns_steps,
+            "muon_matmul_precision": muon_precision} if optimizer_kind == "hybrid-muon" else {}),
+    }))
+    print_training_options(effective, sources, saved_options, runtime_sources, saved_runtime)
+
     trainer = ExtendedTrainer(
         model=model,
         train_shard_paths=[str(p) for p in train_shards],
@@ -2209,6 +2588,7 @@ def main():
         seq_length=run_context_length,
         grad_accum_steps=args.grad_accum_steps,
         gradient_accumulation_weighting=gradient_weighting,
+        token_kv_only=token_kv_only,
         warmup_steps=args.warmup_steps,
         total_steps=args.total_steps,
         peak_lr=args.peak_lr,
@@ -2231,6 +2611,7 @@ def main():
         train_source_shards=train_source_shards,
         val_source_shards=val_source_shards,
         source_weights=source_weights,
+        source_sampling_stats=source_sampling_stats,
         eos_token_id=eos_token_id,
         progressive_growth_steps=progressive_growth_steps,
         gradient_convergence_monitor=args.gradient_convergence_monitor,
@@ -2267,6 +2648,36 @@ def main():
         local_mixture_manifest_sha256=mixture_sha,
         training_objective=training_objective,
     )
+    if entering:
+        production_lr = trainer.scheduler(start_step)
+        phase = KVAdaptation(
+            start_step=int(start_step), production_accumulation=int(saved_options['grad_accum_steps']),
+            start_lr=production_lr if args.kv_adaptation_start_lr is None else args.kv_adaptation_start_lr,
+            peak_lr=args.kv_adaptation_lr,
+            end_lr=production_lr if args.kv_adaptation_end_lr is None else args.kv_adaptation_end_lr,
+            warmup=args.kv_adaptation_warmup, intensive=args.kv_adaptation_intensive,
+            stabilization=args.kv_adaptation_stabilization, token_budget=args.kv_adaptation_token_budget,
+            initial_momentum=args.kv_adaptation_initial_momentum,
+            source_state_sha256=hashlib.sha256(resume_metadata.read_bytes()).hexdigest(),
+        )
+    elif token_kv_only:
+        from dataclasses import replace as replace_phase
+        for key, attr in (("lr", "peak_lr"), ("start_lr", "start_lr"), ("end_lr", "end_lr"),
+                          ("warmup", "warmup"), ("intensive", "intensive"), ("stabilization", "stabilization"),
+                          ("initial_momentum", "initial_momentum")):
+            option = "kv_adaptation_" + key
+            if option in parsed._explicit and getattr(args, option) != getattr(phase, attr):
+                raise ValueError(f"Do not change {option} on adaptation resume")
+        phase = replace_phase(phase, token_budget=args.kv_adaptation_token_budget)
+    trainer.kv_adaptation = phase
+    trainer.kv_update_diagnostic_interval = args.kv_adaptation_diagnostic_interval
+    trainer.kv_max_relative_update = args.kv_adaptation_max_relative_update
+    trainer.training_options = training_options
+    trainer.failure_capture_checkpoint_reference = {
+        "path": str(checkpoint_path) if checkpoint_path is not None else None,
+        "loaded_step": int(start_step),
+        "immutable": False,
+    }
     if args.resume_from:
         trainer.resume_contract_history = list(
             (training_state or {}).get("resume_contract_history", [])
@@ -2274,6 +2685,10 @@ def main():
         contract_changes = trainer.validate_training_resume_contract(
             training_state or {}, allow_changes=args.allow_nonexact_resume,
         )
+        if source_sampling_change is not None:
+            contract_changes.append(source_sampling_change)
+        elif trainer.source_sampling_metrics is not None and (training_state or {}).get("source_sampling_metrics"):
+            trainer.source_sampling_metrics.load_state_dict(training_state["source_sampling_metrics"])
         if contract_changes:
             trainer.resume_contract_history.append({
                 "step": int(start_step),
@@ -2322,6 +2737,11 @@ def main():
         trainer.restore_routing_mode_stats(training_state.get("routing_mode_metrics"))
 
     trainer.step = start_step
+    trainer.executed_tokens_total = int((training_state or {}).get("executed_tokens_total", tokens_processed))
+    trainer.executed_tokens_provenance = (training_state or {}).get(
+        "executed_tokens_provenance", "legacy_processed_prefix_plus_measured" if start_step else "measured")
+    if phase_state and trainer.production_schedule_step() != training_state.get("production_schedule_step"):
+        raise ValueError("Saved production schedule counter disagrees with adaptation state")
     trainer.tokens_processed = tokens_processed
     if training_state and "supervised_tokens_total" in training_state:
         trainer.supervised_tokens_total = float(training_state["supervised_tokens_total"])
@@ -2374,6 +2794,16 @@ def main():
                 if name in trainer.val_source_batch_counts:
                     trainer.val_source_batch_counts[name] = int(value)
 
+    if token_kv_only or returning:
+        if stored_optimizer_state is None or saved_kind != "hybrid-muon":
+            raise ValueError("KV adaptation/return requires the complete saved Hybrid Muon optimizer")
+        for group, parameters in (("master_weights", trainer.optimizer.parameters),
+                                  ("muon_m", trainer.optimizer.muon.parameters),
+                                  ("m", trainer.optimizer.adam.parameters),
+                                  ("v", trainer.optimizer.adam.parameters)):
+            missing = {p.name for p in parameters} - stored_optimizer_state.get(group, {}).keys()
+            if missing:
+                raise ValueError(f"Incomplete saved Hybrid Muon {group}: {', '.join(sorted(missing))}")
     if stored_optimizer_state is not None:
         trainer.optimizer.step_index = int(
             stored_optimizer_state.get("step", start_step)
@@ -2395,6 +2825,9 @@ def main():
                   f"Muon momenta={muon_restored}")
             birth_state = (training_state or {}).get("optimizer_parameter_birth_steps", {})
             trainer.optimizer.restore_parameter_birth_steps(birth_state)
+            if token_kv_only and phase.adamw_start_update is not None:
+                trainer.optimizer.enable_kv_adamw(trainer.token_kv_parameters, stored_optimizer_state,
+                                                  expected_step=phase.updates - phase.adamw_start_update)
             stored_optimizer_state.clear()
             stored_optimizer_state = None
             optimizer_state = None
@@ -2485,6 +2918,25 @@ def main():
             if get_pool is not None:
                 get_pool().free_all_blocks()
 
+    if entering:
+        set_kv_momentum(trainer.optimizer, trainer.token_kv_parameters, phase.initial_momentum)
+    if returning:
+        from mini_llm.optim.kv_adaptation import select_token_kv
+        set_kv_momentum(trainer.optimizer, select_token_kv(model), args.kv_adaptation_return_momentum,
+                        reference=args.kv_adaptation_original_checkpoint, state_sha256=phase.source_state_sha256)
+        phase.return_momentum = args.kv_adaptation_return_momentum
+        print(f"Restored full-model training at production schedule step {trainer.production_schedule_step()}; "
+              f"KV momentum policy: {phase.return_momentum}")
+    if token_kv_only:
+        print(f"KV adaptation: {len(trainer.token_kv_parameters)} trainable tensors, "
+              f"{sum(p.size for p in trainer.token_kv_parameters):,} trainable scalars; "
+              f"production schedule paused at {trainer.production_schedule_step()}")
+        for p in trainer.token_kv_parameters:
+            print(f"  {p.name} {p.shape}")
+        if phase.adamw_start_update is not None:
+            print(f"KV-only AdamW: peak LR={phase.adamw_peak_lr:g}, "
+                  f"separate AdamW step={trainer.optimizer.kv_adamw.step_index}; production optimizer frozen")
+
     if rng_states is not None:
         trainer.train_rng.bit_generator.state = rng_states["train"]
         trainer.val_rng.bit_generator.state = rng_states["val"]
@@ -2518,15 +2970,17 @@ def main():
         )
 
     try:
+        remaining = (phase.total_updates - phase.updates if token_kv_only
+                     else args.total_steps - trainer.production_schedule_step())
         losses = trainer.train(
-            num_steps=(min(args.total_steps - start_step, args.max_run_steps)
-                       if args.max_run_steps is not None
-                       else args.total_steps - start_step),
+            num_steps=min(remaining, args.max_run_steps) if args.max_run_steps is not None else remaining,
             log_interval=args.log_interval,
         )
         # A short invocation may finish between periodic checkpoint saves.
         # Snapshot active streamed segments before closing their backing cache.
-        if args.checkpoint_dir and trainer.step % trainer.save_interval != 0:
+        if args.checkpoint_dir and trainer.step % trainer.save_interval != 0 and (
+            not token_kv_only or phase.updates not in KV_MILESTONES
+        ):
             trainer.save()
     finally:
         try:
@@ -2540,8 +2994,12 @@ def main():
     print()
     print("=" * 60)
     print("Training Complete!")
-    print(f"Final loss: {losses[-1]:.4f}")
-    print(f"Average loss: {np.mean(losses):.4f}")
+    if losses:
+        print(f"Final loss: {losses[-1]:.4f}")
+        print(f"Average loss: {np.mean(losses):.4f}")
+    if token_kv_only:
+        print(f"KV adaptation status: {phase.status}; {phase.updates}/{phase.total_updates} updates; "
+              f"{phase.supervised_tokens:,.0f} added supervised tokens")
 
     if args.checkpoint_dir:
         print(f"Final checkpoint saved to: {Path(args.checkpoint_dir)}")

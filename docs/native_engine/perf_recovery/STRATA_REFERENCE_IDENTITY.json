@@ -1,0 +1,337 @@
+{
+  "schema_version": 1,
+  "investigation_date": "2026-11-25",
+  "scope": "Read-only provenance investigation, except creation of this new evidence document. No Strata executable, inference, full model, build, native linkage, repository modification, or checkpoint payload hashing was performed.",
+  "identity_result": {
+    "status": "installed_binary_identified_and_manifest_linked_to_requested_pin; historical_execution_and_reproducible_build_proof_incomplete",
+    "primary_supported_reference": "Installed standalone Strata CUDA engine 0.1.59, build_id 712fec6b4297+cuda13.0, executable SHA256 0ba914b28df1c8e09c0b5209c2ca6040c75fb650a7408ff3d9ef3ad159a13eb9",
+    "requested_source_commit": "712fec6b4297c9cfd32ab43daaa2979a9aa01edf",
+    "comparison_reference": "0310_strata_hot_v4 for the controlled no-drafting/full-routing subset; historical 0243 and 0324 session 20 for separately labeled emitted-token performance, not the same execution configuration",
+    "binary_identity_proven": true,
+    "binary_to_commit_manifest_association_proven": true,
+    "binary_built_from_exact_clean_commit_independently_proven": false,
+    "linkage_interpretation": "The installed component manifest names build_id 712fec6b4297+cuda13.0 and records the exact executable hash now verified. BUILD.json independently labels its source f-0213-rc 712fec6b4297. This is direct local manifest evidence, stronger than inferring a commit from a directory name. It is not independent proof of compiler inputs, absence of build patches, reproducibility, or the bytes executed in every historical session.",
+    "primary_ambiguity": "The clean external Git checkout is a different commit. Historical logs name an executable path but do not hash its bytes at each launch. Some original benchmark artifacts are absent locally. No complete historical environment, actual loaded-library inventory, or reproducible-build attestation was established."
+  },
+  "installed_engine": {
+    "path": "/home/lucka/.local/share/strata/components/engine/0.1.59-linux-x86_64-cuda-cuda13/strata",
+    "sha256_measured": "0ba914b28df1c8e09c0b5209c2ca6040c75fb650a7408ff3d9ef3ad159a13eb9",
+    "sha256_recorded": "0ba914b28df1c8e09c0b5209c2ca6040c75fb650a7408ff3d9ef3ad159a13eb9",
+    "hash_matches": true,
+    "recorded_size_bytes": 316017888,
+    "recorded_identity_sources": [
+      "benchmarks/strata-production-http-reference-v1/engine_identity.json",
+      "docs/native_engine/native_reference_manifest.json: strata.engine",
+      "docs/qwen4exp/0310_0317_strata_comparison.md",
+      "docs/qwen4exp/0324_0325_strata_residency_report.md"
+    ],
+    "build_metadata_path": "/home/lucka/.local/share/strata/components/engine/0.1.59-linux-x86_64-cuda-cuda13/BUILD.json",
+    "build_metadata_contents": {
+      "version": "0.1.59",
+      "source": "f-0213-rc 712fec6b4297",
+      "archs": [75, 86, 89, 120],
+      "vision_archs": "75;86;89;120",
+      "ptx": true,
+      "cuda": "13.0",
+      "portable": true,
+      "vision": "cuda13.0"
+    },
+    "component_manifest_path": "/home/lucka/.local/share/strata/components/engine/0.1.59-linux-x86_64-cuda-cuda13/engine-component.json",
+    "component_manifest_identity": {
+      "schema_version": 2,
+      "id": "strata-engine",
+      "version": "0.1.59",
+      "platform": "linux-x86_64",
+      "backend": "cuda",
+      "variant": "cuda13",
+      "build_id": "712fec6b4297+cuda13.0",
+      "archs": ["sm_75", "sm_86", "sm_89", "sm_120", "compute_120"],
+      "minimum_nvidia_driver": "580.65",
+      "entrypoint": "strata",
+      "entrypoint_sha256": "0ba914b28df1c8e09c0b5209c2ca6040c75fb650a7408ff3d9ef3ad159a13eb9",
+      "entrypoint_bytes": 316017888,
+      "declared_build_json_sha256": "15c8c2e698a8a60deb0cf1a7a6968ce76a53a5e75cd477b8176a00aff56d202c",
+      "signature_present": true,
+      "signature_algorithm": "ed25519",
+      "signature_key_id": "5d1bc23abbeffd0d",
+      "signature_verified_this_investigation": false
+    },
+    "elf_notes_check": {
+      "command": "readelf -n /home/lucka/.local/share/strata/components/engine/0.1.59-linux-x86_64-cuda-cuda13/strata",
+      "observed": "GNU property note: IBT, SHSTK, x86-64-baseline; no GNU Build ID displayed",
+      "commit_from_elf_notes": null
+    },
+    "compiler_identity": "Not established for the shipped executable; CUDA 13.0 is build metadata, not a complete compiler/toolchain identity.",
+    "dependency_scope": "Component manifest records hashes for bundled CUDA libraries and libstrata_kq.so. Their payloads and historical runtime resolution were not verified here."
+  },
+  "source_locations": {
+    "external_git_checkout": {
+      "path": "/home/lucka/Documents/my_local_LLM/qwen4exp-references/Strata",
+      "remote_origin": "https://github.com/Niko1221/Strata.git",
+      "rev_parse_HEAD": "c77572806996349b49995e4f98d41b5294d36a21",
+      "git_status_short": "",
+      "status_command": "git --no-optional-locks -C /home/lucka/Documents/my_local_LLM/qwen4exp-references/Strata status --short",
+      "requested_pin_resolution_command": "git --no-pager -C /home/lucka/Documents/my_local_LLM/qwen4exp-references/Strata rev-parse --verify 712fec6b4297",
+      "requested_pin_resolution_result": "fatal: Needed a single revision",
+      "is_requested_pin": false,
+      "use_as_exact_benchmark_source": false,
+      "core_source_authority_note": "The pinned source paths below, not this different-revision checkout, are the parent handoff authority."
+    },
+    "full_pinned_source_tree": {
+      "path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/mini_llm/native_cpp/third_party/strata-712fec6b4297",
+      "git_metadata_present": false,
+      "git_rev_parse_and_status": "Not applicable as a standalone Git checkout: .git is absent. Parent MyLocal_LLM revision is not a Strata revision.",
+      "provenance_path": "mini_llm/native_cpp/strata_production/source_provenance.json",
+      "provenance_repository": "https://github.com/Niko1221/Strata",
+      "provenance_revision": "712fec6b4297c9cfd32ab43daaa2979a9aa01edf",
+      "provenance_archive_url": "https://codeload.github.com/Niko1221/Strata/tar.gz/712fec6b4297c9cfd32ab43daaa2979a9aa01edf",
+      "provenance_archive_sha256": "26984c09b4d42476a8a3dee72d227d4583a07d0640572a1cb7e25b4f4d27b4f6",
+      "archive_downloaded_or_rehashed_this_investigation": false,
+      "verification_scope": "All four requested current source files were SHA256-hashed and matched the per-file hashes in source_provenance.json. The complete tree was not audited for modifications; the provenance file itself is local recorded evidence, not an independently authenticated upstream archive.",
+      "parent_core_source_paths": [
+        {
+          "path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/mini_llm/native_cpp/third_party/strata-712fec6b4297/src/core/layer.cpp",
+          "sha256_measured_and_recorded": "86ce7cd55355f140efe8604a21dbb09505923f9432cd74c0418cff9799295f49",
+          "matches_provenance": true,
+          "source_anchors": ["178: native_quantize_q8_1", "179: native_mmvq", "524: native_moe_combine_enabled / native_moe_combine"],
+          "qualification": "Conditional source paths, not proof that all projections executed these branches in every benchmark."
+        },
+        {
+          "path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/mini_llm/native_cpp/third_party/strata-712fec6b4297/src/kernels/cuda/iq_kernels.cu",
+          "sha256_measured_and_recorded": "35e4c7cc31ab40121bb5056c867fe1178839d3a321b68e6c45cbb7ed0e58c467",
+          "matches_provenance": true,
+          "source_anchors": ["226: vec_dot_iq3_s_q8_1", "6169: STRATA_EXP_MODE", "6293: STRATA_EXPERT_V2"],
+          "qualification": "Dispatch has architecture and environment branches; historical complete kernel-selection traces are unavailable."
+        },
+        {
+          "path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/mini_llm/native_cpp/third_party/strata-712fec6b4297/src/kernels/cuda/native_moe.cu",
+          "sha256_measured_and_recorded": "c5d5b2af2d59379c113c128fcabe6c43c80a8d58b57b614a588fa2c9ec058986",
+          "matches_provenance": true,
+          "source_anchors": ["154-156: native_moe_combine enable flag and entrypoint", "197-224: multi-token/hit combine variants"]
+        },
+        {
+          "path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/mini_llm/native_cpp/third_party/strata-712fec6b4297/src/kernels/cpu/expert.cpp",
+          "sha256_measured_and_recorded": "bc5c2b7c360e665bb84bc29756f9b56d5059e96eb0ebcb92c6e2136610aecb47",
+          "matches_provenance": true,
+          "source_anchors": ["152: STRATA_CPU_YMM presence controls kZmm"],
+          "qualification": "Retained relevant startup logs report AVX-2. This source file alone does not establish every CPU quantization/ISA dispatch path."
+        }
+      ]
+    },
+    "partial_readonly_reference": {
+      "path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/references/strata-712fec6b4297",
+      "manifest": "references/strata-712fec6b4297/manifest.json",
+      "declared_revision": "712fec6b4297c9cfd32ab43daaa2979a9aa01edf",
+      "contents": "Flattened snapshots of prefill sources, header, license, AGENTS and AI_REFERENCE documentation; not the full requested core source tree.",
+      "declared_purpose": "Read-only source reference; never imported, linked, or built by MyLocal_LLM"
+    }
+  },
+  "configuration_and_benchmark_strata": {
+    "production_http_reference_v1": {
+      "evidence_directory": "benchmarks/strata-production-http-reference-v1",
+      "identity_capture_note": "CPU-only postflight identity capture; no server launched; port 0 is unallocated prospective configuration",
+      "summary_status": "pending",
+      "production_comparison_accepted": false,
+      "requests_completed": 0,
+      "failure": "ValueError: Insufficient MemAvailable for arena + 4-GiB reserve + 1-GiB startup allowance",
+      "expected_arena_gib": 46.84,
+      "preflight_MemAvailable_bytes": 50676617216,
+      "installed_config_path": "/home/lucka/.local/share/strata/install/strata-iq3_s.json",
+      "installed_config_sha256_recorded_and_measured": "de61ad7c3538c3d9f61ef6a982bd387d280fc2f99df835420c11606a74d2f9d7",
+      "config_identity_matches_preflight_and_native_manifest": true,
+      "installed_snapshot": {
+        "exe": "component:strata-engine",
+        "cwd": "/home/lucka/.local/share/strata/terminal/0.1.59.1",
+        "gpu": [1, 0],
+        "gpu_roles": {"0": "main", "1": "helper"},
+        "layer_split": "auto",
+        "port": 8080,
+        "mtp": false,
+        "args": [
+          "--pack", "/home/lucka/softwares/local_llm_lab_north_v7/local_llm_lab/packs/iq3_s",
+          "--native", "/home/lucka/softwares/local_llm_lab_north_v7/local_llm_lab/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+          "--ple-gguf", "/home/lucka/softwares/local_llm_lab_north_v7/local_llm_lab/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+          "--expert-profile", "/home/lucka/.local/share/strata/terminal/0.1.59.1/data/expert-profile.bin",
+          "--expert-cache", "auto", "--prefill", "auto", "--spec", "4",
+          "--max-context", "262144", "--kv", "int8", "--pool-workers", "15"
+        ]
+      },
+      "prospective_changes_from_snapshot": {
+        "exe": "Resolved installed CUDA binary path",
+        "gpu": [0],
+        "gpu_roles": {"0": "main"},
+        "port": 0,
+        "added_args": ["--ram-keep-gib", "4"],
+        "log": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/benchmarks/strata-production-http-reference-v1/engine.log"
+      },
+      "environment": "No executed-server environment was established by this blocked bundle.",
+      "interpretation": "Identifies installed/prospective configuration only. Neither the installed two-GPU snapshot nor the single-GPU prospective runconfig proves placement or throughput."
+    },
+    "controlled_0310_hot_v4": {
+      "primary_timing_subset_reference": true,
+      "retained_analysis_sources": ["docs/qwen4exp/0310_0317_results_v1.json", "docs/qwen4exp/0310_0317_results_v2.json", "docs/qwen4exp/0310_0317_strata_comparison.md"],
+      "available_direct_log": "docs/qwen4exp/diagnostics_0310_strata_hot_v4/stderr.log",
+      "original_provenance_and_result_files_present": false,
+      "original_provenance_path": "docs/qwen4exp/diagnostics_0310_strata_hot_v4/provenance.json",
+      "original_provenance_sha256_recorded_in_analysis": "3ee2c3ebad61bd4f803ba4af0c2f4a2dbefb6eed559189e55992af21e07c92da",
+      "original_result_path": "docs/qwen4exp/diagnostics_0310_strata_hot_v4/result.json",
+      "original_result_sha256_recorded_in_analysis": "365965bddee3d99f9eb6106c4c6cb6f64ce0e0359178689054cdc5fdad2022d4",
+      "command_executable": "/home/lucka/.local/share/strata/components/engine/0.1.59-linux-x86_64-cuda-cuda13/strata",
+      "command_asset_flags": "--pack, --native, --ple-gguf and --expert-profile use the same absolute asset paths recorded in installed_snapshot.args",
+      "remaining_command_args": [
+        "--gpu", "0", "--mmap-experts", "--ram-keep-gib", "12", "--memory-limit-mib", "36864",
+        "--expert-cache", "2918", "--pool-workers", "19", "--max-context", "1024", "--kv", "int8",
+        "--prefill", "128", "--spec", "2", "--suffix-draft", "0", "--lookup-max-t", "0",
+        "--adapt-every", "0", "--adapt-swaps", "0", "--pcie-frac", "0", "--prompt-cache", "0",
+        "--conversation-cache-mib", "0", "--serve"
+      ],
+      "cwd": "/home/lucka/.local/share/strata/terminal/0.1.59.1",
+      "recorded_environment": {
+        "STRATA_FOLLOW": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/docs/qwen4exp/diagnostics_0310_strata_hot_v4/follow.csv",
+        "STRATA_ROUTE_TAIL_SKIP": "0"
+      },
+      "environment_scope": "Recorded environment fields, not a complete authenticated inherited-process environment.",
+      "runtime_log_evidence": {
+        "engine_version": "0.1.59",
+        "gpu": "GPU 0: NVIDIA GeForce RTX 5080, compute capability 12.0",
+        "cpu_kernels": "AVX-2",
+        "workers": 19,
+        "participating_threads": 20,
+        "experts": "mmap GGUF in place; page-cached file tier; no full pinned host arena",
+        "profile_ranked_pairs": 24576,
+        "gpu_cache_slots": 3786,
+        "gpu_cache_gib_printed": 7.23,
+        "gpu_cache_mib_reported_by_analysis": 7407,
+        "cache_policy": "PROFILE ranked by routing frequency, no eviction; resident experts computed on GPU; device-decided token graph hit path",
+        "cpu_prompt_share": "Log says ON by default for chunks up to 3072 tokens",
+        "hyperconnection": "Log says staged read, norm per token and stream, cp.async-staged down-projection activations",
+        "adaptive_tier": "off",
+        "drafts_offered_and_accepted": "0 of 0 on all three logged requests",
+        "request_prompt_and_generated_tokens": [[75, 128], [77, 359], [77, 359]]
+      },
+      "cache_arg_units": "2918 largest-blob units, not 2918 physical slots; actual cache has 3786 slots.",
+      "routing": "Retained contract says complete top10; STRATA_ROUTE_TAIL_SKIP=0 explicitly recorded. No drafting proposals recorded despite --spec 2 buffer setting.",
+      "observer_response_rates_forwards_per_second": [36.48283191226236, 49.25981394485646],
+      "observer_denominator": "(N-1)/(first T to DONE), includes pipe observation/proc snapshot overhead",
+      "recorded_cleanup": {"actions": ["QUIT"], "returncode": 0},
+      "qualification": "Forced continuation subset, not sampled natural generation, full configuration/numerical equivalence, or a sustained aggregate 49.26/s result. Missing raw files prevent a fresh complete provenance revalidation."
+    },
+    "historical_0243_and_0254": {
+      "sources": ["docs/qwen4exp/0243_strata_benchmark_prerequisites.md", "docs/qwen4exp/0243_strata_benchmark_results.md", "docs/qwen4exp/0254_strata_workload_comparison.md"],
+      "0243_capture_directory_present": true,
+      "0243_direct_log_evidence": {
+        "engine_log": "docs/qwen4exp/diagnostics_0243_off_v1/engine.log",
+        "benchmark_console": "docs/qwen4exp/diagnostics_0243_off_v1/benchmark_console.log",
+        "engine_start_marker": "2026-11-17 21:00:34; installed CUDA executable path; --serve plus installed_snapshot.args",
+        "residency_lines": "21-22: full arena rejected, mmap selected; 48-57: page-locked complement allocation and ready, resident and pinned 43.12 GiB; 61: resident RAM mode, 2768 experts in GPU cache, adaptive exchanges, no file reads",
+        "tail_omission_line": "72: STRATA_ROUTE_TAIL_SKIP=7 is ON (default)",
+        "suffix_example_line": "102: 6 windows, 9 of 15 suffix drafts accepted",
+        "short_r1_console_line": "6: decode 47.475385 tok/s"
+      },
+      "0243_reported_launch_environment": {"DRAFTING": "off", "STRATA_RAM_KEEP_GIB": "8"},
+      "0243_reported_execution": "RTX 5080 CUDA 0.1.59; 262144 context; INT8 KV; 15 workers; 43.12 GiB page-locked expert storage plus file fallback; 2768 GPU slots / 5.31 GiB; tail-skip rank 7; suffix proposals accepted with model drafter off",
+      "0243_reported_short_4k_16k_decode_medians_emitted_tok_s": [50.63, 51.31, 55.28],
+      "0243_completion_scope": "Nine performance rows returned; 300-second cap interrupted sanity case 18/22; no complete suite result.",
+      "0254_strata_short_r1_reported": {"prompt_tokens": 77, "emitted_tokens": 406, "decode_tok_s": 47.475385},
+      "qualification": "Historical document results, corroborated here by targeted original 0243 engine/console log inspection, not newly rerun. Median values are retained report values, not newly recomputed. The report describes file fallback, but the actual ready log explicitly reports resident RAM mode and no file reads after the pinned complement is ready. Routing omission, suffix speculation, KV, placement and denominators differ from full-routing local replay and controlled 0310."
+    },
+    "0324_sessions": {
+      "source": "docs/qwen4exp/0324_strata_sessions_v1.json",
+      "source_log_path": "/home/lucka/.local/state/strata/launch/iq3_s-256k.engine.log",
+      "recorded_raw_capture_path": "docs/qwen4exp/diagnostics_0324_exact_v1/native_log_2960189662183_0.json",
+      "recorded_raw_capture_sha256": "a37f7806300e8e793f977b98bf9b430c5630cb136a881153d6fd81d659b0cd2a",
+      "raw_capture_present": false,
+      "sessions": 23,
+      "historical_sessions": 22,
+      "current_session": {"index": 22, "start": "2026-11-20 21:22:52", "completed_generation_count": 0, "fresh_throughput_available": false},
+      "multiple_engine_families": "Sessions 0-2 and 17-22 name installed 0.1.59 CUDA engine; sessions 3-16 name 0.1.59-linux-x86_64-hip-rx9070. Do not assign all 114 generation summaries to CUDA or a single binary hash.",
+      "historical_speed_session": {
+        "index": 20,
+        "start": "2026-11-20 20:40:37",
+        "log_lines": [1779, 1850],
+        "executable": "/home/lucka/.local/share/strata/components/engine/0.1.59-linux-x86_64-cuda-cuda13/strata",
+        "launch_args": "--serve plus installed_snapshot.args; recorded marker does not prove every inherited environment value",
+        "reported_engine_generation": "12261 tokens / 163053 ms, 75.2 tok/s",
+        "reported_server_generation": "12260 tokens / 164 s; disconnect with cancellation",
+        "prompt_tokens": 92,
+        "pinned_arena_gib_reported": 46.84,
+        "cuda_host_register": "PORTABLE ok",
+        "gpu_cache_slots": 2792,
+        "gpu_cache_gib_reported": 5.35,
+        "cpu_kernels": "AVX-2",
+        "workers_plus_host": "15 + participating host",
+        "pcie_probe_gb_s": 55.6,
+        "initial_pcie_share": 0.35,
+        "placement": "Profile-ranked GPU resident cache; GPU hit path on; host arena; adaptive tier switched blocking to asynchronous; separate adaptive overlap feature off",
+        "tail_omission": "STRATA_ROUTE_TAIL_SKIP=7 explicitly logged as enabled; misses ranked 7 or lower across verify windows can be omitted",
+        "cumulative_tail_counts": [{"line": 1833, "entries": 3718, "missed_experts_skipped": 3333}, {"line": 1848, "entries": 777951, "missed_experts_skipped": 776114}],
+        "suffix_drafts": {"windows": 311, "accepted": 134, "offered": 362},
+        "model_drafter_active": "Not established; --spec 4 alone does not prove MTP/DFlash2 model loading.",
+        "qualification": "Historical emitted-token observation with cancellation and changed computation, not exact full-top10 unassisted forward throughput. Counters have different scopes; no tail fraction inferred."
+      },
+      "fresh_residency_attempt": "0324 report records 38 GiB MemoryHigh / 40 GiB hard cap changing automatic residency: full arena rejected; mmap selected; 2871 GPU slots / 5.50 GiB filled; allocation of 32.82 GiB pinned host complement began but completion not recorded. Guard stopped startup. No completed response or steady-state reference.",
+      "head_format_ambiguity": "Log label says native Q5_K head, 521472000 bytes, while residency report identifies checkpoint output.weight as Q6_K of that size. Log label does not prove requantization or matching head arithmetic."
+    }
+  },
+  "source_dispatch_boundary": {
+    "tail_policy_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/mini_llm/native_cpp/third_party/strata-712fec6b4297/src/program/generate.cpp",
+    "tail_policy_lines": [12776, 12822],
+    "source_condition": "Default rank 7 only on eligible architecture/configuration, nonresident and not nearly-all-cached experts, non-batch execution, no peer, and not NVFP4 experts. STRATA_ROUTE_TAIL_SKIP=0 disables omission. Source comments also exclude helper-GPU dispatch.",
+    "observed_vs_default": "Historical session 20 explicitly logs omission enabled; controlled 0310 records override 0. No default is used to fabricate a missing runtime setting.",
+    "kernel_inventory_limit": "Source files identify conditional Q8_1 native projection/IQ paths, MoE combine variants and CPU ISA controls. No operation trace proves every selected expert/dense/CPU kernel for each historical request. Native arithmetic parity is not claimed."
+  },
+  "checkpoint_identity": {
+    "hash_authority": "docs/native_engine/WP0_CHECKPOINT_HASHES.json",
+    "related_manifests": ["docs/native_engine/native_reference_manifest.json", "docs/native_engine/WP2_GGUF_INVENTORY.json"],
+    "recorded_hash_completed_at_utc": "2026-11-23T13:06:36.469231+00:00",
+    "recorded_total_bytes_hashed": 83617662656,
+    "verification_label": "RECORDED_FULL_SHA256_WITH_CURRENT_STABLE_STAT_MATCH; NOT_REHASHED_THIS_INVESTIGATION",
+    "stat_fields_compared": ["device", "inode", "size", "mtime_ns", "ctime_ns"],
+    "shards": [
+      {
+        "path": "/home/lucka/softwares/local_llm_lab_north_v7/local_llm_lab/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+        "recorded_full_sha256": "4c1eb2ceb4915e1192f4f386021897bde56a97f40a0bb78bb86465e0f7d2aca3",
+        "current_stat_and_recorded_stat_after": {"device": 66305, "inode": 103296629, "size": 54817524224, "mtime_ns": 1794362612345817261, "ctime_ns": 1794362612351817518},
+        "all_stat_fields_match": true
+      },
+      {
+        "path": "/home/lucka/softwares/local_llm_lab_north_v7/local_llm_lab/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+        "recorded_full_sha256": "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113",
+        "current_stat_and_recorded_stat_after": {"device": 66305, "inode": 100414915, "size": 28800138432, "mtime_ns": 1794269742748675005, "ctime_ns": 1794362665100076958},
+        "all_stat_fields_match": true
+      }
+    ],
+    "manifest_caveat": "native_reference_manifest.json retains null full_payload_sha256 fields from its initial bounded capture but points to WP0_CHECKPOINT_HASHES.json. The latter contains the subsequent complete hashes. Stable current metadata supports reuse of those records, not a new byte-level scan or independent proof of bytes at every past benchmark.",
+    "other_assets": {
+      "pack": "/home/lucka/softwares/local_llm_lab_north_v7/local_llm_lab/packs/iq3_s",
+      "pack_observed_files": ["conversions.json", "dense.bin", "index.txt", "native_experts.txt", "tokenizer"],
+      "pack_payload_rehashed": false,
+      "profile_path": "/home/lucka/.local/share/strata/terminal/0.1.59.1/data/expert-profile.bin",
+      "profile_current_size_bytes": 196632,
+      "profile_current_sha256": "8f59b4aa8873209dff11c11e37bcda9529a1335b724a1afeea37bf6388975baf",
+      "profile_historical_identity": "Current measured identity only; identical path and ranked-pair count do not prove unchanged historical contents.",
+      "tokenizer_recorded_hash_source": "benchmarks/strata-production-http-reference-v1/workload.json",
+      "tokenizer_current_hashes_reverified": false
+    }
+  },
+  "concrete_blockers_and_next_evidence": [
+    {
+      "blocker": "No independent proof that shipped binary was built from the exact unmodified pinned tree with known compiler inputs.",
+      "single_next_evidence": "Obtain authenticated release/build attestation tying executable SHA256 to the full source revision, patches and toolchain; alternatively a separately authorized reproducible build comparison. No build attempted here."
+    },
+    {
+      "blocker": "Original 0310 provenance/results and raw 0324 capture are missing from this checkout; retained analyses are usable but cannot substitute for full raw provenance revalidation.",
+      "single_next_evidence": "Recover the original artifacts and check their bytes against the hashes already retained in the analyses. Do not rerun full-model inference to fill this provenance gap."
+    },
+    {
+      "blocker": "Historical path markers do not establish per-launch binary hash, complete environment, exact placement trajectory or full kernel dispatch.",
+      "single_next_evidence": "Recover contemporaneous per-launch executable/environment/run-manifest records if available; absent such records leave these fields unknown rather than inferring them from current configuration."
+    }
+  ],
+  "preservation": {
+    "only_owned_output": "docs/native_engine/perf_recovery/STRATA_REFERENCE_IDENTITY.json",
+    "existing_user_changes": "Observed existing modified/deleted/untracked files, including native runtime work and status documents; none edited or reverted.",
+    "excluded_identity_shortcuts": ["MyLocal native wrapper/runtime identity", "different-revision external checkout as pinned source", "prospective HTTP config as a completed benchmark", "current source hash as historical binary compilation proof"],
+    "validation_scope": "JSON parse/consistency checks and read-only provenance/hash/stat checks only; no inference or test suite requiring model execution."
+  }
+}

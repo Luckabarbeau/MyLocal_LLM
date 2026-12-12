@@ -1,0 +1,2732 @@
+{
+  "cases": [
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "transitivity",
+      "choices": [
+        "Alice",
+        "Bob",
+        "Charlie",
+        "unknown"
+      ],
+      "completion": "Alice, Bob, Charlie all have distinct heights. Alice is taller than Bob. Bob is taller than Charlie. The tallest person is",
+      "correct_choice": 0,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "Alice",
+      "family_id": "logic_chain",
+      "formal": {
+        "edges": [
+          [
+            "Alice",
+            "Bob"
+          ],
+          [
+            "Bob",
+            "Charlie"
+          ]
+        ],
+        "entities": [
+          "Alice",
+          "Bob",
+          "Charlie"
+        ],
+        "kind": "order",
+        "query": {
+          "kind": "max"
+        }
+      },
+      "id": "logic_chain_max_0",
+      "question": "Alice, Bob, Charlie all have distinct heights. Alice is taller than Bob. Bob is taller than Charlie. Who is the tallest?",
+      "variant_id": 0
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "transitivity",
+      "choices": [
+        "Charlie",
+        "Alice",
+        "Bob",
+        "unknown"
+      ],
+      "completion": "Alice, Bob, Charlie all have distinct heights. Alice is taller than Bob. Bob is taller than Charlie. The shortest person is",
+      "correct_choice": 0,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "Charlie",
+      "family_id": "logic_chain",
+      "formal": {
+        "edges": [
+          [
+            "Alice",
+            "Bob"
+          ],
+          [
+            "Bob",
+            "Charlie"
+          ]
+        ],
+        "entities": [
+          "Alice",
+          "Bob",
+          "Charlie"
+        ],
+        "kind": "order",
+        "query": {
+          "kind": "min"
+        }
+      },
+      "id": "logic_chain_min_0",
+      "question": "Alice, Bob, Charlie all have distinct heights. Alice is taller than Bob. Bob is taller than Charlie. Who is the shortest?",
+      "variant_id": 0
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "transitivity",
+      "choices": [
+        "yes",
+        "no",
+        "cannot be determined",
+        "inconsistent premises"
+      ],
+      "completion": "Alice, Bob, Charlie all have distinct heights. Alice is taller than Bob. Bob is taller than Charlie. Is Alice taller than Charlie? The answer is:",
+      "correct_choice": 0,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "yes",
+      "family_id": "logic_chain",
+      "formal": {
+        "edges": [
+          [
+            "Alice",
+            "Bob"
+          ],
+          [
+            "Bob",
+            "Charlie"
+          ]
+        ],
+        "entities": [
+          "Alice",
+          "Bob",
+          "Charlie"
+        ],
+        "kind": "order",
+        "query": {
+          "a": "Alice",
+          "b": "Charlie",
+          "kind": "compare"
+        }
+      },
+      "id": "logic_chain_compare_0",
+      "question": "Alice, Bob, Charlie all have distinct heights. Alice is taller than Bob. Bob is taller than Charlie. Is Alice taller than Charlie?",
+      "variant_id": 0
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "transitivity",
+      "choices": [
+        "no",
+        "yes",
+        "cannot be determined",
+        "inconsistent premises"
+      ],
+      "completion": "Alice, Bob, Charlie all have distinct heights. Alice is taller than Bob. Bob is taller than Charlie. Is Charlie taller than Alice? The answer is:",
+      "correct_choice": 0,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "no",
+      "family_id": "logic_chain",
+      "formal": {
+        "edges": [
+          [
+            "Alice",
+            "Bob"
+          ],
+          [
+            "Bob",
+            "Charlie"
+          ]
+        ],
+        "entities": [
+          "Alice",
+          "Bob",
+          "Charlie"
+        ],
+        "kind": "order",
+        "query": {
+          "a": "Charlie",
+          "b": "Alice",
+          "kind": "compare"
+        }
+      },
+      "id": "logic_chain_reverse_0",
+      "question": "Alice, Bob, Charlie all have distinct heights. Alice is taller than Bob. Bob is taller than Charlie. Is Charlie taller than Alice?",
+      "variant_id": 0
+    },
+    {
+      "aliases": [
+        "unknown",
+        "cannot be determined",
+        "not enough information",
+        "insufficient information"
+      ],
+      "answer_type": "label",
+      "answerability_class": "undetermined",
+      "category": "partial_order",
+      "choices": [
+        "unknown",
+        "Alice",
+        "Bob",
+        "Charlie"
+      ],
+      "completion": "Alice, Bob, Charlie all have distinct heights. Alice is taller than Charlie. Bob is taller than Charlie. The tallest person is",
+      "correct_choice": 0,
+      "counterfactual_of": "logic_chain_max_0",
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "unknown",
+      "family_id": "logic_partial",
+      "formal": {
+        "edges": [
+          [
+            "Alice",
+            "Charlie"
+          ],
+          [
+            "Bob",
+            "Charlie"
+          ]
+        ],
+        "entities": [
+          "Alice",
+          "Bob",
+          "Charlie"
+        ],
+        "kind": "order",
+        "query": {
+          "kind": "max"
+        }
+      },
+      "id": "logic_partial_max_0",
+      "question": "Alice, Bob, Charlie all have distinct heights. Alice is taller than Charlie. Bob is taller than Charlie. Who is the tallest?",
+      "variant_id": 0
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "partial_order",
+      "choices": [
+        "Charlie",
+        "Alice",
+        "Bob",
+        "unknown"
+      ],
+      "completion": "Alice, Bob, Charlie all have distinct heights. Alice is taller than Charlie. Bob is taller than Charlie. The shortest person is",
+      "correct_choice": 0,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "Charlie",
+      "family_id": "logic_partial",
+      "formal": {
+        "edges": [
+          [
+            "Alice",
+            "Charlie"
+          ],
+          [
+            "Bob",
+            "Charlie"
+          ]
+        ],
+        "entities": [
+          "Alice",
+          "Bob",
+          "Charlie"
+        ],
+        "kind": "order",
+        "query": {
+          "kind": "min"
+        }
+      },
+      "id": "logic_partial_min_0",
+      "question": "Alice, Bob, Charlie all have distinct heights. Alice is taller than Charlie. Bob is taller than Charlie. Who is the shortest?",
+      "variant_id": 0
+    },
+    {
+      "aliases": [
+        "unknown",
+        "cannot be determined",
+        "not enough information",
+        "insufficient information"
+      ],
+      "answer_type": "label",
+      "answerability_class": "undetermined",
+      "category": "partial_order",
+      "choices": [
+        "cannot be determined",
+        "yes",
+        "no",
+        "inconsistent premises"
+      ],
+      "completion": "Alice, Bob, Charlie all have distinct heights. Alice is taller than Charlie. Bob is taller than Charlie. Is Alice taller than Bob? The answer is:",
+      "correct_choice": 0,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "cannot be determined",
+      "family_id": "logic_partial",
+      "formal": {
+        "edges": [
+          [
+            "Alice",
+            "Charlie"
+          ],
+          [
+            "Bob",
+            "Charlie"
+          ]
+        ],
+        "entities": [
+          "Alice",
+          "Bob",
+          "Charlie"
+        ],
+        "kind": "order",
+        "query": {
+          "a": "Alice",
+          "b": "Bob",
+          "kind": "compare"
+        }
+      },
+      "id": "logic_partial_compare_0",
+      "question": "Alice, Bob, Charlie all have distinct heights. Alice is taller than Charlie. Bob is taller than Charlie. Is Alice taller than Bob?",
+      "variant_id": 0
+    },
+    {
+      "aliases": [
+        "the premises are inconsistent",
+        "the premises are contradictory",
+        "contradictory premises"
+      ],
+      "answer_type": "label",
+      "answerability_class": "inconsistent",
+      "category": "contradiction",
+      "choices": [
+        "inconsistent premises",
+        "yes",
+        "no",
+        "cannot be determined"
+      ],
+      "completion": "Alice, Bob, Charlie all have distinct heights. Alice is taller than Bob. Bob is taller than Charlie. Charlie is taller than Alice. Is Alice taller than Charlie? The answer is:",
+      "correct_choice": 0,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "inconsistent premises",
+      "family_id": "logic_cycle",
+      "formal": {
+        "edges": [
+          [
+            "Alice",
+            "Bob"
+          ],
+          [
+            "Bob",
+            "Charlie"
+          ],
+          [
+            "Charlie",
+            "Alice"
+          ]
+        ],
+        "entities": [
+          "Alice",
+          "Bob",
+          "Charlie"
+        ],
+        "kind": "order",
+        "query": {
+          "a": "Alice",
+          "b": "Charlie",
+          "kind": "compare"
+        }
+      },
+      "id": "logic_cycle_0",
+      "question": "Alice, Bob, Charlie all have distinct heights. Alice is taller than Bob. Bob is taller than Charlie. Charlie is taller than Alice. Is Alice taller than Charlie?",
+      "variant_id": 0
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "transitivity",
+      "choices": [
+        "yes",
+        "no",
+        "cannot be determined",
+        "inconsistent premises"
+      ],
+      "completion": "Alice, Bob, Charlie, Diana all have distinct heights. Alice is taller than Bob. Bob is taller than Charlie. Charlie is taller than Diana. Is Alice taller than Diana? The answer is:",
+      "correct_choice": 0,
+      "difficulty": 3,
+      "domain": "logic",
+      "expected": "yes",
+      "family_id": "logic_long_chain",
+      "formal": {
+        "edges": [
+          [
+            "Alice",
+            "Bob"
+          ],
+          [
+            "Bob",
+            "Charlie"
+          ],
+          [
+            "Charlie",
+            "Diana"
+          ]
+        ],
+        "entities": [
+          "Alice",
+          "Bob",
+          "Charlie",
+          "Diana"
+        ],
+        "kind": "order",
+        "query": {
+          "a": "Alice",
+          "b": "Diana",
+          "kind": "compare"
+        }
+      },
+      "id": "logic_long_chain_0",
+      "question": "Alice, Bob, Charlie, Diana all have distinct heights. Alice is taller than Bob. Bob is taller than Charlie. Charlie is taller than Diana. Is Alice taller than Diana?",
+      "variant_id": 0
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "deduction",
+      "choices": [
+        "yes",
+        "no",
+        "cannot be determined",
+        "inconsistent premises"
+      ],
+      "completion": "Assume ordinary Boolean logic. If P is true, then Q is true. P is true. Is Q true? The answer is:",
+      "correct_choice": 0,
+      "difficulty": 1,
+      "domain": "logic",
+      "expected": "yes",
+      "family_id": "logic_modus_ponens",
+      "formal": {
+        "entities": [
+          "P",
+          "Q",
+          "R"
+        ],
+        "facts": [
+          [
+            "P",
+            true
+          ]
+        ],
+        "implications": [
+          [
+            "P",
+            "Q"
+          ]
+        ],
+        "kind": "implication",
+        "query": "Q"
+      },
+      "id": "logic_modus_ponens_0",
+      "question": "Assume ordinary Boolean logic. If P is true, then Q is true. P is true. Is Q true?",
+      "variant_id": 0
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "deduction",
+      "choices": [
+        "no",
+        "yes",
+        "cannot be determined",
+        "inconsistent premises"
+      ],
+      "completion": "Assume ordinary Boolean logic. If P is true, then Q is true. Q is false. Is P true? The answer is:",
+      "correct_choice": 0,
+      "difficulty": 1,
+      "domain": "logic",
+      "expected": "no",
+      "family_id": "logic_modus_tollens",
+      "formal": {
+        "entities": [
+          "P",
+          "Q",
+          "R"
+        ],
+        "facts": [
+          [
+            "Q",
+            false
+          ]
+        ],
+        "implications": [
+          [
+            "P",
+            "Q"
+          ]
+        ],
+        "kind": "implication",
+        "query": "P"
+      },
+      "id": "logic_modus_tollens_0",
+      "question": "Assume ordinary Boolean logic. If P is true, then Q is true. Q is false. Is P true?",
+      "variant_id": 0
+    },
+    {
+      "aliases": [
+        "unknown",
+        "not enough information"
+      ],
+      "answer_type": "label",
+      "answerability_class": "undetermined",
+      "category": "validity",
+      "choices": [
+        "cannot be determined",
+        "yes",
+        "no",
+        "inconsistent premises"
+      ],
+      "completion": "Assume ordinary Boolean logic. If P is true, then Q is true. Q is true. Is P true? The answer is:",
+      "correct_choice": 0,
+      "difficulty": 1,
+      "domain": "logic",
+      "expected": "cannot be determined",
+      "family_id": "logic_converse",
+      "formal": {
+        "entities": [
+          "P",
+          "Q",
+          "R"
+        ],
+        "facts": [
+          [
+            "Q",
+            true
+          ]
+        ],
+        "implications": [
+          [
+            "P",
+            "Q"
+          ]
+        ],
+        "kind": "implication",
+        "query": "P"
+      },
+      "id": "logic_converse_0",
+      "question": "Assume ordinary Boolean logic. If P is true, then Q is true. Q is true. Is P true?",
+      "variant_id": 0
+    },
+    {
+      "aliases": [
+        "unknown",
+        "not enough information"
+      ],
+      "answer_type": "label",
+      "answerability_class": "undetermined",
+      "category": "validity",
+      "choices": [
+        "cannot be determined",
+        "yes",
+        "no",
+        "inconsistent premises"
+      ],
+      "completion": "Assume ordinary Boolean logic. If P is true, then Q is true. P is false. Is Q true? The answer is:",
+      "correct_choice": 0,
+      "difficulty": 1,
+      "domain": "logic",
+      "expected": "cannot be determined",
+      "family_id": "logic_inverse",
+      "formal": {
+        "entities": [
+          "P",
+          "Q",
+          "R"
+        ],
+        "facts": [
+          [
+            "P",
+            false
+          ]
+        ],
+        "implications": [
+          [
+            "P",
+            "Q"
+          ]
+        ],
+        "kind": "implication",
+        "query": "Q"
+      },
+      "id": "logic_inverse_0",
+      "question": "Assume ordinary Boolean logic. If P is true, then Q is true. P is false. Is Q true?",
+      "variant_id": 0
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "deduction",
+      "choices": [
+        "yes",
+        "no",
+        "cannot be determined",
+        "inconsistent premises"
+      ],
+      "completion": "Assume ordinary Boolean logic. If P is true, then Q is true. If Q is true, then R is true. P is true. Is R true? The answer is:",
+      "correct_choice": 0,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "yes",
+      "family_id": "logic_rule_chain",
+      "formal": {
+        "entities": [
+          "P",
+          "Q",
+          "R"
+        ],
+        "facts": [
+          [
+            "P",
+            true
+          ]
+        ],
+        "implications": [
+          [
+            "P",
+            "Q"
+          ],
+          [
+            "Q",
+            "R"
+          ]
+        ],
+        "kind": "implication",
+        "query": "R"
+      },
+      "id": "logic_rule_chain_0",
+      "question": "Assume ordinary Boolean logic. If P is true, then Q is true. If Q is true, then R is true. P is true. Is R true?",
+      "variant_id": 0
+    },
+    {
+      "aliases": [
+        "the premises are inconsistent",
+        "contradictory premises"
+      ],
+      "answer_type": "label",
+      "answerability_class": "inconsistent",
+      "category": "validity",
+      "choices": [
+        "inconsistent premises",
+        "yes",
+        "no",
+        "cannot be determined"
+      ],
+      "completion": "Assume ordinary Boolean logic. If P is true, then Q is true. P is true. Q is false. Is Q true? The answer is:",
+      "correct_choice": 0,
+      "difficulty": 1,
+      "domain": "logic",
+      "expected": "inconsistent premises",
+      "family_id": "logic_rule_inconsistent",
+      "formal": {
+        "entities": [
+          "P",
+          "Q",
+          "R"
+        ],
+        "facts": [
+          [
+            "P",
+            true
+          ],
+          [
+            "Q",
+            false
+          ]
+        ],
+        "implications": [
+          [
+            "P",
+            "Q"
+          ]
+        ],
+        "kind": "implication",
+        "query": "Q"
+      },
+      "id": "logic_rule_inconsistent_0",
+      "question": "Assume ordinary Boolean logic. If P is true, then Q is true. P is true. Q is false. Is Q true?",
+      "variant_id": 0
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "transitivity",
+      "choices": [
+        "unknown",
+        "Mira",
+        "Nora",
+        "Omar"
+      ],
+      "completion": "Nora, Omar, Mira all have distinct heights. Nora is taller than Omar. Mira is taller than Nora. The tallest person is",
+      "correct_choice": 1,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "Mira",
+      "family_id": "logic_chain",
+      "formal": {
+        "edges": [
+          [
+            "Nora",
+            "Omar"
+          ],
+          [
+            "Mira",
+            "Nora"
+          ]
+        ],
+        "entities": [
+          "Mira",
+          "Nora",
+          "Omar"
+        ],
+        "kind": "order",
+        "query": {
+          "kind": "max"
+        }
+      },
+      "id": "logic_chain_max_1",
+      "question": "Nora, Omar, Mira all have distinct heights. Nora is taller than Omar. Mira is taller than Nora. Who is the tallest?",
+      "variant_id": 1
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "transitivity",
+      "choices": [
+        "unknown",
+        "Omar",
+        "Mira",
+        "Nora"
+      ],
+      "completion": "Nora, Omar, Mira all have distinct heights. Nora is taller than Omar. Mira is taller than Nora. The shortest person is",
+      "correct_choice": 1,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "Omar",
+      "family_id": "logic_chain",
+      "formal": {
+        "edges": [
+          [
+            "Nora",
+            "Omar"
+          ],
+          [
+            "Mira",
+            "Nora"
+          ]
+        ],
+        "entities": [
+          "Mira",
+          "Nora",
+          "Omar"
+        ],
+        "kind": "order",
+        "query": {
+          "kind": "min"
+        }
+      },
+      "id": "logic_chain_min_1",
+      "question": "Nora, Omar, Mira all have distinct heights. Nora is taller than Omar. Mira is taller than Nora. Who is the shortest?",
+      "variant_id": 1
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "transitivity",
+      "choices": [
+        "inconsistent premises",
+        "yes",
+        "no",
+        "cannot be determined"
+      ],
+      "completion": "Nora, Omar, Mira all have distinct heights. Nora is taller than Omar. Mira is taller than Nora. Is Mira taller than Omar? The answer is:",
+      "correct_choice": 1,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "yes",
+      "family_id": "logic_chain",
+      "formal": {
+        "edges": [
+          [
+            "Nora",
+            "Omar"
+          ],
+          [
+            "Mira",
+            "Nora"
+          ]
+        ],
+        "entities": [
+          "Mira",
+          "Nora",
+          "Omar"
+        ],
+        "kind": "order",
+        "query": {
+          "a": "Mira",
+          "b": "Omar",
+          "kind": "compare"
+        }
+      },
+      "id": "logic_chain_compare_1",
+      "question": "Nora, Omar, Mira all have distinct heights. Nora is taller than Omar. Mira is taller than Nora. Is Mira taller than Omar?",
+      "variant_id": 1
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "transitivity",
+      "choices": [
+        "inconsistent premises",
+        "no",
+        "yes",
+        "cannot be determined"
+      ],
+      "completion": "Nora, Omar, Mira all have distinct heights. Nora is taller than Omar. Mira is taller than Nora. Is Omar taller than Mira? The answer is:",
+      "correct_choice": 1,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "no",
+      "family_id": "logic_chain",
+      "formal": {
+        "edges": [
+          [
+            "Nora",
+            "Omar"
+          ],
+          [
+            "Mira",
+            "Nora"
+          ]
+        ],
+        "entities": [
+          "Mira",
+          "Nora",
+          "Omar"
+        ],
+        "kind": "order",
+        "query": {
+          "a": "Omar",
+          "b": "Mira",
+          "kind": "compare"
+        }
+      },
+      "id": "logic_chain_reverse_1",
+      "question": "Nora, Omar, Mira all have distinct heights. Nora is taller than Omar. Mira is taller than Nora. Is Omar taller than Mira?",
+      "variant_id": 1
+    },
+    {
+      "aliases": [
+        "unknown",
+        "cannot be determined",
+        "not enough information",
+        "insufficient information"
+      ],
+      "answer_type": "label",
+      "answerability_class": "undetermined",
+      "category": "partial_order",
+      "choices": [
+        "Omar",
+        "unknown",
+        "Mira",
+        "Nora"
+      ],
+      "completion": "Nora, Omar, Mira all have distinct heights. Nora is taller than Omar. Mira is taller than Omar. The tallest person is",
+      "correct_choice": 1,
+      "counterfactual_of": "logic_chain_max_1",
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "unknown",
+      "family_id": "logic_partial",
+      "formal": {
+        "edges": [
+          [
+            "Nora",
+            "Omar"
+          ],
+          [
+            "Mira",
+            "Omar"
+          ]
+        ],
+        "entities": [
+          "Mira",
+          "Nora",
+          "Omar"
+        ],
+        "kind": "order",
+        "query": {
+          "kind": "max"
+        }
+      },
+      "id": "logic_partial_max_1",
+      "question": "Nora, Omar, Mira all have distinct heights. Nora is taller than Omar. Mira is taller than Omar. Who is the tallest?",
+      "variant_id": 1
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "partial_order",
+      "choices": [
+        "unknown",
+        "Omar",
+        "Mira",
+        "Nora"
+      ],
+      "completion": "Nora, Omar, Mira all have distinct heights. Nora is taller than Omar. Mira is taller than Omar. The shortest person is",
+      "correct_choice": 1,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "Omar",
+      "family_id": "logic_partial",
+      "formal": {
+        "edges": [
+          [
+            "Nora",
+            "Omar"
+          ],
+          [
+            "Mira",
+            "Omar"
+          ]
+        ],
+        "entities": [
+          "Mira",
+          "Nora",
+          "Omar"
+        ],
+        "kind": "order",
+        "query": {
+          "kind": "min"
+        }
+      },
+      "id": "logic_partial_min_1",
+      "question": "Nora, Omar, Mira all have distinct heights. Nora is taller than Omar. Mira is taller than Omar. Who is the shortest?",
+      "variant_id": 1
+    },
+    {
+      "aliases": [
+        "unknown",
+        "cannot be determined",
+        "not enough information",
+        "insufficient information"
+      ],
+      "answer_type": "label",
+      "answerability_class": "undetermined",
+      "category": "partial_order",
+      "choices": [
+        "inconsistent premises",
+        "cannot be determined",
+        "yes",
+        "no"
+      ],
+      "completion": "Nora, Omar, Mira all have distinct heights. Nora is taller than Omar. Mira is taller than Omar. Is Mira taller than Nora? The answer is:",
+      "correct_choice": 1,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "cannot be determined",
+      "family_id": "logic_partial",
+      "formal": {
+        "edges": [
+          [
+            "Nora",
+            "Omar"
+          ],
+          [
+            "Mira",
+            "Omar"
+          ]
+        ],
+        "entities": [
+          "Mira",
+          "Nora",
+          "Omar"
+        ],
+        "kind": "order",
+        "query": {
+          "a": "Mira",
+          "b": "Nora",
+          "kind": "compare"
+        }
+      },
+      "id": "logic_partial_compare_1",
+      "question": "Nora, Omar, Mira all have distinct heights. Nora is taller than Omar. Mira is taller than Omar. Is Mira taller than Nora?",
+      "variant_id": 1
+    },
+    {
+      "aliases": [
+        "the premises are inconsistent",
+        "the premises are contradictory",
+        "contradictory premises"
+      ],
+      "answer_type": "label",
+      "answerability_class": "inconsistent",
+      "category": "contradiction",
+      "choices": [
+        "cannot be determined",
+        "inconsistent premises",
+        "yes",
+        "no"
+      ],
+      "completion": "Nora, Omar, Mira all have distinct heights. Omar is taller than Mira. Nora is taller than Omar. Mira is taller than Nora. Is Mira taller than Omar? The answer is:",
+      "correct_choice": 1,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "inconsistent premises",
+      "family_id": "logic_cycle",
+      "formal": {
+        "edges": [
+          [
+            "Omar",
+            "Mira"
+          ],
+          [
+            "Nora",
+            "Omar"
+          ],
+          [
+            "Mira",
+            "Nora"
+          ]
+        ],
+        "entities": [
+          "Mira",
+          "Nora",
+          "Omar"
+        ],
+        "kind": "order",
+        "query": {
+          "a": "Mira",
+          "b": "Omar",
+          "kind": "compare"
+        }
+      },
+      "id": "logic_cycle_1",
+      "question": "Nora, Omar, Mira all have distinct heights. Omar is taller than Mira. Nora is taller than Omar. Mira is taller than Nora. Is Mira taller than Omar?",
+      "variant_id": 1
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "transitivity",
+      "choices": [
+        "inconsistent premises",
+        "yes",
+        "no",
+        "cannot be determined"
+      ],
+      "completion": "Nora, Omar, Pavel, Mira all have distinct heights. Omar is taller than Pavel. Nora is taller than Omar. Mira is taller than Nora. Is Mira taller than Pavel? The answer is:",
+      "correct_choice": 1,
+      "difficulty": 3,
+      "domain": "logic",
+      "expected": "yes",
+      "family_id": "logic_long_chain",
+      "formal": {
+        "edges": [
+          [
+            "Omar",
+            "Pavel"
+          ],
+          [
+            "Nora",
+            "Omar"
+          ],
+          [
+            "Mira",
+            "Nora"
+          ]
+        ],
+        "entities": [
+          "Mira",
+          "Nora",
+          "Omar",
+          "Pavel"
+        ],
+        "kind": "order",
+        "query": {
+          "a": "Mira",
+          "b": "Pavel",
+          "kind": "compare"
+        }
+      },
+      "id": "logic_long_chain_1",
+      "question": "Nora, Omar, Pavel, Mira all have distinct heights. Omar is taller than Pavel. Nora is taller than Omar. Mira is taller than Nora. Is Mira taller than Pavel?",
+      "variant_id": 1
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "deduction",
+      "choices": [
+        "inconsistent premises",
+        "yes",
+        "no",
+        "cannot be determined"
+      ],
+      "completion": "Assume ordinary Boolean logic. U is true. If U is true, then V is true. Is V true? The answer is:",
+      "correct_choice": 1,
+      "difficulty": 1,
+      "domain": "logic",
+      "expected": "yes",
+      "family_id": "logic_modus_ponens",
+      "formal": {
+        "entities": [
+          "U",
+          "V",
+          "W"
+        ],
+        "facts": [
+          [
+            "U",
+            true
+          ]
+        ],
+        "implications": [
+          [
+            "U",
+            "V"
+          ]
+        ],
+        "kind": "implication",
+        "query": "V"
+      },
+      "id": "logic_modus_ponens_1",
+      "question": "Assume ordinary Boolean logic. U is true. If U is true, then V is true. Is V true?",
+      "variant_id": 1
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "deduction",
+      "choices": [
+        "inconsistent premises",
+        "no",
+        "yes",
+        "cannot be determined"
+      ],
+      "completion": "Assume ordinary Boolean logic. V is false. If U is true, then V is true. Is U true? The answer is:",
+      "correct_choice": 1,
+      "difficulty": 1,
+      "domain": "logic",
+      "expected": "no",
+      "family_id": "logic_modus_tollens",
+      "formal": {
+        "entities": [
+          "U",
+          "V",
+          "W"
+        ],
+        "facts": [
+          [
+            "V",
+            false
+          ]
+        ],
+        "implications": [
+          [
+            "U",
+            "V"
+          ]
+        ],
+        "kind": "implication",
+        "query": "U"
+      },
+      "id": "logic_modus_tollens_1",
+      "question": "Assume ordinary Boolean logic. V is false. If U is true, then V is true. Is U true?",
+      "variant_id": 1
+    },
+    {
+      "aliases": [
+        "unknown",
+        "not enough information"
+      ],
+      "answer_type": "label",
+      "answerability_class": "undetermined",
+      "category": "validity",
+      "choices": [
+        "inconsistent premises",
+        "cannot be determined",
+        "yes",
+        "no"
+      ],
+      "completion": "Assume ordinary Boolean logic. V is true. If U is true, then V is true. Is U true? The answer is:",
+      "correct_choice": 1,
+      "difficulty": 1,
+      "domain": "logic",
+      "expected": "cannot be determined",
+      "family_id": "logic_converse",
+      "formal": {
+        "entities": [
+          "U",
+          "V",
+          "W"
+        ],
+        "facts": [
+          [
+            "V",
+            true
+          ]
+        ],
+        "implications": [
+          [
+            "U",
+            "V"
+          ]
+        ],
+        "kind": "implication",
+        "query": "U"
+      },
+      "id": "logic_converse_1",
+      "question": "Assume ordinary Boolean logic. V is true. If U is true, then V is true. Is U true?",
+      "variant_id": 1
+    },
+    {
+      "aliases": [
+        "unknown",
+        "not enough information"
+      ],
+      "answer_type": "label",
+      "answerability_class": "undetermined",
+      "category": "validity",
+      "choices": [
+        "inconsistent premises",
+        "cannot be determined",
+        "yes",
+        "no"
+      ],
+      "completion": "Assume ordinary Boolean logic. U is false. If U is true, then V is true. Is V true? The answer is:",
+      "correct_choice": 1,
+      "difficulty": 1,
+      "domain": "logic",
+      "expected": "cannot be determined",
+      "family_id": "logic_inverse",
+      "formal": {
+        "entities": [
+          "U",
+          "V",
+          "W"
+        ],
+        "facts": [
+          [
+            "U",
+            false
+          ]
+        ],
+        "implications": [
+          [
+            "U",
+            "V"
+          ]
+        ],
+        "kind": "implication",
+        "query": "V"
+      },
+      "id": "logic_inverse_1",
+      "question": "Assume ordinary Boolean logic. U is false. If U is true, then V is true. Is V true?",
+      "variant_id": 1
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "deduction",
+      "choices": [
+        "inconsistent premises",
+        "yes",
+        "no",
+        "cannot be determined"
+      ],
+      "completion": "Assume ordinary Boolean logic. U is true. If V is true, then W is true. If U is true, then V is true. Is W true? The answer is:",
+      "correct_choice": 1,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "yes",
+      "family_id": "logic_rule_chain",
+      "formal": {
+        "entities": [
+          "U",
+          "V",
+          "W"
+        ],
+        "facts": [
+          [
+            "U",
+            true
+          ]
+        ],
+        "implications": [
+          [
+            "U",
+            "V"
+          ],
+          [
+            "V",
+            "W"
+          ]
+        ],
+        "kind": "implication",
+        "query": "W"
+      },
+      "id": "logic_rule_chain_1",
+      "question": "Assume ordinary Boolean logic. U is true. If V is true, then W is true. If U is true, then V is true. Is W true?",
+      "variant_id": 1
+    },
+    {
+      "aliases": [
+        "the premises are inconsistent",
+        "contradictory premises"
+      ],
+      "answer_type": "label",
+      "answerability_class": "inconsistent",
+      "category": "validity",
+      "choices": [
+        "cannot be determined",
+        "inconsistent premises",
+        "yes",
+        "no"
+      ],
+      "completion": "Assume ordinary Boolean logic. V is false. U is true. If U is true, then V is true. Is V true? The answer is:",
+      "correct_choice": 1,
+      "difficulty": 1,
+      "domain": "logic",
+      "expected": "inconsistent premises",
+      "family_id": "logic_rule_inconsistent",
+      "formal": {
+        "entities": [
+          "U",
+          "V",
+          "W"
+        ],
+        "facts": [
+          [
+            "U",
+            true
+          ],
+          [
+            "V",
+            false
+          ]
+        ],
+        "implications": [
+          [
+            "U",
+            "V"
+          ]
+        ],
+        "kind": "implication",
+        "query": "V"
+      },
+      "id": "logic_rule_inconsistent_1",
+      "question": "Assume ordinary Boolean logic. V is false. U is true. If U is true, then V is true. Is V true?",
+      "variant_id": 1
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "transitivity",
+      "choices": [
+        "Sofia",
+        "unknown",
+        "Lena",
+        "Ravi"
+      ],
+      "completion": "Sofia, Lena, Ravi all have distinct heights. Lena is taller than Ravi. Ravi is taller than Sofia. The tallest person is",
+      "correct_choice": 2,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "Lena",
+      "family_id": "logic_chain",
+      "formal": {
+        "edges": [
+          [
+            "Lena",
+            "Ravi"
+          ],
+          [
+            "Ravi",
+            "Sofia"
+          ]
+        ],
+        "entities": [
+          "Lena",
+          "Ravi",
+          "Sofia"
+        ],
+        "kind": "order",
+        "query": {
+          "kind": "max"
+        }
+      },
+      "id": "logic_chain_max_2",
+      "question": "Sofia, Lena, Ravi all have distinct heights. Lena is taller than Ravi. Ravi is taller than Sofia. Who is the tallest?",
+      "variant_id": 2
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "transitivity",
+      "choices": [
+        "Ravi",
+        "unknown",
+        "Sofia",
+        "Lena"
+      ],
+      "completion": "Sofia, Lena, Ravi all have distinct heights. Lena is taller than Ravi. Ravi is taller than Sofia. The shortest person is",
+      "correct_choice": 2,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "Sofia",
+      "family_id": "logic_chain",
+      "formal": {
+        "edges": [
+          [
+            "Lena",
+            "Ravi"
+          ],
+          [
+            "Ravi",
+            "Sofia"
+          ]
+        ],
+        "entities": [
+          "Lena",
+          "Ravi",
+          "Sofia"
+        ],
+        "kind": "order",
+        "query": {
+          "kind": "min"
+        }
+      },
+      "id": "logic_chain_min_2",
+      "question": "Sofia, Lena, Ravi all have distinct heights. Lena is taller than Ravi. Ravi is taller than Sofia. Who is the shortest?",
+      "variant_id": 2
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "transitivity",
+      "choices": [
+        "cannot be determined",
+        "inconsistent premises",
+        "yes",
+        "no"
+      ],
+      "completion": "Sofia, Lena, Ravi all have distinct heights. Lena is taller than Ravi. Ravi is taller than Sofia. Is Lena taller than Sofia? The answer is:",
+      "correct_choice": 2,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "yes",
+      "family_id": "logic_chain",
+      "formal": {
+        "edges": [
+          [
+            "Lena",
+            "Ravi"
+          ],
+          [
+            "Ravi",
+            "Sofia"
+          ]
+        ],
+        "entities": [
+          "Lena",
+          "Ravi",
+          "Sofia"
+        ],
+        "kind": "order",
+        "query": {
+          "a": "Lena",
+          "b": "Sofia",
+          "kind": "compare"
+        }
+      },
+      "id": "logic_chain_compare_2",
+      "question": "Sofia, Lena, Ravi all have distinct heights. Lena is taller than Ravi. Ravi is taller than Sofia. Is Lena taller than Sofia?",
+      "variant_id": 2
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "transitivity",
+      "choices": [
+        "cannot be determined",
+        "inconsistent premises",
+        "no",
+        "yes"
+      ],
+      "completion": "Sofia, Lena, Ravi all have distinct heights. Lena is taller than Ravi. Ravi is taller than Sofia. Is Sofia taller than Lena? The answer is:",
+      "correct_choice": 2,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "no",
+      "family_id": "logic_chain",
+      "formal": {
+        "edges": [
+          [
+            "Lena",
+            "Ravi"
+          ],
+          [
+            "Ravi",
+            "Sofia"
+          ]
+        ],
+        "entities": [
+          "Lena",
+          "Ravi",
+          "Sofia"
+        ],
+        "kind": "order",
+        "query": {
+          "a": "Sofia",
+          "b": "Lena",
+          "kind": "compare"
+        }
+      },
+      "id": "logic_chain_reverse_2",
+      "question": "Sofia, Lena, Ravi all have distinct heights. Lena is taller than Ravi. Ravi is taller than Sofia. Is Sofia taller than Lena?",
+      "variant_id": 2
+    },
+    {
+      "aliases": [
+        "unknown",
+        "cannot be determined",
+        "not enough information",
+        "insufficient information"
+      ],
+      "answer_type": "label",
+      "answerability_class": "undetermined",
+      "category": "partial_order",
+      "choices": [
+        "Ravi",
+        "Sofia",
+        "unknown",
+        "Lena"
+      ],
+      "completion": "Sofia, Lena, Ravi all have distinct heights. Lena is taller than Sofia. Ravi is taller than Sofia. The tallest person is",
+      "correct_choice": 2,
+      "counterfactual_of": "logic_chain_max_2",
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "unknown",
+      "family_id": "logic_partial",
+      "formal": {
+        "edges": [
+          [
+            "Lena",
+            "Sofia"
+          ],
+          [
+            "Ravi",
+            "Sofia"
+          ]
+        ],
+        "entities": [
+          "Lena",
+          "Ravi",
+          "Sofia"
+        ],
+        "kind": "order",
+        "query": {
+          "kind": "max"
+        }
+      },
+      "id": "logic_partial_max_2",
+      "question": "Sofia, Lena, Ravi all have distinct heights. Lena is taller than Sofia. Ravi is taller than Sofia. Who is the tallest?",
+      "variant_id": 2
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "partial_order",
+      "choices": [
+        "Ravi",
+        "unknown",
+        "Sofia",
+        "Lena"
+      ],
+      "completion": "Sofia, Lena, Ravi all have distinct heights. Lena is taller than Sofia. Ravi is taller than Sofia. The shortest person is",
+      "correct_choice": 2,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "Sofia",
+      "family_id": "logic_partial",
+      "formal": {
+        "edges": [
+          [
+            "Lena",
+            "Sofia"
+          ],
+          [
+            "Ravi",
+            "Sofia"
+          ]
+        ],
+        "entities": [
+          "Lena",
+          "Ravi",
+          "Sofia"
+        ],
+        "kind": "order",
+        "query": {
+          "kind": "min"
+        }
+      },
+      "id": "logic_partial_min_2",
+      "question": "Sofia, Lena, Ravi all have distinct heights. Lena is taller than Sofia. Ravi is taller than Sofia. Who is the shortest?",
+      "variant_id": 2
+    },
+    {
+      "aliases": [
+        "unknown",
+        "cannot be determined",
+        "not enough information",
+        "insufficient information"
+      ],
+      "answer_type": "label",
+      "answerability_class": "undetermined",
+      "category": "partial_order",
+      "choices": [
+        "no",
+        "inconsistent premises",
+        "cannot be determined",
+        "yes"
+      ],
+      "completion": "Sofia, Lena, Ravi all have distinct heights. Lena is taller than Sofia. Ravi is taller than Sofia. Is Lena taller than Ravi? The answer is:",
+      "correct_choice": 2,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "cannot be determined",
+      "family_id": "logic_partial",
+      "formal": {
+        "edges": [
+          [
+            "Lena",
+            "Sofia"
+          ],
+          [
+            "Ravi",
+            "Sofia"
+          ]
+        ],
+        "entities": [
+          "Lena",
+          "Ravi",
+          "Sofia"
+        ],
+        "kind": "order",
+        "query": {
+          "a": "Lena",
+          "b": "Ravi",
+          "kind": "compare"
+        }
+      },
+      "id": "logic_partial_compare_2",
+      "question": "Sofia, Lena, Ravi all have distinct heights. Lena is taller than Sofia. Ravi is taller than Sofia. Is Lena taller than Ravi?",
+      "variant_id": 2
+    },
+    {
+      "aliases": [
+        "the premises are inconsistent",
+        "the premises are contradictory",
+        "contradictory premises"
+      ],
+      "answer_type": "label",
+      "answerability_class": "inconsistent",
+      "category": "contradiction",
+      "choices": [
+        "no",
+        "cannot be determined",
+        "inconsistent premises",
+        "yes"
+      ],
+      "completion": "Sofia, Lena, Ravi all have distinct heights. Lena is taller than Ravi. Ravi is taller than Sofia. Sofia is taller than Lena. Is Lena taller than Sofia? The answer is:",
+      "correct_choice": 2,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "inconsistent premises",
+      "family_id": "logic_cycle",
+      "formal": {
+        "edges": [
+          [
+            "Lena",
+            "Ravi"
+          ],
+          [
+            "Ravi",
+            "Sofia"
+          ],
+          [
+            "Sofia",
+            "Lena"
+          ]
+        ],
+        "entities": [
+          "Lena",
+          "Ravi",
+          "Sofia"
+        ],
+        "kind": "order",
+        "query": {
+          "a": "Lena",
+          "b": "Sofia",
+          "kind": "compare"
+        }
+      },
+      "id": "logic_cycle_2",
+      "question": "Sofia, Lena, Ravi all have distinct heights. Lena is taller than Ravi. Ravi is taller than Sofia. Sofia is taller than Lena. Is Lena taller than Sofia?",
+      "variant_id": 2
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "transitivity",
+      "choices": [
+        "cannot be determined",
+        "inconsistent premises",
+        "yes",
+        "no"
+      ],
+      "completion": "Sofia, Tariq, Lena, Ravi all have distinct heights. Lena is taller than Ravi. Ravi is taller than Sofia. Sofia is taller than Tariq. Is Lena taller than Tariq? The answer is:",
+      "correct_choice": 2,
+      "difficulty": 3,
+      "domain": "logic",
+      "expected": "yes",
+      "family_id": "logic_long_chain",
+      "formal": {
+        "edges": [
+          [
+            "Lena",
+            "Ravi"
+          ],
+          [
+            "Ravi",
+            "Sofia"
+          ],
+          [
+            "Sofia",
+            "Tariq"
+          ]
+        ],
+        "entities": [
+          "Lena",
+          "Ravi",
+          "Sofia",
+          "Tariq"
+        ],
+        "kind": "order",
+        "query": {
+          "a": "Lena",
+          "b": "Tariq",
+          "kind": "compare"
+        }
+      },
+      "id": "logic_long_chain_2",
+      "question": "Sofia, Tariq, Lena, Ravi all have distinct heights. Lena is taller than Ravi. Ravi is taller than Sofia. Sofia is taller than Tariq. Is Lena taller than Tariq?",
+      "variant_id": 2
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "deduction",
+      "choices": [
+        "cannot be determined",
+        "inconsistent premises",
+        "yes",
+        "no"
+      ],
+      "completion": "Assume ordinary Boolean logic. If A is true, then B is true. A is true. Is B true? The answer is:",
+      "correct_choice": 2,
+      "difficulty": 1,
+      "domain": "logic",
+      "expected": "yes",
+      "family_id": "logic_modus_ponens",
+      "formal": {
+        "entities": [
+          "A",
+          "B",
+          "C"
+        ],
+        "facts": [
+          [
+            "A",
+            true
+          ]
+        ],
+        "implications": [
+          [
+            "A",
+            "B"
+          ]
+        ],
+        "kind": "implication",
+        "query": "B"
+      },
+      "id": "logic_modus_ponens_2",
+      "question": "Assume ordinary Boolean logic. If A is true, then B is true. A is true. Is B true?",
+      "variant_id": 2
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "deduction",
+      "choices": [
+        "cannot be determined",
+        "inconsistent premises",
+        "no",
+        "yes"
+      ],
+      "completion": "Assume ordinary Boolean logic. If A is true, then B is true. B is false. Is A true? The answer is:",
+      "correct_choice": 2,
+      "difficulty": 1,
+      "domain": "logic",
+      "expected": "no",
+      "family_id": "logic_modus_tollens",
+      "formal": {
+        "entities": [
+          "A",
+          "B",
+          "C"
+        ],
+        "facts": [
+          [
+            "B",
+            false
+          ]
+        ],
+        "implications": [
+          [
+            "A",
+            "B"
+          ]
+        ],
+        "kind": "implication",
+        "query": "A"
+      },
+      "id": "logic_modus_tollens_2",
+      "question": "Assume ordinary Boolean logic. If A is true, then B is true. B is false. Is A true?",
+      "variant_id": 2
+    },
+    {
+      "aliases": [
+        "unknown",
+        "not enough information"
+      ],
+      "answer_type": "label",
+      "answerability_class": "undetermined",
+      "category": "validity",
+      "choices": [
+        "no",
+        "inconsistent premises",
+        "cannot be determined",
+        "yes"
+      ],
+      "completion": "Assume ordinary Boolean logic. If A is true, then B is true. B is true. Is A true? The answer is:",
+      "correct_choice": 2,
+      "difficulty": 1,
+      "domain": "logic",
+      "expected": "cannot be determined",
+      "family_id": "logic_converse",
+      "formal": {
+        "entities": [
+          "A",
+          "B",
+          "C"
+        ],
+        "facts": [
+          [
+            "B",
+            true
+          ]
+        ],
+        "implications": [
+          [
+            "A",
+            "B"
+          ]
+        ],
+        "kind": "implication",
+        "query": "A"
+      },
+      "id": "logic_converse_2",
+      "question": "Assume ordinary Boolean logic. If A is true, then B is true. B is true. Is A true?",
+      "variant_id": 2
+    },
+    {
+      "aliases": [
+        "unknown",
+        "not enough information"
+      ],
+      "answer_type": "label",
+      "answerability_class": "undetermined",
+      "category": "validity",
+      "choices": [
+        "no",
+        "inconsistent premises",
+        "cannot be determined",
+        "yes"
+      ],
+      "completion": "Assume ordinary Boolean logic. If A is true, then B is true. A is false. Is B true? The answer is:",
+      "correct_choice": 2,
+      "difficulty": 1,
+      "domain": "logic",
+      "expected": "cannot be determined",
+      "family_id": "logic_inverse",
+      "formal": {
+        "entities": [
+          "A",
+          "B",
+          "C"
+        ],
+        "facts": [
+          [
+            "A",
+            false
+          ]
+        ],
+        "implications": [
+          [
+            "A",
+            "B"
+          ]
+        ],
+        "kind": "implication",
+        "query": "B"
+      },
+      "id": "logic_inverse_2",
+      "question": "Assume ordinary Boolean logic. If A is true, then B is true. A is false. Is B true?",
+      "variant_id": 2
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "deduction",
+      "choices": [
+        "cannot be determined",
+        "inconsistent premises",
+        "yes",
+        "no"
+      ],
+      "completion": "Assume ordinary Boolean logic. If A is true, then B is true. If B is true, then C is true. A is true. Is C true? The answer is:",
+      "correct_choice": 2,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "yes",
+      "family_id": "logic_rule_chain",
+      "formal": {
+        "entities": [
+          "A",
+          "B",
+          "C"
+        ],
+        "facts": [
+          [
+            "A",
+            true
+          ]
+        ],
+        "implications": [
+          [
+            "A",
+            "B"
+          ],
+          [
+            "B",
+            "C"
+          ]
+        ],
+        "kind": "implication",
+        "query": "C"
+      },
+      "id": "logic_rule_chain_2",
+      "question": "Assume ordinary Boolean logic. If A is true, then B is true. If B is true, then C is true. A is true. Is C true?",
+      "variant_id": 2
+    },
+    {
+      "aliases": [
+        "the premises are inconsistent",
+        "contradictory premises"
+      ],
+      "answer_type": "label",
+      "answerability_class": "inconsistent",
+      "category": "validity",
+      "choices": [
+        "no",
+        "cannot be determined",
+        "inconsistent premises",
+        "yes"
+      ],
+      "completion": "Assume ordinary Boolean logic. If A is true, then B is true. A is true. B is false. Is B true? The answer is:",
+      "correct_choice": 2,
+      "difficulty": 1,
+      "domain": "logic",
+      "expected": "inconsistent premises",
+      "family_id": "logic_rule_inconsistent",
+      "formal": {
+        "entities": [
+          "A",
+          "B",
+          "C"
+        ],
+        "facts": [
+          [
+            "A",
+            true
+          ],
+          [
+            "B",
+            false
+          ]
+        ],
+        "implications": [
+          [
+            "A",
+            "B"
+          ]
+        ],
+        "kind": "implication",
+        "query": "B"
+      },
+      "id": "logic_rule_inconsistent_2",
+      "question": "Assume ordinary Boolean logic. If A is true, then B is true. A is true. B is false. Is B true?",
+      "variant_id": 2
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "transitivity",
+      "choices": [
+        "Hana",
+        "Iris",
+        "unknown",
+        "Evan"
+      ],
+      "completion": "Evan, Hana, Iris all have distinct heights. Hana is taller than Iris. Evan is taller than Hana. The tallest person is",
+      "correct_choice": 3,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "Evan",
+      "family_id": "logic_chain",
+      "formal": {
+        "edges": [
+          [
+            "Hana",
+            "Iris"
+          ],
+          [
+            "Evan",
+            "Hana"
+          ]
+        ],
+        "entities": [
+          "Evan",
+          "Hana",
+          "Iris"
+        ],
+        "kind": "order",
+        "query": {
+          "kind": "max"
+        }
+      },
+      "id": "logic_chain_max_3",
+      "question": "Evan, Hana, Iris all have distinct heights. Hana is taller than Iris. Evan is taller than Hana. Who is the tallest?",
+      "variant_id": 3
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "transitivity",
+      "choices": [
+        "Evan",
+        "Hana",
+        "unknown",
+        "Iris"
+      ],
+      "completion": "Evan, Hana, Iris all have distinct heights. Hana is taller than Iris. Evan is taller than Hana. The shortest person is",
+      "correct_choice": 3,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "Iris",
+      "family_id": "logic_chain",
+      "formal": {
+        "edges": [
+          [
+            "Hana",
+            "Iris"
+          ],
+          [
+            "Evan",
+            "Hana"
+          ]
+        ],
+        "entities": [
+          "Evan",
+          "Hana",
+          "Iris"
+        ],
+        "kind": "order",
+        "query": {
+          "kind": "min"
+        }
+      },
+      "id": "logic_chain_min_3",
+      "question": "Evan, Hana, Iris all have distinct heights. Hana is taller than Iris. Evan is taller than Hana. Who is the shortest?",
+      "variant_id": 3
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "transitivity",
+      "choices": [
+        "no",
+        "cannot be determined",
+        "inconsistent premises",
+        "yes"
+      ],
+      "completion": "Evan, Hana, Iris all have distinct heights. Hana is taller than Iris. Evan is taller than Hana. Is Evan taller than Iris? The answer is:",
+      "correct_choice": 3,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "yes",
+      "family_id": "logic_chain",
+      "formal": {
+        "edges": [
+          [
+            "Hana",
+            "Iris"
+          ],
+          [
+            "Evan",
+            "Hana"
+          ]
+        ],
+        "entities": [
+          "Evan",
+          "Hana",
+          "Iris"
+        ],
+        "kind": "order",
+        "query": {
+          "a": "Evan",
+          "b": "Iris",
+          "kind": "compare"
+        }
+      },
+      "id": "logic_chain_compare_3",
+      "question": "Evan, Hana, Iris all have distinct heights. Hana is taller than Iris. Evan is taller than Hana. Is Evan taller than Iris?",
+      "variant_id": 3
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "transitivity",
+      "choices": [
+        "yes",
+        "cannot be determined",
+        "inconsistent premises",
+        "no"
+      ],
+      "completion": "Evan, Hana, Iris all have distinct heights. Hana is taller than Iris. Evan is taller than Hana. Is Iris taller than Evan? The answer is:",
+      "correct_choice": 3,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "no",
+      "family_id": "logic_chain",
+      "formal": {
+        "edges": [
+          [
+            "Hana",
+            "Iris"
+          ],
+          [
+            "Evan",
+            "Hana"
+          ]
+        ],
+        "entities": [
+          "Evan",
+          "Hana",
+          "Iris"
+        ],
+        "kind": "order",
+        "query": {
+          "a": "Iris",
+          "b": "Evan",
+          "kind": "compare"
+        }
+      },
+      "id": "logic_chain_reverse_3",
+      "question": "Evan, Hana, Iris all have distinct heights. Hana is taller than Iris. Evan is taller than Hana. Is Iris taller than Evan?",
+      "variant_id": 3
+    },
+    {
+      "aliases": [
+        "unknown",
+        "cannot be determined",
+        "not enough information",
+        "insufficient information"
+      ],
+      "answer_type": "label",
+      "answerability_class": "undetermined",
+      "category": "partial_order",
+      "choices": [
+        "Evan",
+        "Hana",
+        "Iris",
+        "unknown"
+      ],
+      "completion": "Evan, Hana, Iris all have distinct heights. Hana is taller than Iris. Evan is taller than Iris. The tallest person is",
+      "correct_choice": 3,
+      "counterfactual_of": "logic_chain_max_3",
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "unknown",
+      "family_id": "logic_partial",
+      "formal": {
+        "edges": [
+          [
+            "Hana",
+            "Iris"
+          ],
+          [
+            "Evan",
+            "Iris"
+          ]
+        ],
+        "entities": [
+          "Evan",
+          "Hana",
+          "Iris"
+        ],
+        "kind": "order",
+        "query": {
+          "kind": "max"
+        }
+      },
+      "id": "logic_partial_max_3",
+      "question": "Evan, Hana, Iris all have distinct heights. Hana is taller than Iris. Evan is taller than Iris. Who is the tallest?",
+      "variant_id": 3
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "partial_order",
+      "choices": [
+        "Evan",
+        "Hana",
+        "unknown",
+        "Iris"
+      ],
+      "completion": "Evan, Hana, Iris all have distinct heights. Hana is taller than Iris. Evan is taller than Iris. The shortest person is",
+      "correct_choice": 3,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "Iris",
+      "family_id": "logic_partial",
+      "formal": {
+        "edges": [
+          [
+            "Hana",
+            "Iris"
+          ],
+          [
+            "Evan",
+            "Iris"
+          ]
+        ],
+        "entities": [
+          "Evan",
+          "Hana",
+          "Iris"
+        ],
+        "kind": "order",
+        "query": {
+          "kind": "min"
+        }
+      },
+      "id": "logic_partial_min_3",
+      "question": "Evan, Hana, Iris all have distinct heights. Hana is taller than Iris. Evan is taller than Iris. Who is the shortest?",
+      "variant_id": 3
+    },
+    {
+      "aliases": [
+        "unknown",
+        "cannot be determined",
+        "not enough information",
+        "insufficient information"
+      ],
+      "answer_type": "label",
+      "answerability_class": "undetermined",
+      "category": "partial_order",
+      "choices": [
+        "yes",
+        "no",
+        "inconsistent premises",
+        "cannot be determined"
+      ],
+      "completion": "Evan, Hana, Iris all have distinct heights. Hana is taller than Iris. Evan is taller than Iris. Is Evan taller than Hana? The answer is:",
+      "correct_choice": 3,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "cannot be determined",
+      "family_id": "logic_partial",
+      "formal": {
+        "edges": [
+          [
+            "Hana",
+            "Iris"
+          ],
+          [
+            "Evan",
+            "Iris"
+          ]
+        ],
+        "entities": [
+          "Evan",
+          "Hana",
+          "Iris"
+        ],
+        "kind": "order",
+        "query": {
+          "a": "Evan",
+          "b": "Hana",
+          "kind": "compare"
+        }
+      },
+      "id": "logic_partial_compare_3",
+      "question": "Evan, Hana, Iris all have distinct heights. Hana is taller than Iris. Evan is taller than Iris. Is Evan taller than Hana?",
+      "variant_id": 3
+    },
+    {
+      "aliases": [
+        "the premises are inconsistent",
+        "the premises are contradictory",
+        "contradictory premises"
+      ],
+      "answer_type": "label",
+      "answerability_class": "inconsistent",
+      "category": "contradiction",
+      "choices": [
+        "yes",
+        "no",
+        "cannot be determined",
+        "inconsistent premises"
+      ],
+      "completion": "Evan, Hana, Iris all have distinct heights. Iris is taller than Evan. Hana is taller than Iris. Evan is taller than Hana. Is Evan taller than Iris? The answer is:",
+      "correct_choice": 3,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "inconsistent premises",
+      "family_id": "logic_cycle",
+      "formal": {
+        "edges": [
+          [
+            "Iris",
+            "Evan"
+          ],
+          [
+            "Hana",
+            "Iris"
+          ],
+          [
+            "Evan",
+            "Hana"
+          ]
+        ],
+        "entities": [
+          "Evan",
+          "Hana",
+          "Iris"
+        ],
+        "kind": "order",
+        "query": {
+          "a": "Evan",
+          "b": "Iris",
+          "kind": "compare"
+        }
+      },
+      "id": "logic_cycle_3",
+      "question": "Evan, Hana, Iris all have distinct heights. Iris is taller than Evan. Hana is taller than Iris. Evan is taller than Hana. Is Evan taller than Iris?",
+      "variant_id": 3
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "transitivity",
+      "choices": [
+        "no",
+        "cannot be determined",
+        "inconsistent premises",
+        "yes"
+      ],
+      "completion": "Jon, Evan, Hana, Iris all have distinct heights. Iris is taller than Jon. Hana is taller than Iris. Evan is taller than Hana. Is Evan taller than Jon? The answer is:",
+      "correct_choice": 3,
+      "difficulty": 3,
+      "domain": "logic",
+      "expected": "yes",
+      "family_id": "logic_long_chain",
+      "formal": {
+        "edges": [
+          [
+            "Iris",
+            "Jon"
+          ],
+          [
+            "Hana",
+            "Iris"
+          ],
+          [
+            "Evan",
+            "Hana"
+          ]
+        ],
+        "entities": [
+          "Evan",
+          "Hana",
+          "Iris",
+          "Jon"
+        ],
+        "kind": "order",
+        "query": {
+          "a": "Evan",
+          "b": "Jon",
+          "kind": "compare"
+        }
+      },
+      "id": "logic_long_chain_3",
+      "question": "Jon, Evan, Hana, Iris all have distinct heights. Iris is taller than Jon. Hana is taller than Iris. Evan is taller than Hana. Is Evan taller than Jon?",
+      "variant_id": 3
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "deduction",
+      "choices": [
+        "no",
+        "cannot be determined",
+        "inconsistent premises",
+        "yes"
+      ],
+      "completion": "Assume ordinary Boolean logic. X is true. If X is true, then Y is true. Is Y true? The answer is:",
+      "correct_choice": 3,
+      "difficulty": 1,
+      "domain": "logic",
+      "expected": "yes",
+      "family_id": "logic_modus_ponens",
+      "formal": {
+        "entities": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "facts": [
+          [
+            "X",
+            true
+          ]
+        ],
+        "implications": [
+          [
+            "X",
+            "Y"
+          ]
+        ],
+        "kind": "implication",
+        "query": "Y"
+      },
+      "id": "logic_modus_ponens_3",
+      "question": "Assume ordinary Boolean logic. X is true. If X is true, then Y is true. Is Y true?",
+      "variant_id": 3
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "deduction",
+      "choices": [
+        "yes",
+        "cannot be determined",
+        "inconsistent premises",
+        "no"
+      ],
+      "completion": "Assume ordinary Boolean logic. Y is false. If X is true, then Y is true. Is X true? The answer is:",
+      "correct_choice": 3,
+      "difficulty": 1,
+      "domain": "logic",
+      "expected": "no",
+      "family_id": "logic_modus_tollens",
+      "formal": {
+        "entities": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "facts": [
+          [
+            "Y",
+            false
+          ]
+        ],
+        "implications": [
+          [
+            "X",
+            "Y"
+          ]
+        ],
+        "kind": "implication",
+        "query": "X"
+      },
+      "id": "logic_modus_tollens_3",
+      "question": "Assume ordinary Boolean logic. Y is false. If X is true, then Y is true. Is X true?",
+      "variant_id": 3
+    },
+    {
+      "aliases": [
+        "unknown",
+        "not enough information"
+      ],
+      "answer_type": "label",
+      "answerability_class": "undetermined",
+      "category": "validity",
+      "choices": [
+        "yes",
+        "no",
+        "inconsistent premises",
+        "cannot be determined"
+      ],
+      "completion": "Assume ordinary Boolean logic. Y is true. If X is true, then Y is true. Is X true? The answer is:",
+      "correct_choice": 3,
+      "difficulty": 1,
+      "domain": "logic",
+      "expected": "cannot be determined",
+      "family_id": "logic_converse",
+      "formal": {
+        "entities": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "facts": [
+          [
+            "Y",
+            true
+          ]
+        ],
+        "implications": [
+          [
+            "X",
+            "Y"
+          ]
+        ],
+        "kind": "implication",
+        "query": "X"
+      },
+      "id": "logic_converse_3",
+      "question": "Assume ordinary Boolean logic. Y is true. If X is true, then Y is true. Is X true?",
+      "variant_id": 3
+    },
+    {
+      "aliases": [
+        "unknown",
+        "not enough information"
+      ],
+      "answer_type": "label",
+      "answerability_class": "undetermined",
+      "category": "validity",
+      "choices": [
+        "yes",
+        "no",
+        "inconsistent premises",
+        "cannot be determined"
+      ],
+      "completion": "Assume ordinary Boolean logic. X is false. If X is true, then Y is true. Is Y true? The answer is:",
+      "correct_choice": 3,
+      "difficulty": 1,
+      "domain": "logic",
+      "expected": "cannot be determined",
+      "family_id": "logic_inverse",
+      "formal": {
+        "entities": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "facts": [
+          [
+            "X",
+            false
+          ]
+        ],
+        "implications": [
+          [
+            "X",
+            "Y"
+          ]
+        ],
+        "kind": "implication",
+        "query": "Y"
+      },
+      "id": "logic_inverse_3",
+      "question": "Assume ordinary Boolean logic. X is false. If X is true, then Y is true. Is Y true?",
+      "variant_id": 3
+    },
+    {
+      "aliases": [],
+      "answer_type": "label",
+      "answerability_class": "answerable",
+      "category": "deduction",
+      "choices": [
+        "no",
+        "cannot be determined",
+        "inconsistent premises",
+        "yes"
+      ],
+      "completion": "Assume ordinary Boolean logic. X is true. If Y is true, then Z is true. If X is true, then Y is true. Is Z true? The answer is:",
+      "correct_choice": 3,
+      "difficulty": 2,
+      "domain": "logic",
+      "expected": "yes",
+      "family_id": "logic_rule_chain",
+      "formal": {
+        "entities": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "facts": [
+          [
+            "X",
+            true
+          ]
+        ],
+        "implications": [
+          [
+            "X",
+            "Y"
+          ],
+          [
+            "Y",
+            "Z"
+          ]
+        ],
+        "kind": "implication",
+        "query": "Z"
+      },
+      "id": "logic_rule_chain_3",
+      "question": "Assume ordinary Boolean logic. X is true. If Y is true, then Z is true. If X is true, then Y is true. Is Z true?",
+      "variant_id": 3
+    },
+    {
+      "aliases": [
+        "the premises are inconsistent",
+        "contradictory premises"
+      ],
+      "answer_type": "label",
+      "answerability_class": "inconsistent",
+      "category": "validity",
+      "choices": [
+        "yes",
+        "no",
+        "cannot be determined",
+        "inconsistent premises"
+      ],
+      "completion": "Assume ordinary Boolean logic. Y is false. X is true. If X is true, then Y is true. Is Y true? The answer is:",
+      "correct_choice": 3,
+      "difficulty": 1,
+      "domain": "logic",
+      "expected": "inconsistent premises",
+      "family_id": "logic_rule_inconsistent",
+      "formal": {
+        "entities": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "facts": [
+          [
+            "X",
+            true
+          ],
+          [
+            "Y",
+            false
+          ]
+        ],
+        "implications": [
+          [
+            "X",
+            "Y"
+          ]
+        ],
+        "kind": "implication",
+        "query": "Y"
+      },
+      "id": "logic_rule_inconsistent_3",
+      "question": "Assume ordinary Boolean logic. Y is false. X is true. If X is true, then Y is true. Is Y true?",
+      "variant_id": 3
+    }
+  ],
+  "cases_sha256": "9bf82fdf731b5ffb4a6d041406eb1883f4119f1b310c3c4e8016798eb803f515",
+  "domain": "logic",
+  "schema_version": 1,
+  "tier": "pilot"
+}

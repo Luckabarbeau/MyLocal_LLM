@@ -9,7 +9,7 @@ local/global/compression paths, local query chunk 1,536. No checkpoint reads or
 writes. This is not identical to resumed training: document lengths, frozen
 parameters, accumulation and checkpoint states differ.
 
-Extended `benchmarks/benchmark_dual_resolution_full_model_0102d.py` with sparse
+Extended `scripts/benchmark_dual_resolution_full_model_0102d.py` with sparse
 Model B selection, optional Hybrid Muon optimizer and synchronized operation
 profiling. Existing defaults remain unchanged. CPU regression gate:
 
@@ -22,7 +22,7 @@ Result: 7 passed, including the new sparse-config and Hybrid Muon/profile gates.
 ## Reproduce warmed baseline
 
 ```sh
-sh scripts/run_r9700_preflight.sh -u benchmarks/benchmark_dual_resolution_full_model_0102d.py \
+sh scripts/run_r9700_preflight.sh -u scripts/benchmark_dual_resolution_full_model_0102d.py \
   --architecture matrix-pool-sparse --context 8192 --model-context 65536 \
   --score-last-k 8192 --head-chunk-tokens 8192 --activation-checkpoint none \
   --runtime-profile consumer-gpu --query-chunk 1536 \

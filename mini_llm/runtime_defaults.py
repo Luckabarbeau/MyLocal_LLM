@@ -107,6 +107,10 @@ _MODEL_B_INFERENCE_DEFAULTS: dict[str, str] = {
     "MINI_LLM_MATRIX_POOL_PREPARED_GLOBAL_ROPE": "1",
     "MINI_LLM_MATRIX_POOL_PREPARED_LOCAL_ROPE": "1",
     "MINI_LLM_MATRIX_POOL_FUSED_FORWARD": "0",
+    # Model B's attention branch topology is deliberately absent here.  It is
+    # architecture, so it lives in config.json (dual_resolution.attention_branch_mode)
+    # and is resolved once per configuration; materializing it in the environment
+    # would silently override a pre-fork checkpoint's recorded architecture.
 }
 
 
@@ -455,6 +459,62 @@ def apply_runtime_defaults(
         _setdefaults(_CONSUMER_TRAINING_DEFAULTS, applied)
 
     return RuntimeProfileResult(requested_profile, resolved, tuple(applied))
+
+
+SHORT_TRAINING_CONTEXT = 8192
+SHORT_BATCH_OVERRIDES = {
+    "lm_head_chunk": "MINI_LLM_SHORT_BATCH_LM_HEAD_CHUNK_TOKENS",
+    "lm_head_cache_logits": "MINI_LLM_LM_HEAD_CACHE_LOGITS_MAX_ROWS",
+    "moe_recompute_gate_up": "MINI_LLM_DENSE_GATE_UP_RECOMPUTE_THRESHOLD",
+}
+
+
+def context_training_defaults(config, context, backend_name, profile, precision):
+    """Select existing execution controls using the resolved training length.
+
+    Set both sides of the switch so a short run doesn't inherit the memory
+    tradeoffs selected by an earlier automatic long-context run.
+    """
+    short_context_limit = SHORT_TRAINING_CONTEXT
+    long_context = context > short_context_limit
+    dual_resolution = getattr(config, "dual_resolution", None)
+    # Document-first sampling can produce short physical batches in a 64K run.
+    checkpoint_threshold = (
+        short_context_limit if long_context and getattr(dual_resolution, "enabled", False) else 0
+    )
+    values = {
+        "MINI_LLM_ACTIVATION_CHECKPOINT": "block" if long_context else "none",
+        "MINI_LLM_DUAL_RESOLUTION_CHECKPOINT_THRESHOLD": str(checkpoint_threshold),
+    }
+    long_head_chunk = _CONSUMER_TRAINING_DEFAULTS["MINI_LLM_LM_HEAD_CHUNK_TOKENS"]
+    if backend_name != "cupy":
+        values["MINI_LLM_LM_HEAD_CHUNK_TOKENS"] = long_head_chunk if long_context else "0"
+        return values
+    model_b = (profile == "consumer-gpu"
+               and _is_model_b_training_family(config, precision=precision))
+    values.update({
+        "MINI_LLM_LM_HEAD_CHUNK_TOKENS": (
+            long_head_chunk if long_context else _lm_head_chunk_default(config, training=True, precision=precision)
+            or ("1024" if profile == "consumer-gpu" else "0")
+        ),
+        "MINI_LLM_LOCAL_ATTN_QUERY_CHUNK": _local_query_chunk_default(config) or "512",
+        "MINI_LLM_LM_HEAD_CACHE_LOGITS": "1" if model_b and not long_context else "0",
+        "MINI_LLM_MOE_RECOMPUTE_GATE_UP": "1" if long_context else "0",
+        "MINI_LLM_LOCAL_ATTN_RECOMPUTE_PROBS": (
+            "1" if long_context or model_b or
+            _is_validated_historical_training_family(config, precision=precision) else "0"
+        ),
+    })
+    # Model B's measured 8K path also fits short batches within a 64K run.
+    # Bound these choices by total batch rows, not just the sequence length.
+    short_profile = str(short_context_limit if model_b and long_context else 0)
+    values.update(dict.fromkeys(SHORT_BATCH_OVERRIDES.values(), short_profile))
+    if model_b:
+        # Mixed short/64K shapes can fill the pool with unusable split blocks
+        # despite flat live memory. Reclaim idle blocks at update boundaries.
+        values["MINI_LLM_GPU_MEMORY_TRIM_TRAIN_INTERVAL"] = "1" if long_context else "0"
+        values["MINI_LLM_GPU_MEMORY_TRIM_BEFORE_LONG_BATCH"] = "1" if long_context else "0"
+    return values
 
 
 def format_runtime_profile(result: RuntimeProfileResult) -> str:

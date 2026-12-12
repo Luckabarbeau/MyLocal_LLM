@@ -31,8 +31,11 @@ def _config(tmp_path):
     }
 
 
-def test_two_native_workers_train_two_steps_and_save_optimizer(tmp_path):
+@pytest.mark.parametrize("model_id,kv_heads", [(None, 16), ("model_b_348m_sparse16", 4)])
+def test_two_native_workers_train_two_steps_and_save_optimizer(tmp_path, model_id, kv_heads):
     config = _config(tmp_path)
+    if model_id is not None:
+        config["model_id"] = model_id
     checkpoint = tmp_path / "checkpoint"
     config["checkpoint_dir"] = str(checkpoint)
     try:
@@ -60,7 +63,7 @@ def test_two_native_workers_train_two_steps_and_save_optimizer(tmp_path):
     assert saved_config["n_layers"] == 2
     assert saved_config["d_model"] == 1024
     assert saved_config["n_q_heads"] == 16
-    assert saved_config["n_kv_heads"] == 4
+    assert saved_config["n_kv_heads"] == kv_heads
     assert saved_config["d_head"] == 64
     assert saved_config["dual_resolution"]["local_window"] == 512
     state = json.loads((checkpoint / "training_state.json").read_text())

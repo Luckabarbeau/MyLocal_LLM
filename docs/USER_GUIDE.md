@@ -330,7 +330,7 @@ common Q4_K/Q6_K files and arbitrary `llama.cpp` architectures are unsupported.
 Inspect metadata on CPU without allocating the full model on GPU:
 
 ```bash
-MINI_LLM_BACKEND=numpy python -m benchmarks.try_external_gguf \
+MINI_LLM_BACKEND=numpy python -m scripts.benchmark_support.try_external_gguf \
   --model ./pretrained_models/SmolLM2-360M-Instruct-F16.gguf \
   --inspect
 ```
@@ -338,7 +338,7 @@ MINI_LLM_BACKEND=numpy python -m benchmarks.try_external_gguf \
 On an idle GPU, run a direct smoke test:
 
 ```bash
-MINI_LLM_BACKEND=cupy python -m benchmarks.try_external_gguf \
+MINI_LLM_BACKEND=cupy python -m scripts.benchmark_support.try_external_gguf \
   --model ./pretrained_models/SmolLM2-360M-Instruct-F16.gguf \
   --chat \
   --prompt "Explain why numerical stability matters." \

@@ -199,6 +199,37 @@ def _get_fused_swiglu_module():
     }
 
     extern "C" __global__
+    void bf16_swiglu_bwd_vec2(
+        const unsigned int* dh,
+        const unsigned int* g,
+        const unsigned int* u,
+        unsigned int* dg,
+        unsigned int* du,
+        long long n_pairs) {
+        long long idx = ((long long)blockIdx.x) * blockDim.x + threadIdx.x;
+        long long stride = ((long long)gridDim.x) * blockDim.x;
+        for (; idx < n_pairs; idx += stride) {
+            // Load the whole pair before either store: dG may alias G and dU may alias dH.
+            unsigned int dp = dh[idx], gp = g[idx], up = u[idx];
+            unsigned int dgp = 0, dup = 0;
+            #pragma unroll
+            for (int lane = 0; lane < 2; ++lane) {
+                int shift = 16 * lane;
+                float dhf = bf16_to_float((unsigned short)(dp >> shift));
+                float gf = bf16_to_float((unsigned short)(gp >> shift));
+                float uf = bf16_to_float((unsigned short)(up >> shift));
+                float s = sigmoidf_stable(gf);
+                float a = gf * s;
+                float silu_prime = s + gf * s * (1.0f - s);
+                dgp |= (unsigned int)float_to_bf16((dhf * uf) * silu_prime) << shift;
+                dup |= (unsigned int)float_to_bf16(dhf * a) << shift;
+            }
+            dg[idx] = dgp;
+            du[idx] = dup;
+        }
+    }
+
+    extern "C" __global__
     void bf16_swiglu_bwd_strided(
         const unsigned short* dh,
         const unsigned short* g,
@@ -234,7 +265,7 @@ def _get_fused_swiglu_module():
                 "fp16_swiglu_fwd", "fp16_swiglu_fwd_strided",
                 "bf16_swiglu_fwd", "bf16_swiglu_fwd_vec2",
                 "bf16_swiglu_fwd_strided", "bf16_swiglu_bwd",
-                "bf16_swiglu_bwd_strided",
+                "bf16_swiglu_bwd_strided", "bf16_swiglu_bwd_vec2",
             ),
         )
         module.get_function("fp16_swiglu_fwd")
@@ -244,6 +275,7 @@ def _get_fused_swiglu_module():
         module.get_function("bf16_swiglu_fwd_strided")
         module.get_function("bf16_swiglu_bwd")
         module.get_function("bf16_swiglu_bwd_strided")
+        module.get_function("bf16_swiglu_bwd_vec2")
         _FUSED_SWIGLU_MODULE = module
     except Exception:
         strict = os.environ.get("MINI_LLM_FUSED_SWIGLU_STRICT", "0").strip().lower()
@@ -314,7 +346,12 @@ def _fused_swiglu_forward(g, u):
     return h
 
 
-def _fused_swiglu_backward(dh, g, u):
+def _fused_swiglu_backward(dh, g, u, *, reuse_dh=False, reuse_g=False):
+    """Optionally consume caller-owned dH and contiguous G as dU and dG.
+
+    Each thread loads its inputs before overwriting them. The caller must
+    guarantee exclusive ownership of any reused buffer and no input aliasing.
+    """
     if not _fused_swiglu_enabled(g.dtype) or not is_bfloat16_dtype(dh.dtype):
         return None
     if dh.dtype != g.dtype or u.dtype != g.dtype:
@@ -330,14 +367,24 @@ def _fused_swiglu_backward(dh, g, u):
         return None
     rows, cols, g_row_stride = g_layout
     u_row_stride = u_layout[2]
-    dg = xp.empty(g.shape, dtype=g.dtype, order="C")
-    du = xp.empty(u.shape, dtype=u.dtype, order="C")
+    dg = g if reuse_g and g.flags.c_contiguous else xp.empty(g.shape, dtype=g.dtype, order="C")
+    du = dh if reuse_dh else xp.empty(u.shape, dtype=u.dtype, order="C")
     n = int(g.size)
     if n == 0:
         return dg, du
     threads = 256
     blocks = min(65535, max(1, (n + threads - 1) // threads))
     if g_row_stride == cols and u_row_stride == cols:
+        if (dg is g and du is dh and n % 2 == 0
+                and all(int(a.data.ptr) % 4 == 0 for a in (dh, g, u))
+                and os.environ.get("MINI_LLM_SWIGLU_VEC2", "0").strip().lower()
+                not in {"0", "false", "off", "no", ""}):
+            pairs = n // 2
+            pair_blocks = min(65535, (pairs + threads - 1) // threads)
+            module.get_function("bf16_swiglu_bwd_vec2")((pair_blocks,), (threads,), (
+                dh, g, u, dg, du, np.int64(pairs),
+            ))
+            return dg, du
         module.get_function("bf16_swiglu_bwd")((blocks,), (threads,), (
             dh, g, u, dg, du, np.int64(n),
         ))
@@ -603,7 +650,14 @@ class ExpertFFN:
 
     _forward_call_count = 0  # Class-level counter for profiling
 
-    def forward(self, x, return_cache=True, cache_input=True, *, offload_stream=None):
+    def gate_up_replay_cache(self, *, retain_gate_up):
+        if retain_gate_up or not _moe_recompute_gate_up_enabled(self.W_gate.name):
+            return None
+        # Backward rebuilds G/U with the same GEMM layout as forward.
+        return {"recompute_gate_up": True, "packed_gate_up": _fused_expert_gemm_enabled()}
+
+    def forward(self, x, return_cache=True, cache_input=True, *, offload_stream=None,
+                retain_gate_up=False):
         """
         Forward pass through the expert.
         
@@ -660,25 +714,17 @@ class ExpertFFN:
         # duplicates all routed tokens (top-k times) until backward.  Cache only
         # the two expensive SwiGLU projection activations; the dispatcher
         # regathers expert_x from the original input during backward.
-        recompute_gate_up = _moe_recompute_gate_up_enabled(self.W_gate.name)
-        if recompute_gate_up:
-            # Retain no gate/up activations: the dispatcher retains the original
-            # MoE input and regathers each expert's selected tokens in backward.
-            # Remember the packing decision so forward and recompute follow the
-            # same GEMM order even if an environment variable changes later.
-            cache = {
-                "recompute_gate_up": True,
-                "packed_gate_up": _fused_expert_gemm_enabled(),
-            }
-        elif offload_stream is not None:
-            # The parent dispatcher owns the copy stream and synchronizes the
-            # D2H transfers before releasing the GPU source allocations.
-            cache = {"offloaded_gu": _PinnedMoEProjection(
-                g, u, stream=offload_stream,
-                packed=gate_up if _fused_expert_gemm_enabled() else None,
-            )}
-        else:
-            cache = {"g": g, "u": u}
+        cache = self.gate_up_replay_cache(retain_gate_up=retain_gate_up)
+        if cache is None:
+            if offload_stream is not None:
+                # The parent dispatcher synchronizes D2H transfers before
+                # releasing their GPU source allocations.
+                cache = {"offloaded_gu": _PinnedMoEProjection(
+                    g, u, stream=offload_stream,
+                    packed=gate_up if _fused_expert_gemm_enabled() else None,
+                )}
+            else:
+                cache = {"g": g, "u": u}
         if cache_input:
             cache["x"] = x
         
@@ -736,18 +782,25 @@ class ExpertFFN:
             g = cache["g"]
             u = cache["u"]
 
-        # Recompute only the down-projection input.  The fused BF16 path
-        # produces H directly from cached G/U and avoids materializing A.
-        with moe_detail_scope("moe.expert.recompute"):
-            h = _fused_swiglu_forward(g, u)
-            fused_swiglu = h is not None
-            if not fused_swiglu:
-                a = silu(g)
-                h = a * u
+        # Only down-weight and router gradients need H. Input-only backward
+        # needs G/U and dH, not the forward SwiGLU output.
+        needs_h = accumulate_parameter_grads or (route_weights is not None and return_route_dweights)
+        if needs_h:
+            with moe_detail_scope("moe.expert.recompute"):
+                h = _fused_swiglu_forward(g, u)
+                fused_swiglu = h is not None
+                if not fused_swiglu:
+                    a = silu(g)
+                    h = a * u
+            h_2d = h.reshape(-1, h.shape[-1])
+        else:
+            # Try the fused backward directly, without running a forward kernel
+            # just to discover whether fusion is supported.
+            fused_swiglu = True
 
         raw_dy_2d = dy.reshape(-1, dy.shape[-1])
-        x_2d = x.reshape(-1, x.shape[-1])
-        h_2d = h.reshape(-1, h.shape[-1])
+        if accumulate_parameter_grads:
+            x_2d = x.reshape(-1, x.shape[-1])
         route_dweights = None
 
         if route_weights is not None:
@@ -766,6 +819,10 @@ class ExpertFFN:
             with moe_detail_scope("moe.expert.down_wgrad"):
                 self.W_down.grad += _down_projection_wgrad(h_2d, weighted_dy_2d)
 
+        if needs_h and route_weights_2d is None:
+            # H was last used by the down weight gradient. Release it before
+            # allocating dH, not after: each is 512 MiB at 65K Model B width.
+            del h_2d, h
         with moe_detail_scope("moe.expert.down_dx"):
             if route_weights_2d is None:
                 dh = weighted_dy_2d @ self.W_down.data.T
@@ -785,12 +842,23 @@ class ExpertFFN:
                 "return_route_dweights=True requires route_weights"
             )
 
+        # The down-projection and optional router gradients are done with H.
+        # Release both views before allocating the full-size SwiGLU gradients.
+        if needs_h and route_weights_2d is not None:
+            del h_2d, h
         with moe_detail_scope("moe.expert.swiglu_bwd"):
+            owned_replay = (route_weights_2d is None
+                            and cache.get("recompute_gate_up", False)
+                            and dh.shape[0] > 8192)
             fused_grads = (
                 _fused_swiglu_backward(
                     dh,
                     g.reshape(dh.shape),
                     u.reshape(dh.shape),
+                    reuse_dh=owned_replay,
+                    reuse_g=(owned_replay and BACKEND_NAME == "cupy"
+                             and not xp.cuda.runtime.is_hip
+                             and not cache["packed_gate_up"]),
                 )
                 if fused_swiglu
                 else None
@@ -803,6 +871,7 @@ class ExpertFFN:
                 da = dh * u.reshape(-1, u.shape[-1])
                 du = dh * a.reshape(-1, a.shape[-1])
                 dg = da * silu_prime(g.reshape(-1, g.shape[-1]))
+        del g, u, dh
 
         if _fused_expert_gemm_enabled():
             # The concatenated d[G,U] matrix lets both parameter gradients be

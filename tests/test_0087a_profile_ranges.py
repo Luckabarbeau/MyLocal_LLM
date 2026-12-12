@@ -16,8 +16,8 @@ def _load(name, relative):
     return module
 
 
-profile = _load("profile_0087a_training", "benchmarks/profile_0087a_training.py")
-analyzer = _load("analyze_0087a_nsys", "benchmarks/analyze_0087a_nsys.py")
+profile = _load("profile_0087a_training", "scripts/benchmark_support/profile_0087a_training.py")
+analyzer = _load("analyze_0087a_nsys", "scripts/benchmark_support/analyze_0087a_nsys.py")
 
 
 def test_production_benchmark_defaults_cover_required_fairness_contract():

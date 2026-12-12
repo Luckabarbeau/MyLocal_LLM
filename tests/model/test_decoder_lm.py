@@ -231,7 +231,10 @@ def test_chunked_lm_head_cached_logits_match_recompute(monkeypatch):
     recompute.zero_grad()
     dx_ref = recompute.chunked_lm_head_backward(cache_ref)
 
-    monkeypatch.setenv("MINI_LLM_LM_HEAD_CACHE_LOGITS", "1")
+    monkeypatch.setenv("MINI_LLM_LM_HEAD_CACHE_LOGITS_MAX_ROWS", "13")
+    _, too_large = cached.chunked_lm_head_loss_forward(head, targets, chunk_tokens=5)
+    assert too_large["logits_chunks"] is None
+    monkeypatch.setenv("MINI_LLM_LM_HEAD_CACHE_LOGITS_MAX_ROWS", "14")
     loss_cached, cache_cached = cached.chunked_lm_head_loss_forward(
         head, targets, chunk_tokens=5
     )

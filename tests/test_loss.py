@@ -1,5 +1,6 @@
 import numpy as np
-from mini_llm.backend import xp
+import pytest
+from mini_llm.backend import BACKEND_NAME, xp
 from mini_llm.ops.loss import cross_entropy_forward, cross_entropy_backward
 
 
@@ -182,3 +183,72 @@ def test_0056_chunked_loss_and_recomputed_grad_match_bf16_cache_path():
         rtol=1e-2,
         atol=2e-4,
     )
+
+
+@pytest.mark.gpu
+@pytest.mark.parametrize("use_mask", [False, True])
+def test_streamed_bf16_tile_matches_separate_ce_passes(monkeypatch, use_mask):
+    if BACKEND_NAME != "cupy":
+        pytest.skip("requires the native GPU backend")
+    monkeypatch.setenv("MINI_LLM_FUSED_BF16_CE", "1")
+    monkeypatch.setenv("MINI_LLM_FUSED_BF16_CE_STRICT", "1")
+    from mini_llm.ops.loss import (
+        chunked_bf16_cross_entropy_loss, chunked_bf16_cross_entropy_grad_inplace,
+    )
+
+    rng = np.random.default_rng(163)
+    logits = xp.asarray(rng.normal(size=(11, 32768)), dtype="bfloat16")
+    # Vary the target's owning lane and include both ends of the vocabulary.
+    targets = xp.asarray([0, 31, 32, 99, 255, 256, 1009, 1234, 32501, 32766, 32767])
+    kwargs = dict(loss_mask=xp.asarray([1, 0, 1, .25, 1, .5, 1, 1, 0, 1, 1])
+                  if use_mask else None, normalizer_count=137.5)
+    reference_loss = chunked_bf16_cross_entropy_loss(logits, targets, **kwargs)
+    reference_grad = chunked_bf16_cross_entropy_grad_inplace(
+        logits.copy(), targets, grad_scale=.125, **kwargs,
+    )
+    grad, loss = chunked_bf16_cross_entropy_grad_inplace(
+        logits, targets, grad_scale=.125, return_loss=True, **kwargs,
+    )
+    assert grad.data.ptr == logits.data.ptr
+    assert float(loss) == float(reference_loss)
+    xp.testing.assert_array_equal(grad.view(xp.uint16), reference_grad.view(xp.uint16))
+
+
+@pytest.mark.parametrize("cache_logits,frozen", [("0", False), ("1", False), ("1", True)])
+def test_streamed_lm_head_matches_two_pass_loss_and_gradients(monkeypatch, cache_logits, frozen):
+    from mini_llm.config import ModelConfig
+    from mini_llm.model.decoder_lm import DecoderLanguageModel
+
+    monkeypatch.setenv("MINI_LLM_LM_HEAD_CACHE_LOGITS", cache_logits)
+    monkeypatch.setenv("MINI_LLM_LM_HEAD_CACHE_LOGITS_MAX_ROWS", "0")
+    monkeypatch.setenv("MINI_LLM_FUSED_BF16_CE", "1")
+    monkeypatch.setenv("MINI_LLM_FUSED_BF16_CE_STRICT", "1")
+    dtype = "bfloat16" if BACKEND_NAME == "cupy" else "float32"
+    model = DecoderLanguageModel(ModelConfig(
+        d_model=32, d_ff=64, n_layers=1, n_q_heads=4, n_kv_heads=2, d_head=8,
+        context_length=16, tokenizer_vocab_size=257, tie_embeddings=True, dtype=dtype,
+    ), rng_seed=11, dtype=dtype)
+    head = xp.asarray(np.random.default_rng(6).normal(size=(2, 9, 32)), dtype=dtype)
+    targets = np.arange(18).reshape(2, 9) + 17
+    mask = np.ones((2, 9), dtype=np.float32)
+    mask[:, -2:] = (0.0, 0.5)
+    weight = model.output_proj.W
+    weight.grad[...] = .25  # Test accumulation into an existing transpose view.
+    args = dict(chunk_tokens=7, loss_mask=mask)
+    grad_args = dict(grad_scale=.125, frozen_output_projection=frozen)
+
+    expected_loss, cache = model.chunked_lm_head_loss_forward(
+        head, targets, return_device_loss=True, **args,
+    )
+    assert (cache["logits_chunks"] is not None) == (cache_logits == "1")
+    expected_dx = model.chunked_lm_head_backward(cache, **grad_args)
+    expected_grad = weight.grad.copy()
+    weight.grad[...] = .25
+    loss, dx = model.chunked_lm_head_loss_and_backward(
+        head, targets, normalizer_count=float(mask.sum()), **args, **grad_args,
+    )
+    assert float(loss) == float(expected_loss)
+    xp.testing.assert_array_equal(dx, expected_dx)
+    xp.testing.assert_array_equal(weight.grad, expected_grad)
+    if frozen:
+        assert bool(xp.all(weight.grad == .25))

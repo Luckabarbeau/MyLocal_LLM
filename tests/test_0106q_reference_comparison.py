@@ -10,10 +10,10 @@ import sys
 import numpy as np
 import pytest
 
-from benchmarks.benchmark_0106q_reference import compare_logits, read_reference
+from scripts.benchmark_support.benchmark_0106q_reference import compare_logits, read_reference
 
 ROOT = Path(__file__).resolve().parents[1]
-BENCHMARK = ROOT / 'benchmarks/benchmark_0106q_reference.py'
+BENCHMARK = ROOT / 'scripts/benchmark_support/benchmark_0106q_reference.py'
 
 
 def test_identity_strict_precision_and_characterization_are_distinct():

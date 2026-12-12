@@ -181,7 +181,7 @@ class TransformerBlock:
         shared_context_retrieval_tasks=None, historical_state=None,
         full_history_positions=None, full_history_current_valid_mask=None,
         full_history_historical_allow_mask=None,
-        dual_resolution_metadata=None,
+        dual_resolution_metadata=None, allow_dense_ffn_cache_only=False,
     ):
         """
         Forward pass through the Transformer block.
@@ -336,25 +336,38 @@ class TransformerBlock:
             norm2_out.astype(self.compute_dtype, copy=False)
             if self.use_fp32_residual else norm2_out
         )
-        if return_cache:
-            with performance_scope("block.moe.forward"):
-                moe_out, moe_cache = self.moe.forward(norm2_compute)
+        moe_cache = None
+        ffn_kwargs = {}
+        if (self.matrix_pool_dual and isinstance(self.moe, DenseFFN)
+                and finite_trace is None and dual_resolution_metadata is not None
+                and "dense_ffn_active_rows" in dual_resolution_metadata):
+            ffn_kwargs["active_rows"] = dual_resolution_metadata["dense_ffn_active_rows"]
+        if (allow_dense_ffn_cache_only and not ffn_kwargs and return_cache and finite_trace is None
+                and not getattr(self, "residual_gates", False)
+                and isinstance(self.moe, DenseFFN)):
+            moe_cache = self.moe.checkpoint_replay_cache(norm2_compute)
+        if moe_cache is not None:
+            # Only checkpoint replay can forgo y. It consumes this block's
+            # tape immediately; every downstream block has its own saved input.
+            y = None
         else:
             with performance_scope("block.moe.forward"):
-                moe_out = self.moe.forward(norm2_compute, return_cache=False)
-            moe_cache = None
-        if finite_trace is not None:
-            finite_trace.append((f"block{layer_idx}.moe", xp.all(xp.isfinite(moe_out))))
+                if return_cache:
+                    moe_out, moe_cache = self.moe.forward(norm2_compute, **ffn_kwargs)
+                else:
+                    moe_out = self.moe.forward(norm2_compute, return_cache=False, **ffn_kwargs)
+            if finite_trace is not None:
+                finite_trace.append((f"block{layer_idx}.moe", xp.all(xp.isfinite(moe_out))))
 
-        moe_residual = (
-            moe_out.astype("float32", copy=False)
-            if self.use_fp32_residual else moe_out
-        )
-        if getattr(self, "residual_gates", False):
-            xp.multiply(moe_residual, self.alpha_mlp.data, out=moe_residual)
-        y = residual2 + moe_residual
-        if finite_trace is not None:
-            finite_trace.append((f"block{layer_idx}.output", xp.all(xp.isfinite(y))))
+            moe_residual = (
+                moe_out.astype("float32", copy=False)
+                if self.use_fp32_residual else moe_out
+            )
+            if getattr(self, "residual_gates", False):
+                xp.multiply(moe_residual, self.alpha_mlp.data, out=moe_residual)
+            y = residual2 + moe_residual
+            if finite_trace is not None:
+                finite_trace.append((f"block{layer_idx}.output", xp.all(xp.isfinite(y))))
         
         if not return_cache:
             return y
@@ -373,7 +386,7 @@ class TransformerBlock:
     
     def backward(self, dy, cache, *, shared_context_kv_grad=None,
                  return_shared_context_kv_grad=False,
-                 backbone_parameter_grads=True):
+                 backbone_parameter_grads=True, token_kv_only=False):
         """
         Backward pass through the Transformer block.
         
@@ -433,15 +446,16 @@ class TransformerBlock:
         # Fused BF16 RMSNorm consumes the BF16 branch gradient directly and emits
         # an FP32 residual gradient; the reference fallback preserves the old
         # explicit promotion internally.
+        norm_kwargs = {"accumulate_parameter_grads": False} if token_kv_only else {}
         with performance_scope("block.norm2.backward"):
             if self.use_fp32_residual and hasattr(self.norm2, "backward_residual"):
                 dx_norm2_through_ffn = self.norm2.backward_residual(
-                    dnorm2_out, norm2_cache
+                    dnorm2_out, norm2_cache, **norm_kwargs
                 )
             else:
                 if self.use_fp32_residual:
                     dnorm2_out = dnorm2_out.astype("float32", copy=False)
-                dx_norm2_through_ffn = self.norm2.backward(dnorm2_out, norm2_cache)
+                dx_norm2_through_ffn = self.norm2.backward(dnorm2_out, norm2_cache, **norm_kwargs)
         if self.use_fp32_residual:
             dx_norm2_through_ffn = dx_norm2_through_ffn.astype("float32", copy=False)
         
@@ -485,6 +499,10 @@ class TransformerBlock:
                 "return_shared_context_kv_grad": return_shared_context_kv_grad,
                 "accumulate_parameter_grads": backbone_parameter_grads,
             }
+            if self.matrix_pool_dual:
+                attn_kwargs["materialize_zero_residual"] = False
+                if token_kv_only:
+                    attn_kwargs["token_kv_only"] = True
             if getattr(self, "residual_gates", False):
                 result = self.attention.backward(
                     dattn_out, cache["attn_cache"],
@@ -519,12 +537,12 @@ class TransformerBlock:
         with performance_scope("block.norm1.backward"):
             if self.use_fp32_residual and hasattr(self.norm1, "backward_residual"):
                 dx_norm1 = self.norm1.backward_residual(
-                    dnorm1_out, cache["norm1_cache"]
+                    dnorm1_out, cache["norm1_cache"], **norm_kwargs
                 )
             else:
                 if self.use_fp32_residual:
                     dnorm1_out = dnorm1_out.astype("float32", copy=False)
-                dx_norm1 = self.norm1.backward(dnorm1_out, cache["norm1_cache"])
+                dx_norm1 = self.norm1.backward(dnorm1_out, cache["norm1_cache"], **norm_kwargs)
         if self.use_fp32_residual:
             dx_norm1 = dx_norm1.astype("float32", copy=False)
         

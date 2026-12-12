@@ -1,0 +1,2736 @@
+{
+  "candidate_screen": {
+    "authoritative": false,
+    "inputs": {
+      "natural_v2_code_candidates.json": "999dcb5b540473d7cde5e019f145e761001197942a1af547ce97c28505d08e40",
+      "natural_v2_literary_candidates.json": "8567d0f41f3bba2f4ac5b3d7cc90efeaf0889c3daf6ec28b0a7719e3a296f3ba",
+      "natural_v2_science_candidates.json": "73f713748e23236ec4829438c754f28abe94cae0bfc2ded4101b57fb12460321",
+      "natural_v2_technical_candidates.json": "74b29f0cc671808bef5d29ba9364b352a2d43561b0046daeb2ed49804066878a"
+    },
+    "rows": [
+      {
+        "doc_id": "nlcv2-code-blender-interface-handlers",
+        "fragment": "natural_v2_code_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-code-cpython-typeobject",
+        "fragment": "natural_v2_code_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-code-dotnet-task",
+        "fragment": "natural_v2_code_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-code-emacs-window",
+        "fragment": "natural_v2_code_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-code-ffmpeg-mov",
+        "fragment": "natural_v2_code_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-code-gcc-gnat-sem-ch3",
+        "fragment": "natural_v2_code_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-code-ghc-x86-codegen",
+        "fragment": "natural_v2_code_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-code-go-runtime-proc",
+        "fragment": "natural_v2_code_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-code-godot-shader-language",
+        "fragment": "natural_v2_code_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-code-julia-abstractinterpretation",
+        "fragment": "natural_v2_code_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-code-openjdk-awt-component",
+        "fragment": "natural_v2_code_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-code-pandas-dataframe",
+        "fragment": "natural_v2_code_candidates.json",
+        "metadata_matches": [
+          {
+            "author": null,
+            "confirmed_train_source": false,
+            "keys": [
+              [
+                "repo",
+                "pandas-dev/pandas"
+              ]
+            ],
+            "length": 883,
+            "offset": 39678353,
+            "row_id": "pandas-dev/pandas:doc/source/user_guide/style.ipynb:147110",
+            "source": "jupyter_explained",
+            "split": "train",
+            "title": null
+          },
+          {
+            "author": null,
+            "confirmed_train_source": false,
+            "keys": [
+              [
+                "repo",
+                "pandas-dev/pandas"
+              ]
+            ],
+            "length": 316,
+            "offset": 39679237,
+            "row_id": "pandas-dev/pandas:doc/source/user_guide/style.ipynb:147111",
+            "source": "jupyter_explained",
+            "split": "train",
+            "title": null
+          },
+          {
+            "author": null,
+            "confirmed_train_source": false,
+            "keys": [
+              [
+                "repo",
+                "pandas-dev/pandas"
+              ]
+            ],
+            "length": 292,
+            "offset": 39679554,
+            "row_id": "pandas-dev/pandas:doc/source/user_guide/style.ipynb:147112",
+            "source": "jupyter_explained",
+            "split": "train",
+            "title": null
+          },
+          {
+            "author": null,
+            "confirmed_train_source": false,
+            "keys": [
+              [
+                "repo",
+                "pandas-dev/pandas"
+              ]
+            ],
+            "length": 435,
+            "offset": 39679847,
+            "row_id": "pandas-dev/pandas:doc/source/user_guide/style.ipynb:147113",
+            "source": "jupyter_explained",
+            "split": "train",
+            "title": null
+          },
+          {
+            "author": null,
+            "confirmed_train_source": false,
+            "keys": [
+              [
+                "repo",
+                "pandas-dev/pandas"
+              ]
+            ],
+            "length": 257,
+            "offset": 39680283,
+            "row_id": "pandas-dev/pandas:doc/source/user_guide/style.ipynb:147114",
+            "source": "jupyter_explained",
+            "split": "train",
+            "title": null
+          },
+          {
+            "author": null,
+            "confirmed_train_source": false,
+            "keys": [
+              [
+                "repo",
+                "pandas-dev/pandas"
+              ]
+            ],
+            "length": 195,
+            "offset": 39680541,
+            "row_id": "pandas-dev/pandas:doc/source/user_guide/style.ipynb:147115",
+            "source": "jupyter_explained",
+            "split": "train",
+            "title": null
+          },
+          {
+            "author": null,
+            "confirmed_train_source": false,
+            "keys": [
+              [
+                "repo",
+                "pandas-dev/pandas"
+              ]
+            ],
+            "length": 307,
+            "offset": 39680737,
+            "row_id": "pandas-dev/pandas:doc/source/user_guide/style.ipynb:147116",
+            "source": "jupyter_explained",
+            "split": "train",
+            "title": null
+          },
+          {
+            "author": null,
+            "confirmed_train_source": false,
+            "keys": [
+              [
+                "repo",
+                "pandas-dev/pandas"
+              ]
+            ],
+            "length": 346,
+            "offset": 39681045,
+            "row_id": "pandas-dev/pandas:doc/source/user_guide/style.ipynb:147117",
+            "source": "jupyter_explained",
+            "split": "train",
+            "title": null
+          },
+          {
+            "author": null,
+            "confirmed_train_source": false,
+            "keys": [
+              [
+                "repo",
+                "pandas-dev/pandas"
+              ]
+            ],
+            "length": 169,
+            "offset": 39681392,
+            "row_id": "pandas-dev/pandas:doc/source/user_guide/style.ipynb:147118",
+            "source": "jupyter_explained",
+            "split": "train",
+            "title": null
+          }
+        ]
+      },
+      {
+        "doc_id": "nlcv2-code-perl-debugger",
+        "fragment": "natural_v2_code_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-code-postgres-tablecmds",
+        "fragment": "natural_v2_code_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-code-ruby-yjit-codegen",
+        "fragment": "natural_v2_code_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-code-sbcl-srctran",
+        "fragment": "natural_v2_code_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-code-vim-evalfunc",
+        "fragment": "natural_v2_code_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-code-vscode-chat-renderer",
+        "fragment": "natural_v2_code_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "army-cmh-5-1",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "army-whirlwind-war",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "doctorow-someone-comes-to-town",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "govinfo-gpo-911report",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "gpo-keeping-america-informed",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "ia-good-bye-to-all-that",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "ia-isadora-duncan-my-life",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": [
+          {
+            "author": null,
+            "confirmed_train_source": false,
+            "keys": [
+              [
+                "title_hint",
+                "my life"
+              ]
+            ],
+            "length": 142413,
+            "offset": 2351451980,
+            "row_id": "40078",
+            "source": "long_project_gutenberg",
+            "split": "train",
+            "title": "My Life"
+          }
+        ]
+      },
+      {
+        "doc_id": "ia-midstream-my-later-life",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "ia-ship-of-ishtar",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "mia-trotsky-my-life",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nasa-sp-4101",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nasa-sp-4221",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nasa-sp-4224",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nps-shaping-the-system",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "pga-byzantine-achievement",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "pga-dodsworth",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "pga-haunted-woman",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "pga-look-homeward-angel",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "pga-planet-of-peril",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "pga-ten-creeks-run",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "pga-war-birds",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "se-charwomans-shadow",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "se-confessions-of-zeno",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "se-cruise-of-the-nona",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "se-experiments-with-truth",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "se-farewell-to-arms",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "se-last-and-first-men",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "se-maltese-falcon",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "se-murder-at-the-vicarage",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "se-orlando",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "se-place-called-dagon",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "se-racundras-first-cruise",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "se-sound-and-the-fury",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "se-storm-of-steel",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "se-strong-poison",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "upenn-undying-monster",
+        "fragment": "natural_v2_literary_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-cms-medicare-trustees-2026",
+        "fragment": "natural_v2_science_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-doj-phoenix-investigation",
+        "fragment": "natural_v2_science_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-irs-taxpayer-advocate-arc-2025",
+        "fragment": "natural_v2_science_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-nasa-mars-reference-mission",
+        "fragment": "natural_v2_science_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-nasa-solar-sentinels",
+        "fragment": "natural_v2_science_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-noaa-eastern-bering-sea-esr-2021",
+        "fragment": "natural_v2_science_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-uscc-annual-report-2026",
+        "fragment": "natural_v2_science_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-usgs-pp1658",
+        "fragment": "natural_v2_science_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-usgs-pp1707",
+        "fragment": "natural_v2_science_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-usgs-pp1789",
+        "fragment": "natural_v2_science_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-usgs-pp1806",
+        "fragment": "natural_v2_science_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-usgs-pp1826",
+        "fragment": "natural_v2_science_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-ustr-national-trade-estimate-2026",
+        "fragment": "natural_v2_science_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-technical-epa-swmm-52",
+        "fragment": "natural_v2_technical_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-technical-freebsd-handbook",
+        "fragment": "natural_v2_technical_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-technical-gnu-octave-manual",
+        "fragment": "natural_v2_technical_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-technical-noaa-hydrographic-manual",
+        "fragment": "natural_v2_technical_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-technical-openstax-university-physics-volume-1",
+        "fragment": "natural_v2_technical_candidates.json",
+        "metadata_matches": [
+          {
+            "author": "OpenStax",
+            "confirmed_train_source": false,
+            "keys": [
+              [
+                "title_hint",
+                "university physics volume 1"
+              ]
+            ],
+            "length": 819426,
+            "offset": 123481292,
+            "row_id": "https://pressbooks.online.ucf.edu/osuniversityphysics/chapter/introduction/",
+            "source": "long_pressbooks",
+            "split": "train",
+            "title": "University Physics Volume 1"
+          }
+        ]
+      },
+      {
+        "doc_id": "nlcv2-technical-openstax-university-physics-volume-2",
+        "fragment": "natural_v2_technical_candidates.json",
+        "metadata_matches": [
+          {
+            "author": "Samuel J. Ling, William Moebs, Jeff Sanny",
+            "confirmed_train_source": false,
+            "keys": [
+              [
+                "title_hint",
+                "university physics volume 2"
+              ]
+            ],
+            "length": 599069,
+            "offset": 119140588,
+            "row_id": "https://pressbooks.online.ucf.edu/osuniversityphysics2/front-matter/preface/",
+            "source": "long_pressbooks",
+            "split": "train",
+            "title": "University Physics Volume 2"
+          }
+        ]
+      },
+      {
+        "doc_id": "nlcv2-technical-openstax-university-physics-volume-3",
+        "fragment": "natural_v2_technical_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-technical-postgresql-18-7",
+        "fragment": "natural_v2_technical_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-technical-rust-book",
+        "fragment": "natural_v2_technical_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-technical-usgs-modflow6-groundwater",
+        "fragment": "natural_v2_technical_candidates.json",
+        "metadata_matches": []
+      },
+      {
+        "doc_id": "nlcv2-technical-writing-r-extensions",
+        "fragment": "natural_v2_technical_candidates.json",
+        "metadata_matches": []
+      }
+    ]
+  },
+  "coverage": {
+    "checkpoints": [
+      {
+        "file": "model_b_batch1_8k_norecompute_long_15.5B.zip",
+        "mixture_history": [],
+        "mixture_sha256": "b578a3fccb987e5f175057068f45abcc3454d6cc741f28e39781051f00ea29b3",
+        "sample_trace_microbatches": 0,
+        "step": 13400,
+        "train_source_batch_counts": {
+          "c_edu": 39,
+          "codesearchnet": 31824,
+          "cosmopedia_v2": 632725,
+          "cpp_edu": 66,
+          "finemath_4plus": 312811,
+          "finepdfs": 379875,
+          "fineweb": 718394,
+          "fineweb_edu": 971922,
+          "github": 632680,
+          "openwebmath": 208372,
+          "pes2o": 338342,
+          "python_edu": 434839,
+          "technical_docs": 2954,
+          "wikipedia": 547957
+        },
+        "training_state_sha256": "f5821d0f77db8952e823606d82695ef1f533da32835b6d8e5876a08cd8ee6b43"
+      },
+      {
+        "file": "model_b_batch1_8k_norecompute_long_17B.zip",
+        "mixture_history": [
+          {
+            "new_sha256": "525566605c40f86ce3c08c9e684a60b1afa7b8e69c0cabb60bfcef27acdd8cd6",
+            "previous_sha256": "b578a3fccb987e5f175057068f45abcc3454d6cc741f28e39781051f00ea29b3",
+            "start_step": 13400
+          }
+        ],
+        "mixture_sha256": "525566605c40f86ce3c08c9e684a60b1afa7b8e69c0cabb60bfcef27acdd8cd6",
+        "sample_trace_microbatches": 0,
+        "step": 13800,
+        "train_source_batch_counts": {
+          "c_edu": 42,
+          "codesearchnet": 34303,
+          "cosmopedia_v2": 662057,
+          "cpp_edu": 74,
+          "finemath_4plus": 337540,
+          "finepdfs": 397308,
+          "fineweb": 777972,
+          "fineweb_edu": 1051012,
+          "github": 682321,
+          "long_doab": 11383,
+          "long_pre_1929_books": 15487,
+          "long_pressbooks": 2518,
+          "long_project_gutenberg": 12757,
+          "long_uk_hansard": 8918,
+          "long_usgpo": 4196,
+          "openwebmath": 224684,
+          "pes2o": 354009,
+          "python_edu": 469171,
+          "technical_docs": 3191,
+          "wikipedia": 573457
+        },
+        "training_state_sha256": "50acc18b198e58fb94633bfb3beb2fd6ee5b55b43ad75bea67db968097b2270f"
+      },
+      {
+        "file": "model_b_parallel_fork_migration_long_23950.zip",
+        "mixture_history": [
+          {
+            "new_sha256": "525566605c40f86ce3c08c9e684a60b1afa7b8e69c0cabb60bfcef27acdd8cd6",
+            "previous_sha256": "b578a3fccb987e5f175057068f45abcc3454d6cc741f28e39781051f00ea29b3",
+            "start_step": 13400
+          },
+          {
+            "new_sha256": "7cc51eefc76516358dd8cacb717b3bbb0e9b8d8ac0cfaaceaf4cc7ccecb34085",
+            "previous_sha256": "525566605c40f86ce3c08c9e684a60b1afa7b8e69c0cabb60bfcef27acdd8cd6",
+            "start_step": 13950
+          }
+        ],
+        "mixture_sha256": "7cc51eefc76516358dd8cacb717b3bbb0e9b8d8ac0cfaaceaf4cc7ccecb34085",
+        "sample_trace_microbatches": 0,
+        "step": 23950,
+        "train_source_batch_counts": {
+          "apps_train": 76061,
+          "c_edu": 105,
+          "codenet_accepted": 284729,
+          "codesearchnet": 86704,
+          "cosmopedia_v2": 1282040,
+          "cpp_edu": 167,
+          "finemath_4plus": 857719,
+          "finepdfs": 769339,
+          "fineweb": 2039478,
+          "fineweb_edu": 2735012,
+          "github": 1739179,
+          "jupyter_explained": 113542,
+          "long_doab": 255680,
+          "long_pre_1929_books": 341971,
+          "long_pressbooks": 56992,
+          "long_project_gutenberg": 284942,
+          "long_uk_hansard": 198472,
+          "long_usgpo": 90864,
+          "opencoder_algorithmic": 190602,
+          "opencoder_snippets": 143214,
+          "openwebmath": 571885,
+          "pes2o": 685557,
+          "python_edu": 1192741,
+          "taco_train": 142421,
+          "technical_docs": 8125,
+          "wikipedia": 1112328
+        },
+        "training_state_sha256": "8f1445bd6aaeb759b11c41ecfbdd534c7a9976f9583db9db5e1c6f3792f30326"
+      }
+    ],
+    "mixtures": [
+      {
+        "complete": true,
+        "file": "mixture_manifest.before_coding_algorithms_20261108_213101.json",
+        "sha256": "525566605c40f86ce3c08c9e684a60b1afa7b8e69c0cabb60bfcef27acdd8cd6",
+        "sources": [
+          "c_edu",
+          "codesearchnet",
+          "cosmopedia_v2",
+          "cpp_edu",
+          "finemath_4plus",
+          "finepdfs",
+          "fineweb",
+          "fineweb_edu",
+          "github",
+          "long_doab",
+          "long_pre_1929_books",
+          "long_pressbooks",
+          "long_project_gutenberg",
+          "long_uk_hansard",
+          "long_usgpo",
+          "openwebmath",
+          "pes2o",
+          "python_edu",
+          "technical_docs",
+          "wikipedia"
+        ],
+        "tokenizer_sha256": "20781a3078c60fd5a7634fba801b0a76943e5f993f0b1eaa61b0a4238922f2ba"
+      },
+      {
+        "complete": true,
+        "file": "mixture_manifest.before_longform_20261107_152511.json",
+        "sha256": "b578a3fccb987e5f175057068f45abcc3454d6cc741f28e39781051f00ea29b3",
+        "sources": [
+          "c_edu",
+          "codesearchnet",
+          "cosmopedia_v2",
+          "cpp_edu",
+          "finemath_4plus",
+          "finepdfs",
+          "fineweb",
+          "fineweb_edu",
+          "github",
+          "openwebmath",
+          "pes2o",
+          "python_edu",
+          "technical_docs",
+          "wikipedia"
+        ],
+        "tokenizer_sha256": "20781a3078c60fd5a7634fba801b0a76943e5f993f0b1eaa61b0a4238922f2ba"
+      },
+      {
+        "complete": true,
+        "file": "mixture_manifest.before_math_20261024_120712.json",
+        "sha256": "b82f24ce8f7505625dc03f600be04318cd207bd1c44354a54852b0b872f7228c",
+        "sources": [
+          "c_edu",
+          "codesearchnet",
+          "cosmopedia_v2",
+          "cpp_edu",
+          "finepdfs",
+          "fineweb",
+          "fineweb_edu",
+          "github",
+          "pes2o",
+          "python_edu",
+          "technical_docs",
+          "wikipedia"
+        ],
+        "tokenizer_sha256": "20781a3078c60fd5a7634fba801b0a76943e5f993f0b1eaa61b0a4238922f2ba"
+      },
+      {
+        "complete": true,
+        "file": "mixture_manifest.json.bak-20261024-092018-174715",
+        "sha256": "545ab0a3229ea7148440f1d834d6439302f928708e7d0d708e30b8be9f96254c",
+        "sources": [
+          "cosmopedia_v2",
+          "finepdfs",
+          "fineweb",
+          "fineweb_edu",
+          "github",
+          "pes2o",
+          "wikipedia"
+        ],
+        "tokenizer_sha256": "20781a3078c60fd5a7634fba801b0a76943e5f993f0b1eaa61b0a4238922f2ba"
+      },
+      {
+        "complete": true,
+        "file": "mixture_manifest.json.bak-20261024-092142-824014",
+        "sha256": "545ab0a3229ea7148440f1d834d6439302f928708e7d0d708e30b8be9f96254c",
+        "sources": [
+          "cosmopedia_v2",
+          "finepdfs",
+          "fineweb",
+          "fineweb_edu",
+          "github",
+          "pes2o",
+          "wikipedia"
+        ],
+        "tokenizer_sha256": "20781a3078c60fd5a7634fba801b0a76943e5f993f0b1eaa61b0a4238922f2ba"
+      },
+      {
+        "complete": true,
+        "file": "mixture_manifest.json",
+        "sha256": "7cc51eefc76516358dd8cacb717b3bbb0e9b8d8ac0cfaaceaf4cc7ccecb34085",
+        "sources": [
+          "apps_train",
+          "c_edu",
+          "codenet_accepted",
+          "codesearchnet",
+          "cosmopedia_v2",
+          "cpp_edu",
+          "finemath_4plus",
+          "finepdfs",
+          "fineweb",
+          "fineweb_edu",
+          "github",
+          "jupyter_explained",
+          "long_doab",
+          "long_pre_1929_books",
+          "long_pressbooks",
+          "long_project_gutenberg",
+          "long_uk_hansard",
+          "long_usgpo",
+          "opencoder_algorithmic",
+          "opencoder_snippets",
+          "openwebmath",
+          "pes2o",
+          "python_edu",
+          "taco_train",
+          "technical_docs",
+          "wikipedia"
+        ],
+        "tokenizer_sha256": "20781a3078c60fd5a7634fba801b0a76943e5f993f0b1eaa61b0a4238922f2ba"
+      }
+    ],
+    "repo_snapshots": [],
+    "sources": {
+      "apps_train": {
+        "dataset": null,
+        "declared_train_rows": 112393,
+        "finalized_at": null,
+        "index": "scanned",
+        "index_file": "provenance.jsonl.gz",
+        "index_linked_to_mixture": true,
+        "index_rows": {
+          "train": 112393,
+          "val": 1300
+        },
+        "indexed_revisions": [
+          "21e74ddf8de1a21436da12e3e653065c5213e9d1"
+        ],
+        "mixture_counts_match": true,
+        "production_complete": true,
+        "revision": null
+      },
+      "c_edu": {
+        "dataset": null,
+        "declared_train_rows": 428,
+        "finalized_at": null,
+        "index": "missing",
+        "packed": {
+          "shard_sha256": "9e378c719fc95e3cea334e9bb8c720fc60e4cf04acdb393b34190f80e10c912f",
+          "status": "scanned",
+          "targets_searched": 1470,
+          "train_documents": 428,
+          "train_tokens": 353102
+        },
+        "production_complete": null,
+        "revision": null
+      },
+      "codenet_accepted": {
+        "dataset": null,
+        "declared_train_rows": 7068277,
+        "finalized_at": null,
+        "index": "scanned",
+        "index_file": "provenance.jsonl.gz",
+        "index_linked_to_mixture": true,
+        "index_rows": {
+          "train": 7068277,
+          "val": 75824
+        },
+        "indexed_revisions": [
+          "1.0.0/archive-2021-05-05"
+        ],
+        "mixture_counts_match": true,
+        "production_complete": true,
+        "revision": null
+      },
+      "codesearchnet": {
+        "dataset": null,
+        "declared_train_rows": 1342994,
+        "finalized_at": null,
+        "index": "missing",
+        "production_complete": null,
+        "revision": null
+      },
+      "cosmopedia_v2": {
+        "dataset": null,
+        "declared_train_rows": 38742250,
+        "finalized_at": null,
+        "index": "missing",
+        "production_complete": null,
+        "revision": null
+      },
+      "cpp_edu": {
+        "dataset": null,
+        "declared_train_rows": 374,
+        "finalized_at": null,
+        "index": "missing",
+        "packed": {
+          "shard_sha256": "d900529910a371f201c76a1b13df203e8098835a9bc21438cf9fe41e0eb76cca",
+          "status": "scanned",
+          "targets_searched": 1470,
+          "train_documents": 374,
+          "train_tokens": 605118
+        },
+        "production_complete": null,
+        "revision": null
+      },
+      "finemath_4plus": {
+        "dataset": null,
+        "declared_train_rows": 6632237,
+        "finalized_at": null,
+        "index": "missing",
+        "production_complete": null,
+        "revision": null
+      },
+      "finepdfs": {
+        "dataset": null,
+        "declared_train_rows": 2345802,
+        "finalized_at": null,
+        "index": "missing",
+        "production_complete": null,
+        "revision": null
+      },
+      "fineweb": {
+        "dataset": null,
+        "declared_train_rows": 14720245,
+        "finalized_at": null,
+        "index": "missing",
+        "production_complete": null,
+        "revision": null
+      },
+      "fineweb_edu": {
+        "dataset": null,
+        "declared_train_rows": 9575524,
+        "finalized_at": null,
+        "index": "missing",
+        "production_complete": null,
+        "revision": null
+      },
+      "github": {
+        "dataset": null,
+        "declared_train_rows": 23116436,
+        "finalized_at": null,
+        "index": "missing",
+        "production_complete": null,
+        "revision": null
+      },
+      "jupyter_explained": {
+        "dataset": null,
+        "declared_train_rows": 447261,
+        "finalized_at": null,
+        "index": "scanned",
+        "index_file": "provenance.jsonl.gz",
+        "index_linked_to_mixture": true,
+        "index_rows": {
+          "train": 447261,
+          "val": 4338
+        },
+        "indexed_revisions": [
+          "bb88e1af8514f9d01d0134aa319dc77d5ac61699"
+        ],
+        "mixture_counts_match": true,
+        "production_complete": true,
+        "revision": null
+      },
+      "long_doab": {
+        "dataset": "common-pile/doab_filtered",
+        "declared_train_rows": 18760,
+        "finalized_at": null,
+        "index": "scanned",
+        "index_file": "provenance.jsonl.gz",
+        "index_linked_to_mixture": true,
+        "index_rows": {
+          "train": 18760,
+          "val": 187
+        },
+        "indexed_revisions": [],
+        "mixture_counts_match": true,
+        "production_complete": true,
+        "revision": "defb24ca72ef6aba6ce0228b669eec06dcfbffbc"
+      },
+      "long_pre_1929_books": {
+        "dataset": "common-pile/pre_1929_books_filtered",
+        "declared_train_rows": 123298,
+        "finalized_at": null,
+        "index": "scanned",
+        "index_file": "provenance.jsonl.gz",
+        "index_linked_to_mixture": true,
+        "index_rows": {
+          "train": 123298,
+          "val": 1252
+        },
+        "indexed_revisions": [],
+        "mixture_counts_match": true,
+        "production_complete": true,
+        "revision": "23f9d96dbb1db3324bbc9fbfe1f8299cc799c4d1"
+      },
+      "long_pressbooks": {
+        "dataset": "common-pile/pressbooks_filtered",
+        "declared_train_rows": 1872,
+        "finalized_at": null,
+        "index": "scanned",
+        "index_file": "provenance.jsonl.gz",
+        "index_linked_to_mixture": true,
+        "index_rows": {
+          "train": 1872,
+          "val": 20
+        },
+        "indexed_revisions": [],
+        "mixture_counts_match": true,
+        "production_complete": true,
+        "revision": "1a1d3b50d77f834370f8eb4c0d174668dd1676bb"
+      },
+      "long_project_gutenberg": {
+        "dataset": "common-pile/project_gutenberg_filtered",
+        "declared_train_rows": 54872,
+        "finalized_at": null,
+        "index": "scanned",
+        "index_file": "provenance.jsonl.gz",
+        "index_linked_to_mixture": true,
+        "index_rows": {
+          "train": 54872,
+          "val": 582
+        },
+        "indexed_revisions": [],
+        "mixture_counts_match": true,
+        "production_complete": true,
+        "revision": "3cdf6879c807f4e4e063f2ceb23bc268d8c29ab7"
+      },
+      "long_uk_hansard": {
+        "dataset": "common-pile/uk_hansard_filtered",
+        "declared_train_rows": 47419,
+        "finalized_at": null,
+        "index": "scanned",
+        "index_file": "provenance.jsonl.gz",
+        "index_linked_to_mixture": true,
+        "index_rows": {
+          "train": 47419,
+          "val": 475
+        },
+        "indexed_revisions": [],
+        "mixture_counts_match": true,
+        "production_complete": true,
+        "revision": "c88adc44309aa255a41b51cef93ba783f775fe23"
+      },
+      "long_usgpo": {
+        "dataset": "common-pile/usgpo_filtered",
+        "declared_train_rows": 6018,
+        "finalized_at": "2026-11-07T20:25:00.332929+00:00",
+        "index": "scanned",
+        "index_file": "provenance.jsonl.gz",
+        "index_linked_to_mixture": true,
+        "index_rows": {
+          "train": 6018,
+          "val": 60
+        },
+        "indexed_revisions": [],
+        "mixture_counts_match": true,
+        "production_complete": false,
+        "revision": "b150cc22211de4d57f1b7f570097a00e65042424"
+      },
+      "opencoder_algorithmic": {
+        "dataset": null,
+        "declared_train_rows": 4952904,
+        "finalized_at": null,
+        "index": "scanned",
+        "index_file": "provenance.jsonl.gz",
+        "index_linked_to_mixture": true,
+        "index_rows": {
+          "train": 4952904,
+          "val": 49801
+        },
+        "indexed_revisions": [
+          "078e4bc1d39725cccc18514d2e3278a3fe191110"
+        ],
+        "mixture_counts_match": true,
+        "production_complete": true,
+        "revision": null
+      },
+      "opencoder_snippets": {
+        "dataset": null,
+        "declared_train_rows": 3049364,
+        "finalized_at": null,
+        "index": "scanned",
+        "index_file": "provenance.jsonl.gz",
+        "index_linked_to_mixture": true,
+        "index_rows": {
+          "train": 3049364,
+          "val": 30810
+        },
+        "indexed_revisions": [
+          "078e4bc1d39725cccc18514d2e3278a3fe191110"
+        ],
+        "mixture_counts_match": true,
+        "production_complete": true,
+        "revision": null
+      },
+      "openwebmath": {
+        "dataset": null,
+        "declared_train_rows": 6252001,
+        "finalized_at": null,
+        "index": "missing",
+        "production_complete": null,
+        "revision": null
+      },
+      "pes2o": {
+        "dataset": null,
+        "declared_train_rows": 3251042,
+        "finalized_at": null,
+        "index": "missing",
+        "production_complete": null,
+        "revision": null
+      },
+      "python_edu": {
+        "dataset": null,
+        "declared_train_rows": 7600367,
+        "finalized_at": null,
+        "index": "missing",
+        "production_complete": null,
+        "revision": null
+      },
+      "taco_train": {
+        "dataset": null,
+        "declared_train_rows": 722980,
+        "finalized_at": null,
+        "index": "scanned",
+        "index_file": "provenance.jsonl.gz",
+        "index_linked_to_mixture": true,
+        "index_rows": {
+          "train": 722980,
+          "val": 5813
+        },
+        "indexed_revisions": [
+          "d593ed0a2becbbc952230bb89be09189bf1056dc"
+        ],
+        "mixture_counts_match": true,
+        "production_complete": true,
+        "revision": null
+      },
+      "technical_docs": {
+        "dataset": null,
+        "declared_train_rows": 36893,
+        "finalized_at": null,
+        "index": "missing",
+        "packed": {
+          "shard_sha256": "d5496c652b2a4b48a5c71b8f830512e06674103d87683f0bcd349672b591b850",
+          "status": "scanned",
+          "targets_searched": 1470,
+          "train_documents": 36893,
+          "train_tokens": 27511073
+        },
+        "production_complete": null,
+        "revision": null
+      },
+      "wikipedia": {
+        "dataset": null,
+        "declared_train_rows": 6343679,
+        "finalized_at": null,
+        "index": "missing",
+        "production_complete": null,
+        "revision": null
+      }
+    },
+    "tokenizer_sha256": "20781a3078c60fd5a7634fba801b0a76943e5f993f0b1eaa61b0a4238922f2ba"
+  },
+  "documents": {
+    "army-cmh-5-1": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1962",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://archive.org/download/StrategyAndCommandTheFirstTwoYears/StrategyAndCommandTheFirstTwoYears_djvu.txt",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "c5d1c272d064d48d41fcf8c09ea8e1a45222dc9038fbecb81da7a7b62d3a2faa"
+      },
+      "status": "unknown"
+    },
+    "army-whirlwind-war": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1995",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://archive.org/download/DTIC_ADA310135/DTIC_ADA310135_djvu.txt",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "f60e33e7e3ca59913dd3a2fc314ce65b265da5990f9534f16d64b1078ed404ee"
+      },
+      "status": "unknown"
+    },
+    "doctorow-someone-comes-to-town": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2005",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://craphound.com/someone/Cory_Doctorow_-_Someone_Comes_to_Town_Someone_Leaves_Town.txt",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "c7b073c51633db6327b7b9026aa51cefd0f29ffed13bc19769b850c4328d8011"
+      },
+      "status": "unknown"
+    },
+    "forallx-calgary": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2025",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://forallx.openlogicproject.org/forallxyyc.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "525929b030fb27f7952967829dfc68fdf98f2ce67c67fcd671e13b8422057faa"
+      },
+      "status": "unknown"
+    },
+    "gnu-bash-5-3-reference": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2025",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://ftp.gnu.org/gnu/bash/bash-5.3.tar.gz",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "077f8baca5af259fa01a9d3730e4e44e34be5091d8dd77e473e709176d5f8c21"
+      },
+      "status": "unknown"
+    },
+    "govinfo-gpo-911report": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2004-07-22",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://www.govinfo.gov/content/pkg/GPO-911REPORT/pdf/GPO-911REPORT.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "1046e8c65432d17c8992daf53046e7b8cbdfe191dda3fca2a6ddb73d649fa4c6"
+      },
+      "status": "unknown"
+    },
+    "gpo-keeping-america-informed": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2011",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://archive.org/download/GPOKEEPINGAMERICAINFORMED/GPO-KEEPINGAMERICAINFORMED.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "8c9907d48d772b628323fd0556c7c1535a97c942affd5cd1f392a591eac0a451"
+      },
+      "status": "unknown"
+    },
+    "ia-good-bye-to-all-that": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1929",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://archive.org/download/in.ernet.dli.2015.80670/2015.80670.Good-bye-To-All-That-An-Autobiography_djvu.txt",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "afcf2531bba3a09111b02443def9d076c60c88d836dc11cf11df6176050800bf"
+      },
+      "status": "unknown"
+    },
+    "ia-isadora-duncan-my-life": {
+      "evidence": {
+        "metadata_matches": [
+          {
+            "author": null,
+            "confirmed_train_source": false,
+            "keys": [
+              [
+                "title_hint",
+                "my life"
+              ]
+            ],
+            "length": 142413,
+            "offset": 2351451980,
+            "row_id": "40078",
+            "source": "long_project_gutenberg",
+            "split": "train",
+            "title": "My Life"
+          }
+        ],
+        "publication_date": "1927",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [
+          {
+            "exact_target_positions": [],
+            "normalized_anchor_target_positions": [],
+            "row_id": "40078",
+            "shard": "train_shard_00017.bin",
+            "source": "long_project_gutenberg",
+            "train_offset": 69750604
+          }
+        ],
+        "source_url": "https://archive.org/download/mylife0000unse_e4z7/mylife0000unse_e4z7_djvu.txt",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "812c2715aa99f850e66c7525badfca5c6a5632e379ca818729d0795bf7050e6e"
+      },
+      "status": "unknown"
+    },
+    "ia-midstream-my-later-life": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1929",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://archive.org/download/midstreammylater017614mbp/midstreammylater017614mbp_djvu.txt",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "878b17c57f5d5051c5af43aae5c8caeb5e0345fa1e22f43feb81df12bd155237"
+      },
+      "status": "unknown"
+    },
+    "ia-ship-of-ishtar": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1926",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://archive.org/download/shipofishtarbyam0000unse/shipofishtarbyam0000unse_djvu.txt",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "edd7924380f4ad72ad6aa76e5fc3c924b28bab93890dbdc70388a26ec9e8dfd6"
+      },
+      "status": "unknown"
+    },
+    "mia-trotsky-my-life": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1930",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://www.marxists.org/archive/trotsky/1930/mylife/1930-lif.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "955c4163446d6d12d07bccf86335c0971bb798a0b1b9c6a12e2397239d15ba95"
+      },
+      "status": "unknown"
+    },
+    "nasa-sp-2016-6105": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2016",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://ntrs.nasa.gov/api/citations/20170001761/downloads/20170001761.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "46e916a8ae0d2388e0beac0be50a1f0a7bc9eba6e50322f30bcc3946c687a9c7"
+      },
+      "status": "unknown"
+    },
+    "nasa-sp-4101": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1966",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://www.nasa.gov/wp-content/uploads/2023/04/sp-4101.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "3667cd12b1395e34915cf1eddf697a8b3d11835b49a44f224df370a16147b2b5"
+      },
+      "status": "unknown"
+    },
+    "nasa-sp-4214": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1989",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://www.nasa.gov/wp-content/uploads/2023/03/sp-4214.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "b11a78c731cbf1d9e5b3b307939a4ba11a4fd768d06c441aa7151eacaa0640ac"
+      },
+      "status": "unknown"
+    },
+    "nasa-sp-4221": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1999",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://www.nasa.gov/wp-content/uploads/2023/04/sp-4221.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "76c1b5e8e3cb2813c1aa668452cbe3ccff1d9025d4a4ce82941383268bb5c459"
+      },
+      "status": "unknown"
+    },
+    "nasa-sp-4224": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2000",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://www.nasa.gov/wp-content/uploads/2023/04/sp-4224.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "f5cd632facc7fd232614133b1b3dc4d42f6904d75c1de9a436bc1591df1ad189"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-cms-medicare-trustees-2026": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026-06-09",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://www.cms.gov/oact/tr/2026",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "7e60b230411698d2c593b67aeb3754282565d46b97a924890b7a62e8ade6a9bb"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-code-blender-interface-handlers": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026-12-01",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://raw.githubusercontent.com/blender/blender/5d0d4dbffb6cfd79d8d2e070cb945adf79e14cea/source/blender/editors/interface/interface_handlers.cc",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "9ce101e784397557f9ab348c1975d1c63433fe0ecbaefa6320ebbbb2c1263636"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-code-cpython-typeobject": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026-12-01",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://raw.githubusercontent.com/python/cpython/6a663aae4dc61fbdbebc443451fb461c0b3837b5/Objects/typeobject.c",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "bcac0d34a7053d3b04fa8a4761c25d38df7ba8957f67877ac92b51945b279bb6"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-code-dotnet-task": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026-11-30",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://raw.githubusercontent.com/dotnet/runtime/39af09b99dce41f861f8e5bc8fd86533f40409ea/src/libraries/System.Private.CoreLib/src/System/Threading/Tasks/Task.cs",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "6d5b341bd3f41bfa742100a809617fe38a6e28439909b4db86972883311c2139"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-code-emacs-window": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026-11-30",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://raw.githubusercontent.com/emacs-mirror/emacs/9bf212f7a51f1130c323a9b90a256e622d825027/lisp/window.el",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "8eb3294444461527ee7eae34df05048d714580af43368f83f6e02245536afb83"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-code-ffmpeg-mov": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026-11-30",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://raw.githubusercontent.com/FFmpeg/FFmpeg/f45a79f62997ee2ee23611a121ec67325e8a7395/libavformat/mov.c",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "548904e87a299cbe7c23bd46535f8dc73a93a66705e9d42253e76c08fe3a035f"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-code-gcc-gnat-sem-ch3": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026-12-01",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://raw.githubusercontent.com/gcc-mirror/gcc/71bf33cd85c7c7f06efc8296a1a6af2bb204c669/gcc/ada/sem_ch3.adb",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "7dcca14446a20bba3403f10a1f059747974b9f0542b924c1deb86b27d78696c2"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-code-ghc-x86-codegen": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026-11-30",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://raw.githubusercontent.com/ghc/ghc/56abdcf4b1134ff1017a6d6248c0d72a2cf1ed5e/compiler/GHC/CmmToAsm/X86/CodeGen.hs",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "870e8bd5e044ca0ef18e815768b875c365f8f732fbe5d0430666e46660c34ba9"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-code-go-runtime-proc": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026-12-01",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://raw.githubusercontent.com/golang/go/792854237a616b214044f383ba7c6de98cecd1c6/src/runtime/proc.go",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "7b4ee2eeb8fde869fd0bcd76d71838db7b4c804d41500a91930043d2ce9f6678"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-code-godot-shader-language": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026-11-30",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://raw.githubusercontent.com/godotengine/godot/479151c185f1a4788df8ff3d89150cfab2619f8e/servers/rendering/shader_language.cpp",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "3419427d5df4d21da1c568cd2e4db3d2146d69c28526d5ceb8f226dc2721bea5"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-code-julia-abstractinterpretation": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026-11-30",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://raw.githubusercontent.com/JuliaLang/julia/ecd377e0072b56fe50b8d1db3d4f1d31bb77614d/Compiler/src/abstractinterpretation.jl",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "5549ae47d058fc198b82f1f907f3f1b4af84cc771c02b2ffe1b60bc7f16af498"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-code-openjdk-awt-component": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026-11-30",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://raw.githubusercontent.com/openjdk/jdk/b4de449aba3f461be21e2de655f0723bc46abb1a/src/java.desktop/share/classes/java/awt/Component.java",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "246a1cd80329fec90162eec1a2954cc0a9c6d5b8633c4f712c12785664423e9c"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-code-pandas-dataframe": {
+      "evidence": {
+        "metadata_matches": [
+          {
+            "author": null,
+            "confirmed_train_source": false,
+            "keys": [
+              [
+                "repo",
+                "pandas-dev/pandas"
+              ]
+            ],
+            "length": 883,
+            "offset": 39678353,
+            "row_id": "pandas-dev/pandas:doc/source/user_guide/style.ipynb:147110",
+            "source": "jupyter_explained",
+            "split": "train",
+            "title": null
+          },
+          {
+            "author": null,
+            "confirmed_train_source": false,
+            "keys": [
+              [
+                "repo",
+                "pandas-dev/pandas"
+              ]
+            ],
+            "length": 316,
+            "offset": 39679237,
+            "row_id": "pandas-dev/pandas:doc/source/user_guide/style.ipynb:147111",
+            "source": "jupyter_explained",
+            "split": "train",
+            "title": null
+          },
+          {
+            "author": null,
+            "confirmed_train_source": false,
+            "keys": [
+              [
+                "repo",
+                "pandas-dev/pandas"
+              ]
+            ],
+            "length": 292,
+            "offset": 39679554,
+            "row_id": "pandas-dev/pandas:doc/source/user_guide/style.ipynb:147112",
+            "source": "jupyter_explained",
+            "split": "train",
+            "title": null
+          },
+          {
+            "author": null,
+            "confirmed_train_source": false,
+            "keys": [
+              [
+                "repo",
+                "pandas-dev/pandas"
+              ]
+            ],
+            "length": 435,
+            "offset": 39679847,
+            "row_id": "pandas-dev/pandas:doc/source/user_guide/style.ipynb:147113",
+            "source": "jupyter_explained",
+            "split": "train",
+            "title": null
+          },
+          {
+            "author": null,
+            "confirmed_train_source": false,
+            "keys": [
+              [
+                "repo",
+                "pandas-dev/pandas"
+              ]
+            ],
+            "length": 257,
+            "offset": 39680283,
+            "row_id": "pandas-dev/pandas:doc/source/user_guide/style.ipynb:147114",
+            "source": "jupyter_explained",
+            "split": "train",
+            "title": null
+          },
+          {
+            "author": null,
+            "confirmed_train_source": false,
+            "keys": [
+              [
+                "repo",
+                "pandas-dev/pandas"
+              ]
+            ],
+            "length": 195,
+            "offset": 39680541,
+            "row_id": "pandas-dev/pandas:doc/source/user_guide/style.ipynb:147115",
+            "source": "jupyter_explained",
+            "split": "train",
+            "title": null
+          },
+          {
+            "author": null,
+            "confirmed_train_source": false,
+            "keys": [
+              [
+                "repo",
+                "pandas-dev/pandas"
+              ]
+            ],
+            "length": 307,
+            "offset": 39680737,
+            "row_id": "pandas-dev/pandas:doc/source/user_guide/style.ipynb:147116",
+            "source": "jupyter_explained",
+            "split": "train",
+            "title": null
+          },
+          {
+            "author": null,
+            "confirmed_train_source": false,
+            "keys": [
+              [
+                "repo",
+                "pandas-dev/pandas"
+              ]
+            ],
+            "length": 346,
+            "offset": 39681045,
+            "row_id": "pandas-dev/pandas:doc/source/user_guide/style.ipynb:147117",
+            "source": "jupyter_explained",
+            "split": "train",
+            "title": null
+          },
+          {
+            "author": null,
+            "confirmed_train_source": false,
+            "keys": [
+              [
+                "repo",
+                "pandas-dev/pandas"
+              ]
+            ],
+            "length": 169,
+            "offset": 39681392,
+            "row_id": "pandas-dev/pandas:doc/source/user_guide/style.ipynb:147118",
+            "source": "jupyter_explained",
+            "split": "train",
+            "title": null
+          }
+        ],
+        "publication_date": "2026-11-30",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://raw.githubusercontent.com/pandas-dev/pandas/86df64e50951eb6b7b5814254c2a0d43c02c929b/pandas/core/frame.py",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "90583ec04390ca5675f53d902417054645e69ce16236cb2d912dfd11c0af0400"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-code-perl-debugger": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026-11-30",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://raw.githubusercontent.com/Perl/perl5/f3409f8e6576df3a1ea1cf0356e5016d3247a046/lib/perl5db.pl",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "b3d5821ebf3e8c594a46c37d367f229f2583d59401261d6ae5dcbd5306b5ebe5"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-code-postgres-tablecmds": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026-12-01",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://raw.githubusercontent.com/postgres/postgres/b7822f9992216f9aa85422337c15f1e7a8d6db72/src/backend/commands/tablecmds.c",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "85192180183ef3c68d8664adc2a1e775a593dac05c38977e1abef830b961385c"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-code-ruby-yjit-codegen": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026-12-01",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://raw.githubusercontent.com/ruby/ruby/a7355266d0c62430c7914e9535277a579ba4887c/yjit/src/codegen.rs",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "7fdad49bcf7bb360b2e3b96d61b9417e557dda0f77c9278874577487e2fcba50"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-code-sbcl-srctran": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026-12-01",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://raw.githubusercontent.com/sbcl/sbcl/ae20d1d9ba0eec118b82b1d9941b6e8da4430bcd/src/compiler/srctran.lisp",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "86dc832506b87283f661bacfed16bc686765a76ba31c9ad426e3183f6dc54f07"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-code-vim-evalfunc": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026-11-30",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://raw.githubusercontent.com/vim/vim/a38b52ee4e25bc70a1721fc9a47a6221784caf08/src/evalfunc.c",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "9953e63f4044d857e0e1417762fb16987aee20e2502a8ced75663dc5fdeaae28"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-code-vscode-chat-renderer": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026-12-01",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://raw.githubusercontent.com/microsoft/vscode/1ce61b62ce5a4cc06017a39480be76abc08bcbb2/src/vs/workbench/contrib/chat/browser/widget/chatListRenderer.ts",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "a1d9714afd5dadaf430ce1dd3cf55cbd0e33bab762863372121662892f49fd7f"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-doj-phoenix-investigation": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2024-06-13",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://www.justice.gov/crt/media/1355866/dl",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "52749bf71c25cdfbfd39ae40ca78de69a694c60e4f71c8dd1800b390d7741dab"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-irs-taxpayer-advocate-arc-2025": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026-01",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://www.taxpayeradvocate.irs.gov/wp-content/uploads/2026/01/ARC_Publication-2104_2025_Web.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "d6bca9441fe226a692c70f08f514708f5f401c9185030a83ed1877be36278b5c"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-nasa-mars-reference-mission": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1997-07",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://ntrs.nasa.gov/api/citations/19980037039/downloads/19980037039_Update.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "1fe2b127e7be43a595998865f96cd61e874a69218a5e4b4eb6459a2841d02f11"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-nasa-solar-sentinels": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2006-08",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://ntrs.nasa.gov/api/citations/20090024212/downloads/20090024212.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "a41f56617de09c00cdb008a88b66fac564dab1b7ac43468025bd2f1ae12a5ecb"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-noaa-eastern-bering-sea-esr-2021": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2021-12",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://apps-afsc.fisheries.noaa.gov/refm/docs/2021/EBSecosys.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "8c903d8c32b09dfdf385e4de92cbfa7685b3b01183286ca5787e044eca006727"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-technical-epa-swmm-52": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2022-02",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://www.epa.gov/system/files/documents/2022-04/swmm-users-manual-version-5.2.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "b4372858a5ccafce317845c34e6e913f1fd8f4cf42c28db8eff03455d34156fd"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-technical-freebsd-handbook": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://docs.freebsd.org/en/books/handbook/book/",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "06afb50f0b110a24622ef0f6040421a8157c75aea91c0641bb3a32ec00c62c0a"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-technical-gnu-octave-manual": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026-06",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://docs.octave.org/octave.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "6a97dcf2fdfdecb224102a32886a0a0b9dac3306c4719a335c5b8770ed38df0e"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-technical-noaa-hydrographic-manual": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1976-07-04",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://nauticalcharts.noaa.gov/publications/docs/standards-and-requirements/hydrographic-manual/hydro-man-4th-edition.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "7eb94a9a71b79b1374d0e319bb53594aa94709b7ce91848dd05549a3299d9e0b"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-technical-openstax-university-physics-volume-1": {
+      "evidence": {
+        "metadata_matches": [
+          {
+            "author": "OpenStax",
+            "confirmed_train_source": false,
+            "keys": [
+              [
+                "title_hint",
+                "university physics volume 1"
+              ]
+            ],
+            "length": 819426,
+            "offset": 123481292,
+            "row_id": "https://pressbooks.online.ucf.edu/osuniversityphysics/chapter/introduction/",
+            "source": "long_pressbooks",
+            "split": "train",
+            "title": "University Physics Volume 1"
+          }
+        ],
+        "publication_date": "2016-09-19",
+        "reason": "confirmed train source identity or target passage",
+        "repo_snapshot_hints": [],
+        "segment_checks": [
+          {
+            "exact_target_positions": [],
+            "normalized_anchor_target_positions": [
+              145664,
+              225920,
+              265984,
+              346240,
+              386304,
+              466560,
+              546816
+            ],
+            "row_id": "https://pressbooks.online.ucf.edu/osuniversityphysics/chapter/introduction/",
+            "shard": "train_shard_00000.bin",
+            "source": "long_pressbooks",
+            "train_offset": 123481292
+          }
+        ],
+        "source_url": "https://assets.openstax.org/oscms-prodcms/media/documents/UniversityPhysicsVolume1-LR.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "962ecc78af21e7cbcf0e7e1115c1306d29c63fba1a15451f28d6cac144fdce02"
+      },
+      "status": "known_overlap"
+    },
+    "nlcv2-technical-openstax-university-physics-volume-2": {
+      "evidence": {
+        "metadata_matches": [
+          {
+            "author": "Samuel J. Ling, William Moebs, Jeff Sanny",
+            "confirmed_train_source": false,
+            "keys": [
+              [
+                "title_hint",
+                "university physics volume 2"
+              ]
+            ],
+            "length": 599069,
+            "offset": 119140588,
+            "row_id": "https://pressbooks.online.ucf.edu/osuniversityphysics2/front-matter/preface/",
+            "source": "long_pressbooks",
+            "split": "train",
+            "title": "University Physics Volume 2"
+          }
+        ],
+        "publication_date": "2016-10-06",
+        "reason": "confirmed train source identity or target passage",
+        "repo_snapshot_hints": [],
+        "segment_checks": [
+          {
+            "exact_target_positions": [],
+            "normalized_anchor_target_positions": [
+              65536,
+              126336,
+              187136,
+              217600,
+              247936,
+              278400,
+              308736,
+              339200,
+              369664,
+              400000,
+              430464
+            ],
+            "row_id": "https://pressbooks.online.ucf.edu/osuniversityphysics2/front-matter/preface/",
+            "shard": "train_shard_00000.bin",
+            "source": "long_pressbooks",
+            "train_offset": 119140588
+          }
+        ],
+        "source_url": "https://assets.openstax.org/oscms-prodcms/media/documents/UniversityPhysicsVolume2-LR.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "f87291514c98db2ffb4d3a43e6cf551c989480eeba5ecb50a82dd2c818af39b2"
+      },
+      "status": "known_overlap"
+    },
+    "nlcv2-technical-openstax-university-physics-volume-3": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2016-09-29",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://assets.openstax.org/oscms-prodcms/media/documents/UniversityPhysicsVolume3-LR.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "09ff31cfc1ea5f5a87c2576be56bf9d5d60da71c55bce931464a6082d3e1d56a"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-technical-postgresql-18-7": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://www.postgresql.org/files/documentation/pdf/18/postgresql-18-US.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "c2c5c63b9c19f9ea23da8a692d2f8d57cd3ee0db4fe7f3e6118ca4d152e314fd"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-technical-rust-book": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026-11-27",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://doc.rust-lang.org/1.100.1/book/print.html",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "97c40dd031507d37d3c3ba61da2060c88a1dbaef96914b25214f3497b792e369"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-technical-usgs-modflow6-groundwater": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2017",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://pubs.usgs.gov/tm/06/a55/tm6a55.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "399215fa6d5661ed82daddcecbc5c904758b6ff883cc98e39d0e59b5b631ac2e"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-technical-writing-r-extensions": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026-10-29",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://cran.r-project.org/doc/manuals/r-release/R-exts.html",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "8cfc5b0a9cd28ebc12ff6a24b87d9b424e34dab2b63c99733c8258c1bfc80818"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-uscc-annual-report-2026": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026-11-18",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://www.uscc.gov/sites/default/files/2026-11/2026_Annual_Report_to_Congress.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "ed151d57c9fef5d9d2d70483072ab8be94dc8cddb8e844910207506286cdd87a"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-usgs-pp1658": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2002",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://pubs.usgs.gov/pp/1658/pdf/pp1658.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "99d236e8feb11323dec59240cef7475a80241ffacb6d0e2d3b4475422fe54d13"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-usgs-pp1707": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2015",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://pubs.usgs.gov/pp/pp1707/pp1707.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "9d700f7253bcc6a92a45dd398e251639449968889186a0d34506d271de6b8fab"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-usgs-pp1789": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2012",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://pubs.usgs.gov/pp/1789/PP1789.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "4381b6bb03ce3069f8da3bd5207a3e54926c31972a4fc806be193de3855e4622"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-usgs-pp1806": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2014",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://pubs.usgs.gov/pp/1806/pdf/pp1806_report.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 15,
+        "token_sequence_hash": "3514c1002aee8c139bd7dcca2d3e823b68037325f6e8a24303abd36ff9e933c4"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-usgs-pp1826": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2016",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://pubs.usgs.gov/pp/1826/pp1826.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "9d5b321be1c7d1bbff4bd0ef7365a684ae8b28680900123f3f62de041f2221f3"
+      },
+      "status": "unknown"
+    },
+    "nlcv2-ustr-national-trade-estimate-2026": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026-03-31",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://ustr.gov/sites/default/files/files/Press/Releases/2026/National%20Trade%20Estimate%20Report%202026.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "e2eb814917ed826b80f06db88dab3cea735f58c5d70423c97e157703c604adb7"
+      },
+      "status": "unknown"
+    },
+    "nps-shaping-the-system": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2018",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://archive.org/download/national_parks_shaping_the_system_2018/national_parks_shaping_the_system_2018.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "bdabef30b2383e6014ac06676c5e6ba68154630be06255909ab89b93a2c1d75d"
+      },
+      "status": "unknown"
+    },
+    "pga-byzantine-achievement": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1929",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://gutenberg.net.au/ebooks14/1403331h.html",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "73398bf70a1b6a25a73060b615f08592f9363d68fd28b666105ca73b2711192f"
+      },
+      "status": "unknown"
+    },
+    "pga-dodsworth": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1929",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://gutenberg.net.au/ebooks02/0200431h.html",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "657412953e96b7572ce694e803edd9d719f11d2888cbc9c8383c67053b7e3083"
+      },
+      "status": "unknown"
+    },
+    "pga-haunted-woman": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1922",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://gutenberg.net.au/ebooks06/0608401h.html",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "e2b90bbf9e6fd174704281a9ecf243ab9a41e4f5a1ca18adc8bdecb2974605be"
+      },
+      "status": "unknown"
+    },
+    "pga-look-homeward-angel": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1929",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://gutenberg.net.au/ebooks03/0300721h.html",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "9b3fd5c9829e86314b7a3afbb323c0c1a07b00377a0d10d9187788c083a1f993"
+      },
+      "status": "unknown"
+    },
+    "pga-planet-of-peril": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1929",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://gutenberg.net.au/ebooks06/0601421.txt",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "12230fa1088a812aa0ef540583bf4cde6259a68a574fe79fe7eeee594023c460"
+      },
+      "status": "unknown"
+    },
+    "pga-ten-creeks-run": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1930",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://gutenberg.net.au/ebooks08/0801281h.html",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "aafa06649714aa16199410b4fb5b0f04501e2e6dc1a089919aa42146d110fa41"
+      },
+      "status": "unknown"
+    },
+    "pga-war-birds": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1926",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://gutenberg.net.au/ebooks07/0701101.txt",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "d30c93e5cddaffd0f7c25b74e214dfafe1ff50f7658e27a4764bd5959514b0dc"
+      },
+      "status": "unknown"
+    },
+    "rfc9000": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2021",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://www.rfc-editor.org/rfc/rfc9000.txt",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "21d07bc215ee5e4188725e90679f65b389466a0f9f0b1cd1f745ad559401cd9a"
+      },
+      "status": "unknown"
+    },
+    "rfc9110": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2022",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://www.rfc-editor.org/rfc/rfc9110.txt",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "9e8d2d02a6052bd2558cd0ae0804c455b908c900ea8cfebec1e13acbfe906bf4"
+      },
+      "status": "unknown"
+    },
+    "se-as-i-lay-dying": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1930",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://codeload.github.com/standardebooks/william-faulkner_as-i-lay-dying/tar.gz/ea97a92f59a7cc1400a91261488c81d70be99b61",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "2a2e36ca20a9bfcc95393b6c564b409f1c3909ee0fe74f8e86429d25ea3c6f3a"
+      },
+      "status": "unknown"
+    },
+    "se-charwomans-shadow": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1926",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://codeload.github.com/standardebooks/lord-dunsany_the-charwomans-shadow/tar.gz/351c7b7715881f6e7b0637f81990025c0b89d953",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "540256040e64fbf76b292d6ff2cfaed8b5808d825bd73e00b2f43ec13aa2ad98"
+      },
+      "status": "unknown"
+    },
+    "se-confessions-of-zeno": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1923",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://codeload.github.com/standardebooks/italo-svevo_confessions-of-zeno_beryl-de-zoete/tar.gz/f8029149669134bc7e216dbef04b0e6db1c7c525",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "d116367aad71f7d1296b85aabcfd32bd32d9b723aa8b1895b4ef13d1e08a2ec3"
+      },
+      "status": "unknown"
+    },
+    "se-cruise-of-the-nona": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1925",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://codeload.github.com/standardebooks/hilaire-belloc_the-cruise-of-the-nona/tar.gz/d3e97476cf59472679d7bd161917dbee2bf2ffac",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "e6a40ad1059427d17d62bfe3846153f0e598893036665da20dcb84df6646564e"
+      },
+      "status": "unknown"
+    },
+    "se-experiments-with-truth": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1929",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://codeload.github.com/standardebooks/mahatma-gandhi_the-story-of-my-experiments-with-truth_mahadev-desai/tar.gz/2bc080d18bf1d0733480ddf4cf16d0ad51d24cb1",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "7166597a7c13c07631e111d18d76fe77c212cfe3f2e808dbfbf99c0aea690aa5"
+      },
+      "status": "unknown"
+    },
+    "se-farewell-to-arms": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1929",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://codeload.github.com/standardebooks/ernest-hemingway_a-farewell-to-arms/tar.gz/074a5f28dad29f12cba93e6917781043e59338aa",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "d41f1bd8f69a50aecb88f81bb91a5dfc0a4c4fcdad4817111747e00c4dc54dec"
+      },
+      "status": "unknown"
+    },
+    "se-last-and-first-men": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1930",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://codeload.github.com/standardebooks/olaf-stapledon_last-and-first-men/tar.gz/1c9b0122db3b33cd4080b0b06cf4e7cf18eec4aa",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "1e9d793b9fe982939f9ae24347e69071637e9a80d52729c865845070dc8e52f0"
+      },
+      "status": "unknown"
+    },
+    "se-maltese-falcon": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1930",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://codeload.github.com/standardebooks/dashiell-hammett_the-maltese-falcon/tar.gz/4a60e0bdd58bc9ffb1b258b654daff4dec1bf0df",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "a7440fbff524a1a0740a978e5c756b953be2a122e422faf8f95d31c33a308b76"
+      },
+      "status": "unknown"
+    },
+    "se-murder-at-the-vicarage": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1930",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://codeload.github.com/standardebooks/agatha-christie_the-murder-at-the-vicarage/tar.gz/74564a0fc5f048afb82bf4a462feabb587316444",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "2ed431a047e6bbee6de74735178d59729c5b4b0b0752dc725813ea6a9f40eaa2"
+      },
+      "status": "unknown"
+    },
+    "se-orlando": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1928",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://codeload.github.com/standardebooks/virginia-woolf_orlando/tar.gz/c0281a23298f69e03ad5721db0ed69c16e4e59e0",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "d955f17eae8763e17b694cb72fbe85d73b36e714b8da611b4c2e029da03621e0"
+      },
+      "status": "unknown"
+    },
+    "se-place-called-dagon": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1927",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://codeload.github.com/standardebooks/herbert-gorman_the-place-called-dagon/tar.gz/354dc8324b4be715534fbc097d99bedaeeb35e00",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "3de7b5651464f511d462aefb47ac906b67679eaf67c40435a7100dd2717d9f86"
+      },
+      "status": "unknown"
+    },
+    "se-racundras-first-cruise": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1923",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://codeload.github.com/standardebooks/arthur-ransome_racundras-first-cruise/tar.gz/348379c0a83ad01821c9a3f7db5ef4e133adc3e9",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "17ab41d0344aa7a967aefcfda2322989c6531dd5091f7909e47e89ac6708a80f"
+      },
+      "status": "unknown"
+    },
+    "se-sound-and-the-fury": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1929",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://codeload.github.com/standardebooks/william-faulkner_the-sound-and-the-fury/tar.gz/e1ef2d3a8be52479aa1f1ee9d67c95e83c4fec80",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "62701a7186d84c28bb8210b611920f59187a4843dde9c805c801276efbc3916b"
+      },
+      "status": "unknown"
+    },
+    "se-storm-of-steel": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1920",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://codeload.github.com/standardebooks/ernst-junger_the-storm-of-steel_basil-creighton/tar.gz/b07068795d3fed16b2bf9cbff33f767e64b93399",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "07326579180b633084f73e3cac698cd4c178a8ec5a948ee1b37dcd17252b86c0"
+      },
+      "status": "unknown"
+    },
+    "se-strong-poison": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1930",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://codeload.github.com/standardebooks/dorothy-l-sayers_strong-poison/tar.gz/1641ea1bf8618426cc8ffeebeabff6e8644ec7e8",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "4dd1f6b51c315cd089fc2f6c30f2fb02613de8a5f6c0da28a148b25a811164c4"
+      },
+      "status": "unknown"
+    },
+    "sqlite-35102-btree": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://raw.githubusercontent.com/sqlite/sqlite/ba76c160c735437de974c6ea24c890a663214c6b/src/btree.c",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "6cd67f2c5990767afda3fc2123cd8f9d42951e9d043c1b447e59d692d5dd14ab"
+      },
+      "status": "unknown"
+    },
+    "sqlite-35102-vdbe": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://raw.githubusercontent.com/sqlite/sqlite/ba76c160c735437de974c6ea24c890a663214c6b/src/vdbe.c",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "fd1d29304370cd1b553faa868c597b6915cd7054624186c909c9ef972424c4a7"
+      },
+      "status": "unknown"
+    },
+    "upenn-undying-monster": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "1922",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://digital.library.upenn.edu/women/kerruish/monster/monster.html",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "1eda670c4765beb8fbfac1480b491a89a9ff024b1fb5d31d975d37577803eb5c"
+      },
+      "status": "unknown"
+    },
+    "us-erp-2025": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2025",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://www.govinfo.gov/content/pkg/ERP-2025/pdf/ERP-2025.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 15,
+        "token_sequence_hash": "c6e01f7de51ec7c74668bfab02d6b460bd746a9f174ed755e05afbdb13aba776"
+      },
+      "status": "unknown"
+    },
+    "us-j6-report": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2022",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://www.govinfo.gov/content/pkg/GPO-J6-REPORT/pdf/GPO-J6-REPORT.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "ca3da590efab87e2e6b03a42b3a93e74fa610af65723a7f900aba8aec07ea338"
+      },
+      "status": "unknown"
+    },
+    "us-pl117-169": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2022",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://www.govinfo.gov/content/pkg/PLAW-117publ169/html/PLAW-117publ169.htm",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "1c29a07c3be27f2f24253fd2ae23abc8caac55603a6246e8b3c939f0064cde65"
+      },
+      "status": "unknown"
+    },
+    "us-pl117-58": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2021",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://www.govinfo.gov/content/pkg/PLAW-117publ58/html/PLAW-117publ58.htm",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "0cbdbcd5419ae3f2fa3c54eb8515f4ac714afe844c2f7176409eeeff27b61900"
+      },
+      "status": "unknown"
+    },
+    "usgs-mcs-2026": {
+      "evidence": {
+        "metadata_matches": [],
+        "publication_date": "2026",
+        "reason": "no confirmed overlap in checked scope; not evidence of holdout",
+        "repo_snapshot_hints": [],
+        "segment_checks": [],
+        "source_url": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026.pdf",
+        "target_check_unavailable": null,
+        "targets_searched_if_matching_span": 16,
+        "token_sequence_hash": "66e4c50eaae8074a1b7ecc40eba2774639329b2f993e5bcc98d30bded8ebb6cd"
+      },
+      "status": "unknown"
+    }
+  },
+  "known_overlap": [
+    "nlcv2-technical-openstax-university-physics-volume-1",
+    "nlcv2-technical-openstax-university-physics-volume-2"
+  ],
+  "manifest": {
+    "corpus_hash": "828b19385b4cb2d14945cf7dac1233a5a6e4df658662f6c141b72fae0d9af110",
+    "documents": 92,
+    "file": "pre_audit_manifest.json",
+    "sha256": "4e78b9ad6510cc2e2ee52d8d0d6be77e05db515bb9b61a4b845346ae5c03ed82"
+  },
+  "schema_version": 1,
+  "state": "scanned",
+  "status_counts": {
+    "known_overlap": 2,
+    "unknown": 90
+  }
+}

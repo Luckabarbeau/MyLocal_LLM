@@ -211,7 +211,7 @@ def test_0102i_compressor_bf16_toggle(monkeypatch):
 
 
 def test_0102i_warm_benchmark_cli():
-    from benchmarks.benchmark_dual_resolution_full_model_0102d import parse_args
+    from scripts.benchmark_dual_resolution_full_model_0102d import parse_args
     args = parse_args(['--warmup-iterations', '2', '--repeat-iterations', '3'])
     assert args.warmup_iterations == 2
     assert args.repeat_iterations == 3

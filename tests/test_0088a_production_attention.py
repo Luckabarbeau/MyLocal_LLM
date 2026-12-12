@@ -29,7 +29,7 @@ def test_production_mixed_dispatch_matches_grouped_forward_backward(
 ):
     import cupy as cp
 
-    from benchmarks.reference_0087b_torch_attention import error_metrics
+    from scripts.benchmark_support.reference_0087b_torch_attention import error_metrics
     from mini_llm.backend import RandomStream
     from mini_llm.config import AttentionLayerConfig, LocalAttentionConfig
     from mini_llm.ops.attention import GQAAttention

@@ -1,0 +1,18 @@
+{
+  "model_b_65k_supervised_token_mix_extended_kv_offload": "production_latest",
+  "model_b_65k_supervised_token_mix_extended_kv_offload.previous": "production_previous",
+  "model_b_65k_supervised_token_mix": "source",
+  "model_b_kv_trial_29150_reset": "initial",
+  "model_b_kv_trial_29150_duplicate": "initial_duplicate",
+  "model_b_kv_dual_cuda_smoke_reset_v1": "separate_short_smoke",
+  "model_b_kv_65k_oom_retry_smoke": "continuation",
+  "model_b_kv_segmented_replay_smoke": "continuation",
+  "model_b_65k_supervised_token_mix_extended_kv.previous": "continuation",
+  "model_b_65k_supervised_token_mix_extended_kv": "continuation",
+  "model_b_kv_async_offload_smoke_29276": "continuation",
+  "model_b_65k_speed_trial_extended_kv": "different_migration",
+  "model_b_kv_dual_cuda_smoke_reset_v1.previous": "incomplete",
+  "model_b_kv_65k_oom_retry_smoke.previous": "incomplete",
+  "model_b_kv_segmented_replay_smoke.previous": "incomplete",
+  "model_b_kv_async_offload_smoke_29276.previous": "incomplete"
+}

@@ -22,11 +22,35 @@ environment already provides the dependencies, it may be used instead, but
 > with `nvidia-smi`. A benchmark output lock prevents concurrent writers; it does
 > not reserve the GPU or make concurrent training safe.
 
+## What belongs in this directory
+
+This directory contains task banks (`tasks/`), suite definitions (`configs/`),
+and the runners, scorers, and data-preparation tools those suites use. Shared
+live-training evaluators stay here even when they score a corpus rather than a
+JSON task bank. Low-level regression support lives in `scripts/benchmark_support/`.
+
+Write new benchmark results, profiler traces, and generated builds under
+`benchmarks/results/`, which Git ignores. If a run informs a decision, record the
+command, input identity, and headline metrics in `docs/` instead of committing
+the raw output directory.
+
+Retired one-off timing scripts and debug probes are available in Git at `8314145`.
+The exploratory PyTorch Model B harness and its results are also preserved at
+`90bc6bc` under `experimental/pytorch_benchmarks/`. Older suites used by
+`--legacy-suite` or live training are still supported by their existing runners.
+
 ## Primary entry point: unified generation and evaluation
 
-`benchmarks/run_unified.py` is the common launcher for native checkpoints,
-registered local GGUF/Safetensors models, and registered OpenAI-compatible remote
-models. It uses the shared model-loading and evaluation engine. Existing specialist
+`mini-llm-benchmark` (or `python -m apps.benchmark.run_unified`) is the common
+launcher for native checkpoints, registered local GGUF/Safetensors models, and
+registered OpenAI-compatible remote models. It uses the shared model-loading and
+evaluation engine. The checkout command `python -m benchmarks.run_unified` and
+its direct script path still work. Installed generation runs can start from any
+working directory using explicit registry/checkpoint and output paths; the
+installed app includes the default prompt bank. The `--legacy-suite` adapter
+still requires the source checkout and its existing repository-relative paths.
+
+Existing specialist
 WikiText, code, capability, and retrieval scorers remain authoritative and are
 available through `--legacy-suite`; the adapter does not change their scoring.
 
@@ -172,6 +196,13 @@ Depending on benchmark type, the same directory may also contain `report.html`,
 `reference_per_case.csv`, progression CSVs, or `retrieval_by_case.csv`. The suite
 root contains the rebuilt longitudinal `summary.csv`.
 
+## Natural long-context language modeling
+
+The `natural_long_context_utilization` suite measures paired next-token loss
+across context lengths on complete natural documents, independently of the
+synthetic retrieval suite. See the [legacy corpus and commands](../docs/natural_long_context.md)
+for the legacy `natural_standard` tier, and the [expanded v2 corpus and schedule](../docs/natural_long_context_v2.md) for the v2 tiers enabled in the progressive training suite.
+
 ## Model B long-retrieval evaluation
 
 The current Model B path is selected when `dual_resolution.enabled` is true and
@@ -258,7 +289,7 @@ assembly. A target that is not one exact token at the query boundary is rejected
   Repetition metrics do not measure factuality, code correctness, or narrative
   coherence; use the specialist scorers and inspect generated text.
 
-## Dataset preparation and specialist scripts
+## Dataset preparation
 
 External snapshots are created under a caller-selected root. This step may use the
 network and the optional `datasets` dependency:
@@ -269,17 +300,9 @@ python benchmarks/prepare_external_benchmarks.py \
   --datasets ptb pg19 c4 lambada
 ```
 
-Direct evaluators and microbenchmarks remain available for focused work, for
-example:
-
-```bash
-MINI_LLM_BACKEND=numpy python benchmarks/benchmark_tokenizer.py --smoke-test
-MINI_LLM_BACKEND=numpy python benchmarks/benchmark_performance.py \
-  --mode both --model micro --iterations 5 --warmup 2
-```
-
-Use each script's `--help` before a production run. Keep generated datasets,
-benchmark outputs, profiles, and model files out of source control.
+The production suite expects the external snapshots under `../benchmarks/`;
+`benchmarks/data/` in this example is an isolated destination. Keep generated
+snapshots and model files out of source control.
 
 ## Generated-code sandbox preflight
 

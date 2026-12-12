@@ -10,7 +10,7 @@ import pytest
 from mini_llm.external.gguf_tokenizer import (
     GGUFTokenizer, GGUFTokenizerSpec, tokenizer_spec_from_gguf, load_gguf_tokenizer,
 )
-from benchmarks.try_external_gguf import _validate_embedded_tokenizer
+from scripts.benchmark_support.try_external_gguf import _validate_embedded_tokenizer
 
 
 class Field:

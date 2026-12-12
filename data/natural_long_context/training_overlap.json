@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "audit": "docs/natural_long_context_data_audit.md",
+  "scope": "Known means overlap with the indexed local train corpus, not verified sampling at a checkpoint. No hit in a checked index does not establish a holdout.",
+  "replacement_screen": {
+    "method": "Case-folded, punctuation-normalized title substring search across six local provenance indexes; Gutenberg ID membership check for all 100 cached PG19 test books; ERP-2025 package ID also checked.",
+    "index_sha256": {
+      "long_doab": "665674e8d48935cf5288afbbf29b8d3afbfdafe6583ec7cfd7da1d8de5fc2230",
+      "long_pre_1929_books": "d7b707056aeac895e8fdeed4db5907cb0288d6a92311f313ef6a77969e449565",
+      "long_pressbooks": "9509672dcf770d68e72ca5a7c0c73b0fbb1fb2f82a5b0eba953a137c01e55c30",
+      "long_project_gutenberg": "bb9035d3d5d6b7bd38901b79b27b0908a0dd752f98236b6379b51d0cf2dbf1de",
+      "long_uk_hansard": "cb74874d42f7a0101944e69e45e6b98c904b199cea793027b355a4930b4b1605",
+      "long_usgpo": "8060cec0abd195bb453f9c2d31180967a913034b3b79e0d4fcef076eaeeb360a"
+    },
+    "pg19": {
+      "gutenberg_train_id_hits": 97,
+      "absent_ids": {
+        "5396": "Same work: Gutenberg IDs 5388–5395 contain component volumes; Pre-1929 train has thecrisiswinston00churrich.",
+        "55871": "Same work and volume: Gutenberg train ID 55870 contains volumes 1 and 2; Pre-1929 train has historyofarchit01ferg.",
+        "8788": "Part 10 only; 5,696 tokens before the PG19 footer trim."
+      }
+    }
+  },
+  "documents": {
+    "pg19-28988": {"status": "known_overlap", "evidence": "Data audit: same ebook ID in Gutenberg train, shard 10 at token 97960569; normalized word anchors in all 16 original targets and same work in Pre-1929 train."},
+    "pg19-4047": {"status": "known_overlap", "evidence": "Data audit: same ebook ID in Gutenberg train, shard 17 at token 106900873; normalized word anchors in all 16 original targets and same work in Pre-1929 train."},
+    "pg19-33756": {"status": "known_overlap", "evidence": "Data audit: same ebook ID in Gutenberg train, shard 13 at token 48445730; 13 of 16 original targets match exactly."},
+    "pg19-10356": {"status": "known_overlap", "evidence": "Data audit: same ebook ID in Gutenberg train, shard 0 at token 26449950; 13 of 16 original targets match exactly."},
+    "pg19-47068": {"status": "known_overlap", "evidence": "Data audit: same ebook ID in Gutenberg train, shard 22 at token 61380522; 15 of 16 original targets match exactly."},
+    "pg19-26493": {"status": "known_overlap", "evidence": "Data audit: same ebook ID in Gutenberg train, shard 9 at token 63498778; 15 of 16 original targets match exactly."},
+    "pg19-3754": {"status": "known_overlap", "evidence": "Data audit: same ebook ID in Gutenberg train, shard 15 at token 106584868; 15 of 16 original targets match exactly."},
+    "pg19-46915": {"status": "known_overlap", "evidence": "Data audit: same ebook ID in Gutenberg train, shard 22 at token 48581991; 10 of 16 original targets match exactly."},
+    "pg19-30754": {"status": "known_overlap", "evidence": "Data audit: same ebook ID in Gutenberg train, shard 11 at token 96147537; 13 of 16 original targets match exactly."},
+    "se-maltese-falcon": {"status": "unknown", "evidence": "No normalized title hit in the six checked long-form indexes; other training sources and alternate titles were not ruled out."},
+    "se-strong-poison": {"status": "unknown", "evidence": "No normalized title hit in the six checked long-form indexes; other training sources and alternate titles were not ruled out."},
+    "se-murder-at-the-vicarage": {"status": "unknown", "evidence": "No normalized title hit in the six checked long-form indexes; other training sources and alternate titles were not ruled out."},
+    "se-last-and-first-men": {"status": "unknown", "evidence": "No normalized title hit in the six checked long-form indexes; other training sources and alternate titles were not ruled out."},
+    "se-as-i-lay-dying": {"status": "unknown", "evidence": "No normalized title hit in the six checked long-form indexes; other training sources and alternate titles were not ruled out."},
+    "sqlite-35102-btree": {"status": "unknown", "evidence": "Pinned 2026 SQLite release; unchanged passages from older releases and code training sources were not audited."},
+    "sqlite-35102-vdbe": {"status": "unknown", "evidence": "Pinned 2026 SQLite release; unchanged passages from older releases and code training sources were not audited."},
+    "usgs-mcs-2026": {"status": "unknown", "evidence": "No normalized title hit in the six checked long-form indexes; related text in previous annual reports was not ruled out."},
+    "us-erp-2025": {"status": "unknown", "evidence": "No normalized title or exact ERP-2025 package ID hit in the six checked long-form indexes; related editions or reprints were not ruled out."},
+    "se-charwomans-shadow": {"status": "unknown", "evidence": "No normalized title or primary archive ID (charwomansshadow0000lord) hit in the six checked long-form indexes; other sources were not audited."},
+    "se-storm-of-steel": {"status": "unknown", "evidence": "No normalized English title or primary archive ID (stormofsteelfrom0000erns) hit in the six checked long-form indexes; other sources and titles were not ruled out."},
+    "forallx-calgary": {"status": "unknown", "evidence": "No normalized textbook title hit in the six checked long-form indexes; older editions and other sources were not ruled out."},
+    "nasa-sp-4214": {"status": "unknown", "evidence": "No normalized Apollo history title hit in the six checked long-form indexes; other sources were not audited."}
+  }
+}

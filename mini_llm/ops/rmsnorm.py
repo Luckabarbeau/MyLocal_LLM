@@ -493,7 +493,7 @@ class RMSNorm:
             return False
         return _get_fused_bf16_rmsnorm_module() is not None
 
-    def _backward_fused_bf16(self, dy, cache):
+    def _backward_fused_bf16(self, dy, cache, accumulate_parameter_grads=True):
         module = _get_fused_bf16_rmsnorm_module()
         if module is None:
             return None
@@ -518,6 +518,9 @@ class RMSNorm:
                 ),
             )
 
+        if not accumulate_parameter_grads:
+            return dx
+
         # 16-32 row chunks give enough independent blocks for d_model=512 while
         # keeping the number of FP32 atomics tiny relative to the token count.
         row_chunks = max(1, min(32, (n_rows + 511) // 512))
@@ -532,21 +535,21 @@ class RMSNorm:
             )
         return dx
 
-    def backward_residual(self, dy, cache):
+    def backward_residual(self, dy, cache, *, accumulate_parameter_grads=True):
         """Backward helper for an FP32 residual stream fed by BF16 branch grads.
 
         The fused path consumes BF16 ``dy`` directly.  If fusion is unavailable,
         :meth:`backward` promotes it before entering the reference FP32 math.
         """
-        return self.backward(dy, cache)
+        return self.backward(dy, cache, accumulate_parameter_grads=accumulate_parameter_grads)
 
-    def backward(self, dy, cache):
+    def backward(self, dy, cache, *, accumulate_parameter_grads=True):
         """Backward pass with FP32 reductions and residual-gradient accumulation."""
         input_dtype = cache["original_dtype"]
 
         fused_cache = cache.get("fused_bf16_residual", False)
         if self._can_use_fused_bf16_backward(dy, cache):
-            fused = self._backward_fused_bf16(dy, cache)
+            fused = self._backward_fused_bf16(dy, cache, accumulate_parameter_grads)
             if fused is not None:
                 return fused
 
@@ -559,11 +562,11 @@ class RMSNorm:
         if is_low_precision_dtype(input_dtype):
             x_f32 = cache["x"].astype("float32", copy=False)
             inv_rms = cache["inv_rms"]
-            x_hat_f32 = x_f32 * inv_rms
             dy_f32 = dy.astype("float32", copy=False)
             d = x_f32.shape[-1]
-            reduce_axes = tuple(range(dy.ndim - 1))
-            self.gamma.grad += xp.sum(dy_f32 * x_hat_f32, axis=reduce_axes)
+            if accumulate_parameter_grads:
+                reduce_axes = tuple(range(dy.ndim - 1))
+                self.gamma.grad += xp.sum(dy_f32 * (x_f32 * inv_rms), axis=reduce_axes)
             dx_hat_f32 = dy_f32 * self.gamma.data.astype("float32", copy=False)
             projection = xp.sum(dx_hat_f32 * x_f32, axis=-1, keepdims=True)
             dx_f32 = dx_hat_f32 * inv_rms - x_f32 * (inv_rms ** 3) * projection / float(d)
@@ -571,10 +574,10 @@ class RMSNorm:
         else:
             x = cache["x"]
             inv_rms = cache["inv_rms"]
-            x_hat = x * inv_rms
             d = x.shape[-1]
-            reduce_axes = tuple(range(dy.ndim - 1))
-            self.gamma.grad += xp.sum(dy * x_hat, axis=reduce_axes)
+            if accumulate_parameter_grads:
+                reduce_axes = tuple(range(dy.ndim - 1))
+                self.gamma.grad += xp.sum(dy * (x * inv_rms), axis=reduce_axes)
             dx_hat = dy * self.gamma.data
             projection = xp.sum(dx_hat * x, axis=-1, keepdims=True)
             return dx_hat * inv_rms - x * (inv_rms ** 3) * projection / float(d)

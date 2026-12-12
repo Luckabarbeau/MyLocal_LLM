@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "suite_name": "natural_long_context_utilization_v2",
+  "output_root": "benchmarks/results/natural_long_context_utilization_v2",
+  "on_error": "raise",
+  "benchmarks": [
+    {
+      "id": "natural_standard_v2",
+      "type": "natural_long_context_utilization",
+      "enabled": false,
+      "parameters": {
+        "manifest": "data/natural_long_context_v2/manifest.json",
+        "tier": "standard_v2",
+        "allow_native_context_extension": true
+      }
+    },
+    {
+      "id": "natural_full_v2",
+      "type": "natural_long_context_utilization",
+      "enabled": false,
+      "parameters": {
+        "manifest": "data/natural_long_context_v2/manifest.json",
+        "tier": "full_v2",
+        "allow_native_context_extension": true,
+        "ranks": true
+      }
+    }
+  ]
+}

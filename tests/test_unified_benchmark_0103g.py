@@ -125,6 +125,41 @@ def test_incremental_output_and_resume(tmp_path, suite, monkeypatch):
         _run(**args, resume=True)
 
 
+def test_callable_plan_run_read(tmp_path, suite, monkeypatch):
+    from mini_llm import serving_models
+    from mini_llm_eval.generation import plan_generation, read_generation, run_generation
+
+    model = DummyRemote(usage=False)
+    loads = []
+
+    def load(spec):
+        loads.append(spec)
+        return model
+
+    monkeypatch.setattr(serving_models, 'load_model', load)
+    spec = ModelSpec(id='remote', format='remote', api_url='http://example.test/v1',
+                     remote_model='mock')
+    output = tmp_path / 'output'
+    plan = plan_generation(model_spec=spec, prompts_path=suite, output_dir=output,
+                           prompt_ids={'one'}, seeds=(3, 5), tokens=2)
+    assert plan.expected == 2
+    assert not output.exists() and not loads
+    progress = []
+
+    def on_progress(row, completed, expected):
+        published = read_generation(output)
+        assert published['results'][-1]['seed'] == row['seed']
+        progress.append((completed, expected))
+
+    summary = run_generation(plan, on_progress=on_progress)
+    assert progress == [(1, 2), (2, 2)]
+    recorded = read_generation(output)
+    assert recorded['summary'] == summary
+    assert recorded['manifest']['settings'] == plan.settings
+    assert run_generation(plan, resume=True) == summary
+    assert len(loads) == 1
+
+
 def test_corrupt_and_duplicate_result_records_rejected(tmp_path, suite, monkeypatch):
     from mini_llm import serving_models
     monkeypatch.setattr(serving_models, 'load_model', lambda spec: DummyLocal())

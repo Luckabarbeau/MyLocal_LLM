@@ -182,10 +182,10 @@ def _get_fused_rope_backward_kernel():
 
     extern "C" __global__
     void inverse_rope_bf16_factors(
-        const float* __restrict__ dy,
+        const float* dy,
         const __nv_bfloat16* __restrict__ cos_table,
         const __nv_bfloat16* __restrict__ sin_table,
-        float* __restrict__ dx,
+        float* dx,
         long long total_pairs,
         int seq_len,
         int heads,
@@ -204,6 +204,7 @@ def _get_fused_rope_backward_kernel():
                 ((long long)(factor_batches == 1 ? 0 : batch) * seq_len + token)
                 * half + pair_lane
             );
+            // dx may alias dy; one thread owns and loads both lanes before writing.
             const long long base = pair << 1;
             const float a = dy[base];
             const float b = dy[base + 1];
@@ -225,7 +226,7 @@ def _get_fused_rope_backward_kernel():
     return _FUSED_ROPE_BACKWARD_KERNEL
 
 
-def _fused_rope_backward(dy, cos, sin):
+def _fused_rope_backward(dy, cos, sin, *, allow_inplace=False):
     global _FUSED_ROPE_BACKWARD_DISABLED
     if (
         not _fused_rope_backward_enabled()
@@ -250,7 +251,7 @@ def _fused_rope_backward(dy, cos, sin):
     kernel = _get_fused_rope_backward_kernel()
     if kernel is None:
         return None
-    dx = xp.empty_like(dy)
+    dx = dy if allow_inplace else xp.empty_like(dy)
     total_pairs = int(dy.size // 2)
     threads = 256
     blocks = min((total_pairs + threads - 1) // threads, 65535)
@@ -268,9 +269,10 @@ def _fused_rope_backward(dy, cos, sin):
     return dx
 
 
-def rope_backward(dy, cache):
+def rope_backward(dy, cache, *, allow_inplace=False):
+    """Apply inverse RoPE; with permission the fused path may consume owned dy."""
     cos, sin = cache["cos"], cache["sin"]
-    fused = _fused_rope_backward(dy, cos, sin)
+    fused = _fused_rope_backward(dy, cos, sin, allow_inplace=allow_inplace)
     if fused is not None:
         return fused
     dy0, dy1 = dy[..., 0::2], dy[..., 1::2]

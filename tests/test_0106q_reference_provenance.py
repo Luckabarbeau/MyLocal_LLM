@@ -1,7 +1,7 @@
 """Input fingerprints and selected/loaded library provenance, without model execution."""
 
 import hashlib
-from pathlib import Path
+
 import subprocess
 
 import pytest
@@ -9,9 +9,14 @@ import pytest
 from scripts.benchmark_support import benchmark_0106q_reference as probe
 
 
-def test_exporter_source_is_bundled_with_probe():
-    assert probe.SOURCE == Path(probe.__file__).resolve().with_name('reference_0106q_llama_logits.cpp')
+def test_exporter_source_is_the_canonical_devtools_reference():
+    from devtools.perf import benchmark_0106q_reference as canonical
+
+    assert probe is canonical
+    assert probe.SOURCE == probe.ROOT / 'devtools/reference/reference_0106q_llama_logits.cpp'
     assert probe.SOURCE.is_file()
+    legacy = probe.ROOT / 'scripts/benchmark_support/reference_0106q_llama_logits.cpp'
+    assert legacy.samefile(probe.SOURCE)
 
 
 def test_streaming_fingerprint_and_input_change_detection(tmp_path):

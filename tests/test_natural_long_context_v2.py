@@ -17,6 +17,18 @@ LEGACY = DATA / 'natural_long_context/manifest.json'
 EXPANDED = DATA / 'natural_long_context_v2/manifest.json'
 
 
+def test_candidate_inputs_keep_the_legacy_paths():
+    from apps.data.benchmark_datasets.prepare_natural_long_context import DEFAULT_CANDIDATES
+
+    candidate_dir = ROOT / 'benchmarks/datasets/natural_long_context'
+    names = {'natural_long_context_candidates.json',
+             *(f'natural_v2_{domain}_candidates.json' for domain in ('code', 'literary', 'science', 'technical'))}
+    assert DEFAULT_CANDIDATES == candidate_dir / 'natural_long_context_candidates.json'
+    assert {p.name for p in candidate_dir.glob('*_candidates.json')} == names
+    for name in names:
+        assert (ROOT / 'benchmarks' / name).samefile(candidate_dir / name)
+
+
 def test_legacy_manifest_immutable_and_expanded_tiers_fail_closed():
     assert get_manifest(LEGACY)['corpus_hash'] == V1_HASH
     assert {key: TIER_BLOCKS[key] for key in ('smoke', 'standard', 'full')} == {

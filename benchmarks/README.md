@@ -24,10 +24,13 @@ environment already provides the dependencies, it may be used instead, but
 
 ## What belongs in this directory
 
-This directory contains task banks (`tasks/`), suite definitions (`configs/`),
-and the runners, scorers, and data-preparation tools those suites use. Shared
-live-training evaluators stay here even when they score a corpus rather than a
-JSON task bank. Low-level regression support lives in `scripts/benchmark_support/`.
+This directory owns task banks (`tasks/`), suite definitions (`configs/`), and
+published benchmark inputs. `datasets/natural_long_context/` contains the
+candidate definitions used to build that corpus. Dataset preparation commands
+live in `apps/data/benchmark_datasets/`. Low-level performance tools and
+reference implementations live under `devtools/`, not in the suite tree.
+The live scheduler and unmigrated scorers are still here, along with compatibility
+entry points. See [`AGENTS.md`](../AGENTS.md) for the current migration status.
 
 Write new benchmark results, profiler traces, and generated builds under
 `benchmarks/results/`, which Git ignores. If a run informs a decision, record the
@@ -310,7 +313,7 @@ Python/C++ correctness tasks that execute generated code require the Bubblewrap
 sandbox. Diagnose the host non-invasively before enabling `run_tests`:
 
 ```bash
-MINI_LLM_BACKEND=numpy python benchmarks/sandbox_diagnostics.py
+MINI_LLM_BACKEND=numpy python -m ops.preflight.benchmark.sandbox_diagnostics
 ```
 
 The diagnostic reports paths for `bwrap`, `g++`, `python3`, and

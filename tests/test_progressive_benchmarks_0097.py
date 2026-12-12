@@ -344,12 +344,16 @@ def test_progression_csv_exports(tmp_path):
     assert 'story,2,1,False,2' in (tmp_path/'progression_by_scenario.csv').read_text()
     assert 'expert,1,0.0' in (tmp_path/'progression_by_difficulty.csv').read_text()
 
-def test_generated_banks_are_reproducible_without_regenerating_old_banks():
-    from benchmarks.generate_challenge_banks_0097 import main
-    from hashlib import sha256
-    files=list(TASK.glob('*0097.json'))
-    old_files=list(TASK.glob('*0095.json'))+list(TASK.glob('*0096.json'))
-    before={f.name:sha256(f.read_bytes()).hexdigest() for f in files+old_files}
-    main()
-    after={f.name:sha256(f.read_bytes()).hexdigest() for f in files+old_files}
-    assert before==after
+def test_generated_banks_are_reproducible_without_regenerating_old_banks(tmp_path, monkeypatch):
+    from benchmarks import generate_challenge_banks_0097 as legacy
+    from research.challenge_banks_0097 import generate_challenge_banks_0097 as generator
+
+    assert legacy is generator
+    assert generator.ROOT == TASK.resolve()
+    files = [p for version in ('0095', '0096', '0097') for p in TASK.glob(f'*{version}.json')]
+    before = {p.name: p.read_bytes() for p in files}
+    for name, content in before.items():
+        (tmp_path / name).write_bytes(content)
+    monkeypatch.setattr(generator, 'ROOT', tmp_path)
+    generator.main()
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before

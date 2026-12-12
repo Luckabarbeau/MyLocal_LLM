@@ -4,7 +4,7 @@ from mini_llm.config import ModelConfig
 from mini_llm.predictive_refinement.scale_config import (
     WIDE_TRUNK_NAME, parameter_memory_gib, wide_static_trunk_config,
 )
-from examples.train_predictive_refinement_text import parse_args
+from legacy.research.predictive_refinement.train_predictive_refinement_text import parse_args
 
 
 def test_static_wide_preserves_backbone_exactly():

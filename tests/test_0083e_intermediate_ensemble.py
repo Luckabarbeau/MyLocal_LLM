@@ -31,7 +31,7 @@ def _small():
 
 
 def test_preset_cli_and_exact_geometry(monkeypatch):
-    monkeypatch.setattr('sys.argv', ['train_model.py', '--model', PRESET])
+    monkeypatch.setattr('sys.argv', ['train_model.py', '--research-model', PRESET])
     assert parse_args().model == PRESET
     c = model_config_from_name(PRESET)
     assert (c.n_layers, c.d_model, c.d_ff, c.n_q_heads, c.n_kv_heads) == (20,768,2304,12,3)

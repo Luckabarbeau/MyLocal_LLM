@@ -15,14 +15,16 @@ behavior over hidden framework machinery or scale for its own sake.
 
 ## Current status
 
-The default training preset, **Model B** (`--model model-b`), has 16 independent
-KV heads and **379,718,656 parameters**. The production checkpoint lineage uses
+**Model B is the only production foundation.** The default training preset
+(`--model model-b`) has 16 independent KV heads and **379,718,656 parameters**. The production checkpoint lineage uses
 four shared KV heads (**348,261,376 parameters**, registry ID
 `model_b_348m_sparse16`); select it explicitly with
 `--model dual-resolution-matrix-pool-sparse-1024-20l`. Both are 20-layer,
 width-1,024 decoders with a 4,096-wide dense FFN, matrix-pooled history, and
 deterministic stride-16 sparse retrieval. Resume always follows the saved
-architecture; switching the preset is not a checkpoint migration.
+architecture; switching the preset is not a checkpoint migration. Older presets
+require `--research-model`; see the [research index](research/README.md) for
+reproduction commands and study locations.
 
 See [`docs/MODEL_B_INDEPENDENT_KV.md`](docs/MODEL_B_INDEPENDENT_KV.md) for the
 migration and validation report, and
@@ -295,6 +297,7 @@ docs/           user guides, development log, and retained research artifacts
 tests/          numerical, integration, checkpoint, and GPU regressions
 ```
 
+See [`legacy/README.md`](legacy/README.md) for archived studies, examples, and local evidence.
 See [`AGENTS.md`](AGENTS.md) for ownership rules, migration status, and the full
 move map. Run the app commands as `python -m apps.inference` and `python -m apps.serve`.
 `train_model.py` remains the production foundation training entry point.

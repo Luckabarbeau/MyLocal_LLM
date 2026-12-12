@@ -103,7 +103,7 @@ def test_q4_real_trainer_helper_optimizer_and_fixed_validation():
     """Execute actual forward/backward/AdamW on a small routed MoE model."""
     from argparse import Namespace
     from mini_llm.optim.adamw import AdamW
-    from examples.train_predictive_refinement_routed_text import _run_window, _evaluate
+    from legacy.research.predictive_refinement.train_predictive_refinement_routed_text import _run_window, _evaluate
     trainer=make_trainer(k=8,learned=True)
     x=_source(1)
     mask=np.asarray([[True]*11+[False]*5])

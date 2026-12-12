@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from research.probability_fusion import train_probability_fusion_streaming_0082f as streaming
+from legacy.research.probability_fusion import train_probability_fusion_streaming_0082f as streaming
 
 
 def test_window_major_rows_map_to_exact_source_and_not_vocabulary_count():

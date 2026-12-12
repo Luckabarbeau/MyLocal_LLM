@@ -138,7 +138,7 @@ def test_4096_sparse_history_plan_stays_bounded():
 
 
 def test_training_cli_requires_explicit_long_window_and_budget():
-    from examples.train_predictive_refinement_text import parse_args
+    from legacy.research.predictive_refinement.train_predictive_refinement_text import parse_args
     cli = ['--shard-dir', '/tmp/nothing', '--prefix-length', '260',
            '--block-size', '2', '--window-blocks', '4']
     with pytest.raises(SystemExit):

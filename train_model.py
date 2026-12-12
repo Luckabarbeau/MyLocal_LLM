@@ -11,7 +11,7 @@ This script demonstrates extended training with:
 Usage:
     # Train mini model on first 10 Parquet shards
     python train_model.py \\
-        --model mini \\
+        --research-model mini \\
         --num-parquet-shards 10 \\
         --batch-size 16 \\
         --grad-accum-steps 2 \\
@@ -129,6 +129,7 @@ _bootstrap_backend_from_cli()
 
 import numpy as np
 
+from apps.training.presets import MODEL_B_PRESETS, RESEARCH_PRESETS, model_config_from_name
 from mini_llm.backend import xp, BACKEND_NAME, validate_bfloat16_backend
 from mini_llm.config import ModelConfig, resolve_attention_branch_mode
 from mini_llm.model.decoder_lm import DecoderLanguageModel
@@ -161,41 +162,16 @@ def parse_args(argv=None, *, capture_explicit=False):
         help="Acknowledge that heterogeneous accumulation forks the training run.",
     )
 
-    # Model selection
-    parser.add_argument(
-        "--model",
-        choices=[
-            "micro", "mini", "small", "medium", "medium-context-4k",
-            "moe-525m-context-4k", "moe-1b-context-4k",
-            "wide-500m-context-4k", "wide-500m-context-8k",
-            "wide-500m-context-16k", "wide-500m-context-32k",
-            "wide-500m-context-64k",
-            "wide-500m-memory-16k", "wide-500m-memory-32k",
-            "wide-500m-memory-64k", "deep-500m-memory-64k",
-            "wide24-500m-memory-64k", "wide24-500m-dense-memory-64k",
-            "ensemble-deep-512-dense-memory-64k",
-            "ensemble-wide-768-dense-memory-64k",
-            "ensemble-deep-512-dense-historical-64k",
-            "ensemble-wide-768-dense-historical-64k",
-            "ensemble-deep-512-dense-historical-hybrid-64k",
-            "ensemble-wide-768-dense-historical-hybrid-64k",
-            "ensemble-intermediate-768-20l-dense-historical-hybrid-64k",
-            "ensemble-1024-16l-dense-historical-hybrid-64k",
-            "ensemble-1024-20l-dense-historical-hybrid-64k",
-            "dual-resolution-1024-20l",
-            "dual-resolution-matrix-pool-1024-20l",
-            "model-b",
-            "dual-resolution-matrix-pool-sparse-1024-20l",
-            "ensemble-1024-20l-dense-direct-full-history-64k",
-            "ensemble-1024-22l-dense-historical-hybrid-64k",
-            "ensemble-1024-24l-dense-historical-hybrid-64k",
-            "ensemble-large-1536-36l-dense-historical-hybrid-64k",
-            "ensemble-max-1792-32l-dense-historical-hybrid-64k",
-            "ensemble-medium-wide-768-dense-memory-64k",
-            "large",
-        ],
-        default="model-b",
-        help="Model preset (model-b: 16 KV heads; dual-resolution-matrix-pool-sparse-1024-20l: legacy 4 KV heads)",
+    # Both flags populate the saved `model` field; research selection is explicit.
+    models = parser.add_mutually_exclusive_group()
+    models.add_argument(
+        "--model", choices=tuple(MODEL_B_PRESETS), default="model-b",
+        help="Model B preset (16 independent KV heads by default; long name selects the pinned four-KV lineage).",
+    )
+    models.add_argument(
+        "--research-model", dest="model", choices=tuple(RESEARCH_PRESETS),
+        default=argparse.SUPPRESS, metavar="PRESET",
+        help="Historical or development preset; see research/README.md for the inventory command.",
     )
     parser.add_argument(
         "--backend",
@@ -959,86 +935,6 @@ def validate_checkpoint_step_coherence(training_state, optimizer_state):
             f"{trainer_step} != {optimizer_step}"
         )
     return trainer_step
-
-
-def model_config_from_name(name: str) -> ModelConfig:
-    if name == "micro":
-        return ModelConfig.micro_debug()
-    if name == "mini":
-        return ModelConfig.mini()
-    if name == "small":
-        return ModelConfig.small()
-    if name == "medium":
-        return ModelConfig.medium()
-    if name == "medium-context-4k":
-        return ModelConfig.medium_context_4k()
-    if name == "moe-525m-context-4k":
-        return ModelConfig.moe_525m_context_4k()
-    if name == "moe-1b-context-4k":
-        return ModelConfig.moe_1b_context_4k()
-    if name == "wide-500m-context-4k":
-        return ModelConfig.wide_500m_context_4k()
-    if name == "wide-500m-context-8k":
-        return ModelConfig.wide_500m_context_8k()
-    if name == "wide-500m-context-16k":
-        return ModelConfig.wide_500m_context_16k()
-    if name == "wide-500m-context-32k":
-        return ModelConfig.wide_500m_context_32k()
-    if name == "wide-500m-context-64k":
-        return ModelConfig.wide_500m_context_64k()
-    if name == "wide-500m-memory-16k":
-        return ModelConfig.wide_500m_memory_16k()
-    if name == "wide-500m-memory-32k":
-        return ModelConfig.wide_500m_memory_32k()
-    if name == "wide-500m-memory-64k":
-        return ModelConfig.wide_500m_memory_64k()
-    if name == "deep-500m-memory-64k":
-        return ModelConfig.deep_500m_memory_64k()
-    if name == "wide24-500m-memory-64k":
-        return ModelConfig.wide24_500m_memory_64k()
-    if name == "wide24-500m-dense-memory-64k":
-        return ModelConfig.wide24_500m_dense_memory_64k()
-    if name == "ensemble-deep-512-dense-memory-64k":
-        return ModelConfig.ensemble_deep_512_dense_memory_64k()
-    if name == "ensemble-wide-768-dense-memory-64k":
-        return ModelConfig.ensemble_wide_768_dense_memory_64k()
-    if name == "ensemble-deep-512-dense-historical-64k":
-        return ModelConfig.ensemble_deep_512_dense_historical_64k()
-    if name == "ensemble-wide-768-dense-historical-64k":
-        return ModelConfig.ensemble_wide_768_dense_historical_64k()
-    if name == "ensemble-deep-512-dense-historical-hybrid-64k":
-        return ModelConfig.ensemble_deep_512_dense_historical_hybrid_64k()
-    if name == "ensemble-wide-768-dense-historical-hybrid-64k":
-        return ModelConfig.ensemble_wide_768_dense_historical_hybrid_64k()
-    if name == "ensemble-intermediate-768-20l-dense-historical-hybrid-64k":
-        return ModelConfig.ensemble_intermediate_768_20l_dense_historical_hybrid_64k()
-    if name == "ensemble-1024-16l-dense-historical-hybrid-64k":
-        return ModelConfig.ensemble_1024_16l_dense_historical_hybrid_64k()
-    if name == "ensemble-1024-20l-dense-historical-hybrid-64k":
-        return ModelConfig.ensemble_1024_20l_dense_historical_hybrid_64k()
-    if name == "dual-resolution-1024-20l":
-        return ModelConfig.dual_resolution_1024_20l()
-    if name == "dual-resolution-matrix-pool-1024-20l":
-        return ModelConfig.dual_resolution_matrix_pool_1024_20l()
-    if name == "model-b":
-        return ModelConfig.model_b()
-    if name == "dual-resolution-matrix-pool-sparse-1024-20l":
-        return ModelConfig.dual_resolution_matrix_pool_sparse_1024_20l()
-    if name == "ensemble-1024-20l-dense-direct-full-history-64k":
-        return ModelConfig.ensemble_1024_20l_dense_direct_full_history_64k()
-    if name == "ensemble-1024-22l-dense-historical-hybrid-64k":
-        return ModelConfig.ensemble_1024_22l_dense_historical_hybrid_64k()
-    if name == "ensemble-1024-24l-dense-historical-hybrid-64k":
-        return ModelConfig.ensemble_1024_24l_dense_historical_hybrid_64k()
-    if name == "ensemble-large-1536-36l-dense-historical-hybrid-64k":
-        return ModelConfig.ensemble_large_1536_36l_dense_historical_hybrid_64k()
-    if name == "ensemble-max-1792-32l-dense-historical-hybrid-64k":
-        return ModelConfig.ensemble_max_1792_32l_dense_historical_hybrid_64k()
-    if name == "ensemble-medium-wide-768-dense-memory-64k":
-        return ModelConfig.ensemble_medium_wide_768_dense_memory_64k()
-    if name == "large":
-        return ModelConfig.large()
-    raise ValueError(f"unknown model preset: {name}")
 
 
 def parse_progressive_growth_steps(raw):

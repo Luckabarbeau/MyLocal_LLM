@@ -12,7 +12,7 @@ from unittest.mock import patch
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / 'scripts' / 'benchmark_qwen4exp_serving.py'
+SCRIPT = Path(__file__).resolve().parents[1] / 'scripts/benchmark_qwen4exp_serving.py'
 spec = importlib.util.spec_from_file_location('serving_benchmark', SCRIPT)
 bench = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bench)

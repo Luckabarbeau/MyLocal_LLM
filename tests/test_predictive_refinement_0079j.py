@@ -90,7 +90,7 @@ def test_unknown_feedback_ablation_has_full_backward_and_distinct_metadata(tmp_p
 
 
 def test_fixed_windows_dont_advance_train_rng_and_are_reproducible():
-    from examples.train_predictive_refinement_text import _fixed_validation_windows, _evaluate, parse_args
+    from legacy.research.predictive_refinement.train_predictive_refinement_text import _fixed_validation_windows, _evaluate, parse_args
     class Dummy:
         def sample(self, rng, *, batch_size, prefix_length, block_size, window_blocks):
             length = prefix_length + block_size * window_blocks
@@ -116,7 +116,7 @@ def test_fixed_windows_dont_advance_train_rng_and_are_reproducible():
 
 
 def test_ablation_args_and_profile_validation():
-    from examples.train_predictive_refinement_text import parse_args
+    from legacy.research.predictive_refinement.train_predictive_refinement_text import parse_args
     a = parse_args(['--shard-dir', '.', '--feedback-mode', 'unknown',
                     '--refinement-group-size', '8', '--profile-steps', '2'])
     assert a.feedback_mode == 'unknown' and a.refinement_group_size == 8
@@ -128,7 +128,7 @@ def test_ablation_args_and_profile_validation():
 
 def test_65k_resume_evaluation_is_read_only_and_logs_position_metrics(tmp_path, monkeypatch, capsys):
     import json
-    from examples import train_predictive_refinement_text as script
+    from legacy.research.predictive_refinement import train_predictive_refinement_text as script
     docs = np.asarray([4, 5, 6, 1, 7, 8, 9, 10, 1], dtype=np.uint16)
     for split in ('train', 'val'):
         docs.tofile(tmp_path / f'{split}_shard_0000.bin')

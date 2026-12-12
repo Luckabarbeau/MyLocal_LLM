@@ -25,6 +25,22 @@ def test_default_and_legacy_configs():
     assert expanded.estimated_parameter_count() == 379_718_656
 
 
+def test_research_selection_is_explicit_without_changing_saved_model_names():
+    from train_model import parse_args, resolve_training_options
+
+    name = 'ensemble-1024-16l-dense-historical-hybrid-64k'
+    with pytest.raises(SystemExit):
+        parse_args(['--model', name])
+    with pytest.raises(SystemExit):
+        parse_args(['--model', 'model-b', '--research-model', name])
+    parsed = parse_args(['--research-model', name], capture_explicit=True)
+    assert parsed._explicit == {'model': name}
+    assert parse_args(['--research-model', name]).model == name
+    from_checkpoint, provenance, _ = resolve_training_options(
+        parse_args([], capture_explicit=True), {'training_options': {'model': name}})
+    assert from_checkpoint.model == name and provenance['model'] == 'checkpoint'
+
+
 def tiny_config():
     base = ModelConfig.dual_resolution_matrix_pool_sparse_1024_20l()
     return replace(base, d_ff=48, n_layers=2,

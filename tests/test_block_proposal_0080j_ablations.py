@@ -6,8 +6,8 @@ import pytest
 from mini_llm.backend import asnumpy, xp
 from tests.test_block_proposal_0080d import _build, _sample
 from tests.test_block_proposal_0080i_learning import prepared, _argv
-from examples import train_block_proposal_cpu_learning_0080i as learn
-from examples import evaluate_block_proposal_ablations_0080j as ablate
+from legacy.research.block_proposal import train_block_proposal_cpu_learning_0080i as learn
+from legacy.research.block_proposal import evaluate_block_proposal_ablations_0080j as ablate
 
 
 def _metric(trainer, plan='normal', prefix='normal', group=2):

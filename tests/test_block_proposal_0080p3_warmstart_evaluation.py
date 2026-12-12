@@ -5,9 +5,9 @@ import shutil
 import numpy as np
 import pytest
 
-from examples import evaluate_block_proposal_cross_position_0080k as k
-from examples import evaluate_block_proposal_ablations_0080j as j
-from examples import train_block_proposal_cpu_learning_0080i as train
+from legacy.research.block_proposal import evaluate_block_proposal_cross_position_0080k as k
+from legacy.research.block_proposal import evaluate_block_proposal_ablations_0080j as j
+from legacy.research.block_proposal import train_block_proposal_cpu_learning_0080i as train
 from tests.test_block_proposal_0080i_learning import prepared, _argv
 from tests.test_block_proposal_0080g_cpu import ToyTokenizer
 

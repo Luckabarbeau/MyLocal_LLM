@@ -8,8 +8,8 @@ from mini_llm.backend import asnumpy
 from mini_llm.block_proposal.diagnostics import SCOPES, plan_mask, score_window
 from tests.test_block_proposal_0080d import _build, _sample
 from tests.test_block_proposal_0080i_learning import prepared, _argv
-from examples import evaluate_block_proposal_cross_position_0080k as k
-from examples import train_block_proposal_cpu_learning_0080i as train
+from legacy.research.block_proposal import evaluate_block_proposal_cross_position_0080k as k
+from legacy.research.block_proposal import train_block_proposal_cpu_learning_0080i as train
 
 
 def test_horizon_specific_masks_are_precise_and_prohibit_leakage():

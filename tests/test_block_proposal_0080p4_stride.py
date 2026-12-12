@@ -5,7 +5,7 @@ import pytest
 from mini_llm.backend import xp, asnumpy
 from mini_llm.inference_model import InferenceModel
 from mini_llm.block_proposal.generation import SequentialCommitBlockGenerator
-from examples.evaluate_block_proposal_stride_0080p4 import score_fixed_rows
+from legacy.research.block_proposal.evaluate_block_proposal_stride_0080p4 import score_fixed_rows
 from tests.test_block_proposal_0080c import _joint
 
 
@@ -165,15 +165,15 @@ from tests.test_block_proposal_0080i_learning import prepared
 
 def test_stride_evaluator_actual_prepared_checkpoint_provenance(prepared, tmp_path, monkeypatch):
     """Checkpoint+tokenizer reconstruction, fixed dataset, exact inference CE."""
-    from examples import train_block_proposal_cpu_learning_0080i as train
-    from examples import evaluate_block_proposal_stride_0080p4 as evaluator
+    from legacy.research.block_proposal import train_block_proposal_cpu_learning_0080i as train
+    from legacy.research.block_proposal import evaluate_block_proposal_stride_0080p4 as evaluator
     from tests.test_block_proposal_0080i_learning import _argv
     from tests.test_block_proposal_0080g_cpu import ToyTokenizer
     out = tmp_path / 'run'
     train.main(_argv(prepared,out,'--architecture','two_stage','--batch-size','2'))
     ckpt = out / 'checkpoints' / 'two_stage' / 'step_00000002'
     monkeypatch.setattr(evaluator,'_load_tokenizer',lambda path:(ToyTokenizer(),1))
-    monkeypatch.setattr('mini_llm.block_proposal.benchmark_adapter.FastBPETokenizer.load',
+    monkeypatch.setattr('legacy.research.block_proposal.benchmark_adapter.FastBPETokenizer.load',
                         lambda path:ToyTokenizer())
     args = ['--mixed-shard-root',str(prepared),'--training-output',str(out),
             '--checkpoint',str(ckpt),'--strides','4,2,1',

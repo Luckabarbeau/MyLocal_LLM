@@ -7,7 +7,7 @@ import pytest
 
 from mini_llm.backend import BACKEND_NAME, asnumpy
 from mini_llm.collective import FusionConfig, ProbabilityResidualCombiner
-from research.probability_fusion.benchmark_probability_fusion_batches_0082m import (
+from legacy.research.probability_fusion.benchmark_probability_fusion_batches_0082m import (
     FusionStepTimeline, _summarize_stage_profiles, _write_profile_csv,
     run_batch,
 )

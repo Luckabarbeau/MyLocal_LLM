@@ -9,10 +9,10 @@ from mini_llm.checkpoint import save_checkpoint
 from mini_llm.config import ModelConfig
 from mini_llm.model.decoder_lm import DecoderLanguageModel
 from benchmarks.evaluate_wikitext import load_model
-from research.probability_fusion.export_probability_fusion_logits_0082a import (
+from legacy.research.probability_fusion.export_probability_fusion_logits_0082a import (
     _scored_positions, main as export,
 )
-from research.probability_fusion.train_probability_fusion_0082a import _sample_epoch_rows, _evaluate, _open_members
+from legacy.research.probability_fusion.train_probability_fusion_0082a import _sample_epoch_rows, _evaluate, _open_members
 from mini_llm.collective import FusionConfig, ProbabilityResidualCombiner
 
 

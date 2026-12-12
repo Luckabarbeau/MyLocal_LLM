@@ -3,8 +3,8 @@ import json
 import numpy as np
 import pytest
 
-from examples import prepare_block_proposal_cpu_data as prep
-from examples import train_block_proposal_routed_text as cli
+from legacy.research.block_proposal import prepare_block_proposal_cpu_data as prep
+from legacy.research.block_proposal import train_block_proposal_routed_text as cli
 
 
 class ToyTokenizer:

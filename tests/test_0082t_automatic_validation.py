@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from research.probability_fusion import train_probability_fusion_streaming_0082f as streaming
+from legacy.research.probability_fusion import train_probability_fusion_streaming_0082f as streaming
 
 
 def _fixtures(tmp_path):
@@ -125,7 +125,7 @@ def test_real_streamed_context_validation_and_resume(tmp_path, monkeypatch):
     from mini_llm.model.decoder_lm import DecoderLanguageModel
     from mini_llm.collective import ProbabilityResidualCombiner
     from mini_llm.checkpoint import save_checkpoint
-    from research.probability_fusion.prepare_probability_fusion_windows_0082b import prepare_windows
+    from legacy.research.probability_fusion.prepare_probability_fusion_windows_0082b import prepare_windows
 
     # Accommodate old local 0082Q source when this patch is tested in isolation;
     # on the real 0082R code, gradient_scale=1 is simply handled by the model.

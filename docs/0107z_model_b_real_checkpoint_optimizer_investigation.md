@@ -307,7 +307,7 @@ TRITON_DEFAULT_BACKEND=nvidia LD_LIBRARY_PATH= OPENBLAS_NUM_THREADS=1 OMP_NUM_TH
 .venv/bin/python -B -u -m research.rocm_model_b.probe_0107z_gpu_checkpoint_ablation --repeat-initial
 
 TRITON_DEFAULT_BACKEND=nvidia LD_LIBRARY_PATH= OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
-.venv/bin/python -B -u scripts/probe_0107z_gpu_update_validation.py
+.venv/bin/python -B -u research/rocm_model_b/probe_0107z_gpu_update_validation.py
 ```
 
 Each chooses a fresh timestamped output directory and never saves a production checkpoint.

@@ -3,7 +3,7 @@ from collections import Counter
 
 import numpy as np
 
-from research.probability_fusion.train_probability_fusion_streaming_0082f import (
+from legacy.research.probability_fusion.train_probability_fusion_streaming_0082f import (
     _comparison_lines, _member_table, _print_step_block,
     _source_table, _step_header,
 )

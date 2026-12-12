@@ -3,9 +3,9 @@ import json
 import numpy as np
 import pytest
 
-from examples import compare_block_proposal_cpu_0080h as bench
-from examples import prepare_block_proposal_cpu_data as prep
-from examples.train_block_proposal_routed_text import _model_config
+from legacy.research.block_proposal import compare_block_proposal_cpu_0080h as bench
+from legacy.research.block_proposal import prepare_block_proposal_cpu_data as prep
+from legacy.research.block_proposal.train_block_proposal_routed_text import _model_config
 from tests.test_block_proposal_0080g_cpu import ToyTokenizer
 
 

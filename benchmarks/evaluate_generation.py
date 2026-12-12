@@ -210,7 +210,7 @@ def load_generator(checkpoint: Path, requested_context: int | None,
 def load_block_generator(checkpoint: Path, tokenizer_path: Path | None,
                          requested_context: int | None, commit_stride: int | None = None):
     """Strict 0080I loader; never silently evaluate a block model as AR."""
-    from mini_llm.block_proposal.benchmark_adapter import (
+    from legacy.research.block_proposal.benchmark_adapter import (
         load_0080i_block_checkpoint, BlockProposalTextGenerator)
     state = json.loads((checkpoint / "training_state.json").read_text(encoding="utf-8"))
     signature = state.get("data_provenance", {})

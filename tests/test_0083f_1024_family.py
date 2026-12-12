@@ -43,7 +43,7 @@ def small_variant(depth):
 @pytest.mark.parametrize('depth,width,expected', [(d, w, n) for d, w, n, _ in FAMILY])
 def test_exact_production_geometry_and_cli(monkeypatch, depth, width, expected):
     name = preset_name(depth)
-    monkeypatch.setattr('sys.argv', ['train_model.py', '--model', name])
+    monkeypatch.setattr('sys.argv', ['train_model.py', '--research-model', name])
     assert parse_args().model == name
     cfg = model_config_from_name(name)
     assert (cfg.n_layers, cfg.d_model, cfg.d_ff, cfg.n_q_heads,

@@ -152,7 +152,7 @@ def test_gradient_monitor_read_only_and_csv(tmp_path):
 
 
 def test_telemetry_csv_and_jsonl_preserves_original_schema(tmp_path):
-    from examples.train_predictive_refinement_text import _source_report, _write_metrics
+    from legacy.research.predictive_refinement.train_predictive_refinement_text import _source_report, _write_metrics
     from mini_llm.diagnostics.source_metrics import CSV_COLUMNS
     ref = ref_model()
     tokens, valid = rows()
@@ -177,7 +177,7 @@ def test_telemetry_csv_and_jsonl_preserves_original_schema(tmp_path):
 
 def test_real_training_logging_checkpoint_resume_and_gradient_monitor(tmp_path, monkeypatch, capsys):
     """End-to-end 65K tokenizer interface, mixed-length EOS shards, logging."""
-    from examples import train_predictive_refinement_text as script
+    from legacy.research.predictive_refinement import train_predictive_refinement_text as script
     from mini_llm.predictive_refinement.real_data import sha256
     arr = np.array([4,5,6,1,7,1,8,9,10,11,1], dtype=np.uint16)
     for split in ('train','val'):
@@ -274,7 +274,7 @@ def test_adamw_counterfactual_is_observational_and_correct(tmp_path):
 
 
 def test_cli_rejects_invalid_gradient_noise_accumulation():
-    from examples.train_predictive_refinement_text import parse_args
+    from legacy.research.predictive_refinement.train_predictive_refinement_text import parse_args
     with pytest.raises(SystemExit):
         parse_args(['--shard-dir','.', '--grad-accum','1', '--adamw-update-monitor'])
 

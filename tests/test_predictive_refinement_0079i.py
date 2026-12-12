@@ -54,7 +54,7 @@ def test_shard_validation(tmp_path):
 
 def test_real_65k_one_layer_step_checkpoint_resume(tmp_path, monkeypatch, capsys):
     make_shards(tmp_path)
-    from examples import train_predictive_refinement_text as script
+    from legacy.research.predictive_refinement import train_predictive_refinement_text as script
 
     class FakeExistingTokenizer:
         eos_token = '<|eos|>'

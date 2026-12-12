@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from research.probability_fusion.train_probability_fusion_0082a import (
+from legacy.research.probability_fusion.train_probability_fusion_0082a import (
     _clip_grad_norm_, _should_stop_early, main,
 )
 from mini_llm.backend import asnumpy
@@ -78,7 +78,7 @@ def test_early_stop_requires_validation():
 
 
 def test_early_stop_stops_at_patience_and_keeps_best(tmp_path, capsys, monkeypatch):
-    from research.probability_fusion import train_probability_fusion_0082a as trainer
+    from legacy.research.probability_fusion import train_probability_fusion_0082a as trainer
     rng = np.random.default_rng(8283)
     for member in (0, 1):
         np.save(tmp_path/f'{member}.npy', rng.normal(size=(8, 13)).astype(np.float16))

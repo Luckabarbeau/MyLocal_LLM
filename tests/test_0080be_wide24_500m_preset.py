@@ -52,7 +52,7 @@ def test_wide24_attention_modes_and_routing_unchanged():
 
 
 def test_wide24_cli_model_dispatch_and_old_preset_untouched(monkeypatch):
-    monkeypatch.setattr('sys.argv', ['train_model.py', '--model', 'wide24-500m-memory-64k'])
+    monkeypatch.setattr('sys.argv', ['train_model.py', '--research-model', 'wide24-500m-memory-64k'])
     assert parse_args().model == 'wide24-500m-memory-64k'
     assert model_config_from_name('wide24-500m-memory-64k') == ModelConfig.wide24_500m_memory_64k()
     assert model_config_from_name('deep-500m-memory-64k') == ModelConfig.deep_500m_memory_64k()

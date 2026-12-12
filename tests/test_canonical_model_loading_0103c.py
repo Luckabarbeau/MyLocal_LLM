@@ -75,7 +75,7 @@ def test_legacy_text_generation_import_is_same_class():
     from apps.inference import TextGenerator as CLITextGenerator
     from mini_llm.legacy_generation import TextGenerator
     assert CLITextGenerator is TextGenerator
-    from mini_llm.block_proposal import benchmark_adapter
+    from legacy.research.block_proposal import benchmark_adapter
     assert "from inference import" not in Path(benchmark_adapter.__file__).read_text()
 
 

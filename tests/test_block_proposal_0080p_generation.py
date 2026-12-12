@@ -56,7 +56,7 @@ def test_eos_partial_block_and_invalid_sampler():
 
 def test_short_sparse_routed_model_proposals_update_causal_cache():
     from types import SimpleNamespace
-    from examples.train_block_proposal_routed_text import _model_config
+    from legacy.research.block_proposal.train_block_proposal_routed_text import _model_config
     from mini_llm.model.decoder_lm import DecoderLanguageModel
     from mini_llm.block_proposal.proposals import HorizonProposalHead
     from mini_llm.block_proposal.decoder import BlockPrefixDecoder
@@ -82,13 +82,13 @@ def test_short_sparse_routed_model_proposals_update_causal_cache():
 def test_checkpoint_loader_uses_both_model_parts_and_checks_tokenizer(tmp_path, monkeypatch):
     """Rebuild an 0080I-style artifact without requiring the original shard data."""
     from types import SimpleNamespace
-    from mini_llm.block_proposal.benchmark_adapter import load_0080i_block_checkpoint
+    from legacy.research.block_proposal.benchmark_adapter import load_0080i_block_checkpoint
     from mini_llm.block_proposal.checkpoint import save_two_stage_checkpoint
     from mini_llm.model.decoder_lm import DecoderLanguageModel
     from mini_llm.block_proposal.proposals import HorizonProposalHead
     from mini_llm.block_proposal.decoder import BlockPrefixDecoder, TwoStageBlockModel
     from mini_llm.predictive_refinement.real_data import sha256
-    from examples.train_block_proposal_routed_text import _model_config
+    from legacy.research.block_proposal.train_block_proposal_routed_text import _model_config
 
     options = dict(seed=13, batch_size=1, grad_accum=1, block_size=4,
                    block_group_size=1, proposal_width=16, decoder_width=16,
@@ -104,7 +104,7 @@ def test_checkpoint_loader_uses_both_model_parts_and_checks_tokenizer(tmp_path, 
         def token_to_id(self, token): return 1 if token == self.eos_token else None
         def encode(self, text): return [3 + (ord(c) % 30) for c in text]
         def decode(self, ids): return ''.join(chr(97 + int(i)%26) for i in ids)
-    monkeypatch.setattr('mini_llm.block_proposal.benchmark_adapter.FastBPETokenizer.load',
+    monkeypatch.setattr('legacy.research.block_proposal.benchmark_adapter.FastBPETokenizer.load',
                         lambda path: FakeTokenizer())
     config = _model_config(SimpleNamespace(model_preset='cpu_tiny', dtype='float32'),33)
     main = DecoderLanguageModel(config,rng_seed=13,dtype='float32')
@@ -118,7 +118,7 @@ def test_checkpoint_loader_uses_both_model_parts_and_checks_tokenizer(tmp_path, 
                               tokenizer_hash=sha256(tok_file),data_provenance=signature)
     loaded, token, info = load_0080i_block_checkpoint(path,tok_file)
     assert info['step']==500 and info['block_size']==4
-    from mini_llm.block_proposal.benchmark_adapter import BlockProposalTextGenerator
+    from legacy.research.block_proposal.benchmark_adapter import BlockProposalTextGenerator
     generator = BlockProposalTextGenerator(loaded, token, max_context=config.memory_context.memory_length)
     generated, timing = generator.generate('math', max_new_tokens=9,
                                            strategy='greedy', seed=42,

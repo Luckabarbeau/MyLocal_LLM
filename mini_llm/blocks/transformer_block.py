@@ -46,6 +46,7 @@ class TransformerBlock:
         residual_gate_init: float = 1.0,
         ffn_mode: str = "moe",
         dual_resolution_config=None,
+        moe_chunk_size=4096,
     ):
         """Initialize the Transformer block."""
         self.d_model = d_model
@@ -142,6 +143,10 @@ class TransformerBlock:
                 output_std=output_std, rng=rng, name=f"{name}.dense_ffn",
                 dtype=dtype,
             )
+        elif ffn_mode == "granular":
+            from mini_llm.blocks.granular_moe import GranularMoE
+            self.moe = GranularMoE(d_model, d_ff, n_experts, top_k, input_std, output_std,
+                                   rng, f"{name}.moe", dtype, moe_chunk_size)
         else:
             self.moe = MoE(
                 d_model=d_model, d_ff=d_ff, n_experts=n_experts, k=top_k,
@@ -182,6 +187,7 @@ class TransformerBlock:
         full_history_positions=None, full_history_current_valid_mask=None,
         full_history_historical_allow_mask=None,
         dual_resolution_metadata=None, allow_dense_ffn_cache_only=False,
+        granular_valid=None, retain_granular_experts=False,
     ):
         """
         Forward pass through the Transformer block.
@@ -337,7 +343,9 @@ class TransformerBlock:
             if self.use_fp32_residual else norm2_out
         )
         moe_cache = None
-        ffn_kwargs = {}
+        ffn_kwargs = {"valid": granular_valid} if self.ffn_mode == "granular" else {}
+        if self.ffn_mode == "granular" and retain_granular_experts:
+            ffn_kwargs["retain_experts"] = True
         if (self.matrix_pool_dual and isinstance(self.moe, DenseFFN)
                 and finite_trace is None and dual_resolution_metadata is not None
                 and "dense_ffn_active_rows" in dual_resolution_metadata):
@@ -346,6 +354,11 @@ class TransformerBlock:
                 and not getattr(self, "residual_gates", False)
                 and isinstance(self.moe, DenseFFN)):
             moe_cache = self.moe.checkpoint_replay_cache(norm2_compute)
+        if (allow_dense_ffn_cache_only and return_cache and finite_trace is None
+                and self.ffn_mode == "granular" and not self.residual_gates):
+            # The final branch's input is sufficient: expert activations and
+            # deterministic routing are reconstructed chunk by chunk in backward.
+            moe_cache = (norm2_compute, granular_valid)
         if moe_cache is not None:
             # Only checkpoint replay can forgo y. It consumes this block's
             # tape immediately; every downstream block has its own saved input.
@@ -380,13 +393,15 @@ class TransformerBlock:
             "residual2": residual2,
             "norm2_cache": norm2_cache,
             "moe_cache": moe_cache,
+            "consume_cache": self.ffn_mode == "granular" and allow_dense_ffn_cache_only,
         }
         
         return y, cache
     
     def backward(self, dy, cache, *, shared_context_kv_grad=None,
                  return_shared_context_kv_grad=False,
-                 backbone_parameter_grads=True, token_kv_only=False):
+                 backbone_parameter_grads=True, token_kv_only=False,
+                 consume_output_gradient=False):
         """
         Backward pass through the Transformer block.
         
@@ -397,9 +412,14 @@ class TransformerBlock:
         Returns:
             dx: Gradient of loss w.r.t. input x, shape (B, T, d_model)
         """
-        residual2 = cache["residual2"]
-        norm2_cache = cache["norm2_cache"]
-        moe_cache = cache["moe_cache"]
+        consume_cache = cache.get("consume_cache", False)
+        if consume_cache:
+            cache.pop("residual2")
+            norm2_cache = cache.pop("norm2_cache")
+            moe_cache = cache.pop("moe_cache")
+        else:
+            norm2_cache = cache["norm2_cache"]
+            moe_cache = cache["moe_cache"]
         
         # Low-precision models keep residual-gradient accumulation in FP32 as well.
         # Cast only branch gradients to the compute dtype before the expensive
@@ -415,7 +435,7 @@ class TransformerBlock:
             if self.use_fp32_residual else dy
         )
         moe_backward_kwargs = {}
-        if isinstance(self.moe, DenseFFN):
+        if isinstance(self.moe, DenseFFN) or self.ffn_mode == "granular":
             moe_backward_kwargs["accumulate_parameter_grads"] = bool(
                 backbone_parameter_grads
             )
@@ -459,8 +479,16 @@ class TransformerBlock:
         if self.use_fp32_residual:
             dx_norm2_through_ffn = dx_norm2_through_ffn.astype("float32", copy=False)
         
-        # Total gradient through first residual is sum of direct and FFN paths
-        dx_norm2 = dresidual2 + dx_norm2_through_ffn
+        del moe_cache, norm2_cache, dmoe_out, dnorm2_out
+        if self.ffn_mode == "granular":
+            # The replay loop owns dy; consuming it releases the RMSNorm
+            # gradient before attention allocates its full-context dQ/dK/dV.
+            dx_norm2 = (dresidual2 if consume_output_gradient and self.use_fp32_residual
+                        else dx_norm2_through_ffn)
+            xp.add(dresidual2, dx_norm2_through_ffn, out=dx_norm2)
+        else:
+            dx_norm2 = dresidual2 + dx_norm2_through_ffn
+        del dx_norm2_through_ffn
         
         # Backward through first residual: x = residual1 + attn_out
         dresidual1 = dx_norm2
@@ -501,6 +529,8 @@ class TransformerBlock:
             }
             if self.matrix_pool_dual:
                 attn_kwargs["materialize_zero_residual"] = False
+                if consume_cache:
+                    attn_kwargs["consume_cache"] = True
                 if token_kv_only:
                     attn_kwargs["token_kv_only"] = True
             if getattr(self, "residual_gates", False):
@@ -519,7 +549,8 @@ class TransformerBlock:
                     )
             else:
                 result = self.attention.backward(
-                    dattn_out, cache["attn_cache"], **attn_kwargs,
+                    dattn_out, cache.pop("attn_cache") if consume_cache else cache["attn_cache"],
+                    **attn_kwargs,
                 )
                 if self.matrix_pool_dual:
                     dnorm1_out, matrix_residual_dx = result

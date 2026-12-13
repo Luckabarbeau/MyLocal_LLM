@@ -129,7 +129,7 @@ _bootstrap_backend_from_cli()
 
 import numpy as np
 
-from apps.training.presets import MODEL_B_PRESETS, RESEARCH_PRESETS, model_config_from_name
+from apps.training.presets import FOUNDATION_PRESETS, RESEARCH_PRESETS, model_config_from_name
 from mini_llm.backend import xp, BACKEND_NAME, validate_bfloat16_backend
 from mini_llm.config import ModelConfig, resolve_attention_branch_mode
 from mini_llm.model.decoder_lm import DecoderLanguageModel
@@ -165,8 +165,8 @@ def parse_args(argv=None, *, capture_explicit=False):
     # Both flags populate the saved `model` field; research selection is explicit.
     models = parser.add_mutually_exclusive_group()
     models.add_argument(
-        "--model", choices=tuple(MODEL_B_PRESETS), default="model-b",
-        help="Model B preset (16 independent KV heads by default; long name selects the pinned four-KV lineage).",
+        "--model", choices=tuple(FOUNDATION_PRESETS), default="model-b",
+        help="Foundation preset: independent-KV Model B, convolution-first Model C, or pinned four-KV Model B.",
     )
     models.add_argument(
         "--research-model", dest="model", choices=tuple(RESEARCH_PRESETS),
@@ -248,6 +248,20 @@ def parse_args(argv=None, *, capture_explicit=False):
     parser.add_argument("--kv-adaptation-max-relative-update", type=float, default=0.0)
     parser.add_argument("--block-replay-offload-threshold", type=int, default=None,
                         help="Offload interior matrix-pool block inputs to pinned RAM on long CUDA batches; 0 disables")
+    parser.add_argument("--model-c-resident-rows", type=int, default=None,
+                        help="Skip Model C block replay through this many padded rows per microbatch")
+    parser.add_argument("--model-c-resident-expert-rows", type=int, default=None,
+                        help="Retain grouped expert projection tapes through this many padded rows")
+    parser.add_argument("--model-c-resident-tail-layers", type=int, default=None,
+                        help="Keep this many later Model C pairs' tapes during GPU-only replay")
+    parser.add_argument("--model-c-resident-tail-rows", type=int, default=None,
+                        help="Maximum padded microbatch rows eligible for resident tail tapes")
+    parser.add_argument("--model-c-resident-tail-pair-rows", type=int, default=None,
+                        help="Cap resident tail pairs times padded microbatch rows; 0 disables the cap")
+    parser.add_argument("--model-c-split-replay-threshold", type=int, default=None,
+                        help="Also offload post-convolution-MoE inputs from this many rows; 0 disables")
+    parser.add_argument("--model-c-split-replay-stride", type=int, default=None,
+                        help="Offload every Nth post-convolution-MoE input when split replay is enabled")
     parser.add_argument("--block-replay-offload-keep-layers", type=int, default=None,
                         help="Saved inputs kept on GPU during offload: first plus final inputs (default 2; minimum 2)")
     parser.add_argument("--lm-head-chunk", type=int)
@@ -541,6 +555,11 @@ def parse_args(argv=None, *, capture_explicit=False):
         ),
     )
     parser.add_argument(
+        "--release-model-c-routing", action="store_true",
+        help="Explicitly switch a grouped-routing Model C checkpoint to unrestricted top-k. "
+             "This is not function-preserving; evaluate before and after the switch.",
+    )
+    parser.add_argument(
         "--log-file",
         default=None,
         help="CSV log file path",
@@ -729,6 +748,7 @@ def parse_args(argv=None, *, capture_explicit=False):
 _ONE_SHOT_OPTIONS = frozenset({
     "resume_from", "init_from", "block_proposal_init_from_v1", "checkpoint_dir",
     "log_file", "max_run_steps", "allow_nonexact_resume", "allow_streaming_fork",
+    "release_model_c_routing",
     "allow_intermediate_kv_transition", "kv_adaptation_return_momentum", "kv_adaptation_original_checkpoint",
     "kv_adaptation_adamw_lr",
     "reset_remote_cursors", "acknowledge_heterogeneous_fork", "heterogeneous_peer_config",
@@ -749,6 +769,13 @@ _RUNTIME_OPTIONS = {
     "block_replay_segment_threshold": "MINI_LLM_BLOCK_REPLAY_SEGMENT_THRESHOLD",
     "block_replay_offload_threshold": "MINI_LLM_BLOCK_REPLAY_OFFLOAD_THRESHOLD",
     "block_replay_offload_keep_layers": "MINI_LLM_BLOCK_REPLAY_OFFLOAD_KEEP_LAYERS",
+    "model_c_resident_rows": "MINI_LLM_MODEL_C_RESIDENT_ROWS",
+    "model_c_resident_expert_rows": "MINI_LLM_MODEL_C_RESIDENT_EXPERT_ROWS",
+    "model_c_resident_tail_layers": "MINI_LLM_MODEL_C_RESIDENT_TAIL_LAYERS",
+    "model_c_resident_tail_rows": "MINI_LLM_MODEL_C_RESIDENT_TAIL_ROWS",
+    "model_c_resident_tail_pair_rows": "MINI_LLM_MODEL_C_RESIDENT_TAIL_PAIR_ROWS",
+    "model_c_split_replay_threshold": "MINI_LLM_MODEL_C_SPLIT_REPLAY_THRESHOLD",
+    "model_c_split_replay_stride": "MINI_LLM_MODEL_C_SPLIT_REPLAY_STRIDE",
     "local_query_chunk": "MINI_LLM_LOCAL_ATTN_QUERY_CHUNK",
     "packed_backward_chunk_tokens": "MINI_LLM_DUAL_RESOLUTION_PACKED_BACKWARD_CHUNK_TOKENS",
     "lm_head_chunk": "MINI_LLM_LM_HEAD_CHUNK_TOKENS",
@@ -1526,6 +1553,17 @@ def main():
     else:
         checkpoint_path = None
         config = model_config_from_name(args.model)
+
+    if args.init_from and config.is_model_c:
+        from mini_llm.model_loading import read_native_config
+        config = read_native_config(args.init_from)
+        if not config.is_model_c:
+            raise ValueError('Convert Model B with ops.checkpoints.migrate_model_c before --init-from')
+    if args.release_model_c_routing:
+        if not (args.init_from or args.resume_from) or not config.is_model_c or not config.grouped_migration_routing:
+            raise ValueError('--release-model-c-routing requires a grouped-routing Model C checkpoint')
+        config = dataclasses.replace(config, grouped_migration_routing=False)
+        print('Model C routing transition: grouped uniform → unrestricted top-k; predictions can change.')
 
     # Model B's local/global branch topology is architecture, not a runtime knob.
     # Resolving it once here, before the model is constructed and before

@@ -41,7 +41,7 @@ class _Pointer:
         return self.array.data.ptr
 
 
-@triton.jit
+@triton.jit(do_not_specialize=['q_sb', 'k_sb', 'v_sb', 'doc_sb', 'o_sb', 'l_sb', 'n_ctx'])
 def _fwd_kernel(
     q,
     k,
@@ -50,24 +50,24 @@ def _fwd_kernel(
     out,
     lse_log2,
     head_indices,
-    q_sb: tl.constexpr,
+    q_sb,
     q_st: tl.constexpr,
     q_sh: tl.constexpr,
-    k_sb: tl.constexpr,
+    k_sb,
     k_st: tl.constexpr,
     k_sh: tl.constexpr,
-    v_sb: tl.constexpr,
+    v_sb,
     v_st: tl.constexpr,
     v_sh: tl.constexpr,
-    doc_sb: tl.constexpr,
+    doc_sb,
     doc_st: tl.constexpr,
-    o_sb: tl.constexpr,
+    o_sb,
     o_st: tl.constexpr,
     o_sh: tl.constexpr,
-    l_sb: tl.constexpr,
+    l_sb,
     l_st: tl.constexpr,
     l_sh: tl.constexpr,
-    n_ctx: tl.constexpr,
+    n_ctx,
     scale_log2: tl.constexpr,
     active_mask: tl.constexpr,
     head_begin: tl.constexpr,
@@ -182,21 +182,21 @@ def _fwd_kernel(
     )
 
 
-@triton.jit
+@triton.jit(do_not_specialize=['o_sb', 'do_sb', 'd_sb', 'n_ctx'])
 def _delta_kernel(
     out,
     d_out,
     delta,
-    o_sb: tl.constexpr,
+    o_sb,
     o_st: tl.constexpr,
     o_sh: tl.constexpr,
-    do_sb: tl.constexpr,
+    do_sb,
     do_st: tl.constexpr,
     do_sh: tl.constexpr,
-    d_sb: tl.constexpr,
+    d_sb,
     d_st: tl.constexpr,
     d_sh: tl.constexpr,
-    n_ctx: tl.constexpr,
+    n_ctx,
     active_mask: tl.constexpr,
     block_m: tl.constexpr,
 ):
@@ -234,7 +234,7 @@ def _delta_kernel(
     )
 
 
-@triton.jit
+@triton.jit(do_not_specialize=['q_sb', 'k_sb', 'v_sb', 'doc_sb', 'do_sb', 'l_sb', 'd_sb', 'dq_sb', 'n_ctx'])
 def _dq_kernel(
     q,
     k,
@@ -245,30 +245,30 @@ def _dq_kernel(
     delta,
     d_q,
     head_indices,
-    q_sb: tl.constexpr,
+    q_sb,
     q_st: tl.constexpr,
     q_sh: tl.constexpr,
-    k_sb: tl.constexpr,
+    k_sb,
     k_st: tl.constexpr,
     k_sh: tl.constexpr,
-    v_sb: tl.constexpr,
+    v_sb,
     v_st: tl.constexpr,
     v_sh: tl.constexpr,
-    doc_sb: tl.constexpr,
+    doc_sb,
     doc_st: tl.constexpr,
-    do_sb: tl.constexpr,
+    do_sb,
     do_st: tl.constexpr,
     do_sh: tl.constexpr,
-    l_sb: tl.constexpr,
+    l_sb,
     l_st: tl.constexpr,
     l_sh: tl.constexpr,
-    d_sb: tl.constexpr,
+    d_sb,
     d_st: tl.constexpr,
     d_sh: tl.constexpr,
-    dq_sb: tl.constexpr,
+    dq_sb,
     dq_st: tl.constexpr,
     dq_sh: tl.constexpr,
-    n_ctx: tl.constexpr,
+    n_ctx,
     scale: tl.constexpr,
     scale_log2: tl.constexpr,
     active_mask: tl.constexpr,
@@ -382,7 +382,7 @@ def _dq_kernel(
     )
 
 
-@triton.jit
+@triton.jit(do_not_specialize=['q_sb', 'k_sb', 'v_sb', 'doc_sb', 'do_sb', 'l_sb', 'd_sb', 'dk_sb', 'dv_sb', 'n_ctx'])
 def _dkdv_kernel(
     q,
     k,
@@ -393,33 +393,33 @@ def _dkdv_kernel(
     delta,
     d_k,
     d_v,
-    q_sb: tl.constexpr,
+    q_sb,
     q_st: tl.constexpr,
     q_sh: tl.constexpr,
-    k_sb: tl.constexpr,
+    k_sb,
     k_st: tl.constexpr,
     k_sh: tl.constexpr,
-    v_sb: tl.constexpr,
+    v_sb,
     v_st: tl.constexpr,
     v_sh: tl.constexpr,
-    doc_sb: tl.constexpr,
+    doc_sb,
     doc_st: tl.constexpr,
-    do_sb: tl.constexpr,
+    do_sb,
     do_st: tl.constexpr,
     do_sh: tl.constexpr,
-    l_sb: tl.constexpr,
+    l_sb,
     l_st: tl.constexpr,
     l_sh: tl.constexpr,
-    d_sb: tl.constexpr,
+    d_sb,
     d_st: tl.constexpr,
     d_sh: tl.constexpr,
-    dk_sb: tl.constexpr,
+    dk_sb,
     dk_st: tl.constexpr,
     dk_sh: tl.constexpr,
-    dv_sb: tl.constexpr,
+    dv_sb,
     dv_st: tl.constexpr,
     dv_sh: tl.constexpr,
-    n_ctx: tl.constexpr,
+    n_ctx,
     scale: tl.constexpr,
     scale_log2: tl.constexpr,
     active_mask: tl.constexpr,
@@ -599,6 +599,12 @@ class LocalAttentionCache:
     long_window: int = LOCAL_WINDOW
     long_heads: int = 0
     skip_head: int = -1
+    runtime_length: bool = False
+
+
+def _shape_strides(strides, runtime_length):
+    # Legacy launches still compile length and batch strides as constants.
+    return strides if runtime_length else (tl.constexpr(strides[0]), *strides[1:])
 
 
 def _validate(q, k, v, documents, *, window, long_window, long_heads, scale):
@@ -632,7 +638,7 @@ def _validate(q, k, v, documents, *, window, long_window, long_heads, scale):
 
 def local_attention_forward(
     q, k, v, document_ids, *, window=512, scale=0.125,
-    long_window=None, long_heads=0, skip_head=-1,
+    long_window=None, long_heads=0, skip_head=-1, runtime_length=False,
 ):
     """BF16 EOS-safe local attention with optional long-window leading heads.
 
@@ -658,6 +664,8 @@ def local_attention_forward(
     qs, ks, vs, ds, os, ls = map(
         _element_strides, (q, k, v, docs, out, lse)
     )
+    qs, ks, vs, ds, os, ls = (_shape_strides(v, runtime_length) for v in (qs, ks, vs, ds, os, ls))
+    n_ctx = length if runtime_length else tl.constexpr(length)
     head_groups = []
     if long_heads:
         head_groups.append((0, long_heads, long_window))
@@ -675,7 +683,7 @@ def local_attention_forward(
         _fwd_kernel[(triton.cdiv(length, 64), batch * head_count)](
             _ptr(q), _ptr(k), _ptr(v), _ptr(docs), _ptr(out), _ptr(lse), _ptr(heads),
             *qs[:3], *ks[:3], *vs[:3], *ds[:2], *os[:3], *ls[:3],
-            n_ctx=length, scale_log2=float(scale) * _LOG2E,
+            n_ctx=n_ctx, scale_log2=float(scale) * _LOG2E,
             active_mask=0xFFFF, head_begin=head_begin, head_count=head_count,
             use_head_indices=False, group_size=N_Q_HEADS // int(k.shape[2]),
             window=head_window, block_m=64, block_n=64,
@@ -683,7 +691,7 @@ def local_attention_forward(
         )
     cache = LocalAttentionCache(
         q, k, v, docs, out, lse, heads, float(scale),
-        window, long_window, long_heads, skip_head,
+        window, long_window, long_heads, skip_head, runtime_length,
     )
     return out, cache
 
@@ -708,6 +716,11 @@ def local_attention_backward(d_out, cache):
             q, k, v, docs, cache.output, d_out, cache.lse_log2, delta, dq, dk, dv,
         )
     )
+    runtime_length = cache.runtime_length
+    qs, ks, vs, ds, os, dos, ls, dels, dqs, dks, dvs = (
+        _shape_strides(v, runtime_length) for v in (qs, ks, vs, ds, os, dos, ls, dels, dqs, dks, dvs)
+    )
+    n_ctx = length if runtime_length else tl.constexpr(length)
     grid = triton.cdiv(length, 64)
     # The 64x64 backward tiles spill heavily on HIP (especially the two
     # simultaneous dK/dV accumulators); smaller tiles preserve ownership and
@@ -719,7 +732,7 @@ def local_attention_backward(d_out, cache):
     _delta_kernel[(grid, batch * 16)](
         _ptr(cache.output), _ptr(d_out), _ptr(delta),
         *os[:3], *dos[:3], *dels[:3],
-        n_ctx=length, active_mask=active_mask, block_m=64, num_warps=4,
+        n_ctx=n_ctx, active_mask=active_mask, block_m=64, num_warps=4,
     )
     head_groups = []
     if cache.long_heads:
@@ -743,7 +756,7 @@ def local_attention_backward(d_out, cache):
             _ptr(cache.unused_head_indices),
             *qs[:3], *ks[:3], *vs[:3], *ds[:2], *dos[:3], *ls[:3],
             *dels[:3], *dqs[:3],
-            n_ctx=length, scale=cache.scale, scale_log2=cache.scale * _LOG2E,
+            n_ctx=n_ctx, scale=cache.scale, scale_log2=cache.scale * _LOG2E,
             active_mask=0xFFFF, head_begin=head_begin, head_count=head_count,
             use_head_indices=False, group_size=group_size, window=head_window,
             block_m=backward_tile, block_n=backward_tile, num_warps=4, num_stages=3,
@@ -764,7 +777,7 @@ def local_attention_backward(d_out, cache):
         partial_dk = cp.empty(q.shape, dtype=cp.float32)
         partial_dv = cp.empty(q.shape, dtype=cp.float32)
         kv_dk, kv_dv = partial_dk, partial_dv
-        dks, dvs = map(_element_strides, (partial_dk, partial_dv))
+        dks, dvs = (_shape_strides(_element_strides(v), runtime_length) for v in (partial_dk, partial_dv))
     else:
         kv_dk, kv_dv = dk, dv
     _dkdv_kernel[(backward_grid, batch * (N_Q_HEADS if split_query_heads else kv_heads))](
@@ -772,7 +785,7 @@ def local_attention_backward(d_out, cache):
         _ptr(cache.lse_log2), _ptr(delta), _ptr(kv_dk), _ptr(kv_dv),
         *qs[:3], *ks[:3], *vs[:3], *ds[:2], *dos[:3], *ls[:3], *dels[:3],
         *dks[:3], *dvs[:3],
-        n_ctx=length, scale=cache.scale, scale_log2=cache.scale * _LOG2E,
+        n_ctx=n_ctx, scale=cache.scale, scale_log2=cache.scale * _LOG2E,
         active_mask=0xFFFF, local_window=cache.window,
         long_window=cache.long_window, long_heads=cache.long_heads,
         skip_head=cache.skip_head, kv_heads=kv_heads, group_size=group_size,

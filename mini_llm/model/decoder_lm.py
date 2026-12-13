@@ -106,13 +106,20 @@ class DecoderLanguageModel:
 
         # Create transformer blocks
         self.blocks = []
+        block_type = TransformerBlock
+        block_options = {}
+        if config.is_model_c:
+            from mini_llm.blocks.model_c_pair import ModelCPair
+            block_type = ModelCPair
+            block_options = {"model_config": config}
         for layer_idx in range(config.n_layers):
             attention_config = (
                 None
                 if config.attention_layers is None
                 else config.attention_layers[layer_idx]
             )
-            block = TransformerBlock(
+            block = block_type(
+                **block_options,
                 d_model=config.d_model,
                 n_q_heads=config.n_q_heads,
                 n_kv_heads=config.n_kv_heads,
@@ -1496,12 +1503,15 @@ class DecoderLanguageModel:
         active_layers = int(self.active_layers)
         segment_size = 1
         replay_offload = None
+        attention_checkpoints = None
+        split_stride = 1
         first_tail_layer = active_layers - 1
         if (checkpoint_blocks and self.config.dual_resolution.enabled
                 and self.config.dual_resolution.compression_mode == "matrix_pool"
-                and self.config.ffn_mode == "dense"):
+                and self.config.ffn_mode in {"dense", "granular"}):
             threshold = int(os.environ.get("MINI_LLM_BLOCK_REPLAY_SEGMENT_THRESHOLD", "0"))
-            offload_threshold = int(os.environ.get("MINI_LLM_BLOCK_REPLAY_OFFLOAD_THRESHOLD", "0"))
+            default_offload = "16384" if self.config.is_model_c else "0"
+            offload_threshold = int(os.environ.get("MINI_LLM_BLOCK_REPLAY_OFFLOAD_THRESHOLD", default_offload))
             if min(threshold, offload_threshold) < 0:
                 raise ValueError("Block replay thresholds must be nonnegative")
             if 0 < threshold <= x.shape[1]:
@@ -1515,13 +1525,49 @@ class DecoderLanguageModel:
                 first_tail_layer = active_layers - (keep - 1)
                 offloaded_layers = first_tail_layer - cache_start_layer - 1
                 # The embedding can be BF16; subsequent residuals are FP32.
-                bytes_per_token = offloaded_layers * x.shape[0] * x.shape[2] * max(4, x.dtype.itemsize)
-                if 0 < bytes_per_token * x.shape[1] <= PINNED_BUDGET:
+                token_bytes = x.shape[0] * x.shape[2] * max(4, x.dtype.itemsize)
+                bytes_per_token = offloaded_layers * token_bytes
+                split_threshold = (int(os.environ.get("MINI_LLM_MODEL_C_SPLIT_REPLAY_THRESHOLD", "0"))
+                                   if self.config.is_model_c else 0)
+                if split_threshold < 0:
+                    raise ValueError("Model C split replay threshold must be nonnegative")
+                if split_threshold:
+                    split_stride = int(os.environ.get("MINI_LLM_MODEL_C_SPLIT_REPLAY_STRIDE", "1"))
+                    if split_stride < 1:
+                        raise ValueError("Model C split replay stride must be positive")
+                saved_attention_layers = (active_layers + split_stride - 1) // split_stride
+                split_bytes_per_token = (offloaded_layers + saved_attention_layers) * token_bytes
+                # One arena and the existing two restore slots are shared by
+                # pair inputs and post-convolution-MoE inputs. The additional
+                # budget is 20 × 256 MiB at the full Model C context.
+                split_budget = PINNED_BUDGET + 5120 * 1024**2
+                if (0 < split_threshold <= x.shape[0] * x.shape[1]
+                        and split_bytes_per_token * x.shape[1] <= split_budget
+                        and attention_allow_mask is None and block_context_length is None
+                        and block_valid_mask is None):
+                    capacity = min(split_budget, split_bytes_per_token * max(x.shape[1], self.config.context_length))
+                    replay_offload = BlockReplayOffload(capacity)
+                    attention_checkpoints = []
+                    segment_size = 1
+                elif 0 < bytes_per_token * x.shape[1] <= PINNED_BUDGET:
                     # Use a stable allocation size across long batches so the
                     # pinned allocator reuses the slab instead of caching many sizes.
                     capacity = min(PINNED_BUDGET, bytes_per_token * max(x.shape[1], self.config.context_length))
                     replay_offload = BlockReplayOffload(capacity)
                     segment_size = 1
+        replay_end_layer = active_layers
+        resident_tail = []
+        if checkpoint_blocks and self.config.is_model_c and replay_offload is None:
+            tail_count = int(os.environ.get("MINI_LLM_MODEL_C_RESIDENT_TAIL_LAYERS", "0"))
+            tail_rows = int(os.environ.get("MINI_LLM_MODEL_C_RESIDENT_TAIL_ROWS", "0"))
+            tail_budget = int(os.environ.get("MINI_LLM_MODEL_C_RESIDENT_TAIL_PAIR_ROWS", "0"))
+            if min(tail_count, tail_rows, tail_budget) < 0:
+                raise ValueError("Model C resident tail limits must be nonnegative")
+            rows = x.shape[0] * x.shape[1]
+            if 0 < rows <= tail_rows:
+                if tail_budget:
+                    tail_count = min(tail_count, tail_budget // rows)
+                replay_end_layer -= min(tail_count, active_layers - cache_start_layer - 1)
         # 0080AY: optional observational memory probe, disabled by default.
         # It deliberately exits before backward when the chosen layer limit
         # is reached, so this can diagnose an otherwise OOM-ing full-cache run.
@@ -1530,14 +1576,23 @@ class DecoderLanguageModel:
                 os.environ.get('MINI_LLM_MEMORY_AUDIT', '0') == '1'):
             from mini_llm.activation_memory_audit import LayerMemoryAudit
             layer_memory_audit = LayerMemoryAudit(active_layers, x)
+        def save_attention_input(value):
+            attention_checkpoints.append(replay_offload.save(value))
         for i, block in enumerate(self.blocks[:active_layers]):
             retain_block = bool(return_cache and i >= cache_start_layer)
-            if checkpoint_blocks and retain_block:
+            retain_tail = checkpoint_blocks and i >= replay_end_layer
+            if checkpoint_blocks and retain_block and not retain_tail:
                 if (i - cache_start_layer) % segment_size == 0:
                     if replay_offload is not None and cache_start_layer < i < first_tail_layer:
                         block_checkpoints.append(replay_offload.save(x))
                     else:
                         block_checkpoints.append(x)
+                split_replay_options = {}
+                if attention_checkpoints is not None:
+                    if i % split_stride == 0:
+                        split_replay_options["save_attention_input"] = save_attention_input
+                    else:
+                        attention_checkpoints.append(None)
                 with performance_scope(f"model.layer{i}.forward"):
                     x = block.forward(
                         x,
@@ -1555,8 +1610,10 @@ class DecoderLanguageModel:
                         full_history_positions=full_history_positions,
                         full_history_current_valid_mask=full_history_current_valid_mask,
                         dual_resolution_metadata=dual_resolution_metadata,
+                        **split_replay_options,
                     )
-            elif retain_block and not checkpoint_blocks:
+            elif retain_block:
+                tail_options = {"consume_resident_tape": True} if retain_tail else {}
                 if layer_memory_audit is not None:
                     layer_memory_audit.before_layer(i)
                 try:
@@ -1576,6 +1633,7 @@ class DecoderLanguageModel:
                             full_history_positions=full_history_positions,
                             full_history_current_valid_mask=full_history_current_valid_mask,
                             dual_resolution_metadata=dual_resolution_metadata,
+                            **tail_options,
                         )
                 except Exception as exc:
                     if layer_memory_audit is not None and (
@@ -1586,7 +1644,7 @@ class DecoderLanguageModel:
                         layer_memory_audit.forward_failure(i, exc)
                         raise SystemExit(42) from exc
                     raise
-                block_caches.append(block_cache)
+                (resident_tail if retain_tail else block_caches).append(block_cache)
                 if layer_memory_audit is not None:
                     layer_memory_audit.after_layer(i, block_cache)
             else:
@@ -1635,8 +1693,12 @@ class DecoderLanguageModel:
         if checkpoint_blocks:
             cache["block_checkpoints"] = block_checkpoints
             cache["block_replay_segment_size"] = segment_size
+            if resident_tail:
+                cache["model_c_resident_tail"] = resident_tail
             if replay_offload is not None:
                 cache["block_replay_offload"] = replay_offload
+            if attention_checkpoints is not None:
+                cache["model_c_attention_checkpoints"] = attention_checkpoints
             # Replay must use exactly the same explicit source positions.
             cache["position_ids"] = effective_position_ids
             cache["terminal_memory"] = terminal_memory
@@ -2087,6 +2149,7 @@ class DecoderLanguageModel:
         if checkpoint_mode == "block":
             block_checkpoints = cache.pop("block_checkpoints")
             replay_offload = cache.pop("block_replay_offload", None)
+            attention_checkpoints = cache.pop("model_c_attention_checkpoints", None)
             position_ids = cache.pop("position_ids", None)
             terminal_memory = cache.pop("terminal_memory", None)
             historical_state = cache.pop("historical_state", None)
@@ -2100,11 +2163,22 @@ class DecoderLanguageModel:
             dual_resolution_metadata = cache.pop("dual_resolution_metadata", None)
             cache_start_layer = int(cache.pop("block_cache_start_layer", 0))
             segment_size = int(cache.pop("block_replay_segment_size", 1))
-            expected = (active_layers - cache_start_layer + segment_size - 1) // segment_size
+            resident_tail = cache.pop("model_c_resident_tail", [])
+            replay_end_layer = active_layers - len(resident_tail)
+            expected = (replay_end_layer - cache_start_layer + segment_size - 1) // segment_size
             if len(block_checkpoints) != expected:
                 raise ValueError(
                     "block activation checkpoint count does not match retained depth"
                 )
+            for i in range(active_layers - 1, replay_end_layer - 1, -1):
+                with performance_scope("model.model_c_resident_tail_backward"):
+                    dx = self.blocks[i].backward(
+                        dx, resident_tail.pop(),
+                        shared_context_kv_grad=(None if shared_context_kv_grads is None
+                                                else shared_context_kv_grads[i]),
+                        backbone_parameter_grads=backbone_parameter_grads,
+                        **selective,
+                    )
             replay_options = (
                 {"allow_dense_ffn_cache_only": True}
                 if os.environ.get("MINI_LLM_DENSE_FFN_CACHE_ONLY_REPLAY", "0") == "1"
@@ -2130,14 +2204,46 @@ class DecoderLanguageModel:
                         full_history_positions=full_history_positions,
                         full_history_current_valid_mask=full_history_current_valid_mask,
                         dual_resolution_metadata=dual_resolution_metadata,
-                        **(replay_options if return_cache else {}),
+                        **(({"allow_dense_ffn_cache_only": True} if self.config.is_model_c
+                            else replay_options) if return_cache else {}),
                     )
                 finally:
                     if replay_router is not None:
                         replay_router.usage_collector = original_collector
 
+            def prefetch_next_block():
+                if block_checkpoints:
+                    entry = None if attention_checkpoints is None else attention_checkpoints[-1]
+                    replay_offload.prefetch(block_checkpoints[-1] if entry is None else entry)
+
+            owned_gradient = {"consume_output_gradient": True} if self.config.is_model_c else {}
             segment_inputs = []
-            for original_idx in range(active_layers - 1, cache_start_layer - 1, -1):
+            for original_idx in range(replay_end_layer - 1, cache_start_layer - 1, -1):
+                z_entry = None if attention_checkpoints is None else attention_checkpoints.pop()
+                if z_entry is not None:
+                    block = self.blocks[original_idx]
+                    z, z_slot = replay_offload.take(z_entry)
+                    x_entry = block_checkpoints.pop()
+                    # Copy X on the side stream while attention consumes Z;
+                    # repeat in reverse for the next Z during convolution.
+                    replay_offload.prefetch(x_entry)
+                    with performance_scope("model.model_c_attention_replay_backward"):
+                        dx = block.replay_attention_backward(
+                            dx, z, position_ids=position_ids, dual_resolution_metadata=dual_resolution_metadata,
+                            backbone_parameter_grads=backbone_parameter_grads, **selective, **owned_gradient,
+                        )
+                    del z
+                    replay_offload.retire(z_slot)
+                    x, x_slot = replay_offload.take(x_entry)
+                    prefetch_next_block()
+                    with performance_scope("model.model_c_convolution_replay_backward"):
+                        dx = block.replay_convolution_backward(
+                            dx, x, dual_resolution_metadata=dual_resolution_metadata,
+                            backbone_parameter_grads=backbone_parameter_grads, **selective,
+                        )
+                    del x
+                    replay_offload.retire(x_slot)
+                    continue
                 if not segment_inputs:
                     segment_inputs.append(block_checkpoints.pop())
                     start = original_idx - (original_idx - cache_start_layer) % segment_size
@@ -2149,8 +2255,7 @@ class DecoderLanguageModel:
                 block_input = segment_inputs.pop()
                 if replay_offload is not None:
                     block_input, restore_slot = replay_offload.take(block_input)
-                    if block_checkpoints:
-                        replay_offload.prefetch(block_checkpoints[-1])
+                    prefetch_next_block()
                 with performance_scope(f"model.layer{original_idx}.recompute"):
                     recomputed_output, block_cache = replay_forward(original_idx, block_input, return_cache=True)
                 # The backward only needs the reconstructed cache; dropping the
@@ -2164,7 +2269,7 @@ class DecoderLanguageModel:
                             else shared_context_kv_grads[original_idx]
                         ),
                         backbone_parameter_grads=backbone_parameter_grads,
-                        **selective,
+                        **selective, **owned_gradient,
                     )
                 del block_cache
                 if replay_offload is not None:

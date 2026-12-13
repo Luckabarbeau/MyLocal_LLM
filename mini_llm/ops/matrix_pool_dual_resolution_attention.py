@@ -31,7 +31,14 @@ from .dual_resolution_attention import (
 from .hip_projection_wgrad import _bf16_wgrad_gradient_enabled
 
 
-def _output_projection_wgrad(activation, gradient):
+def _output_projection_wgrad(activation, gradient, *, chunk_tokens=0):
+    if 0 < chunk_tokens < activation.shape[0]:
+        # Bound FP32 operand casts without lowering the weight-gradient precision.
+        result = _output_projection_wgrad(activation[:chunk_tokens], gradient[:chunk_tokens])
+        for start in range(chunk_tokens, activation.shape[0], chunk_tokens):
+            stop = start + chunk_tokens
+            result += _output_projection_wgrad(activation[start:stop], gradient[start:stop])
+        return result
     if (BACKEND_NAME == 'cupy' and xp.cuda.runtime.is_hip
             and str(activation.dtype) == 'bfloat16'
             and str(gradient.dtype) in {'bfloat16', 'float32'}
@@ -200,6 +207,7 @@ class MatrixPoolDualResolutionAttention:
             v[:, :, g:g + 1, :], docs,
             stride=self.sparse_stride, phase=self.sparse_phase,
             scale=self.scale, kernel=self.local_kernel, out=out, lse=lse,
+            runtime_length=getattr(self, 'runtime_local_length', False),
         )
 
     def _sparse_backward(self, dout, cache, dq, dk, dv):
@@ -225,6 +233,7 @@ class MatrixPoolDualResolutionAttention:
                 long_window=self.long_local_window,
                 long_heads=self.long_local_heads, scale=self.scale,
                 skip_head=self.sparse_head if self.sparse_enabled else -1,
+                runtime_length=getattr(self, 'runtime_local_length', False),
             )
             if self.sparse_enabled:
                 h = self.sparse_head
@@ -571,6 +580,7 @@ class MatrixPoolDualResolutionAttention:
                 bounded_causal=bool(metadata.get("single_contiguous_document", False)),
                 history_block_size=self.block_size,
                 summaries_per_block=self.summaries_per_block,
+                runtime_length=getattr(self, 'runtime_local_length', False),
             )
             return output, ({"triton": cache} if return_cache else None)
         batch, length = q.shape[:2]
@@ -605,8 +615,8 @@ class MatrixPoolDualResolutionAttention:
     def _global_backward(self, dout, q, k, v, cache, metadata, summary_metadata):
         if isinstance(cache, dict) and "triton" in cache:
             from .triton_dual_resolution_dense import backward
-            return backward(_work_array(dout).astype(xp.float32, copy=False),
-                            cache["triton"])
+            return backward(_work_array(dout).astype(xp.float32, copy=False), cache["triton"],
+                            tune_global_kv=getattr(self, 'tune_global_kv', False))
         dq = xp.zeros(q.shape, dtype=_work_array(dout).dtype)
         dk = xp.zeros(k.shape, dtype=dq.dtype)
         dv = xp.zeros(v.shape, dtype=dq.dtype)
@@ -794,14 +804,14 @@ class MatrixPoolDualResolutionAttention:
                  return_output_scale_grad=False, shared_context_kv_grad=None,
                  return_shared_context_kv_grad=False,
                  accumulate_parameter_grads=True, materialize_zero_residual=True,
-                 token_kv_only=False):
+                 token_kv_only=False, consume_cache=False):
         if output_scale is not None or return_output_scale_grad:
             raise NotImplementedError("Model B does not support progressive residual gates")
         if shared_context_kv_grad is not None or return_shared_context_kv_grad:
             raise NotImplementedError("Model B does not use shared context KV")
         batch, length, _ = dy.shape
         d_local_delta = dy
-        global_cache = cache["global"]
+        global_cache = cache.pop("global") if consume_cache else cache["global"]
         d_residual_input = None
         d_global_input = None
         if global_cache is not None:
@@ -813,6 +823,7 @@ class MatrixPoolDualResolutionAttention:
                         _output_projection_wgrad(
                             global_compute.reshape(-1, self.global_width),
                             dy.reshape(-1, self.d_model),
+                            chunk_tokens=getattr(self, "output_wgrad_chunk_tokens", 0),
                         ),
                     )
                 if (_bf16_output_dx_enabled()
@@ -835,9 +846,11 @@ class MatrixPoolDualResolutionAttention:
                         global_cache["attention"], cache["metadata"],
                         global_cache["summary_meta"],
                     )
+            del dgc
             with matrix_pool_detail_scope("matrix_pool.global_rope.backward"):
                 dqg_pre = rope_backward(dqg, global_cache["qg_rope_cache"])
                 dkg_pre = rope_backward(dkg, global_cache["kg_rope_cache"])
+            del dqg, dkg
             dqg_flat = dqg_pre.reshape(batch, length, self.global_width)
             dkg_flat = dkg_pre.reshape(global_cache["summary_flat"].shape[:-1]
                                        + (self.global_width,))
@@ -885,6 +898,9 @@ class MatrixPoolDualResolutionAttention:
                             accumulate_parameter_grads,
                         )
                         dh = _work_array(dx_q) + dx_pool
+                        del dx_pool
+            del global_cache, global_compute, dx_q, dsummary, dsummary_flat
+            del dqg_flat, dqg_pre, dkg_flat, dkg_pre, dvg_flat, dvg
             with matrix_pool_detail_scope("matrix_pool.integration.backward"):
                 if self.parallel_branches:
                     # Pool and global query gradients flow through norm1(x),
@@ -909,7 +925,11 @@ class MatrixPoolDualResolutionAttention:
                                   and _bf16_output_dx_enabled()
                                   and is_low_precision_dtype(dy.dtype)
                                   and dy.dtype == self.Wo.data.dtype)
-            if share_bf16_operand:
+            chunked_bf16 = (consume_cache and _bf16_output_dx_enabled()
+                            and d_local_delta.dtype == self.Wo.data.dtype
+                            and is_low_precision_dtype(d_local_delta.dtype)
+                            and getattr(self, "output_wgrad_chunk_tokens", 0) > 0)
+            if share_bf16_operand or chunked_bf16:
                 dl2 = d_local_delta.astype(dy.dtype, copy=False).reshape(-1, self.d_model)
             else:
                 dl2 = _work_array(d_local_delta).reshape(-1, self.d_model)
@@ -919,8 +939,12 @@ class MatrixPoolDualResolutionAttention:
                     self.Wo,
                     _output_projection_wgrad(
                         local_compute.reshape(-1, self.d_model), dl2,
+                        chunk_tokens=getattr(self, "output_wgrad_chunk_tokens", 0),
                     ),
                 )
+        if consume_cache:
+            del cache["local_compute"], cache["local_context"]
+        del local_compute
         with matrix_pool_detail_scope("matrix_pool.local_output_dx.backward"):
             if (_bf16_output_dx_enabled()
                     and is_low_precision_dtype(dy.dtype)
@@ -949,7 +973,10 @@ class MatrixPoolDualResolutionAttention:
                 dlocal_context, cache["q"], cache["k"], cache["v"],
                 cache["local_cache"], cache["metadata"]["document_ids"],
             )
-        del dlocal_context
+        del dlocal_context, dl2
+        if consume_cache:
+            for key in ("q", "k", "v", "local_cache"):
+                del cache[key]
         with matrix_pool_detail_scope("matrix_pool.local_rope.backward"):
             # These buffers have no other consumers after sparse/local backward.
             dq_pre = rope_backward(dq, cache["q_rope_cache"], allow_inplace=True)
@@ -981,7 +1008,7 @@ class MatrixPoolDualResolutionAttention:
                 )
         # These projection/attention gradients have no consumers after QKV
         # backward. Drop them before combining the two full-context branches.
-        del dl2, dv, dq_pre, dk_pre
+        del dv, dq_pre, dk_pre
         if d_global_input is not None:
             # The global branch owns an FP32 buffer already. A mixed-dtype add
             # promotes BF16 directly into it, avoiding a full FP32 local cast.

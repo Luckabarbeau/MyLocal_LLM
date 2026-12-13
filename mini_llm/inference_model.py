@@ -937,9 +937,26 @@ class InferenceModel:
             pending[rows] = False
 
         x = self._embedding_lookup(token_ids)
-        chain_norms = bool(self.blocks) and self.blocks[0].use_fp32_residual
+        model_c = self.config.is_model_c
+        chain_norms = not model_c and bool(self.blocks) and self.blocks[0].use_fp32_residual
+        if model_c and state.length == 0:
+            state.convolution_caches = [None] * self.n_layers
         normalized_input = None
         for i, block in enumerate(self.blocks):
+            if model_c:
+                from mini_llm.backend import is_low_precision_dtype
+                conv = block.convolution_block
+                if is_low_precision_dtype(x.dtype):
+                    x = x.astype('float32')
+                h, _ = conv.conv_norm.forward(x, output_dtype=conv.compute_dtype)
+                delta, state.convolution_caches[i] = conv.conv.decode_one(
+                    h[:, 0].astype(conv.compute_dtype, copy=False), state.convolution_caches[i],
+                    document_positions=state.dual_document_positions,
+                )
+                x = x + delta[:, None]
+                v, _ = conv.conv_moe_norm.forward(x, output_dtype=conv.compute_dtype)
+                x = x + conv.conv_moe.forward(v.astype(conv.compute_dtype, copy=False),
+                                             return_cache=False)
             next_norm = None
             if chain_norms:
                 next_norm = (
@@ -1023,7 +1040,7 @@ class InferenceModel:
             )
             existing_native_graph = getattr(state, "_native_cuda_graph", None)
             native_graph = None
-            if native_graph_enabled():
+            if native_graph_enabled() and not self.config.is_model_c:
                 try:
                     from mini_llm.native_dual_cuda_graph_decode import (
                         NativeDualBF16CudaGraphDecoder,

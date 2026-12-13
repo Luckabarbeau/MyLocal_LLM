@@ -86,7 +86,7 @@ def _visible(q_index, k_index, qdoc, qpos, kdoc, kend, kval,
     return valid
 
 
-@triton.jit
+@triton.jit(do_not_specialize=['qsb', 'ksb', 'vsb', 'osb', 'lsb', 'qdsb', 'qpsb', 'kdsb', 'kesb', 'kvsb', 'asb', 'NQ', 'NK', 'SPARSE_PHASE'])
 def _forward(
     Q, K, V, QDOC, QPOS, KDOC, KEND, KVALID, O, LSE, AVAIL,
     qsb, qst: tl.constexpr, qsh: tl.constexpr,
@@ -105,7 +105,7 @@ def _forward(
     GLOBAL: tl.constexpr, BF16: tl.constexpr, SKIP_EMPTY: tl.constexpr,
     BOUNDED: tl.constexpr, HISTORY_BLOCK: tl.constexpr,
     SUMMARIES_PER_BLOCK: tl.constexpr, Q_TILE_OFFSET: tl.constexpr,
-    SPARSE_STRIDE: tl.constexpr, SPARSE_PHASE: tl.constexpr,
+    SPARSE_STRIDE: tl.constexpr, SPARSE_PHASE,
     BM: tl.constexpr, BN: tl.constexpr,
 ):
     tile = tl.program_id(0) + Q_TILE_OFFSET
@@ -199,24 +199,24 @@ def _forward(
                  mask=(m < NQ) & (head == 0))
 
 
-@triton.jit
+@triton.jit(do_not_specialize=['qsb', 'ksb', 'vsb', 'osb', 'dosb', 'lsb', 'dqsb', 'qdsb', 'qpsb', 'kdsb', 'kesb', 'kvsb', 'NQ', 'NK', 'SPARSE_PHASE'])
 def _dq(
     Q,K,V,QDOC,QPOS,KDOC,KEND,KVALID,O,DO,LSE,DQ,
-    qsb:tl.constexpr,qst:tl.constexpr,qsh:tl.constexpr,
-    ksb:tl.constexpr,kst:tl.constexpr,ksh:tl.constexpr,
-    vsb:tl.constexpr,vst:tl.constexpr,vsh:tl.constexpr,
-    osb:tl.constexpr,ost:tl.constexpr,osh:tl.constexpr,
-    dosb:tl.constexpr,dost:tl.constexpr,dosh:tl.constexpr,
-    lsb:tl.constexpr,lst:tl.constexpr,lsh:tl.constexpr,
-    dqsb:tl.constexpr,dqst:tl.constexpr,dqsh:tl.constexpr,
-    qdsb:tl.constexpr,qdst:tl.constexpr,qpsb:tl.constexpr,qpst:tl.constexpr,
-    kdsb:tl.constexpr,kdst:tl.constexpr,kesb:tl.constexpr,kest:tl.constexpr,
-    kvsb:tl.constexpr,kvst:tl.constexpr,
-    NQ:tl.constexpr,NK:tl.constexpr,HQ:tl.constexpr,GROUP:tl.constexpr,
+    qsb,qst:tl.constexpr,qsh:tl.constexpr,
+    ksb,kst:tl.constexpr,ksh:tl.constexpr,
+    vsb,vst:tl.constexpr,vsh:tl.constexpr,
+    osb,ost:tl.constexpr,osh:tl.constexpr,
+    dosb,dost:tl.constexpr,dosh:tl.constexpr,
+    lsb,lst:tl.constexpr,lsh:tl.constexpr,
+    dqsb,dqst:tl.constexpr,dqsh:tl.constexpr,
+    qdsb,qdst:tl.constexpr,qpsb,qpst:tl.constexpr,
+    kdsb,kdst:tl.constexpr,kesb,kest:tl.constexpr,
+    kvsb,kvst:tl.constexpr,
+    NQ,NK,HQ:tl.constexpr,GROUP:tl.constexpr,
     SCALE:tl.constexpr,SCALE_LOG2:tl.constexpr,GLOBAL:tl.constexpr,
     BF16:tl.constexpr,SKIP_EMPTY:tl.constexpr,BOUNDED:tl.constexpr,
     HISTORY_BLOCK:tl.constexpr,SUMMARIES_PER_BLOCK:tl.constexpr,
-    Q_TILE_OFFSET:tl.constexpr,SPARSE_STRIDE:tl.constexpr,SPARSE_PHASE:tl.constexpr,
+    Q_TILE_OFFSET:tl.constexpr,SPARSE_STRIDE:tl.constexpr,SPARSE_PHASE,
     BM:tl.constexpr,BN:tl.constexpr,
 ):
     tile=tl.program_id(0)+Q_TILE_OFFSET
@@ -289,25 +289,25 @@ def _dq(
              acc*SCALE,mask=m[:,None]<NQ)
 
 
-@triton.jit
+@triton.jit(do_not_specialize=['qsb', 'ksb', 'vsb', 'osb', 'dosb', 'lsb', 'dksb', 'dvsb', 'qdsb', 'qpsb', 'kdsb', 'kesb', 'kvsb', 'NQ', 'NK', 'SPARSE_PHASE'])
 def _dkdv(
     Q,K,V,QDOC,QPOS,KDOC,KEND,KVALID,O,DO,LSE,DK,DV,
-    qsb:tl.constexpr,qst:tl.constexpr,qsh:tl.constexpr,
-    ksb:tl.constexpr,kst:tl.constexpr,ksh:tl.constexpr,
-    vsb:tl.constexpr,vst:tl.constexpr,vsh:tl.constexpr,
-    osb:tl.constexpr,ost:tl.constexpr,osh:tl.constexpr,
-    dosb:tl.constexpr,dost:tl.constexpr,dosh:tl.constexpr,
-    lsb:tl.constexpr,lst:tl.constexpr,lsh:tl.constexpr,
-    dksb:tl.constexpr,dkst:tl.constexpr,dksh:tl.constexpr,
-    dvsb:tl.constexpr,dvst:tl.constexpr,dvsh:tl.constexpr,
-    qdsb:tl.constexpr,qdst:tl.constexpr,qpsb:tl.constexpr,qpst:tl.constexpr,
-    kdsb:tl.constexpr,kdst:tl.constexpr,kesb:tl.constexpr,kest:tl.constexpr,
-    kvsb:tl.constexpr,kvst:tl.constexpr,
-    NQ:tl.constexpr,NK:tl.constexpr,HK:tl.constexpr,GROUP:tl.constexpr,
+    qsb,qst:tl.constexpr,qsh:tl.constexpr,
+    ksb,kst:tl.constexpr,ksh:tl.constexpr,
+    vsb,vst:tl.constexpr,vsh:tl.constexpr,
+    osb,ost:tl.constexpr,osh:tl.constexpr,
+    dosb,dost:tl.constexpr,dosh:tl.constexpr,
+    lsb,lst:tl.constexpr,lsh:tl.constexpr,
+    dksb,dkst:tl.constexpr,dksh:tl.constexpr,
+    dvsb,dvst:tl.constexpr,dvsh:tl.constexpr,
+    qdsb,qdst:tl.constexpr,qpsb,qpst:tl.constexpr,
+    kdsb,kdst:tl.constexpr,kesb,kest:tl.constexpr,
+    kvsb,kvst:tl.constexpr,
+    NQ,NK,HK:tl.constexpr,GROUP:tl.constexpr,
     SCALE:tl.constexpr,SCALE_LOG2:tl.constexpr,GLOBAL:tl.constexpr,
     BF16:tl.constexpr,SKIP_EMPTY:tl.constexpr,BOUNDED:tl.constexpr,
     HISTORY_BLOCK:tl.constexpr,SUMMARIES_PER_BLOCK:tl.constexpr,
-    Q_TILE_OFFSET:tl.constexpr,SPARSE_STRIDE:tl.constexpr,SPARSE_PHASE:tl.constexpr,
+    Q_TILE_OFFSET:tl.constexpr,SPARSE_STRIDE:tl.constexpr,SPARSE_PHASE,
     ADD_DKDV:tl.constexpr,BM:tl.constexpr,BN:tl.constexpr,
 ):
     ktile=tl.program_id(0)
@@ -408,6 +408,7 @@ class TiledAttentionCache:
     summaries_per_block: int
     sparse_stride: int = 0
     sparse_phase: int = 0
+    runtime_length: bool = False
 
 
 def _validate(q, k, v, scale):
@@ -447,10 +448,14 @@ def _metadata(q, k, *, documents=None, positions=None, block_documents=None,
     return tuple(cp.ascontiguousarray(t,dtype=cp.int32) for t in provided),True
 
 
+def _static_batch_stride(strides):
+    return (tl.constexpr(strides[0]), *strides[1:])
+
+
 def forward(q,k,v,*,scale,documents=None,positions=None,
             block_documents=None,block_ends=None,block_valid=None,
             bounded_causal=False,history_block_size=128,summaries_per_block=1,
-            sparse_stride=0,sparse_phase=0,out=None,lse=None):
+            sparse_stride=0,sparse_phase=0,out=None,lse=None,runtime_length=False):
     """FP32 output; full bidirectional attention if metadata is omitted."""
     import cupy as cp
     _validate(q,k,v,scale)
@@ -493,7 +498,7 @@ def forward(q,k,v,*,scale,documents=None,positions=None,
     cache=TiledAttentionCache(
         q,k,v,out,lse,availability.view(cp.bool_),meta,float(scale),global_mask,
         skip_empty,bounded,history_block_size,summaries_per_block,
-        sparse_stride,sparse_phase,
+        sparse_stride,sparse_phase,runtime_length,
     )
     if nk==0 or (bounded and not sparse_stride and nq<=history_block_size):
         # Caller-owned views may be the intentionally unwritten sparse head.
@@ -508,22 +513,26 @@ def forward(q,k,v,*,scale,documents=None,positions=None,
     q_tiles = triton.cdiv(max(0, nq - q_tile_offset * bm), bm)
     qds,qps,kds,kes,kvs=map(_strides,meta)
     astr=_strides(availability)
+    if not runtime_length:
+        qstr,kstr,vstr,ostr,lstr,qds,qps,kds,kes,kvs,astr = map(
+            _static_batch_stride, (qstr,kstr,vstr,ostr,lstr,qds,qps,kds,kes,kvs,astr))
+    shape_arg = int if runtime_length else tl.constexpr
     _forward[(q_tiles,batch*hq)](
         *map(_ptr,(q,k,v,*meta,out,lse,availability)),
         *qstr[:3],*kstr[:3],*vstr[:3],*ostr[:3],*lstr[:3],
         *qds[:2],*qps[:2],*kds[:2],*kes[:2],*kvs[:2],*astr[:2],
-        NQ=nq,NK=nk,HQ=hq,GROUP=hq//k.shape[2],
+        NQ=shape_arg(nq),NK=shape_arg(nk),HQ=hq,GROUP=hq//k.shape[2],
         SCALE_LOG2=float(scale)*_LOG2E,GLOBAL=global_mask,SKIP_EMPTY=skip_empty,
         BOUNDED=bounded,HISTORY_BLOCK=history_block_size,
         SUMMARIES_PER_BLOCK=summaries_per_block,Q_TILE_OFFSET=q_tile_offset,
-        SPARSE_STRIDE=sparse_stride,SPARSE_PHASE=sparse_phase,
+        SPARSE_STRIDE=sparse_stride,SPARSE_PHASE=shape_arg(sparse_phase),
         BF16=str(q.dtype)=='bfloat16',BM=bm,BN=bn,
         num_warps=4,num_stages=2,
     )
     return out,cache
 
 
-def backward(dout,cache,*,dq=None,dk=None,dv=None,add_dkdv=False):
+def backward(dout,cache,*,dq=None,dk=None,dv=None,add_dkdv=False,tune_global_kv=False):
     """Return deterministic FP32 dQ,dK,dV (GQA reductions included)."""
     import cupy as cp
     q,k,v=cache.q,cache.k,cache.v
@@ -558,13 +567,17 @@ def backward(dout,cache,*,dq=None,dk=None,dv=None,add_dkdv=False):
         bm = bn = 32
     q_tile_offset = cache.history_block_size // bm if cache.bounded and not cache.sparse_stride else 0
     q_tiles = triton.cdiv(max(0, nq - q_tile_offset * bm), bm)
-    config=dict(NQ=nq,NK=nk,GROUP=q.shape[2]//k.shape[2],
+    if not cache.runtime_length:
+        qstr,kstr,vstr,ostr,dostr,lstr,dqstr,dkstr,dvstr,qds,qps,kds,kes,kvs = map(
+            _static_batch_stride, (qstr,kstr,vstr,ostr,dostr,lstr,dqstr,dkstr,dvstr,qds,qps,kds,kes,kvs))
+    shape_arg = int if cache.runtime_length else tl.constexpr
+    config=dict(NQ=shape_arg(nq),NK=shape_arg(nk),GROUP=q.shape[2]//k.shape[2],
                 SCALE=cache.scale,SCALE_LOG2=cache.scale*_LOG2E,
                 GLOBAL=cache.global_mask,SKIP_EMPTY=cache.skip_empty,
                 BOUNDED=cache.bounded,HISTORY_BLOCK=cache.history_block_size,
                 SUMMARIES_PER_BLOCK=cache.summaries_per_block,
                 Q_TILE_OFFSET=q_tile_offset,
-                SPARSE_STRIDE=cache.sparse_stride,SPARSE_PHASE=cache.sparse_phase,
+                SPARSE_STRIDE=cache.sparse_stride,SPARSE_PHASE=shape_arg(cache.sparse_phase),
                 BF16=str(q.dtype)=='bfloat16',
                 BM=bm,BN=bn,num_warps=4,num_stages=2)
     _dq[(q_tiles,q.shape[0]*q.shape[2])](
@@ -576,6 +589,14 @@ def backward(dout,cache,*,dq=None,dk=None,dv=None,add_dkdv=False):
         from .triton_hip_dense_kv import backward as hip_kv_backward
         dk, dv = hip_kv_backward(dout, cache, dk=dk, dv=dv, add_dkdv=add_dkdv)
         return dq, dk, dv
+    if (tune_global_kv and nq >= 8192 and cache.bounded and not cache.sparse_stride
+            and not cp.cuda.runtime.is_hip and str(q.dtype) == 'bfloat16'
+            and cache.history_block_size == 128 and cache.summaries_per_block == 8
+            and q.shape[2] == k.shape[2] == 4):
+        # The shallower pipeline avoids register pressure in the long,
+        # key-major loop on the four-head CUDA Model C geometry.
+        bn = 32
+        config.update(BM=64, BN=bn, num_stages=1)
     _dkdv[(triton.cdiv(nk,bn),q.shape[0]*k.shape[2])](
         *common,_ptr(dk),_ptr(dv),
         *qstr[:3],*kstr[:3],*vstr[:3],*ostr[:3],*dostr[:3],*lstr[:3],

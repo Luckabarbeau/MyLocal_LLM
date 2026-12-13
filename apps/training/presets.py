@@ -8,6 +8,8 @@ MODEL_B_PRESETS = {
     "dual-resolution-matrix-pool-sparse-1024-20l": "model_b_348m_sparse16",
 }
 
+FOUNDATION_PRESETS = {**MODEL_B_PRESETS, "model-c": "model-c"}
+
 RESEARCH_PRESETS = {
     "micro": "micro_debug",
     "mini": "mini",
@@ -49,8 +51,8 @@ RESEARCH_PRESETS = {
 
 
 def model_config_from_name(name: str) -> ModelConfig:
-    if name in MODEL_B_PRESETS:
-        return registry.config(MODEL_B_PRESETS[name])
+    if name in FOUNDATION_PRESETS:
+        return registry.config(FOUNDATION_PRESETS[name])
     try:
         factory = RESEARCH_PRESETS[name]
     except KeyError:

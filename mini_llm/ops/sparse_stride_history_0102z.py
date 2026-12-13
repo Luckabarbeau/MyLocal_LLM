@@ -13,7 +13,7 @@ from mini_llm.backend import BACKEND_NAME, xp
 
 
 def sparse_forward(q, k, v, docs, *, stride, phase, scale, kernel,
-                   out=None, lse=None):
+                   out=None, lse=None, runtime_length=False):
     """Return [B,T,1,64] FP32 and a backward cache.
 
     q is one existing query head, k/v the corresponding shared GQA KV
@@ -34,6 +34,7 @@ def sparse_forward(q, k, v, docs, *, stride, phase, scale, kernel,
             q, k[:, phase::stride], v[:, phase::stride], scale=scale,
             documents=docs, bounded_causal=True,
             sparse_stride=stride, sparse_phase=phase, out=out, lse=lse,
+            runtime_length=runtime_length,
         )
     # Reference supports NumPy as well as CuPy and serves as the parity oracle.
     from .attention import softmax_forward

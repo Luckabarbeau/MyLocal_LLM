@@ -151,6 +151,16 @@ _MODEL_B_CONSUMER_TRAINING_DEFAULTS: dict[str, str] = {
     "MINI_LLM_LOCAL_ATTN_RECOMPUTE_PROBS": "1",
 }
 
+_MODEL_C_CONSUMER_TRAINING_DEFAULTS: dict[str, str] = {
+    "MINI_LLM_ACTIVATION_CHECKPOINT": "block",
+    "MINI_LLM_DUAL_RESOLUTION_SHAPE_BUCKET": "fine",
+    "MINI_LLM_BLOCK_REPLAY_OFFLOAD_THRESHOLD": "16384",
+    "MINI_LLM_BLOCK_REPLAY_OFFLOAD_KEEP_LAYERS": "2",
+    "MINI_LLM_DUAL_RESOLUTION_PACKED_BACKWARD_CHUNK_TOKENS": "8192",
+    "MINI_LLM_LM_HEAD_CACHE_LOGITS": "0",
+    "MINI_LLM_MATRIX_POOL_BF16_LOCAL_UPSTREAM": "1",
+}
+
 _MEMORY_MODEL_DEFAULTS: dict[str, str] = {
     "MINI_LLM_MEMORY_ROUTER_DIAGNOSTICS": "1",
     "MINI_LLM_MEMORY_ROUTER_DIAGNOSTICS_INTERVAL": "100",
@@ -406,9 +416,15 @@ def apply_runtime_defaults(
         and resolved == "consumer-gpu"
         and _is_model_b_training_family(config, precision=precision)
     ):
-        _setdefaults(_MODEL_B_CONSUMER_TRAINING_DEFAULTS, applied)
         from .backend import xp as backend_xp
         runtime = getattr(getattr(backend_xp, 'cuda', None), 'runtime', None)
+        values = _MODEL_B_CONSUMER_TRAINING_DEFAULTS
+        if config.is_model_c:
+            values = values | _MODEL_C_CONSUMER_TRAINING_DEFAULTS
+            if runtime is not None and not runtime.is_hip:
+                values |= {"MINI_LLM_MODEL_C_CONV_KERNEL": "triton",
+                           "MINI_LLM_MODEL_C_MOE_DISPATCH": "sorted"}
+        _setdefaults(values, applied)
         if bool(getattr(runtime, 'is_hip', False)):
             # Materialize HIP policy so checkpoint resume contracts record it.
             _setdefaults({
@@ -514,6 +530,10 @@ def context_training_defaults(config, context, backend_name, profile, precision)
         # despite flat live memory. Reclaim idle blocks at update boundaries.
         values["MINI_LLM_GPU_MEMORY_TRIM_TRAIN_INTERVAL"] = "1" if long_context else "0"
         values["MINI_LLM_GPU_MEMORY_TRIM_BEFORE_LONG_BATCH"] = "1" if long_context else "0"
+        if config.is_model_c:
+            values["MINI_LLM_ACTIVATION_CHECKPOINT"] = "block"
+            values["MINI_LLM_DUAL_RESOLUTION_CHECKPOINT_THRESHOLD"] = "0"
+            values["MINI_LLM_LM_HEAD_CACHE_LOGITS"] = "0"
     return values
 
 

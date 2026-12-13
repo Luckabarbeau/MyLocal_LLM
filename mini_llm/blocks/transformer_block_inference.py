@@ -111,6 +111,8 @@ class TransformerBlockInference:
         if ffn_mode == "dense":
             from mini_llm.blocks.dense_ffn_block_inference import DenseFFNInference
             self.moe = DenseFFNInference(d_model, d_ff, dtype=dtype)
+        elif ffn_mode == "granular":
+            self.moe = None  # Share the training operator, without gradient allocation.
         else:
             from mini_llm.blocks.moe_block_inference import MoEInference
             self.moe = MoEInference(
@@ -138,7 +140,11 @@ class TransformerBlockInference:
                 training_block.attention.Wo.data,
                 training_attention=training_block.attention,
             )
-        self.moe.set_weights(training_block.moe)
+        if self.moe is None or hasattr(training_block, 'conv'):
+            self.moe = training_block.moe
+            self.convolution_block = training_block
+        else:
+            self.moe.set_weights(training_block.moe)
         if getattr(training_block, "residual_gates", False):
             self.alpha_attn = training_block.alpha_attn.data
             self.alpha_mlp = training_block.alpha_mlp.data
@@ -355,7 +361,10 @@ class TransformerBlockInference:
         residual2 = x
         if BACKEND_NAME == "cupy" and isinstance(h, _np.ndarray):
             h = xp.asarray(h)
-        m = self.moe.decode_one(h)
+        if hasattr(self, 'convolution_block'):
+            m = self.moe.forward(h, return_cache=False)
+        else:
+            m = self.moe.decode_one(h)
         if self.use_fp32_residual and next_norm is not None:
             return next_norm.forward_residual_add(
                 residual2, m, self.alpha_mlp

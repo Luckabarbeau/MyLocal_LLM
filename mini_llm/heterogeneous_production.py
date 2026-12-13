@@ -74,7 +74,20 @@ def _copy(parameters, buffer, attribute, outward):
         array = getattr(parameter, attribute)
         count = int(array.size)
         host = buffer[offset:offset + count].reshape(array.shape)
-        if outward:
+        if buffer.dtype == np.uint16:
+            if attribute != "data" or str(array.dtype) != "bfloat16":
+                raise ValueError("uint16 peer storage requires native BF16 parameter weights")
+            bits = array.view("uint16")
+            if outward:
+                if hasattr(bits, "get") and bits.flags.c_contiguous:
+                    bits.get(out=host)
+                else:
+                    host[...] = asnumpy(bits)
+            elif hasattr(bits, "set") and bits.flags.c_contiguous:
+                bits.set(host)
+            else:
+                bits[...] = xp.asarray(host)
+        elif outward:
             host[...] = asnumpy(array.astype("float32", copy=False))
         else:
             array[...] = xp.asarray(host, dtype=array.dtype)
@@ -268,7 +281,12 @@ class ProductionPeerSession:
         slots = {"weights": count, "peer-gradient": count}
         if selective:
             slots["initial-weights"] = sum(int(p.size) for p in all_parameters)
-        self.buffers = {name: np.memmap(directory / name, mode="w+", dtype=np.float32, shape=(size,))
+        compact_weights = (getattr(trainer.model.config, "is_model_c", False)
+                           and os.environ.get("MINI_LLM_MODEL_C_COMPACT_PEER_WEIGHTS", "0") == "1"
+                           and all(str(p.data.dtype) == "bfloat16" for p in all_parameters))
+        slot_dtypes = {name: ("uint16" if compact_weights and name != "peer-gradient" else "float32")
+                       for name in slots}
+        self.buffers = {name: np.memmap(directory / name, mode="w+", dtype=slot_dtypes[name], shape=(size,))
                         for name, size in slots.items()}
         try:
             trainer.failure_capture_run_id = diagnostic_settings["run_id"]
@@ -289,7 +307,8 @@ class ProductionPeerSession:
                 local_mixture_manifest_sha256=trainer.local_mixture_manifest_sha256,
             )
             setup = dict(model_config=asdict(trainer.model.config), trainer_kwargs=_json_value(kwargs),
-                         schema=schema, count=count, slots=slots, token_kv_only=selective,
+                         schema=schema, count=count, slots=slots, slot_dtypes=slot_dtypes,
+                         token_kv_only=selective,
                          directory=str(directory), config=config,
                          sampler_state=saved.get("peer_sampler") if saved else None,
                          pending_draws=pending_draws,
@@ -550,6 +569,7 @@ class ProductionPeerSession:
         return True
 
     def finish_step(self, trainer, *, updated):
+        sync_start = time.monotonic()
         if updated:
             with self.diagnostics.stage("weight_publish") if self.diagnostics else nullcontext():
                 _copy(self.parameters, self.buffers["weights"], "data", True)
@@ -568,6 +588,10 @@ class ProductionPeerSession:
             f" peer_refills={pool['refills']} peer_pending={pool['pending']} peer_drain_s={pool['drain_s']:.3f}"
             if pool is not None else ""
         )
+        if os.environ.get("MINI_LLM_MODEL_C_BENCH_EXCHANGE", "0") == "1":
+            print(f"Peer exchange: reduce_s={self.last_report.get('reduce_s', 0):.3f} "
+                  f"broadcast_s={time.monotonic() - sync_start:.3f} "
+                  f"peer_compute_export_s={self.last_report['compute_export_s']:.3f}", flush=True)
         print(f"HETEROGENEOUS step={trainer.step + int(updated)} owner_microbatches={trainer.grad_accum_steps} "
               f"peer_microbatches={self.last_report['microbatches']} peer_tokens={self.last_report['supervised_tokens']:.0f} "
               f"updated={updated} elapsed_s={time.monotonic() - self.started:.3f}{pool_suffix}", flush=True)
@@ -814,7 +838,9 @@ def peer_main(fd, setup_path):
         print(f"Per-GPU diagnostic log: {diagnostics.path}", flush=True)
     channel = Channel(socket.socket(fileno=fd))
     slots = setup.get("slots", {name: setup["count"] for name in ("weights", "peer-gradient")})
-    buffers = {name: np.memmap(Path(setup["directory"]) / name, dtype=np.float32, mode="r+", shape=(size,))
+    slot_dtypes = setup.get("slot_dtypes", {})
+    buffers = {name: np.memmap(Path(setup["directory"]) / name,
+                               dtype=slot_dtypes.get(name, "float32"), mode="r+", shape=(size,))
                for name, size in slots.items()}
     schema = [(p.name, list(p.shape)) for p in (trainer.token_kv_parameters if trainer.token_kv_only else model.parameters())]
     channel.send(event="ready", schema=schema)

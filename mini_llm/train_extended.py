@@ -566,12 +566,13 @@ class ExtendedTrainer:
         if self.short_batch_tokens and (
             self.batch_size != 1 or self.dual_resolution_config is None
             or self.training_objective is not None
-            or getattr(self.model.config, "ffn_mode", None) != "dense"
+            or (getattr(self.model.config, "ffn_mode", None) != "dense"
+                and not getattr(self.model.config, "is_model_c", False))
             or self.gradient_accumulation_weighting != "supervised_tokens"
             or self.ar_accum_length_buckets or self.dual_accum_length_buckets
             or gradient_noise_monitor or gradient_convergence_monitor
         ):
-            raise ValueError("short-batch-tokens requires dense dual-resolution AR, batch-size 1, "
+            raise ValueError("short-batch-tokens requires dense dual-resolution or Model C AR, batch-size 1, "
                              "supervised_tokens weighting, and no other bucketing or gradient monitors")
         self.short_batch_lm_head_chunk_tokens = int(os.environ.get(
             "MINI_LLM_SHORT_BATCH_LM_HEAD_CHUNK_TOKENS", "0"
@@ -1768,7 +1769,9 @@ class ExtendedTrainer:
                 shape_bucket=self.dual_shape_bucket,
             )
             if prepare_dual_resolution_metadata:
-                metadata.update(self._dual_resolution_batch_metadata(inputs))
+                metadata.update(self._sampled_dual_resolution_metadata(
+                    inputs, metadata["target_valid_lengths"],
+                ))
                 # Geometric bucketing may append EOS padding. Those tokens must
                 # neither be supervised nor create visible compressed summaries.
                 dual_meta = metadata["dual_resolution_metadata"]
@@ -2075,7 +2078,9 @@ class ExtendedTrainer:
                 document_index=document_index, return_metadata=True,
                 shape_bucket=self.dual_shape_bucket,
             )
-            metadata.update(self._dual_resolution_batch_metadata(inputs))
+            metadata.update(self._sampled_dual_resolution_metadata(
+                inputs, metadata["target_valid_lengths"],
+            ))
             dual_meta = metadata["dual_resolution_metadata"]
             if dual_meta["block_indices"].shape[1]:
                 end_indices = dual_meta["block_indices"][:, :, -1]
@@ -2336,10 +2341,10 @@ class ExtendedTrainer:
         # Prepare device metadata only for a group selected for execution.
         source, inputs, targets, metadata = group
         sampler_mask = metadata["target_loss_mask"]
-        metadata.update(self._dual_resolution_batch_metadata(inputs))
+        lengths = metadata["target_valid_lengths"]
+        metadata.update(self._sampled_dual_resolution_metadata(inputs, lengths))
         metadata["target_loss_mask"] *= sampler_mask
         dual = metadata["dual_resolution_metadata"]
-        lengths = metadata["target_valid_lengths"]
         if dual["block_indices"].shape[1]:
             ends = dual["block_indices"][:, :, -1]
             dual["block_valid"] &= ends < lengths[:, None]
@@ -2371,10 +2376,24 @@ class ExtendedTrainer:
         """Select block replay for this physical microbatch shape."""
         if self.activation_checkpoint != "block":
             return False
+        if getattr(getattr(getattr(self, "model", None), "config", None), "is_model_c", False):
+            resident = int(os.environ.get("MINI_LLM_MODEL_C_RESIDENT_ROWS", "0"))
+            if 0 < inputs.size <= resident:
+                return False
         threshold = self.dual_resolution_checkpoint_threshold
         if self.dual_resolution_config is not None and threshold > 0:
             return int(inputs.shape[1]) > threshold
         return True
+
+    def _sampled_dual_resolution_metadata(self, inputs, valid_lengths):
+        metadata = self._dual_resolution_batch_metadata(inputs)
+        lengths = np.asarray(valid_lengths)
+        if (np.any(lengths < inputs.shape[1])
+                and getattr(getattr(getattr(self, "model", None), "config", None), "is_model_c", False)):
+            metadata["dual_resolution_metadata"]["token_valid_mask"] = xp.asarray(
+                np.arange(inputs.shape[1])[None, :] < lengths[:, None]
+            )
+        return metadata
 
     def _dual_resolution_batch_metadata(self, inputs):
         """Build dual-resolution document/block metadata for packed AR windows."""
@@ -2385,12 +2404,11 @@ class ExtendedTrainer:
             dual_resolution_loss_mask,
         )
         config = self.dual_resolution_config
+        dual = build_dual_resolution_metadata(
+            inputs, eos_token_id=self.eos_token_id, block_size=config.block_size,
+        )
         return {
-            "dual_resolution_metadata": build_dual_resolution_metadata(
-                inputs,
-                eos_token_id=self.eos_token_id,
-                block_size=config.block_size,
-            ),
+            "dual_resolution_metadata": dual,
             "target_loss_mask": dual_resolution_loss_mask(
                 inputs,
                 eos_token_id=self.eos_token_id,
@@ -4278,6 +4296,22 @@ class ExtendedTrainer:
             },
         }
         
+        if self.model.config.is_model_c:
+            config = self.model.config
+            inherited = config.model_c_inherited_supervised_tokens
+            training_state["model_c"] = {
+                "version": 1,
+                "block_order": config.block_order,
+                "initialization_mode": config.initialization_mode,
+                "source_checkpoint": config.model_c_source_checkpoint,
+                "grouped_migration_routing": config.grouped_migration_routing,
+                "inherited_supervised_tokens": inherited,
+                "new_supervised_tokens": self.supervised_tokens_total,
+                "historical_supervised_tokens": (
+                    None if inherited is None and config.initialization_mode != "scratch"
+                    else (inherited or 0) + self.supervised_tokens_total
+                ),
+            }
         if self.training_objective is not None:
             # Discriminates joint 0080 checkpoints from AR checkpoints. Loading
             # and strict provenance checks remain in the 0080N milestone.

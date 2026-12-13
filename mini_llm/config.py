@@ -474,6 +474,17 @@ class ModelConfig:
     d_ff: int = 1_024
     # Dense SwiGLU has no expert router or dispatch; default preserves MoE.
     ffn_mode: str = "moe"
+    # Non-default only for the convolution-first Model C architecture.
+    block_order: str = "attention_ffn"
+    convolution_window: int = 16
+    convolution_projection_dim: int = 64
+    convolution_experts: int = 8
+    convolution_top_k: int = 2
+    moe_chunk_size: int = 4096
+    initialization_mode: str = "scratch"
+    grouped_migration_routing: bool = False
+    model_c_source_checkpoint: str | None = None
+    model_c_inherited_supervised_tokens: int | None = None
     # Output projection reuses embedding.W.T; saved/optimized only once.
     tie_embeddings: bool = False
 
@@ -569,8 +580,25 @@ class ModelConfig:
             raise ValueError("top_k must satisfy 1 <= top_k <= n_experts.")
         if not isinstance(self.tie_embeddings, bool):
             raise TypeError("tie_embeddings must be a bool")
-        if self.ffn_mode not in {"moe", "dense"}:
-            raise ValueError("ffn_mode must be moe or dense")
+        if self.ffn_mode not in {"moe", "dense", "granular"}:
+            raise ValueError("invalid FFN mode")
+        if self.block_order not in {"attention_ffn", "convolution_first_alternating"}:
+            raise ValueError("invalid block order")
+        if self.is_model_c != (self.ffn_mode == "granular"):
+            raise ValueError("granular FFNs require the Model C block order")
+        if self.is_model_c:
+            dual = self.dual_resolution
+            if (not dual.enabled or dual.compression_mode != "matrix_pool"
+                    or dual.attention_branch_mode != "parallel" or not dual.global_enabled
+                    or self.n_q_heads != self.n_kv_heads or not self.tie_embeddings
+                    or self.progressive_depth):
+                raise ValueError("Model C requires parallel matrix-pool attention, independent KV and tied embeddings")
+            if (self.convolution_window < 2 or self.convolution_projection_dim < 1
+                    or self.d_ff < 1 or self.moe_chunk_size < 1
+                    or not 1 <= self.convolution_top_k <= self.convolution_experts):
+                raise ValueError("invalid Model C convolution or expert dimensions")
+            if self.grouped_migration_routing and self.n_experts % self.top_k:
+                raise ValueError("grouped migration routing requires equal expert groups")
         if self.ffn_mode == "dense":
             if (self.n_experts, self.top_k) != (1, 1):
                 raise ValueError("dense FFN requires n_experts=1 and top_k=1")
@@ -636,6 +664,10 @@ class ModelConfig:
                         )
             object.__setattr__(self, "attention_layers", layers)
 
+    @property
+    def is_model_c(self):
+        return self.block_order == "convolution_first_alternating"
+
     def estimated_parameter_count(self, active_layers: int | None = None) -> int:
         """Return the exact trainable-array element count for this config.
 
@@ -697,7 +729,12 @@ class ModelConfig:
                         )
 
             # Dense FFN has one SwiGLU and NO router; MoE retains old count.
-            if self.ffn_mode == "dense":
+            if self.is_model_c:
+                experts = self.n_experts + self.convolution_experts
+                total += experts * (d + 3 * d * self.d_ff)
+                total += 2 * d * self.convolution_projection_dim + self.convolution_window - 1
+                total += 2 * d  # Convolution and convolution-MoE norms.
+            elif self.ffn_mode == "dense":
                 total += 3 * d * int(self.d_ff)
             else:
                 total += d * int(self.n_experts) + int(self.n_experts)
@@ -1468,6 +1505,15 @@ class ModelConfig:
         """Model B with independent token-level keys and values."""
         base = cls.dual_resolution_matrix_pool_sparse_1024_20l()
         return replace(base, n_kv_heads=base.n_q_heads)
+
+    @classmethod
+    def model_c(cls):
+        base = cls.model_b()
+        return replace(
+            base, block_order="convolution_first_alternating", ffn_mode="granular",
+            d_ff=1024, n_experts=16, top_k=4,
+            dual_resolution=replace(base.dual_resolution, global_heads=4, summaries_per_block=8),
+        )
 
     @classmethod
     def ensemble_1024_20l_dense_direct_full_history_64k(cls):

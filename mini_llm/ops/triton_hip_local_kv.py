@@ -105,12 +105,14 @@ def _reduce_kernel(partial_dk, partial_dv, dk, dv,
 def _launch_delta(output, d_out, delta, output_strides, upstream_strides,
                   delta_strides, length, batch, active_mask):
     # Runtime imports keep this independent module safe for future dispatch use.
-    from .triton_dual_resolution_local import _delta_kernel, _ptr
+    from .triton_dual_resolution_local import _delta_kernel, _ptr, _shape_strides
 
     return _delta_kernel[(triton.cdiv(length, 64), batch * 16)](
         _ptr(output), _ptr(d_out), _ptr(delta),
-        *output_strides[:3], *upstream_strides[:3], *delta_strides[:3],
-        n_ctx=length, active_mask=active_mask, block_m=64, num_warps=4,
+        *_shape_strides(output_strides[:3], False),
+        *_shape_strides(upstream_strides[:3], False),
+        *_shape_strides(delta_strides[:3], False),
+        n_ctx=tl.constexpr(length), active_mask=active_mask, block_m=64, num_warps=4,
     )
 
 

@@ -435,6 +435,11 @@ def apply_runtime_defaults(
                 'MINI_LLM_HIP_DENSE_KV_BACKWARD': '1',
                 'MINI_LLM_HIP_FP32_PROJECTION_WGRAD': '1',
             }, applied)
+    if training and resolved == "consumer-gpu" and getattr(config, "is_model_d", False):
+        _setdefaults({"MINI_LLM_ACTIVATION_CHECKPOINT": "block",
+                      "MINI_LLM_LM_HEAD_CACHE_LOGITS": "0",
+                      "MINI_LLM_STREAMED_LM_HEAD_TRAINING": "1",
+                      "MINI_LLM_COMPACT_GROUPED_FFN_PADDING": "1"}, applied)
     if not training and _is_model_b_training_family(config, precision=precision):
         _setdefaults(_MODEL_B_INFERENCE_DEFAULTS, applied)
     if training:
@@ -534,6 +539,11 @@ def context_training_defaults(config, context, backend_name, profile, precision)
             values["MINI_LLM_ACTIVATION_CHECKPOINT"] = "block"
             values["MINI_LLM_DUAL_RESOLUTION_CHECKPOINT_THRESHOLD"] = "0"
             values["MINI_LLM_LM_HEAD_CACHE_LOGITS"] = "0"
+    if profile == "consumer-gpu" and getattr(config, "is_model_d", False):
+        values["MINI_LLM_ACTIVATION_CHECKPOINT"] = "block"
+        values["MINI_LLM_DUAL_RESOLUTION_CHECKPOINT_THRESHOLD"] = "0"
+        values["MINI_LLM_LM_HEAD_CACHE_LOGITS"] = "0"
+        values["MINI_LLM_GPU_MEMORY_TRIM_BEFORE_LONG_BATCH"] = "1" if long_context else "0"
     return values
 
 

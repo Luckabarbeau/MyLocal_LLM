@@ -532,7 +532,8 @@ def forward(q,k,v,*,scale,documents=None,positions=None,
     return out,cache
 
 
-def backward(dout,cache,*,dq=None,dk=None,dv=None,add_dkdv=False,tune_global_kv=False):
+def backward(dout,cache,*,dq=None,dk=None,dv=None,add_dkdv=False,tune_global_kv=False,
+             tune_sparse_kv=False):
     """Return deterministic FP32 dQ,dK,dV (GQA reductions included)."""
     import cupy as cp
     q,k,v=cache.q,cache.k,cache.v
@@ -597,6 +598,11 @@ def backward(dout,cache,*,dq=None,dk=None,dv=None,add_dkdv=False,tune_global_kv=
         # key-major loop on the four-head CUDA Model C geometry.
         bn = 32
         config.update(BM=64, BN=bn, num_stages=1)
+    if tune_sparse_kv and cache.sparse_stride and config['BF16'] and not cp.cuda.runtime.is_hip:
+        # More key tiles help short histories fill the device; at 65K use the
+        # wider tile. A single stage avoids excess resources in the key-major loop.
+        bn = 16 if nq <= 16384 else 32
+        config.update(BN=bn, num_stages=1)
     _dkdv[(triton.cdiv(nk,bn),q.shape[0]*k.shape[2])](
         *common,_ptr(dk),_ptr(dv),
         *qstr[:3],*kstr[:3],*vstr[:3],*ostr[:3],*dostr[:3],*lstr[:3],

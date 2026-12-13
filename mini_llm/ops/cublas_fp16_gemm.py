@@ -245,3 +245,35 @@ def bf16_matmul_into(
             f"transa={trans_b_storage}, lda={b_leading_dimension}, "
             f"ldb={k}, ldc={n}"
         )
+
+
+def bf16_wgrad_accumulate(x, dy, out, *, context: FP16GemmContext) -> None:
+    """Accumulate row-major ``x.T @ dy`` directly into FP32 storage."""
+    _validate_bf16_array("x", x, context)
+    _validate_bf16_array("dy", dy, context)
+    t, k = x.shape
+    n = dy.shape[1]
+    if (min(t, k, n) <= 0 or max(t, k, n) > 2**31 - 1 or dy.shape[0] != t
+            or not isinstance(out, xp.ndarray) or out.shape != (k, n)
+            or out.dtype != xp.float32 or not out.flags.c_contiguous
+            or int(out.device.id) != context.device_id):
+        raise ValueError("bf16_wgrad_accumulate: incompatible operands or FP32 destination")
+    if _ranges_overlap(out, x) or _ranges_overlap(out, dy):
+        raise ValueError("bf16_wgrad_accumulate: destination overlaps an operand")
+    if int(xp.cuda.get_current_stream().ptr) != context.stream_ptr:
+        raise RuntimeError("bf16_wgrad_accumulate: current stream differs from cuBLAS context")
+    # cuBLAS sees row-major dy as [N,T] and x as [K,T]; C is out.T.
+    status = context.function(
+        ctypes.c_void_p(context.handle),
+        ctypes.c_int(_CUBLAS_OP_N), ctypes.c_int(1),
+        ctypes.c_int(n), ctypes.c_int(k), ctypes.c_int(t),
+        ctypes.byref(_ALPHA_ONE),
+        ctypes.c_void_p(int(dy.data.ptr)), ctypes.c_int(_CUDA_R_16BF), ctypes.c_int(n),
+        ctypes.c_void_p(int(x.data.ptr)), ctypes.c_int(_CUDA_R_16BF), ctypes.c_int(k),
+        ctypes.byref(_ALPHA_ONE),
+        ctypes.c_void_p(int(out.data.ptr)), ctypes.c_int(0), ctypes.c_int(n),
+        ctypes.c_int(_CUBLAS_COMPUTE_32F), ctypes.c_int(_CUBLAS_GEMM_DEFAULT),
+    )
+    if status:
+        name = _CUBLAS_STATUS_NAMES.get(status, "CUBLAS_STATUS_UNKNOWN")
+        raise RuntimeError(f"BF16 weight-gradient cublasGemmEx failed: {name} ({status})")

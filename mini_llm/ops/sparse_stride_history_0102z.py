@@ -63,11 +63,11 @@ def sparse_forward(q, k, v, docs, *, stride, phase, scale, kernel,
 
 
 def sparse_backward(dout, cache, *, kernel, dq=None, dk=None, dv=None,
-                    add_dkdv=False):
+                    add_dkdv=False, tune_sparse_kv=False):
     if kernel == "triton":
         from .triton_dual_resolution_dense import backward
         return backward(
-            dout, cache, dq=dq, dk=dk, dv=dv, add_dkdv=add_dkdv,
+            dout, cache, dq=dq, dk=dk, dv=dv, add_dkdv=add_dkdv, tune_sparse_kv=tune_sparse_kv,
         )
     from .attention import softmax_forward
     q, k, v, scale, indices, stride, phase = cache

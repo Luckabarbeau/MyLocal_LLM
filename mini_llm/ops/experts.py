@@ -237,7 +237,8 @@ def _get_fused_swiglu_module():
         unsigned short* dg,
         unsigned short* du,
         long long rows, int cols,
-        long long g_row_stride, long long u_row_stride) {
+        long long g_row_stride, long long u_row_stride,
+        long long dg_row_stride, long long du_row_stride) {
         long long n = rows * cols;
         long long idx = ((long long)blockIdx.x) * blockDim.x + threadIdx.x;
         long long stride = ((long long)gridDim.x) * blockDim.x;
@@ -250,8 +251,8 @@ def _get_fused_swiglu_module():
             float s = sigmoidf_stable(gf);
             float a = gf * s;
             float silu_prime = s + gf * s * (1.0f - s);
-            dg[idx] = float_to_bf16((dhf * uf) * silu_prime);
-            du[idx] = float_to_bf16(dhf * a);
+            dg[row * dg_row_stride + col] = float_to_bf16((dhf * uf) * silu_prime);
+            du[row * du_row_stride + col] = float_to_bf16(dhf * a);
         }
     }
     """
@@ -346,11 +347,11 @@ def _fused_swiglu_forward(g, u):
     return h
 
 
-def _fused_swiglu_backward(dh, g, u, *, reuse_dh=False, reuse_g=False):
-    """Optionally consume caller-owned dH and contiguous G as dU and dG.
+def _fused_swiglu_backward(dh, g, u, *, reuse_dh=False, reuse_g=False, out=None):
+    """Write to fresh outputs, caller-owned inputs, or paired output views.
 
-    Each thread loads its inputs before overwriting them. The caller must
-    guarantee exclusive ownership of any reused buffer and no input aliasing.
+    Each thread loads its inputs before overwriting them. Reused buffers must
+    be private to the caller and can alias only the corresponding input.
     """
     if not _fused_swiglu_enabled(g.dtype) or not is_bfloat16_dtype(dh.dtype):
         return None
@@ -367,14 +368,23 @@ def _fused_swiglu_backward(dh, g, u, *, reuse_dh=False, reuse_g=False):
         return None
     rows, cols, g_row_stride = g_layout
     u_row_stride = u_layout[2]
-    dg = g if reuse_g and g.flags.c_contiguous else xp.empty(g.shape, dtype=g.dtype, order="C")
-    du = dh if reuse_dh else xp.empty(u.shape, dtype=u.dtype, order="C")
+    if out is None:
+        dg = g if reuse_g and g.flags.c_contiguous else xp.empty(g.shape, dtype=g.dtype, order="C")
+        du = dh if reuse_dh else xp.empty(u.shape, dtype=u.dtype, order="C")
+        dg_row_stride = du_row_stride = cols
+    else:
+        dg, du = out
+        dg_layout, du_layout = _swiglu_row_layout(dg), _swiglu_row_layout(du)
+        if (dg.shape != g.shape or du.shape != u.shape or dg.dtype != g.dtype or du.dtype != u.dtype
+                or dg_layout is None or du_layout is None):
+            return None
+        dg_row_stride, du_row_stride = dg_layout[2], du_layout[2]
     n = int(g.size)
     if n == 0:
         return dg, du
     threads = 256
     blocks = min(65535, max(1, (n + threads - 1) // threads))
-    if g_row_stride == cols and u_row_stride == cols:
+    if g_row_stride == u_row_stride == dg_row_stride == du_row_stride == cols:
         if (dg is g and du is dh and n % 2 == 0
                 and all(int(a.data.ptr) % 4 == 0 for a in (dh, g, u))
                 and os.environ.get("MINI_LLM_SWIGLU_VEC2", "0").strip().lower()
@@ -393,6 +403,7 @@ def _fused_swiglu_backward(dh, g, u, *, reuse_dh=False, reuse_g=False):
             dh, g, u, dg, du,
             np.int64(rows), np.int32(cols),
             np.int64(g_row_stride), np.int64(u_row_stride),
+            np.int64(dg_row_stride), np.int64(du_row_stride),
         ))
     return dg, du
 

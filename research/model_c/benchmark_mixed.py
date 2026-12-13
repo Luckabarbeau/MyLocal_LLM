@@ -1,4 +1,4 @@
-"""Bounded Model B/C comparison through the native mixed-shard owner/peer launcher."""
+"""Bounded foundation-model comparison through the native mixed-shard owner/peer launcher."""
 
 import argparse
 import json
@@ -16,14 +16,18 @@ from time import monotonic
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--model', choices=('model-b', 'model-c'), required=True)
+    parser.add_argument('--model', choices=('model-b', 'model-c', 'model-d'), required=True)
     parser.add_argument('--data', type=Path, required=True)
-    parser.add_argument('--peer-device', required=True)
+    topology = parser.add_mutually_exclusive_group(required=True)
+    topology.add_argument('--peer-device')
+    topology.add_argument('--single-gpu', action='store_true', help='Run the native trainer without a peer')
     parser.add_argument('--draws', type=int, choices=(32, 64, 128, 256, 512), default=64)
     parser.add_argument('--steps', type=int, choices=(1, 2, 3), default=1,
                         help='Measured updates after the optional settling updates')
     parser.add_argument('--settle-updates', type=int, choices=(0, 1, 2), default=0,
                         help='Exclude these initial updates from the throughput summary')
+    parser.add_argument('--model-d-resident-rows', type=int,
+                        help='Disable pair replay through this many physical rows on Model D')
     parser.add_argument('--model-c-resident-rows', type=int)
     parser.add_argument('--model-c-resident-expert-rows', type=int)
     parser.add_argument('--model-c-resident-tail-layers', type=int)
@@ -42,17 +46,26 @@ def main():
     parser.add_argument('--require-warm', action='store_true',
                         help='Reject measured updates in which either process compiles a kernel')
     parser.add_argument('--keep-log', type=Path)
+    parser.add_argument('--match-log', type=Path,
+                        help='Reject measured updates whose owner/peer batch fingerprints differ from this --keep-log')
     parser.add_argument('--work-dir', type=Path, default=Path('/tmp'),
                         help='Disk-backed staging directory; avoid tmpfs for full-size gradient exchange')
     parser.add_argument('--timeout', type=int, default=150, help='Whole-probe wall time in seconds')
     args = parser.parse_args()
     if args.require_warm and not args.trace_compiles:
         parser.error('--require-warm needs compiler tracing')
+    if args.model_d_resident_rows is not None and (args.model != 'model-d' or args.model_d_resident_rows < 0):
+        parser.error('--model-d-resident-rows requires Model D and a nonnegative bound')
     if args.peer_max_draws is not None and args.peer_max_draws <= 0:
         parser.error('--peer-max-draws must be positive')
-    if not os.environ.get('CUDA_VISIBLE_DEVICES') or os.environ['CUDA_VISIBLE_DEVICES'] == args.peer_device:
-        parser.error('select one owner GPU distinct from --peer-device with CUDA_VISIBLE_DEVICES')
+    if args.single_gpu and args.peer_max_draws is not None:
+        parser.error('--peer-max-draws requires --peer-device')
+    visible = os.environ.get('CUDA_VISIBLE_DEVICES', '')
+    if not visible or ',' in visible or visible == args.peer_device:
+        parser.error('select one training GPU (distinct from any peer) with CUDA_VISIBLE_DEVICES')
+    roles = ('owner',) if args.single_gpu else ('owner', 'peer')
     data = args.data.resolve(strict=True)
+    reference = args.match_log.read_text() if args.match_log is not None else None
     root = Path(__file__).resolve().parents[2]
     template = ('model_b_5070ti_peer_window32_after_kv_adapt.json' if args.peer_plan == 'window32'
                 else 'model_b_5070ti_peer_pool512.json')
@@ -60,16 +73,17 @@ def main():
     work = args.work_dir.resolve(strict=True)
     if args.timeout <= 0 or shutil.disk_usage(work).free < 16 * 2**30:
         parser.error('use a positive timeout and at least 16 GiB free on a disk-backed work directory')
-    with tempfile.TemporaryDirectory(prefix='model-c-mixed-', dir=work) as directory:
+    with tempfile.TemporaryDirectory(prefix=f'{args.model}-mixed-', dir=work) as directory:
         scratch = Path(directory)
-        peer = json.loads(peer_template.read_text())
-        if args.peer_max_draws is not None:
-            peer['max_microbatches'] = args.peer_max_draws
-        peer['env']['CUDA_VISIBLE_DEVICES'] = args.peer_device
-        if args.trace_compiles:
-            peer['env']['MODEL_C_COMPILE_TRACE_ROLE'] = 'peer'
-        peer.update(log_file=str(scratch / 'peer.log'), work_dir=str(scratch))
-        (scratch / 'peer.json').write_text(json.dumps(peer))
+        if not args.single_gpu:
+            peer = json.loads(peer_template.read_text())
+            if args.peer_max_draws is not None:
+                peer['max_microbatches'] = args.peer_max_draws
+            peer['env']['CUDA_VISIBLE_DEVICES'] = args.peer_device
+            if args.trace_compiles:
+                peer['env']['MODEL_C_COMPILE_TRACE_ROLE'] = 'peer'
+            peer.update(log_file=str(scratch / 'peer.log'), work_dir=str(scratch))
+            (scratch / 'peer.json').write_text(json.dumps(peer))
         cache = data / '.source_sampling_stats'
         if cache.is_dir():
             shutil.copytree(cache, scratch / 'sampling')
@@ -89,13 +103,16 @@ def main():
                    '--peak-lr', '1e-4', '--grad-clip', '1.0', '--weight-decay', '0.1',
                    '--optimizer-offload', 'full', '--unembedding-lr-ratio', '1',
                    '--val-interval', '100', '--save-interval', '5', '--log-interval', '1', '--seed', '42',
-                   '--max-run-steps', str(args.steps + args.settle_updates), '--log-file', str(scratch / 'owner.csv'),
-                   '--heterogeneous-peer-config', str(scratch / 'peer.json'), '--acknowledge-heterogeneous-fork']
+                   '--max-run-steps', str(args.steps + args.settle_updates), '--log-file', str(scratch / 'owner.csv')]
+        if args.single_gpu:
+            command += ['--short-batch-window', '512']
+        else:
+            command += ['--heterogeneous-peer-config', str(scratch / 'peer.json'), '--acknowledge-heterogeneous-fork']
         if args.model == 'model-b':
             command += ['--dual-resolution-checkpoint-threshold', '16384',
                         '--block-replay-segment-threshold', '49152',
                         '--block-replay-offload-threshold', '49152', '--block-replay-offload-keep-layers', '12']
-        else:
+        elif args.model == 'model-c':
             for option in ('model_c_resident_rows', 'model_c_resident_expert_rows',
                            'model_c_resident_tail_layers', 'model_c_resident_tail_rows',
                            'model_c_resident_tail_pair_rows', 'model_c_split_replay_threshold',
@@ -103,10 +120,13 @@ def main():
                 value = getattr(args, option)
                 if value is not None:
                     command += ['--' + option.replace('_', '-'), str(value)]
+        if args.model_d_resident_rows is not None:
+            command += ['--dual-resolution-checkpoint-threshold', str(args.model_d_resident_rows)]
         if args.profile:
             command += ['--profile-steps', '1']
         env = dict(os.environ, NATIVE_GPU_LOG='0', MINI_LLM_MATRIX_POOL_PARALLEL_BRANCHES='1',
-                   MINI_LLM_DUAL_RESOLUTION_SHAPE_BUCKET=args.shape_bucket)
+                   MINI_LLM_DUAL_RESOLUTION_SHAPE_BUCKET=args.shape_bucket,
+                   MINI_LLM_TRAIN_BATCH_MEMBERSHIP='1')
         if args.trace_compiles:
             trace = scratch / 'compiler'
             trace.mkdir()
@@ -118,8 +138,9 @@ def main():
             env['PYTHONPATH'] = os.pathsep.join(
                 [str(trace), str(root)] + ([env['PYTHONPATH']] if env.get('PYTHONPATH') else [])
             )
+        mode = 'single GPU' if args.single_gpu else f'peer plan={args.peer_plan}'
         print(f'{args.model}: {args.shape_bucket} buckets; owner presamples in windows of 512; '
-              f'peer plan={args.peer_plan}; same-source regrouping up to 8,192 padded rows.', flush=True)
+              f'{mode}; same-source regrouping up to 8,192 padded rows.', flush=True)
         log = scratch / 'owner.log'
         windows = []
         with log.open('w') as out:
@@ -129,7 +150,11 @@ def main():
             def read_output():
                 with process.stdout as stream:
                     for line in stream:
-                        if line.startswith('HETEROGENEOUS step='):
+                        if args.single_gpu and line.startswith('Step '):
+                            match = re.search(r'\bstep_time=([\d.]+) ms', line)
+                            if match:
+                                windows.append((monotonic(), float(match[1]) / 1000))
+                        elif not args.single_gpu and line.startswith('HETEROGENEOUS step='):
                             match = re.search(r'\belapsed_s=([\d.]+)', line)
                             if match:
                                 windows.append((monotonic(), float(match[1])))
@@ -152,14 +177,30 @@ def main():
                 process.wait()
                 reader.join()
         text = log.read_text()
+        peer_log = scratch / 'peer.log'
+        peer_text = peer_log.read_text() if peer_log.exists() else ''
+        fingerprints = [f'{role} {line}' for role, log_text in (('owner', text), ('peer', peer_text))
+                        for line in log_text.splitlines() if line.startswith('TRAIN_BATCH_MEMBERSHIP ')]
+        if fingerprints:
+            text += '\n' + '\n'.join(fingerprints) + '\n'
         if args.keep_log:
             args.keep_log.write_text(text)
         print('\n'.join(text.splitlines()[-(160 if args.profile else 65):]))
+        if reference is not None and not status:
+            for role in roles:
+                prefix = f'{role} TRAIN_BATCH_MEMBERSHIP '
+                current = [line for line in fingerprints if line.startswith(prefix)][args.settle_updates:]
+                expected = [line for line in reference.splitlines() if line.startswith(prefix)][-args.steps:]
+                if len(current) != args.steps or current != expected:
+                    print(f'{role}: measured update membership differs or is missing; comparison rejected.')
+                    status = 2
+                else:
+                    print(f'{role}: batch membership and token counts match for {args.steps} measured updates.')
         measurements = re.findall(r'step_time=([\d.]+) ms, supervised_tok/s=([\d,]+)', text)
         if args.trace_compiles:
             from research.model_c.compile_trace import summarize
 
-            ready, phases = summarize(trace, windows)
+            ready, phases = summarize(trace, windows, roles)
             for index, phase in enumerate(phases, 1):
                 detail = ' | '.join(
                     f"{role}: {data['builds']} builds, {data['seconds']:.3f}s compiler time, "
@@ -175,7 +216,7 @@ def main():
                     json.dumps(dict(ready=sorted(ready), updates=phases), indent=2), encoding='utf-8',
                 )
             measured = phases[args.settle_updates:]
-            warm = (ready == {'owner', 'peer'} and len(measured) == args.steps
+            warm = (ready == set(roles) and len(measured) == args.steps
                     and all(not data['builds'] for phase in measured for data in phase.values()))
             if not warm:
                 print('A compile-free measurement was not established; timings are wall-clock only.')
@@ -191,8 +232,8 @@ def main():
                 elapsed = sum(seconds for seconds, _ in measured)
                 print(f'{len(measured)} measured updates after {args.settle_updates} settling: '
                       f'{sum(seconds * rate for seconds, rate in measured) / elapsed:,.0f} supervised tok/s')
-        if status and (scratch / 'peer.log').exists():
-            print('\n'.join((scratch / 'peer.log').read_text().splitlines()[-40:]))
+        if status and peer_text:
+            print('\n'.join(peer_text.splitlines()[-40:]))
         raise SystemExit(status)
 
 

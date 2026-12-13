@@ -12,7 +12,8 @@ class GenerationState:
     """
     State for KV-cached autoregressive generation.
     
-    The K/V caches are preallocated and reused across generation steps.
+    Generic K/V caches are preallocated and reused across generation steps.
+    Model D instead keeps opaque, lazily allocated per-layer caches.
     No backward caches are stored - this is purely for inference.
     
     Cache layout (per layer):
@@ -23,8 +24,8 @@ class GenerationState:
     During attention, KV is expanded to match Q heads count.
     """
     
-    k_cache: xp.ndarray
-    v_cache: xp.ndarray
+    k_cache: Optional[xp.ndarray]
+    v_cache: Optional[xp.ndarray]
     length: int
     max_length: int
     batch_size: int
@@ -98,10 +99,15 @@ class GenerationState:
     # native KV-only models; reset retains their preallocated backend buffers.
     recurrent_states: dict = field(default_factory=dict)
 
+    # Each Model D pair owns the layout of its convolution and attention state.
+    model_d_layer_caches: Optional[list] = None
+
     def reset(self):
-        """Reset generation state without deallocating cache."""
+        """Reset generation state; opaque Model D caches are discarded."""
         self._cuda_graph_decode_count = 0
         self.length = 0
+        if self.model_d_layer_caches is not None:
+            self.model_d_layer_caches[:] = [None] * len(self.model_d_layer_caches)
         self.retrieval_routes.clear()
         for state in self.recurrent_states.values():
             state.reset()

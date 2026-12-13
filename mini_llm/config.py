@@ -277,8 +277,10 @@ class DualResolutionConfig:
             raise TypeError("recompute_attention_probs must be a bool")
         if not isinstance(self.compression_mode, str):
             raise TypeError("compression_mode must be a string")
-        if self.compression_mode not in {"transformer", "matrix_pool"}:
-            raise ValueError("compression_mode must be transformer or matrix_pool")
+        if self.compression_mode not in {"transformer", "matrix_pool", "local_sparse"}:
+            raise ValueError("invalid dual-resolution compression mode")
+        if self.compression_mode == "local_sparse" and (self.global_enabled or self.global_heads):
+            raise ValueError("local_sparse has no global attention")
         if not isinstance(self.global_enabled, bool):
             raise TypeError("global_enabled must be a bool")
         if not isinstance(self.attention_branch_mode, str):
@@ -339,8 +341,8 @@ class DualResolutionConfig:
             raise ValueError("at most sixteen distinct sparse retrieval phases")
         if any(not isinstance(layer, int) or layer < 0 for layer in self.sparse_retrieval_layers):
             raise ValueError("sparse layer indices must be nonnegative integers")
-        if self.sparse_retrieval_stride and self.compression_mode != "matrix_pool":
-            raise ValueError("sparse retrieval is implemented for matrix-pool Model B")
+        if self.sparse_retrieval_stride and self.compression_mode not in {"matrix_pool", "local_sparse"}:
+            raise ValueError("sparse retrieval requires matrix_pool or local_sparse")
         if self.local_window < self.block_size:
             raise ValueError("local_window must be at least block_size")
         if self.local_window % self.block_size != 0:
@@ -474,10 +476,12 @@ class ModelConfig:
     d_ff: int = 1_024
     # Dense SwiGLU has no expert router or dispatch; default preserves MoE.
     ffn_mode: str = "moe"
-    # Non-default only for the convolution-first Model C architecture.
     block_order: str = "attention_ffn"
     convolution_window: int = 16
-    convolution_projection_dim: int = 64
+    convolution_projection_dim: int = 64  # Per group for Model D.
+    convolution_groups: int = 1
+    sparse_attention_phases: tuple[int, ...] = ()
+    dense_ffn_chunk_tokens: int = 4096
     convolution_experts: int = 8
     convolution_top_k: int = 2
     moe_chunk_size: int = 4096
@@ -582,8 +586,27 @@ class ModelConfig:
             raise TypeError("tie_embeddings must be a bool")
         if self.ffn_mode not in {"moe", "dense", "granular"}:
             raise ValueError("invalid FFN mode")
-        if self.block_order not in {"attention_ffn", "convolution_first_alternating"}:
+        if self.block_order not in {"attention_ffn", "convolution_first_alternating", "convolution_first_dense"}:
             raise ValueError("invalid block order")
+        phases = tuple(self.sparse_attention_phases)
+        object.__setattr__(self, "sparse_attention_phases", phases)
+        dual = self.dual_resolution
+        if self.is_model_d != (dual.compression_mode == "local_sparse"):
+            raise ValueError("local_sparse attention requires the Model D block order")
+        if self.is_model_d:
+            if (self.ffn_mode != "dense" or self.n_q_heads != self.n_kv_heads
+                    or not self.tie_embeddings or not dual.enabled or not dual.sparse_retrieval_stride
+                    or dual.sparse_retrieval_layers or dual.sparse_retrieval_phase != -1
+                    or self.initialization_mode != "scratch"):
+                raise ValueError("Model D requires dense FFNs, independent KV, tied embeddings and scratch initialization")
+            if (not phases or len(set(phases)) != len(phases)
+                    or any(type(p) is not int or not 0 <= p < dual.sparse_retrieval_stride for p in phases)
+                    or len(phases) + dual.long_local_heads >= self.n_q_heads):
+                raise ValueError("invalid Model D sparse phases or head allocation")
+            if (self.convolution_groups < 1 or self.d_model % self.convolution_groups
+                    or self.convolution_window < 2 or self.convolution_projection_dim < 1
+                    or self.d_ff < 1 or self.dense_ffn_chunk_tokens < 1):
+                raise ValueError("invalid Model D convolution or FFN dimensions")
         if self.is_model_c != (self.ffn_mode == "granular"):
             raise ValueError("granular FFNs require the Model C block order")
         if self.is_model_c:
@@ -668,6 +691,10 @@ class ModelConfig:
     def is_model_c(self):
         return self.block_order == "convolution_first_alternating"
 
+    @property
+    def is_model_d(self):
+        return self.block_order == "convolution_first_dense"
+
     def estimated_parameter_count(self, active_layers: int | None = None) -> int:
         """Return the exact trainable-array element count for this config.
 
@@ -718,7 +745,7 @@ class ModelConfig:
                     # The trainable operator registers no gate bias.
                     total += 2 * d * kv_width
                     total += d * int(self.n_q_heads)
-                else:
+                elif dual.compression_mode == "matrix_pool":
                     summaries = int(dual.summaries_per_block)
                     total += d * summaries
                     if dual.pool_position_bias:
@@ -736,6 +763,11 @@ class ModelConfig:
                 total += 2 * d  # Convolution and convolution-MoE norms.
             elif self.ffn_mode == "dense":
                 total += 3 * d * int(self.d_ff)
+                if self.is_model_d:
+                    total += 3 * d * self.d_ff + 2 * d
+                    total += self.convolution_groups * (
+                        2 * d * self.convolution_projection_dim + self.convolution_window - 1
+                    )
             else:
                 total += d * int(self.n_experts) + int(self.n_experts)
                 total += int(self.n_experts) * 3 * d * int(self.d_ff)
@@ -791,7 +823,7 @@ class ModelConfig:
 
     @property
     def residual_init_std(self) -> float:
-        return self.init_std / (2.0 * self.n_layers) ** 0.5
+        return self.init_std / ((4.0 if self.is_model_d else 2.0) * self.n_layers) ** 0.5
 
     @property
     def router_init_std(self) -> float:
@@ -1513,6 +1545,23 @@ class ModelConfig:
             base, block_order="convolution_first_alternating", ffn_mode="granular",
             d_ff=1024, n_experts=16, top_k=4,
             dual_resolution=replace(base.dual_resolution, global_heads=4, summaries_per_block=8),
+        )
+
+    @classmethod
+    def model_d(cls):
+        """Independent dense hybrid; no Model B or C parameters or pooling."""
+        return cls(
+            tokenizer_vocab_size=32768, context_length=65536, n_layers=16, d_model=1024,
+            n_q_heads=16, n_kv_heads=16, d_head=64, d_ff=6144, n_experts=1, top_k=1,
+            tie_embeddings=True, rope_base=1_000_000.0,
+            ffn_mode="dense", block_order="convolution_first_dense",
+            convolution_groups=16, convolution_projection_dim=16,
+            sparse_attention_phases=(4, 9, 15),
+            dual_resolution=DualResolutionConfig(
+                enabled=True, compression_mode="local_sparse", global_enabled=False,
+                global_heads=0, pool_position_bias=False, long_local_window=4096,
+                long_local_heads=1, sparse_retrieval_stride=16,
+            ),
         )
 
     @classmethod

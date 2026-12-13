@@ -112,6 +112,10 @@ class DecoderLanguageModel:
             from mini_llm.blocks.model_c_pair import ModelCPair
             block_type = ModelCPair
             block_options = {"model_config": config}
+        elif config.is_model_d:
+            from mini_llm.blocks.model_d_pair import ModelDPair
+            block_type = ModelDPair
+            block_options = {"model_config": config}
         for layer_idx in range(config.n_layers):
             attention_config = (
                 None
@@ -1462,6 +1466,14 @@ class DecoderLanguageModel:
             if finite_trace is not None:
                 finite_trace.append(("embedding", xp.all(xp.isfinite(x))))
 
+        if self.config.is_model_d and dual_resolution_metadata is not None:
+            # The sampler returns host metadata. Stage the shared document map
+            # once for both operators and retain it in the normal replay tape.
+            dual_resolution_metadata = dict(
+                dual_resolution_metadata,
+                document_ids=xp.asarray(dual_resolution_metadata["document_ids"], dtype=xp.int32),
+            )
+
         # The independent reader requires original token coordinates, even when
         # the regular attention path replaces positions with prepared RoPE.
         full_history_positions = (effective_position_ids if
@@ -1504,10 +1516,12 @@ class DecoderLanguageModel:
         segment_size = 1
         replay_offload = None
         attention_checkpoints = None
+        model_d_attention_inputs = {}
+        model_d_split_start = active_layers
         split_stride = 1
         first_tail_layer = active_layers - 1
         if (checkpoint_blocks and self.config.dual_resolution.enabled
-                and self.config.dual_resolution.compression_mode == "matrix_pool"
+                and self.config.dual_resolution.compression_mode in {"matrix_pool", "local_sparse"}
                 and self.config.ffn_mode in {"dense", "granular"}):
             threshold = int(os.environ.get("MINI_LLM_BLOCK_REPLAY_SEGMENT_THRESHOLD", "0"))
             default_offload = "16384" if self.config.is_model_c else "0"
@@ -1555,6 +1569,15 @@ class DecoderLanguageModel:
                     capacity = min(PINNED_BUDGET, bytes_per_token * max(x.shape[1], self.config.context_length))
                     replay_offload = BlockReplayOffload(capacity)
                     segment_size = 1
+        if (checkpoint_blocks and self.config.is_model_d
+                and replay_offload is None and segment_size == 1):
+            budget_mib = int(os.environ.get("MINI_LLM_MODEL_D_SPLIT_REPLAY_MIB", "0"))
+            if budget_mib < 0:
+                raise ValueError("Model D split replay budget must be nonnegative")
+            checkpoint_bytes = x.size * max(4, x.dtype.itemsize)
+            count = min(active_layers - cache_start_layer, budget_mib * 1024**2 // checkpoint_bytes)
+            # Keep the deepest pairs so their extra checkpoints are released first.
+            model_d_split_start = active_layers - count
         replay_end_layer = active_layers
         resident_tail = []
         if checkpoint_blocks and self.config.is_model_c and replay_offload is None:
@@ -1593,6 +1616,10 @@ class DecoderLanguageModel:
                         split_replay_options["save_attention_input"] = save_attention_input
                     else:
                         attention_checkpoints.append(None)
+                elif i >= model_d_split_start:
+                    split_replay_options["save_attention_input"] = (
+                        lambda value, layer=i: model_d_attention_inputs.__setitem__(layer, value)
+                    )
                 with performance_scope(f"model.layer{i}.forward"):
                     x = block.forward(
                         x,
@@ -1699,6 +1726,8 @@ class DecoderLanguageModel:
                 cache["block_replay_offload"] = replay_offload
             if attention_checkpoints is not None:
                 cache["model_c_attention_checkpoints"] = attention_checkpoints
+            if model_d_attention_inputs:
+                cache["model_d_attention_inputs"] = model_d_attention_inputs
             # Replay must use exactly the same explicit source positions.
             cache["position_ids"] = effective_position_ids
             cache["terminal_memory"] = terminal_memory
@@ -2150,6 +2179,7 @@ class DecoderLanguageModel:
             block_checkpoints = cache.pop("block_checkpoints")
             replay_offload = cache.pop("block_replay_offload", None)
             attention_checkpoints = cache.pop("model_c_attention_checkpoints", None)
+            model_d_attention_inputs = cache.pop("model_d_attention_inputs", {})
             position_ids = cache.pop("position_ids", None)
             terminal_memory = cache.pop("terminal_memory", None)
             historical_state = cache.pop("historical_state", None)
@@ -2193,6 +2223,9 @@ class DecoderLanguageModel:
                     original_collector = replay_router.usage_collector
                     replay_router.usage_collector = None
                 try:
+                    split_options = {}
+                    if return_cache and layer in model_d_attention_inputs:
+                        split_options["replay_attention_input"] = model_d_attention_inputs.pop(layer)
                     return block.forward(
                         value, finite_trace=None, layer_idx=layer,
                         return_cache=return_cache, position_ids=position_ids,
@@ -2204,8 +2237,10 @@ class DecoderLanguageModel:
                         full_history_positions=full_history_positions,
                         full_history_current_valid_mask=full_history_current_valid_mask,
                         dual_resolution_metadata=dual_resolution_metadata,
-                        **(({"allow_dense_ffn_cache_only": True} if self.config.is_model_c
+                        **(({"allow_dense_ffn_cache_only": True}
+                            if self.config.is_model_c or self.config.is_model_d
                             else replay_options) if return_cache else {}),
+                        **split_options,
                     )
                 finally:
                     if replay_router is not None:

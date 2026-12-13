@@ -52,6 +52,7 @@ class InferenceModel:
         """
         self.config = config
         self.dtype = dtype if dtype is not None else config.dtype
+        self.is_model_d = bool(getattr(config, "is_model_d", False))
         self.dual_resolution_config = getattr(config, "dual_resolution", None)
         self.dual_resolution_enabled = bool(
             self.dual_resolution_config is not None
@@ -123,9 +124,10 @@ class InferenceModel:
         # Embedding will be set from training model
         self.embedding = None
         
-        # Create transformer blocks for inference
+        # Model D pairs already implement decode; set_weights binds them directly.
         self.blocks = []
-        for layer_idx in range(config.n_layers):
+        wrapper_depth = 0 if self.is_model_d else self.n_layers
+        for layer_idx in range(wrapper_depth):
             attention_config = (
                 None if config.attention_layers is None
                 else config.attention_layers[layer_idx]
@@ -170,16 +172,18 @@ class InferenceModel:
         self, batch_size: int, max_length: int, eos_token_id: int = None,
     ) -> GenerationState:
         """
-        Create a new generation state with preallocated K/V caches.
+        Create a new generation state for the requested token horizon.
         
         Args:
             batch_size: Batch size for generation
             max_length: Maximum sequence length (context + generated tokens)
             eos_token_id: Optional token ending a row's current document. The EOS
                 token remains in that document; its row resets before the next token.
+                Model D does not support EOS-triggered resets: each row is one
+                uninterrupted document until the caller resets the entire state.
             
         Returns:
-            GenerationState with preallocated caches
+            GenerationState with model-specific caches
         """
         max_length = int(max_length)
         batch_size = int(batch_size)
@@ -189,6 +193,16 @@ class InferenceModel:
             eos_token_id = int(eos_token_id)
             if not 0 <= eos_token_id < self.vocab_size:
                 raise ValueError("eos_token_id lies outside the vocabulary")
+        if self.is_model_d:
+            if eos_token_id is not None:
+                raise NotImplementedError(
+                    "Model D does not support EOS-triggered row resets; "
+                    "use one uninterrupted document per row or reset the entire state."
+                )
+            return GenerationState(
+                k_cache=None, v_cache=None, length=0, max_length=max_length,
+                batch_size=batch_size, model_d_layer_caches=[None] * self.n_layers,
+            )
         # Independent full-history heads require their own current K/V state even
         # for short prompts. Route those checkpoints through historical_read with
         # an empty historical prefix rather than silently omitting the branch.
@@ -342,14 +356,19 @@ class InferenceModel:
         active_layers = int(
             getattr(training_model, "active_layers", len(training_model.blocks))
         )
-        if not 1 <= active_layers <= len(self.blocks):
+        layer_limit = (
+            min(self.config.n_layers, len(training_model.blocks))
+            if self.is_model_d else len(self.blocks)
+        )
+        if not 1 <= active_layers <= layer_limit:
             raise ValueError("training model active depth is outside inference depth")
-        self.blocks = self.blocks[:active_layers]
         self.n_layers = active_layers
-        for i, (inf_block, train_block) in enumerate(
-            zip(self.blocks, training_model.blocks[:active_layers])
-        ):
-            inf_block.set_weights(train_block)
+        if self.is_model_d:
+            self.blocks = list(training_model.blocks[:active_layers])
+        else:
+            self.blocks = self.blocks[:active_layers]
+            for inf_block, train_block in zip(self.blocks, training_model.blocks[:active_layers]):
+                inf_block.set_weights(train_block)
         
         # Set final norm weights
         self.final_norm.set_weights(training_model.final_norm.gamma.data)
@@ -357,6 +376,8 @@ class InferenceModel:
         # Set LM head (output projection)
         # output_proj.W is [d_model, vocab], so we use it directly
         self.lm_head = training_model.output_proj.W.data  # [d_model, vocab]
+        if self.is_model_d:
+            return
         if self.historical_read_memory:
             self.historical_reader = training_model.historical_memory
             if self.historical_reader is None:
@@ -897,6 +918,24 @@ class InferenceModel:
         state.length += 1
         return self._lm_head_forward(last_hidden)
 
+    def _model_d_token_loop(self, input_ids, state):
+        """Baseline token-loop prefill/decode, not optimized chunk prefill."""
+        if self.embedding is None or self.lm_head is None:
+            raise RuntimeError("load training weights before Model D inference")
+        caches = state.model_d_layer_caches
+        if caches is None or len(caches) != len(self.blocks):
+            raise ValueError("generation state does not match Model D inference depth")
+
+        for offset in range(input_ids.shape[1]):
+            x = self._embedding_lookup(input_ids[:, offset:offset + 1])
+            position = state.length
+            for i, block in enumerate(self.blocks):
+                x, caches[i] = block.decode_one(x, position, caches[i])
+            state.length += 1
+
+        x = self.final_norm.forward(x)
+        return self._lm_head_forward(x[:, -1, :].astype(self.dtype, copy=False))
+
     def _dual_incremental_token(self, token_ids, state):
         """Advance all dual-resolution rows by one token without prior recompute."""
         if token_ids.ndim != 2 or tuple(token_ids.shape) != (state.batch_size, 1):
@@ -1005,8 +1044,8 @@ class InferenceModel:
         """
         Prefill KV cache for prompt.
         
-        Processes the entire prompt in one forward pass, writing
-        all K/V to the cache. Returns logits for the last position only.
+        Populates the model's cache and returns logits for the last position
+        only. Model D uses a token-loop baseline and can append to its state.
         
         Args:
             input_ids: Input token IDs, shape [B, T_prompt]
@@ -1028,12 +1067,14 @@ class InferenceModel:
         if T_prompt <= 0:
             raise ValueError("prefill requires at least one token")
 
-        if state.dual_resolution_enabled:
+        if self.is_model_d or state.dual_resolution_enabled:
             if not state.has_capacity(T_prompt):
                 raise ValueError(
                     f"Prompt length {T_prompt} exceeds remaining capacity "
                     f"{state.remaining_capacity()}."
                 )
+            if self.is_model_d:
+                return self._model_d_token_loop(input_ids, state)
             from mini_llm.native_cuda_graph_decode import (
                 enabled as native_graph_enabled,
                 strict as native_graph_strict,
@@ -1151,7 +1192,7 @@ class InferenceModel:
             raise NotImplementedError(
                 "predictive refinement does not support independent full-history heads"
             )
-        if self.sparse_attention or state.long_memory_enabled:
+        if self.is_model_d or self.sparse_attention or state.long_memory_enabled:
             raise NotImplementedError(
                 "predictive refinement cache supports direct dense attention only"
             )
@@ -1183,7 +1224,7 @@ class InferenceModel:
                 "predictive refinement cache append does not support independent "
                 "full-history heads"
             )
-        if self.sparse_attention or state.long_memory_enabled:
+        if self.is_model_d or self.sparse_attention or state.long_memory_enabled:
             raise NotImplementedError(
                 "predictive refinement cache append supports direct dense attention only"
             )
@@ -1235,6 +1276,9 @@ class InferenceModel:
 
         if not state.has_capacity(1):
             raise ValueError("No capacity remaining in generation cache.")
+
+        if self.is_model_d:
+            return self._model_d_token_loop(next_ids, state)
 
         native_graph = getattr(state, "_native_cuda_graph", None)
         if native_graph is not None:

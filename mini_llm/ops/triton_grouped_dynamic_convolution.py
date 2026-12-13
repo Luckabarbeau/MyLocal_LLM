@@ -1,0 +1,150 @@
+"""Compact coefficient and gather kernels for grouped causal convolution."""
+
+import triton
+import triton.language as tl
+from triton.language.extra.cuda import libdevice
+
+from mini_llm.backend import xp
+from .triton_dynamic_convolution import _edges, _metadata, _ptr
+
+
+@triton.jit(do_not_specialize=['T'])
+def _scores(QK, BIAS, DOC, VALID, A, T, R: tl.constexpr, G: tl.constexpr,
+            P: tl.constexpr, SCALE: tl.constexpr, BR: tl.constexpr,
+            BG: tl.constexpr, BP: tl.constexpr, DOCS: tl.constexpr, MASK: tl.constexpr):
+    row = tl.program_id(0)
+    j = tl.arange(0, BR)
+    g = tl.program_id(1) * BG + tl.arange(0, BG)
+    p = tl.arange(0, BP)
+    past = row - j - 1
+    use = _edges(DOC, VALID, row, past, j, T, R, DOCS, MASK)
+    gp = g[:, None] * P + p[None, :]
+    lane = (g[:, None] < G) & (p[None, :] < P)
+    q = tl.load(QK + row * 2 * G * P + gp, lane, other=0).to(tl.float32)
+    k = tl.load(QK + (past[:, None, None] * 2 + 1) * G * P + gp[None, :, :],
+                use[:, None, None] & lane[None, :, :], other=0).to(tl.float32)
+    ij = j[:, None] * G + g[None, :]
+    active = (j[:, None] < R) & (g[None, :] < G)
+    bias = tl.load(BIAS + ij, active, other=0).to(tl.float32)
+    a = libdevice.tanh(tl.sum(q[None, :, :] * k, axis=2) * SCALE + bias)
+    tl.store(A + row * R * G + ij, tl.where(use[:, None], a, 0.0), active)
+
+
+@triton.jit(do_not_specialize=['T'])
+def _delta(H, DY, DOC, VALID, A, DS, T, R: tl.constexpr, G: tl.constexpr,
+           D: tl.constexpr, SCALE: tl.constexpr, BR: tl.constexpr,
+           BG: tl.constexpr, BD: tl.constexpr, DOCS: tl.constexpr, MASK: tl.constexpr):
+    row = tl.program_id(0)
+    j = tl.arange(0, BR)
+    g = tl.program_id(1) * BG + tl.arange(0, BG)
+    d = tl.arange(0, BD)
+    past = row - j - 1
+    use = _edges(DOC, VALID, row, past, j, T, R, DOCS, MASK)
+    gd = g[:, None] * D + d[None, :]
+    lane = (g[:, None] < G) & (d[None, :] < D)
+    u = tl.load(DY + row * G * D + gd, lane, other=0).to(tl.float32)
+    h = tl.load(H + past[:, None, None] * G * D + gd[None, :, :],
+                use[:, None, None] & lane[None, :, :], other=0).to(tl.float32)
+    ij = j[:, None] * G + g[None, :]
+    active = (j[:, None] < R) & (g[None, :] < G)
+    a = tl.load(A + row * R * G + ij, active, other=0)
+    ds = tl.sum(u[None, :, :] * h, axis=2) * SCALE * (1.0 - a * a)
+    tl.store(DS + row * R * G + ij, tl.where(use[:, None], ds, 0.0), active)
+
+
+@triton.jit(do_not_specialize=['T'])
+def _gather(X, A, Y, T, R: tl.constexpr, G: tl.constexpr, D: tl.constexpr,
+            SCALE: tl.constexpr, FUTURE: tl.constexpr, BG: tl.constexpr, BD: tl.constexpr):
+    row = tl.program_id(0)
+    g = tl.program_id(1) * BG + tl.arange(0, BG)
+    d = tl.arange(0, BD)
+    gd = g[:, None] * D + d[None, :]
+    lane = (g[:, None] < G) & (d[None, :] < D)
+    acc = tl.full((BG, BD), 0.0, tl.float32)
+    for j in tl.static_range(R):
+        if FUTURE:
+            src = row + j + 1
+            use = row % T + j + 1 < T
+            a = tl.load(A + (src * R + j) * G + g, use & (g < G), other=0)
+        else:
+            src = row - j - 1
+            use = row % T > j
+            a = tl.load(A + (row * R + j) * G + g, g < G, other=0)
+        v = tl.load(X + src * G * D + gd, use & lane, other=0).to(tl.float32)
+        acc += a[:, None] * v
+    tl.store(Y + row * G * D + gd, acc * SCALE, lane)
+
+
+@triton.jit(do_not_specialize=['T'])
+def _qk_grad(QK, DS, DQK, T, R: tl.constexpr, G: tl.constexpr, P: tl.constexpr,
+             SCALE: tl.constexpr, BG: tl.constexpr, BP: tl.constexpr):
+    row = tl.program_id(0)
+    g = tl.program_id(1) * BG + tl.arange(0, BG)
+    p = tl.arange(0, BP)
+    gp = g[:, None] * P + p[None, :]
+    lane = (g[:, None] < G) & (p[None, :] < P)
+    dq = tl.full((BG, BP), 0.0, tl.float32)
+    dk = tl.full((BG, BP), 0.0, tl.float32)
+    for j in tl.static_range(R):
+        past, future = row - j - 1, row + j + 1
+        past_ok, future_ok = row % T > j, row % T + j + 1 < T
+        dsq = tl.load(DS + (row * R + j) * G + g, g < G, other=0) * SCALE
+        dsk = tl.load(DS + (future * R + j) * G + g, future_ok & (g < G), other=0) * SCALE
+        k = tl.load(QK + (past * 2 + 1) * G * P + gp, past_ok & lane, other=0).to(tl.float32)
+        q = tl.load(QK + future * 2 * G * P + gp, future_ok & lane, other=0).to(tl.float32)
+        dq += dsq[:, None] * k
+        dk += dsk[:, None] * q
+    tl.store(DQK + row * 2 * G * P + gp, dq, lane)
+    tl.store(DQK + (row * 2 + 1) * G * P + gp, dk, lane)
+
+
+def _coefficients(qk, bias, documents, valid, score_scale):
+    b, t, _, g, p = qk.shape
+    r = bias.shape[0]
+    a = xp.empty((b * t, r, g), dtype=xp.float32)
+    docs, mask = _metadata(documents, valid, a)
+    bg = min(4, triton.next_power_of_2(g))
+    _scores[(b * t, triton.cdiv(g, bg))](
+        _ptr(qk), _ptr(bias), docs, mask, _ptr(a), t, r, g, p, score_scale,
+        triton.next_power_of_2(r), bg, triton.next_power_of_2(p),
+        documents is not None, valid is not None, enable_fp_fusion=False,
+    )
+    return a, docs, mask
+
+
+def _apply(x, a, scale, *, future=False):
+    b, t, hidden = x.shape
+    _, r, g = a.shape
+    d = hidden // g
+    y = xp.empty(x.shape, dtype=xp.float32)
+    bg = min(8, triton.next_power_of_2(g), max(1, 512 // triton.next_power_of_2(d)))
+    _gather[(b * t, triton.cdiv(g, bg))](
+        _ptr(x), _ptr(a), _ptr(y), t, r, g, d, scale, future, bg,
+        triton.next_power_of_2(d), enable_fp_fusion=False,
+    )
+    return y
+
+
+def forward(h, qk, bias, documents, valid, score_scale, value_scale):
+    a, _, _ = _coefficients(qk, bias, documents, valid, score_scale)
+    return _apply(h, a, value_scale)
+
+
+def backward(h, dy, qk, bias, documents, valid, score_scale, value_scale):
+    b, t, _, g, p = qk.shape
+    r, d = bias.shape[0], h.shape[-1] // g
+    a, docs, mask = _coefficients(qk, bias, documents, valid, score_scale)
+    ds = xp.empty_like(a)
+    bg = min(4, triton.next_power_of_2(g), max(1, 256 // triton.next_power_of_2(d)))
+    _delta[(b * t, triton.cdiv(g, bg))](
+        _ptr(h), _ptr(dy), docs, mask, _ptr(a), _ptr(ds), t, r, g, d, value_scale,
+        triton.next_power_of_2(r), bg, triton.next_power_of_2(d),
+        documents is not None, valid is not None, enable_fp_fusion=False,
+    )
+    dqk = xp.empty(qk.shape, dtype=xp.float32)
+    bg = min(8, triton.next_power_of_2(g))
+    _qk_grad[(b * t, triton.cdiv(g, bg))](
+        _ptr(qk), _ptr(ds), _ptr(dqk), t, r, g, p, score_scale, bg,
+        triton.next_power_of_2(p), enable_fp_fusion=False,
+    )
+    return _apply(dy, a, value_scale, future=True), dqk, ds.sum(axis=0)

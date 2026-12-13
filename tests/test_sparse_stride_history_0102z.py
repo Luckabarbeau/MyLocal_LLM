@@ -8,6 +8,23 @@ from mini_llm.backend import xp, asnumpy, BACKEND_NAME
 from mini_llm.ops.sparse_stride_history_0102z import sparse_forward, sparse_backward
 
 
+@pytest.mark.parametrize('length', (527, 17011))
+def test_cuda_tuned_sparse_kv_matches_default(length):
+    if BACKEND_NAME != 'cupy' or xp.cuda.runtime.is_hip:
+        pytest.skip('requires CUDA CuPy')
+    rng = np.random.default_rng(711)
+    q, k, v = (xp.asarray(rng.normal(0, .15, (2, length, 1, 64)), dtype='bfloat16')
+               for _ in range(3))
+    dout = xp.asarray(rng.normal(size=q.shape), dtype='float32')
+    docs = (xp.arange(length, dtype=xp.int32)[None, :] + xp.array([[0], [13]], dtype=xp.int32)) // 503
+    _, cache = sparse_forward(q, k, v, docs, stride=16, phase=9,
+                              scale=.125, kernel='triton', runtime_length=True)
+    want = sparse_backward(dout, cache, kernel='triton')
+    got = sparse_backward(dout, cache, kernel='triton', tune_sparse_kv=True)
+    for actual, reference in zip(got, want):
+        np.testing.assert_array_equal(asnumpy(actual), asnumpy(reference))
+
+
 def _sample():
     rng = np.random.default_rng(1602)
     q = rng.normal(size=(2, 43, 1, 64)).astype(np.float32) * .15

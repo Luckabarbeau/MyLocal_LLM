@@ -49,6 +49,12 @@ def _model_c_config():
     return ModelConfig.model_c()
 
 
+def _model_d_config():
+    from .config import ModelConfig
+    return ModelConfig.model_d()
+
+
 registry.register("model-c", _model_c_config)
+registry.register("model-d", _model_d_config)
 registry.register("model_b", _model_b_independent_config)
 registry.register("model_b_348m_sparse16", _model_b_config)

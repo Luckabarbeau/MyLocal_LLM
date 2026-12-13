@@ -7,6 +7,7 @@ unchanged AdamW. No persistent second-moment tensor exists for Muon matrices.
 import math
 import os
 import re
+from operator import index
 
 import numpy as np
 
@@ -14,8 +15,38 @@ from ..backend import xp, BACKEND_NAME, is_low_precision_dtype
 from .adamw import AdamW, _offload_mode
 
 
+def _muon_column_slices(parameter):
+    """Opt-in metadata: tuple of logical column widths, in physical order.
+
+    The tuple covers the entire matrix, with every logical dimension >= 2.
+    Set it before optimizer registration; packed state keeps the physical
+    parameter's name and shape, so reconstruct the same partition on resume.
+    """
+    splits = getattr(parameter, "muon_column_splits", None)
+    if splits is None:
+        return ()
+    shape = parameter.data.shape
+    try:
+        if not isinstance(splits, tuple):
+            raise TypeError
+        widths = tuple(index(width) for width in splits)
+    except TypeError as exc:
+        raise ValueError(f"Invalid muon_column_splits for {parameter.name}: expected a tuple of widths") from exc
+    if (len(shape) != 2 or shape[0] < 2 or len(widths) < 2
+            or min(widths) < 2 or sum(widths) != shape[1]):
+        raise ValueError(f"Invalid muon_column_splits for {parameter.name}: must cover the matrix with Muon-eligible slices")
+    slices = []
+    start = 0
+    for width in widths:
+        slices.append(slice(start, start + width))
+        start += width
+    return tuple(slices)
+
+
 def muon_eligible(parameter):
-    """Conservative, name-based eligibility for the current decoder architecture."""
+    """Use explicit packed-matrix metadata, otherwise the decoder naming rules."""
+    if _muon_column_slices(parameter):
+        return True
     name = parameter.name or ""
     if len(parameter.data.shape) != 2 or min(parameter.data.shape) < 2:
         return False
@@ -89,6 +120,7 @@ class _MuonMatrices:
         self._pinned_handles = []
         self.master_weights = []
         self.m = []
+        self._column_slices = []
         self.offload_host_bytes = 0
         self.offload_stage_bytes = 0
         self.step_index = 0
@@ -112,6 +144,7 @@ class _MuonMatrices:
     def _add_state(self, parameters):
         parameters = list(parameters)
         for p in parameters:
+            self._column_slices.append(_muon_column_slices(p))
             if self.moments_offloaded:
                 self.m.append(self._pinned(p, zeros=True))
             else:
@@ -200,10 +233,6 @@ class _MuonMatrices:
             if (BACKEND_NAME == "cupy" and self.matmul_precision == "bf16"
                     and is_low_precision_dtype(p.data.dtype)):
                 ns_dtype = p.data.dtype
-            direction = newton_schulz_orthogonalize(
-                nesterov, steps=self.ns_steps, dtype=ns_dtype,
-            )
-            direction *= 0.2 * math.sqrt(max(int(shape[0]), int(shape[1])))
             if self.master_weights_offloaded:
                 w = self._w_stage[:int(p.data.size)].reshape(shape)
                 w.set(self.master_weights[i])
@@ -211,7 +240,13 @@ class _MuonMatrices:
                 w = self.master_weights[i]
             if p.decay and self.weight_decay:
                 w *= 1.0 - float(eta) * self.weight_decay
-            w -= float(eta) * direction
+            for cols in self._column_slices[i] or (slice(None),):
+                logical = nesterov[:, cols]
+                direction = newton_schulz_orthogonalize(
+                    logical, steps=self.ns_steps, dtype=ns_dtype,
+                )
+                direction *= 0.2 * math.sqrt(max(logical.shape))
+                w[:, cols] -= float(eta) * direction
             p.data[...] = w
             if self.moments_offloaded:
                 stream = xp.cuda.get_current_stream()

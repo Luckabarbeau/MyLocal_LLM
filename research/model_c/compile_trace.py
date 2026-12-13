@@ -49,7 +49,7 @@ def install():
     record('ready', 'triton,nvrtc')
 
 
-def summarize(directory, windows):
+def summarize(directory, windows, roles=('owner', 'peer')):
     """Return observed compile records by trainer interval, without subtracting overlap."""
     records = []
     for path in Path(directory).glob('*.jsonl'):
@@ -62,7 +62,7 @@ def summarize(directory, windows):
         # Lines are timestamped by the pipe reader; permit brief scheduling lag.
         begin = end - seconds - 0.1
         per_role = {}
-        for role in ('owner', 'peer'):
+        for role in roles:
             relevant = [e for e in records if e['role'] == role and begin <= e['end'] <= end + 0.1]
             builds = [e for e in relevant if e['kind'] in {'triton_compile', 'nvrtc_compile'}]
             per_role[role] = dict(builds=len(builds), seconds=sum(e['seconds'] for e in builds),

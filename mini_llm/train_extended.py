@@ -558,7 +558,7 @@ class ExtendedTrainer:
         )
         self.compact_grouped_ffn_padding = (
             BACKEND_NAME == "cupy" and not xp.cuda.runtime.is_hip
-            and getattr(self.dual_resolution_config, "compression_mode", None) == "matrix_pool"
+            and getattr(self.dual_resolution_config, "compression_mode", None) in {"matrix_pool", "local_sparse"}
             and os.environ.get("MINI_LLM_COMPACT_GROUPED_FFN_PADDING", "0") == "1"
         )
         if self.short_batch_tokens < 0 or self.short_batch_tokens > 8192:
@@ -2348,8 +2348,9 @@ class ExtendedTrainer:
         if dual["block_indices"].shape[1]:
             ends = dual["block_indices"][:, :, -1]
             dual["block_valid"] &= ends < lengths[:, None]
+        model_d = getattr(getattr(getattr(self, "model", None), "config", None), "is_model_d", False)
         if (getattr(self, "compact_grouped_ffn_padding", False)
-                and inputs.shape[0] > 1 and not self._use_block_activation_checkpoint(inputs)
+                and inputs.shape[0] > 1 and (model_d or not self._use_block_activation_checkpoint(inputs))
                 and 10 * int(lengths.sum()) <= 9 * inputs.size):
             # Causal attention cannot read this suffix from any valid
             # row. Keep all genuine context rows, not just CE targets.
@@ -2376,20 +2377,23 @@ class ExtendedTrainer:
         """Select block replay for this physical microbatch shape."""
         if self.activation_checkpoint != "block":
             return False
-        if getattr(getattr(getattr(self, "model", None), "config", None), "is_model_c", False):
+        cfg = getattr(getattr(self, "model", None), "config", None)
+        if getattr(cfg, "is_model_c", False):
             resident = int(os.environ.get("MINI_LLM_MODEL_C_RESIDENT_ROWS", "0"))
             if 0 < inputs.size <= resident:
                 return False
         threshold = self.dual_resolution_checkpoint_threshold
         if self.dual_resolution_config is not None and threshold > 0:
-            return int(inputs.shape[1]) > threshold
+            rows = inputs.size if getattr(cfg, "is_model_d", False) else inputs.shape[1]
+            return int(rows) > threshold
         return True
 
     def _sampled_dual_resolution_metadata(self, inputs, valid_lengths):
         metadata = self._dual_resolution_batch_metadata(inputs)
         lengths = np.asarray(valid_lengths)
-        if (np.any(lengths < inputs.shape[1])
-                and getattr(getattr(getattr(self, "model", None), "config", None), "is_model_c", False)):
+        cfg = getattr(getattr(self, "model", None), "config", None)
+        if (np.any(lengths < inputs.shape[1]) and
+                (getattr(cfg, "is_model_c", False) or getattr(cfg, "is_model_d", False))):
             metadata["dual_resolution_metadata"]["token_valid_mask"] = xp.asarray(
                 np.arange(inputs.shape[1])[None, :] < lengths[:, None]
             )
@@ -3075,8 +3079,20 @@ class ExtendedTrainer:
 
         microsteps = peer.microsteps(self) if peer is not None else range(self.grad_accum_steps)
         budget_batches = self._token_budget_batches(microsteps) if self.short_batch_tokens else None
+        membership = (hashlib.sha256() if budget_batches is not None
+                      and os.environ.get("MINI_LLM_TRAIN_BATCH_MEMBERSHIP") == "1"
+                      and getattr(self, "failure_capture_phase", "training") != "warmup" else None)
         execution_steps = enumerate(budget_batches) if budget_batches is not None else ((step, None) for step in microsteps)
         for accum_step, budget_batch in execution_steps:
+            if membership is not None:
+                batch_source, batch_inputs, batch_targets, batch_meta = budget_batch
+                membership.update(repr((batch_source, batch_meta["sampled_microbatches"])).encode())
+                # The regrouped arrays and sampler metadata are still on host.
+                for array in (batch_inputs, batch_targets, batch_meta["target_loss_mask"],
+                              batch_meta["target_valid_lengths"]):
+                    membership.update(repr((array.shape, array.dtype.str)).encode("ascii"))
+                    membership.update(memoryview(np.ascontiguousarray(array)).cast("B"))
+                del batch_inputs, batch_targets, batch_meta
             if diagnostics is not None:
                 diagnostics.microbatch_begin(self, accum_step + 1)
             if expert_collector is not None:
@@ -3528,6 +3544,10 @@ class ExtendedTrainer:
         )
         self._last_step_supervised_tokens = supervised_tokens_in_step
         self._last_step_executed_tokens = executed_tokens_in_step
+        if membership is not None:
+            print(f"TRAIN_BATCH_MEMBERSHIP step={self.step + 1} draws={actual_completed} "
+                  f"supervised={supervised_tokens_in_step:.0f} rows={executed_tokens_in_step} "
+                  f"sha256={membership.hexdigest()}", flush=True)
         if live_block_audit is not None:
             print(live_block_audit.format_report(self.step, block_step_metrics), flush=True)
         if block_step_metrics is not None:

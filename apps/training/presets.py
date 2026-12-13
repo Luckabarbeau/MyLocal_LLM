@@ -8,7 +8,7 @@ MODEL_B_PRESETS = {
     "dual-resolution-matrix-pool-sparse-1024-20l": "model_b_348m_sparse16",
 }
 
-FOUNDATION_PRESETS = {**MODEL_B_PRESETS, "model-c": "model-c"}
+FOUNDATION_PRESETS = {**MODEL_B_PRESETS, "model-c": "model-c", "model-d": "model-d"}
 
 RESEARCH_PRESETS = {
     "micro": "micro_debug",

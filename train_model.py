@@ -166,7 +166,7 @@ def parse_args(argv=None, *, capture_explicit=False):
     models = parser.add_mutually_exclusive_group()
     models.add_argument(
         "--model", choices=tuple(FOUNDATION_PRESETS), default="model-b",
-        help="Foundation preset: independent-KV Model B, convolution-first Model C, or pinned four-KV Model B.",
+        help="Foundation preset: Model B, granular Model C, dense Model D, or pinned four-KV Model B.",
     )
     models.add_argument(
         "--research-model", dest="model", choices=tuple(RESEARCH_PRESETS),
@@ -1554,6 +1554,8 @@ def main():
         checkpoint_path = None
         config = model_config_from_name(args.model)
 
+    if args.init_from and config.is_model_d:
+        raise ValueError("Model D initializes from scratch; use --resume-from for Model D training state")
     if args.init_from and config.is_model_c:
         from mini_llm.model_loading import read_native_config
         config = read_native_config(args.init_from)

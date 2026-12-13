@@ -111,7 +111,7 @@ sh ops/preflight/rocm/run_r9700_preflight.sh -u devtools/perf/model_b/benchmark_
   --architecture matrix-pool-sparse --context 8192 --model-context 65536 \
   --score-last-k 8192 --head-chunk-tokens 8192 --activation-checkpoint none \
   --runtime-profile consumer-gpu --query-chunk 1536 \
-  --warmup-iterations 1 --repeat-iterations 3 --output logs/r9700_8k_swiglu_fixed.json
+  --warmup-iterations 1 --repeat-iterations 3 --output research/rocm_model_b/artifacts/performance/r9700_8k_swiglu_fixed.json
 ```
 
 For NVIDIA replace the launcher prefix with `MINI_LLM_BACKEND=cupy .venv/bin/python -u`
@@ -120,9 +120,9 @@ and use a different output filename. For FFN detail set
 
 Reports:
 
-- `logs/r9700_8k_swiglu_fixed.json`, `logs/r9700_8k_ffn_fixed.json`.
-- `logs/rtx5080_8k_warm_reference.json`, `logs/rtx5080_8k_ffn_reference.json`.
-- `logs/r9700_local_backward_staging.json`, `logs/r9700_local_backward_warps8.json`.
+- `research/rocm_model_b/artifacts/performance/r9700_8k_swiglu_fixed.json`, `research/rocm_model_b/artifacts/performance/r9700_8k_ffn_fixed.json`.
+- `research/rocm_model_b/artifacts/performance/rtx5080_8k_warm_reference.json`, `research/rocm_model_b/artifacts/performance/rtx5080_8k_ffn_reference.json`.
+- `research/rocm_model_b/artifacts/performance/r9700_local_backward_staging.json`, `research/rocm_model_b/artifacts/performance/r9700_local_backward_warps8.json`.
 
 Validation:
 

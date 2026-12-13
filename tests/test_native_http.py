@@ -10,7 +10,7 @@ import threading
 
 import pytest
 
-from scripts import serve_qwen4exp as http
+from apps.experimental.qwen4exp import serve_qwen4exp as http
 from test_native_chat import fake, FakeWorker  # Reuse the adapter's CPU-only fixture.
 from test_qwen4exp_serving_state import service as python_service
 

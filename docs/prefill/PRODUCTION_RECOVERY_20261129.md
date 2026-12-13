@@ -19,7 +19,7 @@ must not be multiplied or added.
 
 ## 1. Completed same-machine Strata reference
 
-Artifacts: `logs/strata_matched_20261129/run_mmap_02/`, including the detailed
+Artifacts: `research/qwen4exp/artifacts/serving/strata_matched_20261129/run_mmap_02/`, including the detailed
 `AUDIT.md`, exact `workload.json`, engine identity, attested config, engine/server
 logs, telemetry and raw responses. Installed engine0.1.59, one RTX5080, actual
 IQ3_S checkpoint; no alternate model was silently substituted.
@@ -50,7 +50,7 @@ Resolved conditions:
 The MyLocal production replay sent **the exact same serialized HTTP bytes**, with
 matching128/1024/4096 backend prompt counts, same model ID, no thinking,
 temperature1/top_p0.95/top_k20, max256 output, SSE and usage. Artifacts:
-`logs/production_matched_mmap_20261129/`.
+`research/qwen4exp/artifacts/serving/production_matched_mmap_20261129/`.
 
 | Fresh prompt | MyLocal prefill tok/s | MyLocal emitted decode tok/s |
 |---|---:|---:|
@@ -86,10 +86,10 @@ mapped IDs, route counts/events and submission state. The execution workspace
 remains keyed by `(T,K,E,D,F)`. Immutable canonical-source snapshot guards remain;
 unknown providers still take the conservative resolver path.
 
-The original production cProfile (`logs/production_profile_20261129/`) showed
+The original production cProfile (`research/qwen4exp/artifacts/serving/production_profile_20261129/`) showed
 3956→3957 tokens rebuilding24576 weight validations,23264 provider lookups and
 full metadata signatures despite frozen placement. A completed profile fence in
-`logs/production_metadata_profile_verified_20261129/` proves the second request
+`research/qwen4exp/artifacts/serving/production_metadata_profile_verified_20261129/` proves the second request
 now has:
 
 - `_restore_metadata`:1 call, about8.18ms cumulative.
@@ -125,7 +125,7 @@ were slower on split-K. Ordinary-input max attention absolute error was6.72e-7;
 FP32-gated max2.87e-7. Tests retain tolerances and conditioning diagnostics for
 extreme logits. No independent full-model quality acceptance is implied.
 
-Production HTTP artifact: `logs/production_splitk_ab_20261129/`. Separate server
+Production HTTP artifact: `research/qwen4exp/artifacts/serving/production_splitk_ab_20261129/`. Separate server
 lifetimes, identical fresh3956/3957-token natural prompts,128 output-token budget:
 measured prompt mode26.55 versus split-K27.16 complete forwards/s. Prefill4.975
 versus4.101s varied for reasons not attributable to a decode kernel. This small,
@@ -139,7 +139,7 @@ and following natural decode heat using existing native counters. It verifies
 warmup accounting and refuses invalid deltas. It neither mutates placement nor
 uses future decode heat to rank experts.
 
-Artifact: `logs/production_route_opportunity_20261129/`.
+Artifact: `research/qwen4exp/artifacts/serving/production_route_opportunity_20261129/`.
 
 - Actual fixed-cache GPU routes:6230 /60960 (~10.2%).
 - Hypothetical same-slot-class placement ranked from that prefill:9932 (~16.3%).
@@ -169,7 +169,7 @@ Workspace is55296B device payload plus a bounded pinned slab (allocator rounding
 is handled with an explicit NumPy element count), included in resident accounting
 and explicitly released on model close. Default per-layer commit is unchanged.
 
-Controlled artifact: `logs/production_commit_batch_ab_20261129_v2/`, one resident
+Controlled artifact: `research/qwen4exp/artifacts/serving/production_commit_batch_ab_20261129_v2/`, one resident
 HTTP server with A/B/B/A scheduling policies and alternating fresh prompt identity.
 Both warm modes precede measured requests. Same-prompt generated choice objects
 were identical across policies; this is not bitwise-logit or quality acceptance.
@@ -196,7 +196,7 @@ path is untouched. The flag can require a new arithmetic evaluation for formerly
 noncapturable BF16/dense projection paths; bit parity against a different wrapper
 is not assumed. Graphs are rebuilt when the frontend structural mode changes.
 
-Artifact: `logs/production_index_frontend_ab_20261129/`, one resident server,
+Artifact: `research/qwen4exp/artifacts/serving/production_index_frontend_ab_20261129/`, one resident server,
 fixed token batching and split-K, same capture-ready projection in both modes:
 
 | Prompt identity | Outside graph forwards/s | Captured index forwards/s |

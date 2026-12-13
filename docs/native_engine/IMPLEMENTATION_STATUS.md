@@ -126,7 +126,7 @@ New evidence: `perf_recovery/{EXPERT_ARITHMETIC,CONTROLLED_PLACEMENT,ACTUAL_FIRS
 The latter's original parent-replay flags record the capture stage; actual layer-0
 replay is now executed and proven by `ACTUAL_FIRST_PLACEMENT_DIVERGENCE.json`.
 Raw activations/quantization bytes/scales remain gitignored under
-`logs/native_validation/placement_trajectory/20261125T194404/`.
+`research/native_engine/artifacts/native_validation/placement_trajectory/20261125T194404/`.
 
 Validation: unchanged native C++/CUDA build passed; **400 component tests passed,
 1 optional benchmark skipped**; **24 tests passed under Compute Sanitizer with
@@ -169,7 +169,7 @@ processes were stopped and no page-cache/swap configuration was changed.
 
 The old `/tmp/baseline_libmini_llm_native.so` was inspected with `cuobjdump` and
 contains SM75 cubins: it is **not** the validated SM120 baseline. A clean baseline
-was rebuilt from commit `546cb2a` in `logs/native_recovery_baseline/`, leaving all
+was rebuilt from commit `546cb2a` in `research/native_engine/artifacts/native_recovery_baseline/`, leaving all
 working-tree/user changes intact. Both compared builds target SM120 with the same
 precise CUDA arithmetic flags. The retained serial oracle causes an expected
 unused-function warning in the production build; no kernel was deleted.
@@ -202,11 +202,11 @@ in the 98-test run; the 22 skips in the combined run were explicit opt-in cases.
 Rebuild the untouched baseline and run the opt-in complete native regression:
 
 ```sh
-mkdir -p logs/native_recovery_baseline
-git --no-pager archive 546cb2a mini_llm/native_cpp mini_llm/ops/ggml_packed_cpu.h | tar -x -C logs/native_recovery_baseline
-cmake -S logs/native_recovery_baseline/mini_llm/native_cpp -B logs/native_recovery_baseline/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=120
-cmake --build logs/native_recovery_baseline/build -j 4
-MINI_LLM_DECODER_CHECKPOINT=1 MINI_LLM_NATIVE_BASELINE=logs/native_recovery_baseline/build/libmini_llm_native.so MINI_LLM_RECOVERY_WARMUPS=3 MINI_LLM_RECOVERY_REPORT=docs/native_engine/perf_recovery/NATIVE_WARM_BENCHMARK.json .venv/bin/python -m pytest -q -s tests/test_native_recovery_checkpoint.py
+mkdir -p research/native_engine/artifacts/native_recovery_baseline
+git --no-pager archive 546cb2a mini_llm/native_cpp mini_llm/ops/ggml_packed_cpu.h | tar -x -C research/native_engine/artifacts/native_recovery_baseline
+cmake -S research/native_engine/artifacts/native_recovery_baseline/mini_llm/native_cpp -B research/native_engine/artifacts/native_recovery_baseline/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=120
+cmake --build research/native_engine/artifacts/native_recovery_baseline/build -j 4
+MINI_LLM_DECODER_CHECKPOINT=1 MINI_LLM_NATIVE_BASELINE=research/native_engine/artifacts/native_recovery_baseline/build/libmini_llm_native.so MINI_LLM_RECOVERY_WARMUPS=3 MINI_LLM_RECOVERY_REPORT=docs/native_engine/perf_recovery/NATIVE_WARM_BENCHMARK.json .venv/bin/python -m pytest -q -s tests/test_native_recovery_checkpoint.py
 ```
 
 Full regression: **1 passed**, initially 9.02s and warmed 10.42s. Reports:
@@ -351,7 +351,7 @@ All optional benchmark/checkpoint executions and raw artifact limitations are de
 
 ### WP6 populated-capacity verification
 
-`tests/test_native_engine_qsa_full_capacity.py`: **6 passed in 22.61s**. Four cases cover FP32/INT8 × ggml_cpu/strata, each progressively populated to 65,536, 131,072 and 262,144 positions. All execute the final legal step and reject overflow without changing state. History is a controlled prepared snapshot using actual layer-3 projection weights, not 262K sequential checkpoint tokens. Full-capacity tracked layer device bytes: 85,186,704 FP32 / 78,960,784 INT8; final host backing+metadata: 1,073,776,728 / 276,858,968 bytes. One physical cache slot safely handles 3–6 selected historical pages per measured step. INT8 decoded-oracle errors (~1e-7) are separate from its measured ~1e-3 FP32 storage-policy difference. Raw evidence: `logs/wp6_full_capacity_gpu1/`; summary `WP6_FULL_CAPACITY.md` and `WP6_FULL_CAPACITY_EVIDENCE.json`. Reduced-capacity memcheck: **6 passed, zero errors**. Capture hashes identify that build, not subsequent rebuilds.
+`tests/test_native_engine_qsa_full_capacity.py`: **6 passed in 22.61s**. Four cases cover FP32/INT8 × ggml_cpu/strata, each progressively populated to 65,536, 131,072 and 262,144 positions. All execute the final legal step and reject overflow without changing state. History is a controlled prepared snapshot using actual layer-3 projection weights, not 262K sequential checkpoint tokens. Full-capacity tracked layer device bytes: 85,186,704 FP32 / 78,960,784 INT8; final host backing+metadata: 1,073,776,728 / 276,858,968 bytes. One physical cache slot safely handles 3–6 selected historical pages per measured step. INT8 decoded-oracle errors (~1e-7) are separate from its measured ~1e-3 FP32 storage-policy difference. Raw evidence: `research/native_engine/artifacts/wp6_full_capacity_gpu1/`; summary `WP6_FULL_CAPACITY.md` and `WP6_FULL_CAPACITY_EVIDENCE.json`. Reduced-capacity memcheck: **6 passed, zero errors**. Capture hashes identify that build, not subsequent rebuilds.
 
 ### WP8 independent sampler and generation
 

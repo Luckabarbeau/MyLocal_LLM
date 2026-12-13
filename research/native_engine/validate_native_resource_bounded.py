@@ -252,7 +252,7 @@ def main():
     ap.add_argument('--reverse', action='store_true',
                     help='run the candidate placement first (page-cache fairness)')
     ap.add_argument('--allow-full-model', action='store_true')
-    ap.add_argument('--out', default='logs/native_validation')
+    ap.add_argument('--out', default='research/native_engine/artifacts/native_validation')
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

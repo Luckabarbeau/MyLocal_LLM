@@ -28,7 +28,7 @@ sh ops/preflight/rocm/run_r9700_preflight.sh -u devtools/perf/model_b/benchmark_
   --runtime-profile consumer-gpu --query-chunk 1536 \
   --warmup-iterations 1 --repeat-iterations 3 \
   --optimizer-step --optimizer-kind hybrid-muon --lr 1.5e-4 \
-  --output logs/r9700_8k_warm_baseline.json
+  --output research/rocm_model_b/artifacts/performance/r9700_8k_warm_baseline.json
 ```
 
 The optimizer is constructed before warm-up and updated once after the measured
@@ -57,10 +57,10 @@ A card's peak BF16 FLOPS cannot directly establish training tokens/s.
 
 Additional artifacts:
 
-- `logs/r9700_8k_profile.json`: deferred global-branch events.
-- `logs/r9700_8k_cpu.prof`: Python cProfile, including imports and warm-up.
-- `logs/r9700_8k_operations.json`: intrusive synchronized operation timings.
-- `logs/r9700_8k_ffn_detail.json`: same with `MINI_LLM_MOE_DETAIL_PROFILE=1`.
+- `research/rocm_model_b/artifacts/performance/r9700_8k_profile.json`: deferred global-branch events.
+- `research/rocm_model_b/artifacts/performance/r9700_8k_cpu.prof`: Python cProfile, including imports and warm-up.
+- `research/rocm_model_b/artifacts/performance/r9700_8k_operations.json`: intrusive synchronized operation timings.
+- `research/rocm_model_b/artifacts/performance/r9700_8k_ffn_detail.json`: same with `MINI_LLM_MOE_DETAIL_PROFILE=1`.
 
 Use `--profile-operations --repeat-iterations 1` in place of the baseline's
 optimizer options for coarse profiling. Add `MINI_LLM_MOE_DETAIL_PROFILE=1`

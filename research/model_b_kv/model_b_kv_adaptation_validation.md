@@ -29,7 +29,7 @@ Preserve is the conservative entry policy: the probes were both stable, and ther
 
 The compact held-out check used 12 synthetic prompts and two Natural V2 LongEducation documents, not the full production benchmark. Natural CE at 65K was **1.781675 → 1.777550** with preserve and **1.785508** with reset. The net 8K→65K gain remained negative (**−0.003331 → −0.003175 / −0.001551** nats/target). At synthetic distance 64K, average correct-target log probability was **−11.0385 → −11.0824 / −11.1771**, and mean target rank **3124.5 → 3541 / 3627.5**. This is mixed evidence, not a retrieval improvement. Short-context Natural 512 CE worsened by about 0.005 on both branches. A broader fixed predictive population and ordinary-training control are still needed for promotion. Do not adjust the objective to maximize divergence, and do not promote based on this smoke test.
 
-Machine-readable outputs: `logs/model_b_kv_adaptation_validation/{rtx5080_parity.json,rtx5070ti_parity.json,checkpoint_audit.json,compact_benchmarks.json,specialization_summary.json}` and the per-layer specialization JSON, update JSONL, and per-GPU diagnostics in that directory.
+Machine-readable outputs: `research/model_b_kv/artifacts/model_b_kv_adaptation_validation/{rtx5080_parity.json,rtx5070ti_parity.json,checkpoint_audit.json,compact_benchmarks.json,specialization_summary.json}` and the per-layer specialization JSON, update JSONL, and per-GPU diagnostics in that directory.
 
 ## Launch a post-benchmark pilot
 
@@ -130,7 +130,7 @@ MINI_LLM_BACKEND=numpy CUDA_VISIBLE_DEVICES=-1 OPENBLAS_NUM_THREADS=1 OMP_NUM_TH
   tests/test_heterogeneous_production.py -k 'not checkpoint_restores_peer_membership_and_next_full_update'
 
 CKPT=checkpoints/model_b_kv_adaptation_validation
-LOG=logs/model_b_kv_adaptation_validation
+LOG=research/model_b_kv/artifacts/model_b_kv_adaptation_validation
 for device in 0 1; do
   CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=$device OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
     .venv/bin/python -m research.model_b_kv.validate_model_b_kv_adaptation "$CKPT/source_30085" \

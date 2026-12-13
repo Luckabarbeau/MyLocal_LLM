@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 from mini_llm.external.qwen4exp_chat import ChatSession, render_chat
-from scripts.serve_qwen4exp import Service
+from apps.experimental.qwen4exp.serve_qwen4exp import Service
 
 
 class Characters:
@@ -188,7 +188,7 @@ def test_reasoning_must_be_optional_string(bad):
 
 
 def test_serving_help_is_import_safe():
-    script = Path(__file__).resolve().parents[1] / 'scripts/serve_qwen4exp.py'
+    script = Path(__file__).resolve().parents[1] / 'apps/experimental/qwen4exp/serve_qwen4exp.py'
     result = subprocess.run([sys.executable, str(script), '--help'], capture_output=True,
                             text=True, check=True, timeout=10)
     for option in ('--qsa-state-storage', '--host-state-budget-gib', '--prefill-chunk-size'):
@@ -198,7 +198,7 @@ def test_serving_help_is_import_safe():
 @pytest.fixture(scope='module')
 def checkpoint_tokenizer():
     # Header/tokenizer only: never import or instantiate the production model.
-    from scripts.serve_qwen4exp import MODEL
+    from apps.experimental.qwen4exp.serve_qwen4exp import MODEL
     from mini_llm.external.gguf_store import MultiShardTensorStore
     from mini_llm.external.gguf_tokenizer import load_gguf_tokenizer
     if not Path(MODEL).exists():

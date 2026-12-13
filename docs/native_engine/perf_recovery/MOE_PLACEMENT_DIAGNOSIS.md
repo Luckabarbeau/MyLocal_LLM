@@ -54,7 +54,7 @@ Machine-readable evidence:
   layers and four tokens; every boundary/route metric and relevant score margins.
 
 Raw activation/byte/scale snapshots are gitignored, not model weight copies:
-`logs/native_validation/placement_trajectory/20261125T194404/`.
+`research/native_engine/artifacts/native_validation/placement_trajectory/20261125T194404/`.
 The actual per-expert boundary/quantizer arrays are in
 `actual_first_boundaries.npz`. Regenerate the trajectory before actual replay if
 these local artifacts are absent.
@@ -214,7 +214,7 @@ MINI_LLM_PLACEMENT_PROBE_REPORT=docs/native_engine/perf_recovery/CONTROLLED_PLAC
 MINI_LLM_DECODER_CHECKPOINT=1 MINI_LLM_ACTUAL_PLACEMENT_REPORT=docs/native_engine/perf_recovery/ACTUAL_FIRST_PLACEMENT_DIVERGENCE.json .venv/bin/python -m pytest -q tests/test_native_actual_placement_probe.py
 MINI_LLM_MOE_CHECKPOINT=1 .venv/bin/python -m pytest -q tests/test_native_engine_moe.py tests/test_native_engine_cpu_experts.py tests/test_native_engine_moe_chaining.py tests/test_native_moe_parallel_route.py tests/test_native_moe_residency.py tests/test_native_moe_shared_workers.py tests/test_native_moe_arithmetic_probe.py tests/test_native_moe_placement_probe.py tests/test_native_placement_trajectory.py tests/test_native_expert_placement.py tests/test_native_resource_validation.py
 MINI_LLM_DECODER_CHECKPOINT=1 compute-sanitizer --tool memcheck --error-exitcode 99 .venv/bin/python -m pytest -q tests/test_native_moe_arithmetic_probe.py tests/test_native_moe_placement_probe.py tests/test_native_actual_placement_probe.py tests/test_native_moe_residency.py
-MINI_LLM_DECODER_CHECKPOINT=1 MINI_LLM_NATIVE_BASELINE=logs/native_recovery_baseline/build/libmini_llm_native.so .venv/bin/python -m pytest -q tests/test_native_recovery_checkpoint.py
+MINI_LLM_DECODER_CHECKPOINT=1 MINI_LLM_NATIVE_BASELINE=research/native_engine/artifacts/native_recovery_baseline/build/libmini_llm_native.so .venv/bin/python -m pytest -q tests/test_native_recovery_checkpoint.py
 MINI_LLM_BACKEND=numpy .venv/bin/python -m pytest -q tests/test_native_expert_placement.py tests/test_native_resource_validation.py tests/test_native_placement_trajectory.py
 ```
 

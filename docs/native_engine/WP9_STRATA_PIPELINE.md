@@ -7,13 +7,13 @@ reference implementation, **not a Strata-equivalent production pipeline**.
 The default `--backend python` and the existing experimental native execution
 paths are unchanged by this integration.
 
-`--backend strata-native` in `scripts/serve_qwen4exp.py` now launches the full
+`--backend strata-native` in `apps/experimental/qwen4exp/serve_qwen4exp.py` now launches the full
 pinned upstream HTTP service with the full source-built upstream engine:
 
 ```sh
-.venv/bin/python scripts/serve_qwen4exp.py --backend strata-native --strata-dry-run
+.venv/bin/python apps/experimental/qwen4exp/serve_qwen4exp.py --backend strata-native --strata-dry-run
 # Only once the RAM gate permits production startup:
-.venv/bin/python scripts/serve_qwen4exp.py --backend strata-native --port 8080 \
+.venv/bin/python apps/experimental/qwen4exp/serve_qwen4exp.py --backend strata-native --port 8080 \
   --strata-log strata-native-engine.log
 ```
 

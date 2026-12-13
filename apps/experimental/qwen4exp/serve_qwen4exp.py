@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """OpenAI-compatible chat server for the native Qwen4Exp IQ3_S engine.
 
-This is the served version of scripts/chat_qwen4exp.py: one resident model, one
+This is the served version of apps/experimental/qwen4exp/chat_qwen4exp.py: one resident model, one
 conversation, one request at a time, with conversation-prefix state reuse kept
 across turns. The configuration baked in is the best measured decode setup from
 the 0281-0333 campaign: the 0321 control (native ggml_pool CPU experts with 19
@@ -30,7 +30,7 @@ import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 
 MODEL = ('/home/lucka/softwares/local_llm_lab_north_v7/local_llm_lab/models/'

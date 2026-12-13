@@ -79,7 +79,7 @@ The harness started a new session, signaled only its owned process group, waited
 
 - `scripts/run_qwen4exp_serving_benchmark.py`: explicit `--gpu-uuid`, inheritance only from a single full UUID mask, no GPU-index/implicit-GPU0 default; Python remains default backend. Forward native libraries, four budgets, page/thread/seed/queue options, backend and model. Share experiment deadline across startup/client; retain launch/error/exit artifacts and existing owned-process cleanup.
 - `scripts/benchmark_qwen4exp_serving.py`: positive `--max-requests` now applies to live workloads as well as replay, so the request bound is enforced rather than merely documented.
-- `scripts/serve_qwen4exp.py`: after observing the real log's misleading Python cache/19-worker banner, corrected only native startup reporting to show CPU mmap experts, native threads and native budgets. The measured run predates this banner-only correction; health/metrics were already correct. No generation/backend change.
+- `apps/experimental/qwen4exp/serve_qwen4exp.py`: after observing the real log's misleading Python cache/19-worker banner, corrected only native startup reporting to show CPU mmap experts, native threads and native budgets. The measured run predates this banner-only correction; health/metrics were already correct. No generation/backend change.
 - `tests/test_run_qwen4exp_serving_benchmark.py`: CPU-only mocked subprocess command/env checks, explicit/inherited UUID, reject index/multi-device masks, Python default, native forwarding/model sizing, client timeout cleanup, existing-listener refusal, live request cap.
 - `tests/test_native_http.py`: finite real-handler/mock-worker repeated-prompt checkpoint metrics and accurate native banner/lifetime regression.
 

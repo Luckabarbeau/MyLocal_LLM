@@ -20,7 +20,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts.profile_qwen4exp_prefill import MemorySampler, PrefillTrace, digest, resources
-from scripts.serve_qwen4exp import BEST_ENV, MODEL
+from apps.experimental.qwen4exp.serve_qwen4exp import BEST_ENV, MODEL
 from scripts.validate_qwen4exp_prefill import placement, production_options, retire, write_report
 
 POSITIONS = '1023,1024,1025,2047,2048,2049,2050,2051,2052,2053,3072,4096,8192'
@@ -220,7 +220,7 @@ def main(argv=None):
     sources = [
         'scripts/benchmark_qwen4exp_decode_transition.py',
         'scripts/profile_qwen4exp_prefill.py', 'scripts/validate_qwen4exp_prefill.py',
-        'scripts/serve_qwen4exp.py', 'mini_llm/external/qwen4exp_model.py',
+        'apps/experimental/qwen4exp/serve_qwen4exp.py', 'mini_llm/external/qwen4exp_model.py',
         'mini_llm/external/qwen4exp_attention.py', 'mini_llm/external/qwen4exp_hoststate.py',
         'mini_llm/external/qwen4exp_prompt_checkpoint.py',
         'mini_llm/external/qwen4exp_qsa_block_graph.py',

@@ -18,7 +18,7 @@
   "rolling": "checkpoints/model_b_65k_supervised_token_mix_extended_kv_offload_after_kv_adapt",
   "expected_steps": {"A": 29150, "M": 29150, "O275": 29275, "O276": 29276, "B": 30085, "C": 35950},
   "early_steps": [35980, 35986],
-  "early_partial": "logs/model_b_65k_supervised_token_mix_extended_kv_offload_after_kv_adapt.kv_motion_step_35985.json",
+  "early_partial": "research/model_b_kv/artifacts/attention-evolution/model_b_65k_supervised_token_mix_extended_kv_offload_after_kv_adapt.kv_motion_step_35985.json",
   "checkpoint_search": "checkpoints",
   "production_log_stem": "logs/model_b_65k_supervised_token_mix_extended_kv_offload_after_kv_adapt",
   "benchmark_configs": [
@@ -27,8 +27,8 @@
   ],
   "previous_validation": [
     "logs/model_b_65k_supervised_token_mix_extended_kv_offload.val_fixed_mixed.csv",
-    "logs/model_b_kv_adapt_lr1e3_10k/adapt.val_fixed_mixed.csv",
-    "logs/model_b_kv_adapt_adamw_lr1e3/adapt.val_fixed_mixed.csv",
-    "logs/model_b_kv_adapt_adamw_lr3e4_resume/adapt.val_fixed_mixed.csv"
+    "research/model_b_kv/artifacts/model_b_kv_adapt_lr1e3_10k/adapt.val_fixed_mixed.csv",
+    "research/model_b_kv/artifacts/model_b_kv_adapt_adamw_lr1e3/adapt.val_fixed_mixed.csv",
+    "research/model_b_kv/artifacts/model_b_kv_adapt_adamw_lr3e4_resume/adapt.val_fixed_mixed.csv"
   ]
 }

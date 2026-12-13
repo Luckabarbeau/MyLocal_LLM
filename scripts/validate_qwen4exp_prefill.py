@@ -36,7 +36,7 @@ import traceback
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 # Importing the launcher does not load the backend, checkpoint or HTTP server.
-from scripts.serve_qwen4exp import BEST_ENV, MODEL, GiB, byte_budget
+from apps.experimental.qwen4exp.serve_qwen4exp import BEST_ENV, MODEL, GiB, byte_budget
 
 
 def parser():

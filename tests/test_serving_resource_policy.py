@@ -7,7 +7,7 @@ import pytest
 from mini_llm.ops.serving_resource_policy import (
     GiB, MiB, max_resident_budget, post_model_source_budget,
 )
-from scripts import serve_qwen4exp as serving
+from apps.experimental.qwen4exp import serve_qwen4exp as serving
 
 
 def headers():

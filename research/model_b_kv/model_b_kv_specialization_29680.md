@@ -21,7 +21,7 @@ The latest completed save when sampled was `model_b_65k_supervised_token_mix_ext
 | `model_b_65k_supervised_token_mix_extended_kv_offload.previous` | 29,675 | 29,725 | 68,906,627,961 | 1,603,113,464 | Previous production save |
 | `model_b_65k_supervised_token_mix_extended_kv_offload` | 29,680 | 29,730 | 68,921,392,902 | 1,617,878,405 | Latest completed save analyzed |
 
-The original and latest `.zip` archives matched their directory counterparts on the training-state SHA-256, optimizer step and KV count; they add no exposure milestones. Four configuration-only recovery directories were excluded, listed in the [inventory JSON](../../logs/model_b_kv_specialization_study/checkpoint_inventory.json). The active and previous directories were pinned by open file descriptors before tensor reads to avoid mixing snapshots during publication. The independent step-28,300 fork is included in the raw data for completeness; its drift is referenced to step 29,150 for consistency, not to its own initialization.
+The original and latest `.zip` archives matched their directory counterparts on the training-state SHA-256, optimizer step and KV count; they add no exposure milestones. Four configuration-only recovery directories were excluded, listed in the [inventory JSON](artifacts/model_b_kv_specialization_study/checkpoint_inventory.json). The active and previous directories were pinned by open file descriptors before tensor reads to avoid mixing snapshots during publication. The independent step-28,300 fork is included in the raw data for completeness; its drift is referenced to step 29,150 for consistency, not to its own initialization.
 
 ## Drift and attention patterns
 
@@ -63,7 +63,7 @@ The right scale for interpreting sibling specialization is the separation that a
 
 The normalized Frobenius distance is not a percentage change from initialization: two equal-norm orthogonal matrices give `sqrt(2)` (141.4%). The original heads were close to orthogonal as flattened weights, even though their column spaces had some overlap. That separation is almost unchanged across former groups. Within a group, typical sibling separation is only about **1/19 of the original K separation** and **1/22 of the original V separation**. Sparse Q1 is closer still: its divergence from the extended-local sibling is **4.57% K / 5.11% V**. Taken together, the 16 heads still form four distinct families; the new directions within each family are measurable but much weaker than the separation already present at migration.
 
-Median original cross-group overlaps at ranks 8/16/32 were **5.39% / 5.61% / 7.78% for K** and **1.51% / 3.04% / 5.72% for V**. See the [cross-group subspace JSON](../../logs/model_b_kv_specialization_study/cross_group_subspace.json) for per-layer pairs, all four ranks, means, medians, standard deviations and percentiles at both checkpoints. This is a comparison of **variation between heads**, not a comparison with the drift of a four-KV control trained on the same additional 1.618B tokens.
+Median original cross-group overlaps at ranks 8/16/32 were **5.39% / 5.61% / 7.78% for K** and **1.51% / 3.04% / 5.72% for V**. See the [cross-group subspace JSON](artifacts/model_b_kv_specialization_study/cross_group_subspace.json) for per-layer pairs, all four ranks, means, medians, standard deviations and percentiles at both checkpoints. This is a comparison of **variation between heads**, not a comparison with the drift of a four-KV control trained on the same additional 1.618B tokens.
 
 ## Subspaces and effective operators
 
@@ -92,16 +92,16 @@ The large continuation milestones give similar shares (K about **1.7%**, V about
 
 ## Artifacts and reproduction
 
-- [Per-checkpoint inventory](../../logs/model_b_kv_specialization_study/checkpoint_inventory.json) and [aggregate statistics](../../logs/model_b_kv_specialization_study/aggregate.json) include means, medians, population SD, P10/P25/P75/P90 and extrema.
-- [Latest per-layer/head data](../../logs/model_b_kv_specialization_study/model_b_65k_supervised_token_mix_extended_kv_offload.json), including all 16×16 cosines, sibling divergence, spectra, principal angles and operator terms. There are 12 per-checkpoint JSONs, including off-lineage controls. Use the filenames in `aggregate.json`.
-- Plots: **weight cosine** [K](../../logs/model_b_kv_specialization_study/plots/k-weight-cosine-all-layers.svg) / [V](../../logs/model_b_kv_specialization_study/plots/v-weight-cosine-all-layers.svg); **full subspace** [K](../../logs/model_b_kv_specialization_study/plots/k-sibling-overlap-full.svg) / [V](../../logs/model_b_kv_specialization_study/plots/v-sibling-overlap-full.svg); **layer drift** [K](../../logs/model_b_kv_specialization_study/plots/k-by-layer.svg) / [V](../../logs/model_b_kv_specialization_study/plots/v-by-layer.svg); **sibling-divergence trajectory** [K](../../logs/model_b_kv_specialization_study/plots/k-siblings-vs-tokens.svg) / [V](../../logs/model_b_kv_specialization_study/plots/v-siblings-vs-tokens.svg); [collective rank](../../logs/model_b_kv_specialization_study/plots/collective-rank-vs-tokens.svg), [sparse momentum share](../../logs/model_b_kv_specialization_study/plots/sparse-momentum-vs-tokens.svg). Rank-8/16/32 overlaps and per-pattern drift plots are in the same `plots` directory.
+- [Per-checkpoint inventory](artifacts/model_b_kv_specialization_study/checkpoint_inventory.json) and [aggregate statistics](artifacts/model_b_kv_specialization_study/aggregate.json) include means, medians, population SD, P10/P25/P75/P90 and extrema.
+- [Latest per-layer/head data](artifacts/model_b_kv_specialization_study/model_b_65k_supervised_token_mix_extended_kv_offload.json), including all 16×16 cosines, sibling divergence, spectra, principal angles and operator terms. There are 12 per-checkpoint JSONs, including off-lineage controls. Use the filenames in `aggregate.json`.
+- Plots: **weight cosine** [K](artifacts/model_b_kv_specialization_study/plots/k-weight-cosine-all-layers.svg) / [V](artifacts/model_b_kv_specialization_study/plots/v-weight-cosine-all-layers.svg); **full subspace** [K](artifacts/model_b_kv_specialization_study/plots/k-sibling-overlap-full.svg) / [V](artifacts/model_b_kv_specialization_study/plots/v-sibling-overlap-full.svg); **layer drift** [K](artifacts/model_b_kv_specialization_study/plots/k-by-layer.svg) / [V](artifacts/model_b_kv_specialization_study/plots/v-by-layer.svg); **sibling-divergence trajectory** [K](artifacts/model_b_kv_specialization_study/plots/k-siblings-vs-tokens.svg) / [V](artifacts/model_b_kv_specialization_study/plots/v-siblings-vs-tokens.svg); [collective rank](artifacts/model_b_kv_specialization_study/plots/collective-rank-vs-tokens.svg), [sparse momentum share](artifacts/model_b_kv_specialization_study/plots/sparse-momentum-vs-tokens.svg). Rank-8/16/32 overlaps and per-pattern drift plots are in the same `plots` directory.
 
 ```sh
 env MINI_LLM_BACKEND=numpy OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
   nice -n 10 .venv/bin/python -m research.model_b_kv.analyze_model_b_kv_specialization \
-  --inventory docs/research/model_b_kv_specialization_inventory.json \
-  --output logs/model_b_kv_specialization_repro
-.venv/bin/python -m research.model_b_kv.plot_model_b_kv_specialization logs/model_b_kv_specialization_repro
+  --inventory research/model_b_kv/model_b_kv_specialization_inventory.json \
+  --output research/model_b_kv/artifacts/model_b_kv_specialization_repro
+.venv/bin/python -m research.model_b_kv.plot_model_b_kv_specialization research/model_b_kv/artifacts/model_b_kv_specialization_repro
 ```
 
 This reads the snapshots present at execution time, so rotating production paths may select newer saves. The data files capture the exact selected counters and training-state digest. To reproduce the step-29,680 save specifically, its matching archive is `checkpoints/model_b_65k_supervised_token_mix_extended_kv_offload.zip`; extract only to a separate analysis directory if needed. Verification: six CPU tests passed (one CUDA test skipped), along with a data-schema check across all snapshots and XML parsing of all 18 generated SVGs.

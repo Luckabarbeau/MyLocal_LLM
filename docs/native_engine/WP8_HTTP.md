@@ -2,7 +2,7 @@
 
 ## Scope
 
-`scripts/serve_qwen4exp.py` retains Python as the default (`--backend python`).
+`apps/experimental/qwen4exp/serve_qwen4exp.py` retains Python as the default (`--backend python`).
 `--backend native` explicitly selects `NativeDecoder.open`, a native `Sampler`
 and `NativeChatSession`; it never falls back to the Python model. The same HTTP
 handler, routes, authentication, WebUI, and serial `Service` lock serve both owners.

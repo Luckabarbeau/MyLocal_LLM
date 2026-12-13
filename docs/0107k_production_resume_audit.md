@@ -26,8 +26,7 @@ and additionally compares pooling dispatches against fused pooling executions.
 Production model, optimizer and training-loop code were not edited in this task.
 
 Output checkpoint: `checkpoints/model_b_batch1_8k_r9700_production_audit_01`.
-CSV: `logs/model_b_batch1_8k_r9700_production_audit_01.csv`.
-Audit: `logs/model_b_batch1_8k_r9700_production_audit_01_fastpaths.json`.
+Archived evidence: [CSV](../research/rocm_model_b/artifacts/training-probes/model_b_batch1_8k_r9700_production_audit_01/model_b_batch1_8k_r9700_production_audit_01.csv) and [audit JSON](../research/rocm_model_b/artifacts/training-probes/model_b_batch1_8k_r9700_production_audit_01/model_b_batch1_8k_r9700_production_audit_01_fastpaths.json).
 The audit JSON includes the complete exact training argument list.
 
 **Passed**: restored state, processed ten real microbatches, applied one optimizer
@@ -60,8 +59,8 @@ Ran the same CLI without hooks, changing only output paths to fresh
 console and preserved the child exit code. Training exited successfully.
 
 - Checkpoint: `checkpoints/model_b_batch1_8k_r9700_production_timing_01`
-- CSV: `logs/model_b_batch1_8k_r9700_production_timing_01.csv`
-- Console: `logs/model_b_batch1_8k_r9700_production_timing_01_console.txt`
+- Archived [CSV](../research/rocm_model_b/artifacts/training-probes/model_b_batch1_8k_r9700_production_timing_01/model_b_batch1_8k_r9700_production_timing_01.csv)
+- Archived [console](../research/rocm_model_b/artifacts/training-probes/model_b_batch1_8k_r9700_production_timing_01/model_b_batch1_8k_r9700_production_timing_01_console.txt)
 
 | Metric | Result |
 |---|---:|

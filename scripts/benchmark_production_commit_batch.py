@@ -16,7 +16,7 @@ sys.path.insert(0,str(ROOT))
 
 
 def worker(policy, argv, comparison):
-    from scripts import serve_qwen4exp as server
+    from apps.experimental.qwen4exp import serve_qwen4exp as server
     original=server.Service.stream
     def stream(self,*args,**kwargs):
         key = ('MINI_LLM_QSA_HOST_COMMIT_BATCH' if comparison == 'commit' else
@@ -35,7 +35,7 @@ def main():
     parser.add_argument('--port',type=int,default=8096)
     parser.add_argument('--comparison',choices=['commit','index'],default='commit')
     args=parser.parse_args()
-    saved=json.loads((ROOT/'logs/production_8095_20261129/launch.json').read_text())
+    saved=json.loads((ROOT/'research/qwen4exp/artifacts/serving/production_8095_20261129/launch.json').read_text())
     argv=saved['argv'][3:]
     argv[argv.index('--port')+1]=str(args.port)
     if args.worker:
@@ -45,7 +45,7 @@ def main():
         probe.bind(('127.0.0.1',args.port))
     args.output.mkdir(parents=True,exist_ok=False)
     policy=args.output/'policy.json'; policy.write_text('{"enabled":"0"}')
-    prior=json.loads((ROOT/'logs/production_profile_20261129/result.json').read_text())
+    prior=json.loads((ROOT/'research/qwen4exp/artifacts/serving/production_profile_20261129/result.json').read_text())
     env=dict(os.environ,**saved['environment'])
     env.update(PYTHONPATH=str(ROOT),PYTHONUNBUFFERED='1',MINI_LLM_QSA_DECODE_KERNEL='splitk',
                MINI_LLM_QSA_HOST_COMMIT_BATCH='1' if args.comparison=='index' else '0')

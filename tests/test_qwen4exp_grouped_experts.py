@@ -15,7 +15,7 @@ pytestmark = [pytest.mark.gpu, pytest.mark.skipif(BACKEND_NAME != 'cupy', reason
 
 
 def setup(monkeypatch, service):
-    from scripts.serve_qwen4exp import GGML_CPU
+    from apps.experimental.qwen4exp.serve_qwen4exp import GGML_CPU
     if not Path(GGML_CPU).is_file():
         pytest.skip('Pinned GGML CPU library unavailable')
     for name, value in {

@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-from scripts import serve_qwen4exp as serving
+from apps.experimental.qwen4exp import serve_qwen4exp as serving
 
 
 def args(**kw):

@@ -27,12 +27,12 @@ def main():
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',8096))
     args.output.mkdir(parents=True,exist_ok=False)
-    saved=json.loads((ROOT/'logs/production_8095_20261129/launch.json').read_text())
-    manifest=json.loads((ROOT/'logs/strata_original_policy_20261129/workload.json').read_text())
+    saved=json.loads((ROOT/'research/qwen4exp/artifacts/serving/production_8095_20261129/launch.json').read_text())
+    manifest=json.loads((ROOT/'research/qwen4exp/artifacts/serving/strata_original_policy_20261129/workload.json').read_text())
     env=dict(os.environ,**saved['environment'])
     env.update(PYTHONPATH=str(ROOT),PYTHONUNBUFFERED='1',MINI_LLM_QSA_DECODE_KERNEL='splitk',
                MINI_LLM_QSA_HOST_COMMIT_BATCH='1')
-    argv=[sys.executable,'-u','scripts/serve_qwen4exp.py','--memory-policy','max-resident',
+    argv=[sys.executable,'-u','apps/experimental/qwen4exp/serve_qwen4exp.py','--memory-policy','max-resident',
           '--host','127.0.0.1','--port','8096','--context','262144',
           '--prefill-chunk-size','8192','--qsa-state-storage','host','--cache-gib','auto',
           '--cpu-workers','15','--prefill-experts','triton','--expert-placement','warm-frozen',

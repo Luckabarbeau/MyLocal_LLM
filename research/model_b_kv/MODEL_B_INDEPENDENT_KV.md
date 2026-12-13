@@ -72,7 +72,7 @@ step (median K/V relative update 0.0305% vs 0.0386%). Both clipped heavily
 (first-step scale 0.0419 for either expansion vs 0.0492 in control); this is
 **not** a production 512-microbatch clipping measurement. The three updates
 are diagnostics, not evidence of a generalization advantage or a reason to
-reset the rest of the optimizer. See [update JSON](../logs/model_b_kv_5080_muon_v2.json).
+reset the rest of the optimizer. See [update JSON](artifacts/independent-kv/model_b_kv_5080_muon_v2.json).
 
 ## Numerical and hardware validation
 
@@ -147,8 +147,8 @@ has no step-29,169 weights, so this is a shape/payload replay, not an exact
 numerical replay of the crashed training step. A separate two-update CUDA
 trainer smoke with the full 512-draw settings finished at step 29,153 and
 saved `checkpoints/model_b_kv_segmented_replay_smoke`. See the
-[batch probe](../logs/model_b_kv_replay_offload_smoke/captured_65k_segment_parity.json)
-and [trainer CSV](../logs/model_b_kv_replay_offload_smoke/train.csv).
+[batch probe](artifacts/independent-kv/model_b_kv_replay_offload_smoke/captured_65k_segment_parity.json)
+and [trainer CSV](artifacts/independent-kv/model_b_kv_replay_offload_smoke/train.csv).
 
 ### Experimental asynchronous activation offload
 
@@ -174,7 +174,7 @@ captured 65K batch using the step-29,275 weights, warm forward plus backward
 was 3.43 s with segmented replay and 2.91 s with offload (excluding the LM
 head in both). CuPy reserved memory after backward fell from 9.01 to 8.01 GiB;
 loss was identical and the maximum per-tensor relative L2 gradient error was
-1.74e-7. See the [batch probe](../logs/model_b_kv_replay_offload_smoke/captured_65k_async_offload_29275.json).
+1.74e-7. See the [batch probe](artifacts/independent-kv/model_b_kv_replay_offload_smoke/captured_65k_async_offload_29275.json).
 A separate full 512-draw, two-GPU update completed at step 29,276, processed
 2,468,310 supervised tokens, and saved `checkpoints/model_b_kv_async_offload_smoke_29276`.
 That one update establishes compatibility, not a sustained throughput gain.
@@ -188,7 +188,7 @@ saved GPU inputs added 512 MiB of reserved CuPy memory after backward
 GPU, cutting round-trip traffic from 9 to 8 GiB. Loss matched exactly;
 maximum relative L2 gradient error was 1.32e-7. Warm forward plus backward
 was 2.92 versus 2.85 s in a single paired probe, not enough to establish a
-throughput gain. See the [keep-count probe](../logs/model_b_kv_replay_offload_smoke/captured_65k_keep_layers_29276.json).
+throughput gain. See the [keep-count probe](artifacts/independent-kv/model_b_kv_replay_offload_smoke/captured_65k_keep_layers_29276.json).
 
 To rerun the GPU regression tests:
 
@@ -240,6 +240,8 @@ output names. The commands below refer to the locally validated run.
 base=checkpoints/model_b_65k_supervised_token_mix
 dup=checkpoints/model_b_kv_trial_29150_duplicate
 reset=checkpoints/model_b_kv_trial_29150_reset
+mkdir -p research/model_b_kv/artifacts/reproductions
+out=$(mktemp -d research/model_b_kv/artifacts/reproductions/independent-kv.XXXXXX) || exit 1
 .venv/bin/python -m mini_llm.checkpoint.model_b_kv "$base" "$dup" --optimizer-state duplicate
 .venv/bin/python -m mini_llm.checkpoint.model_b_kv "$base" "$reset" --optimizer-state reset
 export OPENBLAS_NUM_THREADS=1 CUDA_DEVICE_ORDER=PCI_BUS_ID NATIVE_GPU_LOG=0
@@ -247,17 +249,17 @@ export OPENBLAS_NUM_THREADS=1 CUDA_DEVICE_ORDER=PCI_BUS_ID NATIVE_GPU_LOG=0
 CUDA_VISIBLE_DEVICES=0 .venv/bin/python -m research.model_b_kv.probe_model_b_kv "$base" "$dup" "$reset" \
   --lengths 512 --updates 3 --packed --diagnostics \
   --shard token_shards_ensemble_32k_mixed/python_edu/file_00000/train_shard_00000.bin \
-  --output logs/model_b_kv_5080_muon_v2.json
+  --output "$out/model_b_kv_5080_muon_v2.json"
 CUDA_VISIBLE_DEVICES=1 .venv/bin/python -m research.model_b_kv.probe_model_b_kv "$base" "$dup" \
   --lengths 128 512 1024 --grouped --packed --diagnostics \
   --shard token_shards_ensemble_32k_mixed/wikipedia/file_00000/train_shard_00000.bin \
-  --output logs/model_b_kv_5070ti_grouped_v1.json
+  --output "$out/model_b_kv_5070ti_grouped_v1.json"
 CUDA_VISIBLE_DEVICES=1 .venv/bin/python -m research.model_b_kv.probe_model_b_kv "$base" "$dup" \
   --lengths 4096 8192 16384 32768 65536 --diagnostics \
   --shard token_shards_ensemble_32k_mixed/long_uk_hansard/train_shard_00000.bin \
-  --output logs/model_b_kv_5070ti_long_v1.json
+  --output "$out/model_b_kv_5070ti_long_v1.json"
 CUDA_VISIBLE_DEVICES=1 .venv/bin/python -m research.model_b_kv.evaluate_model_b_kv "$base" "$reset" \
-  --output logs/model_b_kv_zero_token_v1.json
+  --output "$out/model_b_kv_zero_token_v1.json"
 CUDA_VISIBLE_DEVICES=1 MINI_LLM_BACKEND=cupy .venv/bin/python -m pytest -q \
   tests/test_model_b_independent_kv.py::test_triton_local_gradients_reduce_to_gqa \
   tests/test_native_dual_cuda_graph_decode.py tests/test_triton_dual_resolution_local_0102b.py
@@ -286,10 +288,10 @@ locations, and measure progress by subtracting 67,303,514,497 from the saved
 saved milestones, never on example targets used for optimization. Run the
 extended suite only after stability and a useful signal are established.
 
-- [65K gradient data](../logs/model_b_kv_5070ti_long_v1.json), [final-region gradients](../logs/model_b_kv_5070ti_target_tail_v1.json), [synthetic answer gradient input manifest](../logs/model_b_kv_synthetic_targets_v1/manifest.json)
-- [RTX 5080 timings](../logs/model_b_kv_5080_long_v1.json), [RTX 5070 Ti timings](../logs/model_b_kv_5070ti_warm_v1.json), [inference timing and cache bytes](../logs/model_b_kv_5080_inference_v1.json)
-- [Zero-token benchmarks](../logs/model_b_kv_zero_token_v1.json), [dual-GPU smoke CSVs](../logs/model_b_kv_dual_cuda_smoke_v1/)
-- [Plots](../logs/model_b_kv_figures_v1/), regenerated by `python -m research.model_b_kv.plot_model_b_kv --help`. The plots show measured data only, not a fabricated training curve.
+- [65K gradient data](artifacts/independent-kv/model_b_kv_5070ti_long_v1.json), [final-region gradients](artifacts/independent-kv/model_b_kv_5070ti_target_tail_v1.json), [synthetic answer gradient input manifest](artifacts/model_b_kv_synthetic_targets_v1/manifest.json)
+- [RTX 5080 timings](artifacts/independent-kv/model_b_kv_5080_long_v1.json), [RTX 5070 Ti timings](artifacts/independent-kv/model_b_kv_5070ti_warm_v1.json), [inference timing and cache bytes](artifacts/independent-kv/model_b_kv_5080_inference_v1.json)
+- [Zero-token benchmarks](artifacts/independent-kv/model_b_kv_zero_token_v1.json), [dual-GPU smoke CSVs](artifacts/independent-kv/model_b_kv_dual_cuda_smoke_v1)
+- [Plots](artifacts/independent-kv/model_b_kv_figures_v1), regenerated by `python -m research.model_b_kv.plot_model_b_kv --help`. The plots show measured data only, not a fabricated training curve.
 
 Validation: **63 passed, 2 skipped** in focused CPU regressions and **15 passed**
 in native CUDA regressions. A broader CPU run had one pre-existing mismatch:

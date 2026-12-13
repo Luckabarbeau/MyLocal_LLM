@@ -314,10 +314,10 @@ Each chooses a fresh timestamped output directory and never saves a production c
 
 Verified run artifacts:
 
-- `logs/lr_gpu_16200_20261115_170243/report.json`: factorial ablation, full parameter/layer/component gradients, masks/data hashes, runtime/resume contract.
+- `research/rocm_model_b/artifacts/optimizer/lr_gpu_16200_20261115_170243/report.json`: factorial ablation, full parameter/layer/component gradients, masks/data hashes, runtime/resume contract.
 - Same directory, `*_updates.csv`: complete 302-array master/compute before/after measurements per branch.
 - Same directory, `*_monitor.csv`: reused existing component update monitor.
-- `logs/lr_gpu_16200_20261115_173614/validation_report.json`: full trained optimizer placement parity, fixed-direction sweep, component displacement ablations.
+- `research/rocm_model_b/artifacts/optimizer/lr_gpu_16200_20261115_173614/validation_report.json`: full trained optimizer placement parity, fixed-direction sweep, component displacement ablations.
 - Same directory, `block_inputs.npz`: actual trained block-entry residual prefixes.
 - Same directory, `trained_block_gradcheck.json` and `.jsonl`: complete derivative values/error/tolerance/epsilon records.
 
@@ -326,9 +326,9 @@ Trained-block check command:
 ```sh
 OPENBLAS_NUM_THREADS=4 OMP_NUM_THREADS=4 PYTHONDONTWRITEBYTECODE=1 \
 .venv/bin/python -m research.rocm_model_b.probe_0107z_trained_block_gradcheck \
-  --inputs logs/lr_gpu_16200_20261115_173614/block_inputs.npz \
+  --inputs research/rocm_model_b/artifacts/optimizer/lr_gpu_16200_20261115_173614/block_inputs.npz \
   --contiguous-prefix --weights masters \
-  --output logs/lr_gpu_16200_20261115_173614/trained_block_gradcheck.json
+  --output research/rocm_model_b/artifacts/optimizer/lr_gpu_16200_20261115_173614/trained_block_gradcheck.json
 ```
 
 Use a fresh output filename when rerunning to preserve the verified report. GPU memory was released when the diagnostic processes exited.

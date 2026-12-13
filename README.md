@@ -26,7 +26,7 @@ architecture; switching the preset is not a checkpoint migration. Older presets
 require `--research-model`; see the [research index](research/README.md) for
 reproduction commands and study locations.
 
-See [`docs/MODEL_B_INDEPENDENT_KV.md`](docs/MODEL_B_INDEPENDENT_KV.md) for the
+See [`research/model_b_kv/MODEL_B_INDEPENDENT_KV.md`](research/model_b_kv/MODEL_B_INDEPENDENT_KV.md) for the
 migration and validation report, and
 [`docs/CURRENT_BASELINE.md`](docs/CURRENT_BASELINE.md) for the pinned four-KV
 production baseline. No production checkpoint or launch profile has been changed.

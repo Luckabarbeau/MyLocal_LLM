@@ -64,7 +64,7 @@ def main(argv=None):
     url = f'http://127.0.0.1:{args.port}'
     env = dict(os.environ)
     env['CUDA_VISIBLE_DEVICES'] = gpu
-    command = [sys.executable, str(ROOT / 'scripts/serve_qwen4exp.py'),
+    command = [sys.executable, str(ROOT / 'apps/experimental/qwen4exp/serve_qwen4exp.py'),
                '--context', str(args.context), '--qsa-state-storage', 'host',
                '--prefill-chunk-size', str(args.chunk_size), '--prefill-experts', args.prefill_experts,
                '--cache-gib', args.cache_gib,
@@ -122,7 +122,7 @@ def main(argv=None):
             else:
                 # This is the same canonical checkpoint as the production entry point.
                 sys.path.insert(0, str(ROOT))
-                from scripts.serve_qwen4exp import MODEL
+                from apps.experimental.qwen4exp.serve_qwen4exp import MODEL
                 client += ['--gguf', args.model or MODEL]
             if args.no_thinking:
                 client.append('--no-thinking')

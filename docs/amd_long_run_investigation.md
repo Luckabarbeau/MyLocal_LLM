@@ -181,7 +181,7 @@ prolonged GPU rerun were **not** performed while the production job was active.
 Available per-GPU log rotations/manifests and the reset journal were copied to:
 
 ```text
-logs/amd_long_run_investigation_20261113/
+research/rocm_model_b/artifacts/long-run/amd_long_run_investigation_20261113/
 ```
 
 `snapshot.json` identifies the files and explicitly marks the copies best-effort

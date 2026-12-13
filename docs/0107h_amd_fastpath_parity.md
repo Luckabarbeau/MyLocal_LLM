@@ -170,7 +170,7 @@ This audit fails on fallback and checks actual executions for one full-8K pass:
 This covers the audited Model B training path, **not every CUDA optimization
 in the repository**. Inference-only kernels and grouped-cuBLAS paths not used
 by Model B are outside this claim. Compilation/flags alone are not activation
-proof. Report: `logs/r9700_fastpaths_final.json`.
+proof. Report: `research/rocm_model_b/artifacts/performance/r9700_fastpaths_final.json`.
 
 ## Final validation and benchmark reproduction
 
@@ -205,12 +205,12 @@ sh ops/preflight/rocm/run_r9700_preflight.sh -u devtools/perf/model_b/benchmark_
   --score-last-k 8192 --head-chunk-tokens 8192 --activation-checkpoint none \
   --runtime-profile consumer-gpu --query-chunk 1536 \
   --warmup-iterations 2 --repeat-iterations 5 \
-  --output logs/r9700_8k_optimized_final.json
+  --output research/rocm_model_b/artifacts/performance/r9700_8k_optimized_final.json
 ```
 
 NVIDIA: replace the launcher with `MINI_LLM_BACKEND=cupy .venv/bin/python -u`
 and change the output filename. Reference:
-`logs/rtx5080_8k_optimized_reference_final.json`.
+`research/rocm_model_b/artifacts/performance/rtx5080_8k_optimized_reference_final.json`.
 
 Other artifact families: `r9700_8k_fusion_portability`, `r9700_8k_separate_kv_*`,
 `r9700_8k_all_hip_candidates`, `r9700_hip_projection_{candidate,fused}`,

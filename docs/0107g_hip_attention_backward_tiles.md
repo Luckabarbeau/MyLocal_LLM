@@ -108,10 +108,10 @@ constitute optimizer/training convergence or actual shard throughput validation.
 
 Reports:
 
-- `logs/r9700_local_backward_tile32.json`: original-policy candidate experiment.
-- `logs/r9700_8k_attention_tile32.json`: unprofiled warmed full model.
-- `logs/r9700_8k_attention_tile32_profile.json`: operation profile.
-- `logs/r9700_local_backward_partial129.json`: partial-grid check.
+- `research/rocm_model_b/artifacts/performance/r9700_local_backward_tile32.json`: original-policy candidate experiment.
+- `research/rocm_model_b/artifacts/performance/r9700_8k_attention_tile32.json`: unprofiled warmed full model.
+- `research/rocm_model_b/artifacts/performance/r9700_8k_attention_tile32_profile.json`: operation profile.
+- `research/rocm_model_b/artifacts/performance/r9700_local_backward_partial129.json`: partial-grid check.
 
 Reproduce the warmed full-model run:
 
@@ -121,7 +121,7 @@ sh ops/preflight/rocm/run_r9700_preflight.sh -u devtools/perf/model_b/benchmark_
   --score-last-k 8192 --head-chunk-tokens 8192 --activation-checkpoint none \
   --runtime-profile consumer-gpu --query-chunk 1536 \
   --warmup-iterations 1 --repeat-iterations 3 \
-  --output logs/r9700_8k_attention_tile32.json
+  --output research/rocm_model_b/artifacts/performance/r9700_8k_attention_tile32.json
 ```
 
 ## Remaining limit

@@ -17,7 +17,7 @@ import time
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-RAW = ROOT / 'logs/native_validation/placement_trajectory'
+RAW = ROOT / 'research/native_engine/artifacts/native_validation/placement_trajectory'
 REPORT = ROOT / 'docs/native_engine/perf_recovery/PLACEMENT_TRAJECTORY.json'
 TOKENS = (1, 7, 1, 7)
 STAGES = ('hc_attention_read', 'post_mixer', 'hc_ffn_read', 'post_moe')

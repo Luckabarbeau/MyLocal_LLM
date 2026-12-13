@@ -46,7 +46,7 @@ def placement_opportunity(prefill, decode, residents, capacities, sizes):
 
 
 def worker(output, port):
-    from scripts import serve_qwen4exp as server
+    from apps.experimental.qwen4exp import serve_qwen4exp as server
     from mini_llm.external.qwen4exp_model import Qwen4ExpGGUFModel
     capture = {}
     original_prefill = Qwen4ExpGGUFModel.prefill
@@ -113,8 +113,8 @@ def main():
     with socket.socket() as probe:
         probe.bind(('127.0.0.1',args.port))
     args.output.mkdir(parents=True,exist_ok=False)
-    launch = json.loads((ROOT/'logs/production_8095_20261129/launch.json').read_text())
-    source = json.loads((ROOT/'logs/production_profile_20261129/result.json').read_text())
+    launch = json.loads((ROOT/'research/qwen4exp/artifacts/serving/production_8095_20261129/launch.json').read_text())
+    source = json.loads((ROOT/'research/qwen4exp/artifacts/serving/production_profile_20261129/result.json').read_text())
     payload = source['requests'][-1]['payload']
     env = dict(os.environ, **launch['environment'])
     env.update(PYTHONPATH=str(ROOT), PYTHONUNBUFFERED='1', MINI_LLM_NATIVE_MOE_ROUTE_PROFILE='1',

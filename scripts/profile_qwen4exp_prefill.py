@@ -22,7 +22,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from scripts.serve_qwen4exp import BEST_ENV, MODEL
+from apps.experimental.qwen4exp.serve_qwen4exp import BEST_ENV, MODEL
 from scripts.validate_qwen4exp_prefill import production_options, placement, retire, write_report
 
 

@@ -425,8 +425,8 @@ def part_c_curvature_sweep(report, work_dir):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--output", default="./logs/lr_gradient_audit_0107z/report.json")
-    parser.add_argument("--work-dir", default="./logs/lr_gradient_audit_0107z")
+    parser.add_argument("--output", default="./research/rocm_model_b/artifacts/optimizer/lr_gradient_audit_0107z/report.json")
+    parser.add_argument("--work-dir", default="./research/rocm_model_b/artifacts/optimizer/lr_gradient_audit_0107z")
     args = parser.parse_args()
     work_dir = Path(args.output).parent
     work_dir.mkdir(parents=True, exist_ok=True)

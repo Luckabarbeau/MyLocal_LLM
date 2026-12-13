@@ -213,6 +213,8 @@ A strict resume means more than supplying `--resume-from`. Use:
 - the original checkpoint directory as both input and output; and
 - the original log location and operational policy.
 
+Completed diagnostic and trial logs are indexed in the [Model B log layout](model_b_log_layout.md). Do not substitute an archived log path for the original resume location.
+
 `--total-steps 100000` remains the absolute schedule target, not “100,000 more
 steps.” Do not substitute `--init-from`: that is a weights-only warm start with
 a fresh optimizer and schedule.

@@ -37,7 +37,7 @@ These changes pass focused tests but **do not resolve production memory admissio
 
 Owned HTTP harness, exact frozen Strata payloads: context capacity 262144, chunks 8192, fresh prompts, full top-10, no drafting/tail omission/prefix reuse. Environment additionally selects layer-bounded BF16 cache and weighted down. AUTO host/GPU budgets vary with available memory; natural output sampling varies too. These are not tightly controlled numerical A/B trials.
 
-All artifacts under `logs/mylocal_original_policy_20261129/`:
+All artifacts under `research/qwen4exp/artifacts/serving/mylocal_original_policy_20261129/`:
 
 | Artifact | Outcome |
 |---|---|
@@ -58,7 +58,7 @@ Latest completed rows:
 
 Latest allocation failure: `qwen4exp_hyperconnection.py:193`, `streams + gains[..., :, None] * output[..., None, :]`; requested 335,544,320 bytes with 13,145,224,704 bytes reported allocated by CuPy. The allocation stack identifies the failure point, not a complete decomposition of live versus cached GPU memory. No speculative hyperconnection rewrite was made.
 
-For context only, retained AUTO baseline `serial-run-03` completed all four rows: prefill 584.06/1160.21/1562.91/1580.38 and decode 26.66/28.32/26.94/26.42. Its resident RAM source (~33.6 GiB) exceeds the explicit 28 GiB recovery runs; those differences prevent attributing changes to atomics alone. The restored resident Strata reference remains `logs/strata_original_policy_20261129/serial-run-01/` (16K prefill 2548.14/2345.63, decode 40.50/32.97).
+For context only, retained AUTO baseline `serial-run-03` completed all four rows: prefill 584.06/1160.21/1562.91/1580.38 and decode 26.66/28.32/26.94/26.42. Its resident RAM source (~33.6 GiB) exceeds the explicit 28 GiB recovery runs; those differences prevent attributing changes to atomics alone. The restored resident Strata reference remains `research/qwen4exp/artifacts/serving/strata_original_policy_20261129/serial-run-01/` (16K prefill 2548.14/2345.63, decode 40.50/32.97).
 
 ## Verified tests
 

@@ -6,7 +6,7 @@ import json
 import pytest
 
 from mini_llm.native.chat import NativeChatSession
-from scripts import serve_qwen4exp as http
+from apps.experimental.qwen4exp import serve_qwen4exp as http
 from test_native_engine_decoder import small_setup
 from test_native_engine_moe import libraries, selected_library
 from test_native_engine_chat import tokenizer

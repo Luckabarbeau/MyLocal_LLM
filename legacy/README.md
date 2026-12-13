@@ -9,6 +9,8 @@ This archive preserves older-model training work for historical reproduction. It
 | `examples/` and `devtools/perf/` | Historical training and inspection demos, and training performance scripts |
 | `logs/`, `benchmarks/results/`, `tokenizers/` | Git-ignored local evidence: pre-Model-B training runs, evaluations of those runs, and older tokenizer assets |
 
+The follow-up log pass grouped 29 files under `logs/wide-500m-optimizer/`, `logs/early-training-profiles/`, `logs/memory-training/`, and `logs/shadow-training/`. The memory-training CSV and its sidecars stay together; the shadow metrics match the schema of the archived 0073G trials without being assigned to a specific trial. `logs/older-training-log-relocation.csv` records original paths, archive paths, sizes, and SHA-256 checksums.
+
 Historical result manifests, source hashes, and captured command lines still describe the original run. They may refer to old paths or require local inputs not present in this checkout; do not rewrite them to imply a run used the relocated code. Archive moves do not free disk space on the same filesystem.
 
 The pre-Model-B direct/full-history results moved from root `benchmarks/results/` to `legacy/benchmarks/results/` with their filenames and contents unchanged: `direct_full_history_training_speed_5080.json`, `direct_full_history_training_speed_5080_production_flags.json`, `0101_full8_block_backward_parity.json`, and `0101_full8_production_settling_optimization.json`.

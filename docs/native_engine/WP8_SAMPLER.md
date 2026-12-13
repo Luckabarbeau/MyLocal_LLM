@@ -10,7 +10,7 @@ Existing WP6/WP7 and training work was preserved. In particular the known failin
 ## Authority and exact candidate ordering
 
 The import chain actually inspected is
-`scripts/serve_qwen4exp.py` -> `mini_llm.generation.sample_token`, not the separate
+`apps/experimental/qwen4exp/serve_qwen4exp.py` -> `mini_llm.generation.sample_token`, not the separate
 PyTorch inference sampler. This slice supports its temperature/top-k/top-p graph
 without request-scoped repetition/frequency/presence penalties.
 

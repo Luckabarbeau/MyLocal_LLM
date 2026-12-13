@@ -147,6 +147,6 @@ def test_capacity_rejection_does_not_mutate_conversation():
 
 
 def test_cli_help_does_not_load_model():
-    result = subprocess.run([sys.executable, str(ROOT/'scripts/chat_qwen4exp.py'), '--help'],
+    result = subprocess.run([sys.executable, str(ROOT/'apps/experimental/qwen4exp/chat_qwen4exp.py'), '--help'],
                             capture_output=True, text=True, check=True, timeout=10)
     assert '--interactive' in result.stdout and '--dry-run' in result.stdout

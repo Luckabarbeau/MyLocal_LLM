@@ -106,7 +106,9 @@ def main():
     for name, expected_count in expected.items():
         assert counts[name] == expected_count, (name, counts[name], expected_count)
     report = {'status': 'passed', 'counts': dict(counts), 'expected': expected}
-    Path('logs/r9700_fastpaths_final.json').write_text(json.dumps(report, indent=2))
+    output = Path('research/rocm_model_b/artifacts/performance/r9700_fastpaths_final.json')
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(report, indent=2))
     print('PASS: full-model fast-path activation', json.dumps(dict(counts), indent=2))
 
 

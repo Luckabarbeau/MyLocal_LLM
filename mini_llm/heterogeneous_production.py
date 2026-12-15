@@ -9,6 +9,7 @@ import argparse
 import copy
 from dataclasses import asdict
 from contextlib import nullcontext
+from functools import lru_cache
 import json
 import math
 import os
@@ -67,7 +68,7 @@ def _json_value(value):
     return value
 
 
-def _copy(parameters, buffer, attribute, outward):
+def _copy(parameters, buffer, attribute, outward, *, direct_fp32_export=False):
     from .backend import xp, asnumpy, synchronize
     offset = 0
     for parameter in parameters:
@@ -88,11 +89,77 @@ def _copy(parameters, buffer, attribute, outward):
             else:
                 bits[...] = xp.asarray(host)
         elif outward:
-            host[...] = asnumpy(array.astype("float32", copy=False))
+            if (direct_fp32_export and buffer.dtype == array.dtype == np.float32
+                    and hasattr(array, "get") and array.flags.c_contiguous):
+                # Synchronous copy to pageable shared memory; the peer must not
+                # signal completion before the owner's view is readable.
+                array.get(out=host)
+            else:
+                host[...] = asnumpy(array.astype("float32", copy=False))
         else:
             array[...] = xp.asarray(host, dtype=array.dtype)
         offset += count
     synchronize()
+
+
+_PEER_REDUCE_TILE = 4 * 1024 * 1024  # FP32 elements, 16 MiB on the owner
+
+
+@lru_cache(maxsize=1)
+def _peer_reduce_kernel():
+    from .backend import xp
+    return xp.RawKernel(r'''
+    extern "C" __global__ void peer_reduce(
+            float* owner, const float* peer, int n, float owner_weight, float peer_weight,
+            unsigned long long* counts, int parameter) {
+        int i = blockIdx.x * blockDim.x + threadIdx.x;
+        if (i >= n) return;
+        float x = peer[i];
+        if (!isfinite(x))
+            atomicAdd(counts + 2 * parameter + (isinf(x) ? 1 : 0), 1ULL);
+        // Preserve the three independent FP32 roundings of the unfused path.
+        owner[i] = __fadd_rn(__fmul_rn(owner[i], owner_weight), __fmul_rn(x, peer_weight));
+    }
+    ''', 'peer_reduce')
+
+
+def _fused_peer_reduce(parameters, buffer, owner_weight, peer_weight):
+    from .backend import xp
+    kernel = _peer_reduce_kernel()
+    tile = xp.empty(min(_PEER_REDUCE_TILE, buffer.size), dtype=np.float32)
+    counts = xp.zeros((len(parameters), 2), dtype=np.uint64)
+    owner_weight, peer_weight = np.float32(owner_weight), np.float32(peer_weight)
+    offset = tile_end = 0
+    for index, parameter in enumerate(parameters):
+        flat = parameter.grad.reshape(-1)
+        start = 0
+        while start < flat.size:
+            # Copies and kernels share the current stream. A tile can span many
+            # small parameters, or end partway through one large gradient.
+            if offset == tile_end:
+                tile_end = min(offset + tile.size, buffer.size)
+                tile[:tile_end - offset].set(buffer[offset:tile_end])
+            n = min(flat.size - start, tile_end - offset)
+            kernel(((n + 255) // 256,), (256,),
+                   (flat[start:], tile[offset % tile.size:], np.int32(n), owner_weight,
+                    peer_weight, counts, np.int32(index)))
+            offset += n
+            start += n
+
+    # One small blocking read before accepting any peer accounting. Only rejected
+    # parameters need the existing host-side magnitude scan.
+    counts = counts.get()
+    bad_ranges = []
+    if counts.any():
+        offset = 0
+        for index, parameter in enumerate(parameters):
+            size = int(parameter.size)
+            nan_count, inf_count = counts[index]
+            if nan_count or inf_count:
+                bad_ranges.append((parameter.name or f"parameter_{index}", offset, size,
+                                   int(nan_count), int(inf_count)))
+            offset += size
+    return bad_ranges
 
 
 def _sources(observations):
@@ -281,9 +348,16 @@ class ProductionPeerSession:
         slots = {"weights": count, "peer-gradient": count}
         if selective:
             slots["initial-weights"] = sum(int(p.size) for p in all_parameters)
-        compact_weights = (getattr(trainer.model.config, "is_model_c", False)
-                           and os.environ.get("MINI_LLM_MODEL_C_COMPACT_PEER_WEIGHTS", "0") == "1"
-                           and all(str(p.data.dtype) == "bfloat16" for p in all_parameters))
+        model_config = trainer.model.config
+        compact_requested = (
+            (getattr(model_config, "is_model_c", False)
+             and os.environ.get("MINI_LLM_MODEL_C_COMPACT_PEER_WEIGHTS", "0") == "1")
+            or (getattr(model_config, "is_model_d", False)
+                and os.environ.get("MINI_LLM_MODEL_D_COMPACT_PEER_WEIGHTS", "0") == "1")
+        )
+        compact_weights = compact_requested and all(
+            str(p.data.dtype) == "bfloat16" for p in all_parameters
+        )
         slot_dtypes = {name: ("uint16" if compact_weights and name != "peer-gradient" else "float32")
                        for name in slots}
         self.buffers = {name: np.memmap(directory / name, mode="w+", dtype=slot_dtypes[name], shape=(size,))
@@ -414,28 +488,8 @@ class ProductionPeerSession:
             raise ValueError("nonfinite peer loss; update aborted")
         # Both trainers expose locally token-normalized, UNCLIPPED gradients here.
         # Weight means by their true supervised-token counts, never by rank count.
-        offset = 0
         reduction_started = time.monotonic()
-        bad_ranges = []
-        for index, parameter in enumerate(self.parameters):
-            size = int(parameter.size)
-            gradient = parameter.grad
-            flat = gradient.reshape(-1)
-            flat *= supervised_tokens / total
-            nan_count = inf_count = 0
-            for start in range(0, size, 1048576):
-                stop = min(size, start + 1048576)
-                host = self.buffers["peer-gradient"][offset + start:offset + stop]
-                if not np.isfinite(host).all():
-                    nan_count += int(np.isnan(host).sum())
-                    inf_count += int(np.isinf(host).sum())
-                flat[start:stop] += xp.asarray(host) * (peer_tokens / total)
-            if not gradient.flags.c_contiguous:
-                gradient[...] = flat.reshape(gradient.shape)
-            if nan_count or inf_count:
-                bad_ranges.append((parameter.name or f"parameter_{index}", offset, size,
-                                   nan_count, inf_count))
-            offset += size
+        bad_ranges = self._reduce_peer_gradients(trainer, supervised_tokens / total, peer_tokens / total)
         self.last_report = report
         self.last_report["reduce_s"] = time.monotonic() - reduction_started
         if bad_ranges:
@@ -457,15 +511,51 @@ class ProductionPeerSession:
                     supervised_tokens=total, executed_tokens=executed_tokens + report["executed_tokens"],
                     nominal_tokens=trainer.batch_size * trainer.target_seq_length * microbatches + report["nominal_tokens"])
 
+    def _reduce_peer_gradients(self, trainer, owner_weight, peer_weight):
+        from .backend import BACKEND_NAME, xp
+        buffer = self.buffers["peer-gradient"]
+        if (os.environ.get("MINI_LLM_MODEL_D_FUSED_PEER_REDUCE") == "1"
+                and getattr(trainer.model.config, "is_model_d", False)
+                and BACKEND_NAME == "cupy" and not xp.cuda.runtime.is_hip
+                and buffer.dtype == np.float32 and buffer.flags.c_contiguous
+                and all(isinstance(p.grad, xp.ndarray) and p.grad.dtype == np.float32
+                        and p.grad.flags.c_contiguous and p.grad.size == p.size
+                        for p in self.parameters)):
+            if sum(int(p.size) for p in self.parameters) != buffer.size:
+                raise ValueError("peer gradient buffer size mismatch")
+            return _fused_peer_reduce(self.parameters, buffer, owner_weight, peer_weight)
+
+        offset = 0
+        bad_ranges = []
+        for index, parameter in enumerate(self.parameters):
+            size = int(parameter.size)
+            gradient = parameter.grad
+            flat = gradient.reshape(-1)
+            flat *= owner_weight
+            nan_count = inf_count = 0
+            for start in range(0, size, 1048576):
+                stop = min(size, start + 1048576)
+                host = buffer[offset + start:offset + stop]
+                if not np.isfinite(host).all():
+                    nan_count += int(np.isnan(host).sum())
+                    inf_count += int(np.isinf(host).sum())
+                flat[start:stop] += xp.asarray(host) * peer_weight
+            if not gradient.flags.c_contiguous:
+                gradient[...] = flat.reshape(gradient.shape)
+            if nan_count or inf_count:
+                bad_ranges.append((parameter.name or f"parameter_{index}", offset, size,
+                                   nan_count, inf_count))
+            offset += size
+        return bad_ranges
+
     def _reject_peer_export(self, trainer, report, bad_ranges):
         """Discard one peer accumulation round whose export was non-finite.
 
         This reuses the established owner-side treatment of a non-finite gradient:
         `train_step` clears both gradients, releases the waiting peer with
-        ``updated=False``, and retries the same step from fresh samples, so the
-        weights, optimizer and scheduler state are untouched. The always-on
-        shared-buffer scan already localizes the offending parameter, which the
-        owner's combined-gradient audit cannot recover once the Inf is folded in.
+        ``updated=False``, and retries the same step, so the weights, optimizer
+        and scheduler state are untouched. Both reducers audit the raw export,
+        since the combined gradient cannot distinguish peer from owner failures.
         Only rejected rounds pay for the extra magnitude scan.
         """
         buffer = self.buffers["peer-gradient"]
@@ -714,6 +804,7 @@ class _PeerHooks:
                 [(draw["source"], *data) for draw, data in pool], batch_size=1,
                 context_length=trainer.seq_length, eos_token_id=trainer.eos_token_id,
                 target_batch_tokens=trainer.short_batch_tokens, return_draw_indices=True,
+                cost_aware=getattr(trainer, 'cost_aware_grouping', False),
             )
             # Pack by length first; run groups containing older draws first to
             # prevent an unstarted draw from being perpetually deferred.
@@ -774,8 +865,10 @@ class _PeerHooks:
                               microbatches, source_observations):
         parameters = trainer.token_kv_parameters if trainer.token_kv_only else list(trainer.model.parameters())
         diagnostics = getattr(trainer, "gpu_diagnostic_log", None)
+        direct_export = (getattr(trainer.model.config, "is_model_d", False)
+                         and os.environ.get("MINI_LLM_MODEL_D_DIRECT_PEER_GRAD_EXPORT", "0") == "1")
         with diagnostics.stage("gradient_export") if diagnostics else nullcontext():
-            _copy(parameters, self.buffers["peer-gradient"], "grad", True)
+            _copy(parameters, self.buffers["peer-gradient"], "grad", True, direct_fp32_export=direct_export)
         if diagnostics is not None:
             diagnostics.emit("gradient_export_complete", local_loss=avg_loss,
                 local_supervised_tokens=supervised_tokens, local_executed_tokens=executed_tokens,

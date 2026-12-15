@@ -150,6 +150,29 @@ def parse_args(argv=None, *, capture_explicit=False):
         allow_abbrev=False,
     )
     
+    for flag, help_text in _MODEL_D_TRIALS.items():
+        parser.add_argument('--model-d-' + flag.replace('_', '-'),
+                            action=argparse.BooleanOptionalAction, default=None, help=help_text)
+    parser.add_argument(
+        "--model-d-retain-conv-rows", type=int, default=None,
+        help="Retain Model D CUDA convolution Q/K and coefficients through this many physical rows (0 disables)",
+    )
+    parser.add_argument(
+        "--model-d-fuse-norm-backward", action=argparse.BooleanOptionalAction, default=None,
+        help="Fuse Model D's FP32 residual gradient additions into CUDA RMSNorm backward",
+    )
+    parser.add_argument(
+        "--model-d-consume-ffn-cache", action=argparse.BooleanOptionalAction, default=None,
+        help="Reuse Model D's single-use packed FFN activation storage in backward",
+    )
+    parser.add_argument(
+        "--model-d-compact-peer-weights", action=argparse.BooleanOptionalAction, default=None,
+        help="Transfer Model D's native BF16 weights to the heterogeneous peer without FP32 staging",
+    )
+    parser.add_argument(
+        "--model-d-direct-peer-grad-export", action=argparse.BooleanOptionalAction, default=None,
+        help="Copy Model D's contiguous FP32 peer gradients directly to shared memory",
+    )
     parser.add_argument(
         "--heterogeneous-peer-config",
         type=str,
@@ -456,6 +479,10 @@ def parse_args(argv=None, *, capture_explicit=False):
         help="Peak learning rate",
     )
     parser.add_argument(
+        "--min-lr-ratio", type=float, default=0.1,
+        help="Final cosine learning rate as a fraction of peak LR (native trainer)",
+    )
+    parser.add_argument(
         "--unembedding-lr-ratio", type=float, default=None,
         help=("Multiplier for the scheduled unembedding learning rate "
               "(new-run default 1.0; resume inherits checkpoint). "
@@ -754,7 +781,22 @@ _ONE_SHOT_OPTIONS = frozenset({
     "reset_remote_cursors", "acknowledge_heterogeneous_fork", "heterogeneous_peer_config",
     "benchmark_supervised_tokens_offset", "full_history_only_steps",
 })
+_MODEL_D_TRIALS = {
+    'pipeline_adamw': 'Overlap full-offload AdamW state transfers with updates on CUDA',
+    'direct_head_wgrad': 'Experimental: accumulate tied vocabulary gradients without BF16 product rounding',
+    'fused_peer_reduce': 'Fuse weighted FP32 peer reduction and finite checks on CUDA',
+    'cost_aware_grouping': 'Trade group launch cost against padding within each source and shape bucket',
+    'group_sparse_heads': 'Batch three aligned sparse phases in the same Triton grid',
+    'group_local_heads': 'Schedule long and short local heads in the same Triton grid',
+    'local_tile_max': 'Reuse the masked local softmax maximum to detect empty rows',
+}
 _RUNTIME_OPTIONS = {
+    **{'model_d_' + flag: 'MINI_LLM_MODEL_D_' + flag.upper() for flag in _MODEL_D_TRIALS},
+    "model_d_retain_conv_rows": "MINI_LLM_MODEL_D_RETAIN_CONV_ROWS",
+    "model_d_fuse_norm_backward": "MINI_LLM_MODEL_D_FUSE_NORM_BACKWARD",
+    "model_d_consume_ffn_cache": "MINI_LLM_MODEL_D_CONSUME_FFN_CACHE",
+    "model_d_compact_peer_weights": "MINI_LLM_MODEL_D_COMPACT_PEER_WEIGHTS",
+    "model_d_direct_peer_grad_export": "MINI_LLM_MODEL_D_DIRECT_PEER_GRAD_EXPORT",
     "short_batch_tokens": "MINI_LLM_SHORT_BATCH_TOKENS",
     "short_batch_window": "MINI_LLM_SHORT_BATCH_WINDOW",
     "compact_grouped_ffn_padding": "MINI_LLM_COMPACT_GROUPED_FFN_PADDING",
@@ -804,9 +846,12 @@ def checkpoint_training_options(state):
                 "muon_matmul_precision"):
         if contract.get(key) is not None:
             saved[key] = contract[key]
+    scheduler = contract.get("scheduler") or {}
     for key in ("total_steps", "warmup_steps", "peak_lr"):
-        if key in (contract.get("scheduler") or {}):
-            saved[key] = contract["scheduler"][key]
+        if key in scheduler:
+            saved[key] = scheduler[key]
+    if scheduler.get("peak_lr") and scheduler.get("min_lr") is not None:
+        saved["min_lr_ratio"] = scheduler["min_lr"] / scheduler["peak_lr"]
     for prefix in ("adamw", "muon"):
         for key, value in (state.get(prefix + "_hyperparameters") or {}).items():
             dest = ("adam" if prefix == "adamw" else prefix) + "_" + key
@@ -881,6 +926,12 @@ def resolve_training_runtime(args, sources, state, config, context, backend):
         elif env in os.environ:
             setattr(args, option, os.environ[env])
             sources[option] = runtime_sources.get(env, "explicit environment")
+    if not getattr(config, 'is_model_d', False):
+        for flag in _MODEL_D_TRIALS:
+            option = 'model_d_' + flag
+            if sources[option] == 'explicit argument' and getattr(args, option):
+                raise ValueError('--' + option.replace('_', '-') + ' requires Model D')
+            os.environ.pop(_RUNTIME_OPTIONS[option], None)
     if sources["backend"] != "explicit argument":
         if "MINI_LLM_BACKEND" in saved or "backend" in contract:
             sources["backend"] = "checkpoint"
@@ -1488,7 +1539,7 @@ def main():
             if not (forking_kv_adamw and args.allow_nonexact_resume):
                 raise ValueError("Changing KV adaptation accumulation requires a fresh AdamW fork and --allow-nonexact-resume")
         if token_kv_only or returning:
-            for key in ("optimizer", "peak_lr", "warmup_steps", "total_steps", "weight_decay",
+            for key in ("optimizer", "peak_lr", "min_lr_ratio", "warmup_steps", "total_steps", "weight_decay",
                         "muon_momentum", "muon_ns_steps", "muon_matmul_precision", "adam_beta1", "adam_beta2",
                         "adam_eps", "grad_clip", "unembedding_lr_ratio", "batch_size", "context_length",
                         "mixed_shard_root", "source_sampling_weighting", "gradient_accumulation_weighting"):
@@ -1499,6 +1550,8 @@ def main():
             phase = dataclasses.replace(phase, adamw_start_update=adamw_start,
                                         adamw_peak_lr=args.kv_adaptation_adamw_lr)
     if BACKEND_NAME == "pytorch":
+        if args.min_lr_ratio != 0.1:
+            raise ValueError("a custom --min-lr-ratio requires the native NumPy/CuPy trainer")
         if args.source_sampling_weighting != "documents":
             raise ValueError("supervised-token source sampling requires the native NumPy/CuPy trainer")
         from mini_llm.backends.pytorch.cli import run
@@ -2528,6 +2581,7 @@ def main():
         warmup_steps=args.warmup_steps,
         total_steps=args.total_steps,
         peak_lr=args.peak_lr,
+        min_lr_ratio=args.min_lr_ratio,
         grad_clip=args.grad_clip,
         weight_decay=args.weight_decay,
         checkpoint_dir=args.checkpoint_dir,

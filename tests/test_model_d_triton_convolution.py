@@ -35,7 +35,20 @@ def test_grouped_cuda_parity(monkeypatch, dtype, groups, width, proj, length):
             p.zero_grad()
         return values
 
+    op.retain_rows = 2 * length - 1
     actual = run()
+    op.retain_rows = 2 * length
+    with monkeypatch.context() as patch:
+        from mini_llm.ops import triton_grouped_dynamic_convolution as kernels
+        from unittest.mock import Mock
+        project = Mock(wraps=op._project)
+        scores = Mock(wraps=kernels._coefficients)
+        patch.setattr(op, '_project', project)
+        patch.setattr(kernels, '_coefficients', scores)
+        retained = run()
+        assert project.call_count == scores.call_count == 1
+    for got, want in zip(retained, actual):
+        np.testing.assert_array_equal(got, want)
     op.triton = False
     reference = run()
     for got, want in zip(actual, reference):

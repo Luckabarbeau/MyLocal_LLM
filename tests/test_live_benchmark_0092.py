@@ -163,6 +163,70 @@ def test_scheduler_once_per_crossed_threshold(tmp_path, monkeypatch):
     assert calls == [2, 2]
 
 
+def test_model_d_basic_suite_schedules_next_500m_without_backfill(tmp_path, monkeypatch):
+    path = (Path(__file__).resolve().parents[1] / 'benchmarks' / 'configs'
+            / 'foundation_capabilities_0097_model_d_4k.json')
+    suite = json.loads(path.read_text(encoding='utf-8'))
+    assert suite['required'] == []
+    assert all(b['every_supervised_tokens'] == 500_000_000 for b in suite['benchmarks'])
+    active = {b['id']: b for b in suite['benchmarks'] if b['enabled']}
+    assert {'math_basic', 'logic_basic', 'generation_quick', 'wikitext_4096'} <= active.keys()
+    assert not any(b['type'] in {'long_retrieval', 'natural_long_context_utilization',
+                                 'reasoning_v2', 'reasoning_v2_pilot'} for b in active.values())
+    for benchmark in active.values():
+        params = benchmark['parameters']
+        assert params.get('context_length', params.get('max_context', 4096)) <= 4096
+        assert params.get('context_length', 1) * params.get('batch_size', 1) <= 4096
+        assert not params.get('require_native_cuda_graph_decode')
+        assert not params.get('prefer_native_cuda_graph_decode')
+
+    suite['output_root'] = str(tmp_path / 'results')
+    scheduler = live_suite.LiveBenchmarkScheduler(suite, object(), 833_283_810, suite_path=path)
+    trainer = SimpleNamespace(step=860, supervised_tokens_total=833_283_810,
+                              supervised_tokens_provenance='measured', model=object())
+    calls = []
+
+    def evaluate(benchmark, model, dest, *, crossed, **kwargs):
+        calls.append((benchmark['id'], crossed))
+        return {'status': 'complete'}
+
+    monkeypatch.setattr(scheduler, '_evaluate_one', evaluate)
+    scheduler.maybe_run(trainer)
+    assert not calls
+    for threshold in (1_000_000_000, 1_500_000_000):
+        trainer.step += 1
+        trainer.supervised_tokens_total = threshold + 1
+        assert len(scheduler.maybe_run(trainer)) == len(active)
+        assert not scheduler.maybe_run(trainer)
+        assert calls[-len(active):] == [(name, threshold) for name in active]
+
+
+def test_model_d_no_retrieval_suite_preserves_other_model_b_checks(tmp_path, monkeypatch):
+    configs = Path(__file__).resolve().parents[1] / 'benchmarks' / 'configs'
+    path = configs / 'foundation_capabilities_0097_model_d_4k_no_retrieval.json'
+    base = json.loads((configs / 'foundation_capabilities_0097_with_reasoning_v2_full_after_kv_adapt.json')
+                      .read_text(encoding='utf-8'))
+    suite = json.loads(path.read_text(encoding='utf-8'))
+    excluded = {'long_retrieval', 'natural_long_context_utilization'}
+    active = [b for b in suite['benchmarks'] if b['enabled']]
+    assert [b['id'] for b in active] == [b['id'] for b in base['benchmarks']
+                                         if b['enabled'] and b['type'] not in excluded]
+    assert suite['required'] == base['required']
+    assert all(b['every_supervised_tokens'] == 500_000_000 for b in suite['benchmarks'])
+    for benchmark in active:
+        params = benchmark['parameters']
+        assert params.get('context_length', params.get('max_context', 4096)) <= 4096
+        assert params.get('context_length', 1) * params.get('batch_size', 1) <= 4096
+        assert not params.get('require_native_cuda_graph_decode')
+        assert not params.get('prefer_native_cuda_graph_decode')
+
+    suite['output_root'] = str(tmp_path / 'results')
+    monkeypatch.setattr(live_suite, '_reasoning_identity', lambda params, tokenizer: {'tier': params['tier']})
+    scheduler = live_suite.LiveBenchmarkScheduler(suite, object(), 833_283_810, suite_path=path)
+    assert scheduler.next_due == {b['id']: {'unit': 'supervised_tokens', 'value': 1_000_000_000}
+                                  for b in active}
+
+
 def test_scheduler_releases_benchmark_memory_before_and_after_failure(tmp_path, monkeypatch):
     config = tmp_path / 'suite.json'
     config.write_text(json.dumps({

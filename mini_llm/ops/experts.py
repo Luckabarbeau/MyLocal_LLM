@@ -255,6 +255,47 @@ def _get_fused_swiglu_module():
             du[row * du_row_stride + col] = float_to_bf16(dhf * a);
         }
     }
+
+    template <bool Backward>
+    __global__ void bf16_swiglu_packed_vec4(
+        const uint2* packed, const uint2* dh, uint2* h, uint2* grad, int width4) {
+        const int col = blockIdx.x * blockDim.x + threadIdx.x;
+        if (col >= width4) return;
+        const int output_index = blockIdx.y * width4 + col;
+        const int gate_index = 2 * blockIdx.y * width4 + col;
+        const int up_index = gate_index + width4;
+        // Load both input vectors before any store; grad may alias packed.
+        const uint2 g = packed[gate_index], u = packed[up_index];
+        uint2 d{}, z{}, dg{}, du{};
+        if (Backward) d = dh[output_index];
+        #pragma unroll
+        for (int word = 0; word < 2; ++word) {
+            unsigned int gp = word ? g.y : g.x, up = word ? u.y : u.x;
+            unsigned int dp = word ? d.y : d.x, zp = 0, dgp = 0, dup = 0;
+            #pragma unroll
+            for (int lane = 0; lane < 2; ++lane) {
+                int shift = 16 * lane;
+                float gf = bf16_to_float((unsigned short)(gp >> shift));
+                float uf = bf16_to_float((unsigned short)(up >> shift));
+                float s = sigmoidf_stable(gf);
+                float a = gf * s;
+                zp |= (unsigned int)float_to_bf16(a * uf) << shift;
+                if (Backward) {
+                    float dhf = bf16_to_float((unsigned short)(dp >> shift));
+                    float prime = s + gf * s * (1.0f - s);
+                    dgp |= (unsigned int)float_to_bf16((dhf * uf) * prime) << shift;
+                    dup |= (unsigned int)float_to_bf16(dhf * a) << shift;
+                }
+            }
+            if (word) { z.y = zp; dg.y = dgp; du.y = dup; }
+            else { z.x = zp; dg.x = dgp; du.x = dup; }
+        }
+        h[output_index] = z;
+        if (Backward) {
+            grad[gate_index] = dg;
+            grad[up_index] = du;
+        }
+    }
     """
     if xp.cuda.runtime.is_hip:
         code = code.replace("#include <cuda_fp16.h>", "#include <hip/hip_fp16.h>")
@@ -267,6 +308,7 @@ def _get_fused_swiglu_module():
                 "bf16_swiglu_fwd", "bf16_swiglu_fwd_vec2",
                 "bf16_swiglu_fwd_strided", "bf16_swiglu_bwd",
                 "bf16_swiglu_bwd_strided", "bf16_swiglu_bwd_vec2",
+                "bf16_swiglu_packed_vec4<false>", "bf16_swiglu_packed_vec4<true>",
             ),
         )
         module.get_function("fp16_swiglu_fwd")
@@ -406,6 +448,37 @@ def _fused_swiglu_backward(dh, g, u, *, reuse_dh=False, reuse_g=False, out=None)
             np.int64(dg_row_stride), np.int64(du_row_stride),
         ))
     return dg, du
+
+
+def _fused_packed_swiglu(packed, *, dh=None, out_grad=None):
+    """Produce H and optionally packed dG/dU from one read of BF16 gate/up.
+
+    The caller can use private packed input as out_grad, but dh and the
+    projection must not alias. Unsupported layouts keep the original path.
+    """
+    if (not _fused_swiglu_enabled(packed.dtype) or not is_bfloat16_dtype(packed.dtype)
+            or xp.cuda.runtime.is_hip or packed.ndim != 2 or not packed.flags.c_contiguous):
+        return None
+    rows, width = packed.shape
+    if not 0 < rows <= 65535 or width == 0 or width % 8 or int(packed.data.ptr) % 8:
+        return None
+    h_shape = (rows, width // 2)
+    if dh is not None:
+        if (out_grad is None or dh.shape != h_shape or out_grad.shape != packed.shape
+                or any(a.dtype != packed.dtype or not a.flags.c_contiguous or int(a.data.ptr) % 8
+                       for a in (dh, out_grad))):
+            return None
+    module = _get_fused_swiglu_module()
+    if module is None:
+        return None
+    h = xp.empty(h_shape, dtype=packed.dtype)
+    name = 'bf16_swiglu_packed_vec4<false>' if dh is None else 'bf16_swiglu_packed_vec4<true>'
+    threads, width4 = 128, width // 8
+    module.get_function(name)(((width4 + threads - 1) // threads, rows), (threads,), (
+        packed, packed if dh is None else dh, h, packed if dh is None else out_grad,
+        np.int32(width4),
+    ))
+    return h
 
 
 def _moe_recompute_gate_up_enabled(name=None):

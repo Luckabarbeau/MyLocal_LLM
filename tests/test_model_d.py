@@ -29,6 +29,7 @@ def test_preset_geometry_count_and_roundtrip():
     assert (cfg.n_layers, cfg.n_q_heads, cfg.n_kv_heads, cfg.d_ff) == (16, 16, 16, 6144)
     assert (cfg.convolution_groups, cfg.convolution_projection_dim) == (16, 16)
     assert cfg.sparse_attention_phases == (4, 9, 15)
+    assert cfg.convolution_residual_scale == 0.125
     assert not cfg.dual_resolution.global_enabled
     assert cfg.estimated_parameter_count() == 713_102_080
     assert ModelConfig(**json.loads(json.dumps(asdict(cfg)))) == cfg
@@ -36,7 +37,8 @@ def test_preset_geometry_count_and_roundtrip():
 
 @pytest.mark.parametrize('keep_replayed_conv', ['0', '1'])
 @pytest.mark.parametrize('split_budget_mib', ['0', '1'])
-def test_pair_replay_gradient_equivalence_and_order(monkeypatch, keep_replayed_conv, split_budget_mib):
+@pytest.mark.parametrize('resident_tail', [False, True])
+def test_pair_replay_gradient_equivalence_and_order(monkeypatch, keep_replayed_conv, split_budget_mib, resident_tail):
     monkeypatch.setenv('MINI_LLM_MODEL_D_RETAIN_REPLAYED_CONV', keep_replayed_conv)
     monkeypatch.setenv('MINI_LLM_MODEL_D_SPLIT_REPLAY_MIB', split_budget_mib)
     cfg = _tiny()
@@ -46,6 +48,8 @@ def test_pair_replay_gradient_equivalence_and_order(monkeypatch, keep_replayed_c
     assert all("pool" not in p.name and "router" not in p.name for p in params)
     tokens = np.arange(26, dtype=np.int32).reshape(2, 13)
     tokens[:, 5] = 36
+    monkeypatch.setenv('MINI_LLM_MODEL_D_RESIDENT_TAIL_ROWS', str(tokens.size))
+    monkeypatch.setenv('MINI_LLM_MODEL_D_RESIDENT_TAIL_PAIR_ROWS', str(tokens.size * resident_tail))
     meta = build_dual_resolution_metadata(tokens, eos_token_id=36, block_size=2)
     meta["token_valid_mask"] = np.arange(13)[None, :] < np.array([10, 11])[:, None]
     meta["dense_ffn_active_rows"] = np.flatnonzero(meta["token_valid_mask"])
@@ -67,18 +71,142 @@ def test_pair_replay_gradient_equivalence_and_order(monkeypatch, keep_replayed_c
     model.zero_grad()
     replay_logits, replay = model.forward(tokens, activation_checkpoint=True, dual_resolution_metadata=meta)
     np.testing.assert_array_equal(replay_logits, logits)
-    assert len(replay["block_checkpoints"]) == cfg.n_layers
+    assert len(replay["block_checkpoints"]) == cfg.n_layers - resident_tail
+    tail = replay.get("model_d_resident_tail", [])
+    assert len(tail) == resident_tail
     split = split_budget_mib == '1'
     saved = replay.get("model_d_attention_inputs", {})
-    assert len(saved) == (cfg.n_layers if split else 0)
+    assert set(saved) == set(range(cfg.n_layers - resident_tail)) if split else not saved
     calls.clear()
     model.backward(upstream, replay)
-    assert not saved
+    assert not saved and not tail
     assert calls.count("conv") == (1 if split or keep_replayed_conv == '1' else 2)
     assert calls.count("conv_ffn") == (0 if split else 1)
     for p, want in zip(params, grads):
         assert np.isfinite(p.grad).all() and np.any(p.grad)
         np.testing.assert_allclose(p.grad, want, rtol=2e-5, atol=1e-7)
+
+
+def test_resident_ffn_budget_keeps_only_deepest_pair(monkeypatch):
+    cfg = replace(_tiny(), d_ff=2048)
+    model = DecoderLanguageModel(cfg, rng_seed=34)
+    tokens = np.arange(26, dtype=np.int32).reshape(2, 13)
+    monkeypatch.setenv('MINI_LLM_MODEL_D_RESIDENT_FFN_MIB', '0')
+    expected, tape = model.forward(tokens)
+    upstream = np.random.default_rng(59).normal(size=expected.shape).astype(expected.dtype)
+    model.backward(upstream, tape)
+    grads = [p.grad.copy() for p in model.parameters()]
+    model.zero_grad()
+
+    monkeypatch.setenv('MINI_LLM_MODEL_D_RESIDENT_FFN_MIB', '1')
+    actual, tape = model.forward(tokens)
+    np.testing.assert_array_equal(actual, expected)
+    first, last = tape['block_caches']
+    assert all('tiled_gate_up' not in first[branch][-1] for branch in ('attention', 'convolution'))
+    retained = [last[branch][-1]['tiled_gate_up'] for branch in ('attention', 'convolution')]
+    assert sum(a.nbytes for tiles in retained for a in tiles) <= 2**20
+    model.backward(upstream, tape)
+    assert all(all(a is None for a in tiles) for tiles in retained)
+    for p, want in zip(model.parameters(), grads):
+        np.testing.assert_array_equal(p.grad, want)
+
+
+def test_replayed_convolution_retains_only_budgeted_gate_up_tile():
+    cfg = _tiny()
+    pair = DecoderLanguageModel(cfg, rng_seed=5).blocks[0]
+    pair.retain_replayed_convolution = True
+    rng = np.random.default_rng(23)
+    x, dy = (rng.normal(size=(1, 12, cfg.d_model)).astype(np.float32) for _ in range(2))
+    _, ordinary = pair.forward(x, allow_dense_ffn_cache_only=True)
+    expected = pair.backward(dy, ordinary)
+    gradients = [p.grad.copy() for p in pair.parameters()]
+    for p in pair.parameters():
+        p.zero_grad()
+    pair.replay_ffn_tile_bytes = cfg.dense_ffn_chunk_tokens * 2 * cfg.d_ff * x.dtype.itemsize
+    _, retained = pair.forward(x, allow_dense_ffn_cache_only=True)
+    projection_tiles = retained['convolution'][-1]['tiled_gate_up']
+    assert [None if v is None else v.shape[0] for v in projection_tiles] == [5, None, None]
+    np.testing.assert_array_equal(pair.backward(dy, retained), expected)
+    assert all(value is None for value in projection_tiles)
+    for p, reference in zip(pair.parameters(), gradients):
+        np.testing.assert_array_equal(p.grad, reference)
+
+
+def test_convolution_scale_and_legacy_checkpoint_graph():
+    cfg = _tiny()
+    saved = json.loads(json.dumps(asdict(cfg)))
+    del saved['convolution_residual_scale']
+    old = ModelConfig(**saved)
+    assert old.convolution_residual_scale == 1.0
+    with pytest.raises(ValueError, match='residual scale'):
+        replace(cfg, convolution_residual_scale=0.0)
+    rng = np.random.default_rng(44)
+    x, dy = rng.normal(size=(2, 2, 23, cfg.d_model))
+    results = []
+    for config in (old, cfg):
+        conv = DecoderLanguageModel(config, rng_seed=8, dtype='float64').blocks[0].conv
+        out, tape = conv.forward(x)
+        dx = conv.backward(dy, tape)
+        results.append((out, dx, conv.W_qk.grad, conv.bias.grad))
+    for original, scaled in zip(*results):
+        assert np.any(original)
+        np.testing.assert_allclose(scaled, original * 0.125, atol=1e-14, rtol=1e-13)
+
+
+@pytest.mark.parametrize('prefix', [2, 8, 11, 21, 27])
+@pytest.mark.parametrize('scale', [1.0, 0.125])
+def test_parallel_prefill_seeds_wrapped_and_sparse_caches(prefix, scale, monkeypatch):
+    cfg = replace(_tiny(), convolution_residual_scale=scale)
+    model = DecoderLanguageModel(cfg, rng_seed=42, dtype='float64')
+    ids = np.random.default_rng(33).integers(cfg.vocab_size, size=(2, 32), dtype=np.int32)
+    expected = model.forward(ids, return_cache=False)
+    engine = InferenceModel(cfg, dtype=model.dtype)
+    engine.set_weights(model)
+    state = engine.create_generation_state(2, 32)
+    def unexpected_decode(*args):
+        pytest.fail('fresh prompt was decoded token by token')
+    with monkeypatch.context() as patch:
+        for block in engine.blocks:
+            patch.setattr(block, 'decode_one', unexpected_decode)
+        actual = engine.prefill(ids[:, :prefix], state)
+    np.testing.assert_allclose(actual, expected[:, prefix - 1], atol=1e-12, rtol=1e-11)
+    assert state.length == prefix
+    for (h, k), attention in state.model_d_layer_caches:
+        assert h.shape[1] == k.shape[1] == min(prefix, cfg.convolution_window - 1)
+        assert attention.next_position == prefix
+        assert [s.count for s in attention.local] == [min(prefix, 8), min(prefix, 4)]
+        assert [s.count for s in attention.sparse] == [len(range(p, prefix, 16)) for p in cfg.sparse_attention_phases]
+    for pos in range(prefix, 32):
+        actual = engine.decode_one(ids[:, pos], state)
+        np.testing.assert_allclose(actual, expected[:, pos], atol=1e-12, rtol=1e-11)
+    state.reset()
+    np.testing.assert_allclose(engine.prefill(ids, state), expected[:, -1], atol=1e-12, rtol=1e-11)
+
+
+@pytest.mark.parametrize('dtype', ['float32', 'float64'])
+def test_prompt_append_batches_ffns_and_preserves_next_decode(monkeypatch, dtype):
+    cfg = _tiny()
+    model = DecoderLanguageModel(cfg, rng_seed=771, dtype=dtype)
+    ids = np.random.default_rng(77).integers(cfg.vocab_size, size=(2, 32), dtype=np.int32)
+    expected = model.forward(ids, return_cache=False)
+    engine = InferenceModel(cfg, dtype=model.dtype)
+    engine.set_weights(model)
+    state = engine.create_generation_state(2, 32)
+    calls = []
+    for block in model.blocks:
+        for ffn in (block.conv_ffn, block.moe):
+            def record(x, *args, original=ffn.forward, **kwargs):
+                calls.append(x.shape[1])
+                return original(x, *args, **kwargs)
+            monkeypatch.setattr(ffn, 'forward', record)
+    for start, end in [(0, 3), (3, 19), (19, 23), (23, 31)]:
+        calls.clear()
+        actual = engine.prefill(ids[:, start:end], state)
+        assert calls == [end - start] * 3 + [1]
+        assert state.length == end
+        np.testing.assert_allclose(actual, expected[:, end - 1], rtol=1e-4, atol=3e-7)
+    actual = engine.decode_one(ids[:, -1], state)
+    np.testing.assert_allclose(actual, expected[:, -1], rtol=1e-4, atol=3e-7)
 
 
 def test_native_generation_parity():

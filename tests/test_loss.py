@@ -252,3 +252,105 @@ def test_streamed_lm_head_matches_two_pass_loss_and_gradients(monkeypatch, cache
     xp.testing.assert_array_equal(weight.grad, expected_grad)
     if frozen:
         assert bool(xp.all(weight.grad == .25))
+
+
+def test_model_d_direct_head_wgrad_gate(monkeypatch):
+    from types import SimpleNamespace
+    from ml_dtypes import bfloat16
+    from mini_llm.config import ModelConfig
+    from mini_llm.model import decoder_lm
+    from mini_llm.ops.linear import TiedOutputProjection
+
+    owner = SimpleNamespace(data=np.empty((17, 8), bfloat16), grad=np.empty((17, 8), np.float32))
+    projection = TiedOutputProjection(owner)
+    x = np.empty((5, 8), bfloat16)
+    config = ModelConfig.model_d()
+    enabled = decoder_lm._model_d_direct_head_wgrad_enabled
+    flag = "MINI_LLM_MODEL_D_DIRECT_HEAD_WGRAD"
+    monkeypatch.setenv(flag, "1")
+    monkeypatch.setattr(decoder_lm, "BACKEND_NAME", "numpy")
+    assert not enabled(config, x, projection)
+
+    runtime = SimpleNamespace(is_hip=True)
+    monkeypatch.setattr(decoder_lm, "BACKEND_NAME", "cupy")
+    monkeypatch.setattr(decoder_lm, "xp", SimpleNamespace(
+        cuda=SimpleNamespace(runtime=runtime), float32=np.float32,
+    ))
+    assert not enabled(config, x, projection)
+    runtime.is_hip = False
+    monkeypatch.delenv(flag)
+    assert not enabled(config, x, projection)
+    monkeypatch.setenv(flag, "1")
+    assert enabled(config, x, projection)
+    assert not enabled(ModelConfig.model_b(), x, projection)
+    assert not enabled(ModelConfig.model_c(), x, projection)
+    assert not enabled(config, x, SimpleNamespace(W=owner))
+    assert not enabled(config, np.empty(x.shape, np.float32), projection)
+    owner.grad = np.empty((8, 17), np.float32).T
+    assert not enabled(config, x, projection)
+    owner.grad = np.empty((17, 8), bfloat16)
+    assert not enabled(config, x, projection)
+
+
+@pytest.mark.gpu
+@pytest.mark.parametrize("mode", ["streamed", "recompute", "cached"])
+def test_cuda_model_d_direct_head_wgrad(monkeypatch, mode):
+    if BACKEND_NAME != "cupy" or xp.cuda.runtime.is_hip:
+        pytest.skip("requires CUDA CuPy")
+    from dataclasses import replace
+    from unittest.mock import patch
+    from mini_llm.config import ModelConfig
+    from mini_llm.model import decoder_lm
+    from mini_llm.ops import cublas_fp16_gemm as gemm
+
+    cfg = replace(ModelConfig.model_d(), n_layers=1, d_model=128, d_head=8,
+                  d_ff=128, tokenizer_vocab_size=257, dtype="bfloat16")
+    model = decoder_lm.DecoderLanguageModel(cfg, rng_seed=17)
+    head = xp.asarray(np.random.default_rng(18).normal(size=(2, 9, 128)), dtype=cfg.dtype)
+    targets = xp.arange(18, dtype=xp.int32).reshape(2, 9)
+    mask = np.ones((2, 9), dtype=np.float32)
+    mask[:, -2:] = (0, .5)
+    args = dict(chunk_tokens=7, loss_mask=mask)
+    monkeypatch.setenv("MINI_LLM_LM_HEAD_CACHE_LOGITS", "1" if mode == "cached" else "0")
+    monkeypatch.setenv("MINI_LLM_LM_HEAD_CACHE_LOGITS_MAX_ROWS", "0")
+
+    def run(frozen=False):
+        backward = dict(grad_scale=.125, frozen_output_projection=frozen)
+        if mode == "streamed":
+            return model.chunked_lm_head_loss_and_backward(
+                head, targets, normalizer_count=float(mask.sum()), **args, **backward,
+            )
+        loss, cache = model.chunked_lm_head_loss_forward(head, targets, **args)
+        return loss, model.chunked_lm_head_backward(cache, **backward)
+
+    grad = model.embedding.W.grad
+    grad.fill(.25)
+    flag = "MINI_LLM_MODEL_D_DIRECT_HEAD_WGRAD"
+    monkeypatch.delenv(flag, raising=False)
+    with patch.object(gemm, "prepare_fp16_gemm_context", wraps=gemm.prepare_fp16_gemm_context) as prepare, \
+            patch.object(gemm, "bf16_wgrad_accumulate", wraps=gemm.bf16_wgrad_accumulate) as accumulate:
+        loss_ref, dx_ref = run()
+        grad.fill(.25)
+        monkeypatch.setenv(flag, "1")
+        frozen_loss, frozen_dx = run(frozen=True)
+        prepare.assert_not_called()
+        accumulate.assert_not_called()
+        assert bool(xp.all(grad == .25))
+        loss, dx = run()
+        prepare.assert_called_once()
+        assert accumulate.call_count == 3
+
+    assert float(frozen_loss) == float(loss) == float(loss_ref)
+    xp.testing.assert_array_equal(frozen_dx, dx_ref)
+    xp.testing.assert_array_equal(dx, dx_ref)
+    assert model.embedding.W.grad is grad
+    # Reference the actual BF16 CE tiles, not the default's BF16-rounded products.
+    tiles = []
+    for call in accumulate.call_args_list:
+        d_logits, _, out = call.args
+        assert out is grad
+        tiles.append(xp.asnumpy(d_logits.astype(xp.float32)))
+    expected = np.concatenate(tiles).astype(np.float64).T @ xp.asnumpy(
+        head.reshape(18, 128).astype(xp.float32)
+    )
+    np.testing.assert_allclose(xp.asnumpy(grad), .25 + expected, rtol=1e-6, atol=1e-7)

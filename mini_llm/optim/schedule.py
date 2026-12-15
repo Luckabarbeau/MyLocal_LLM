@@ -8,7 +8,10 @@ class WarmupCosineSchedule:
         self.peak_lr = float(peak_lr)
         self.warmup_steps = int(warmup_steps)
         self.total_steps = int(total_steps)
-        self.min_lr = self.peak_lr * float(min_lr_ratio)
+        min_lr_ratio = float(min_lr_ratio)
+        if not 0.0 <= min_lr_ratio <= 1.0:
+            raise ValueError("Need 0 <= min_lr_ratio <= 1.")
+        self.min_lr = self.peak_lr * min_lr_ratio
 
     def __call__(self, step):
         step = int(step)

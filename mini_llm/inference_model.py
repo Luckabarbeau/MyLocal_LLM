@@ -24,7 +24,7 @@ Usage:
 import os
 from dataclasses import replace
 
-from mini_llm.backend import xp, BACKEND_NAME
+from mini_llm.backend import xp, BACKEND_NAME, is_bfloat16_dtype
 from mini_llm.config import ModelConfig
 from mini_llm.ops.embedding import Embedding
 from mini_llm.ops.rmsnorm_inference import RMSNormInference
@@ -918,20 +918,30 @@ class InferenceModel:
         state.length += 1
         return self._lm_head_forward(last_hidden)
 
-    def _model_d_token_loop(self, input_ids, state):
-        """Baseline token-loop prefill/decode, not optimized chunk prefill."""
+    def _model_d_inference(self, input_ids, state):
+        """Run prompt chunks layer by layer, preserving the incremental histories."""
         if self.embedding is None or self.lm_head is None:
             raise RuntimeError("load training weights before Model D inference")
         caches = state.model_d_layer_caches
         if caches is None or len(caches) != len(self.blocks):
             raise ValueError("generation state does not match Model D inference depth")
 
-        for offset in range(input_ids.shape[1]):
-            x = self._embedding_lookup(input_ids[:, offset:offset + 1])
-            position = state.length
+        if (input_ids.shape[1] > 1
+                and all(hasattr(block, 'prefill') for block in self.blocks)
+                and (BACKEND_NAME != 'cupy' or (
+                    not xp.cuda.runtime.is_hip and is_bfloat16_dtype(self.dtype)
+                    and (self.config.n_q_heads, self.config.d_head) == (16, 64)))):
+            x = self._embedding_lookup(input_ids)
             for i, block in enumerate(self.blocks):
-                x, caches[i] = block.decode_one(x, position, caches[i])
-            state.length += 1
+                x, caches[i] = block.prefill(x, cache=caches[i], last_only=i == len(self.blocks) - 1)
+            state.length += input_ids.shape[1]
+        else:
+            for offset in range(input_ids.shape[1]):
+                x = self._embedding_lookup(input_ids[:, offset:offset + 1])
+                position = state.length
+                for i, block in enumerate(self.blocks):
+                    x, caches[i] = block.decode_one(x, position, caches[i])
+                state.length += 1
 
         x = self.final_norm.forward(x)
         return self._lm_head_forward(x[:, -1, :].astype(self.dtype, copy=False))
@@ -1045,7 +1055,7 @@ class InferenceModel:
         Prefill KV cache for prompt.
         
         Populates the model's cache and returns logits for the last position
-        only. Model D uses a token-loop baseline and can append to its state.
+        only. Model D can also append to an existing state.
         
         Args:
             input_ids: Input token IDs, shape [B, T_prompt]
@@ -1074,7 +1084,7 @@ class InferenceModel:
                     f"{state.remaining_capacity()}."
                 )
             if self.is_model_d:
-                return self._model_d_token_loop(input_ids, state)
+                return self._model_d_inference(input_ids, state)
             from mini_llm.native_cuda_graph_decode import (
                 enabled as native_graph_enabled,
                 strict as native_graph_strict,
@@ -1278,7 +1288,7 @@ class InferenceModel:
             raise ValueError("No capacity remaining in generation cache.")
 
         if self.is_model_d:
-            return self._model_d_token_loop(next_ids, state)
+            return self._model_d_inference(next_ids, state)
 
         native_graph = getattr(state, "_native_cuda_graph", None)
         if native_graph is not None:

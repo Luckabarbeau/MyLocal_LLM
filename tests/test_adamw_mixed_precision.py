@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from mini_llm.backend import xp
+from mini_llm.backend import BACKEND_NAME, xp
 from mini_llm.parameter import Parameter
 from mini_llm.optim.adamw import AdamW
 
@@ -277,9 +277,12 @@ def test_restore_moments_rejects_shape_mismatch():
     assert not opt.restore_moments(0, bad, bad)
 
 
-def test_full_optimizer_offload_mode_is_reference_backend_safe(monkeypatch):
+@pytest.mark.parametrize("pipeline", ["0", "1"])
+@pytest.mark.skipif(BACKEND_NAME != "numpy", reason="NumPy reference backend")
+def test_full_optimizer_offload_mode_is_reference_backend_safe(monkeypatch, pipeline):
     """0055C full offload is a no-op on NumPy and remains numerically usable."""
     monkeypatch.setenv("MINI_LLM_OPTIMIZER_OFFLOAD", "full")
+    monkeypatch.setenv("MINI_LLM_MODEL_D_PIPELINE_ADAMW", pipeline)
     p = Parameter(
         data=xp.asarray([[1.0, -2.0]], dtype="float32"),
         name="full_offload_reference",
@@ -289,3 +292,119 @@ def test_full_optimizer_offload_mode_is_reference_backend_safe(monkeypatch):
     p.grad = xp.asarray([[0.25, -0.5]], dtype="float32")
     opt.step()
     assert np.all(np.isfinite(np.asarray(p.data)))
+    assert not opt._pipeline_slots
+    assert opt.offload_stage_bytes == 0
+
+
+@pytest.mark.skipif(BACKEND_NAME != "numpy", reason="CPU staging test double")
+def test_adamw_pipeline_copy_schedule(monkeypatch):
+    """Defer host writes until stream drain; check scheduling without CUDA."""
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    import mini_llm.optim.adamw as adamw
+
+    class Stage(np.ndarray):
+        def set(self, src, *, stream):
+            self[:] = src
+
+        def get(self, *, out, stream, blocking):
+            assert not blocking
+            stream.pending.append((out, self.copy()))
+
+    def copy_stream(*, non_blocking):
+        assert non_blocking
+        stream = Mock(pending=[])
+
+        def drain():
+            for dst, src in stream.pending:
+                dst[:] = src
+            stream.pending.clear()
+
+        stream.synchronize.side_effect = drain
+        return stream
+
+    params = [Parameter(np.full(n, i + 1, np.float32), name=str(i))
+              for i, n in enumerate((5, 3, 2, 1, 4))]
+    for p in params:
+        p.grad.fill(0.25)
+    opt = AdamW(params, beta1=0.5, beta2=0.75)
+    compute = Mock()
+    cuda = SimpleNamespace(runtime=SimpleNamespace(is_hip=False), Stream=copy_stream,
+                           Event=Mock, get_current_stream=lambda: compute)
+    monkeypatch.setattr(adamw, "xp", SimpleNamespace(
+        cuda=cuda, empty=lambda *a, **kw: np.empty(*a, **kw).view(Stage),
+        empty_like=np.empty_like, multiply=np.multiply, sqrt=np.sqrt, divide=np.divide,
+    ))
+    monkeypatch.setenv("MINI_LLM_MODEL_D_PIPELINE_ADAMW", "1")
+    opt.moments_offloaded = True
+    opt._init_offload_staging()
+    assert not opt._pipeline_slots  # moments only
+    opt.master_weights_offloaded = True
+    cuda.runtime.is_hip = True
+    opt._init_offload_staging()
+    assert not opt._pipeline_slots
+    cuda.runtime.is_hip = False
+    opt._init_offload_staging()
+    opt.step()
+
+    assert len(opt._pipeline_slots) == 2
+    assert not compute.synchronize.called
+    assert compute.wait_event.call_count == len(params)
+    for slot, count in zip(opt._pipeline_slots, (3, 2)):
+        assert slot.stream.wait_event.call_count == count
+        slot.stream.synchronize.assert_called_once_with()
+        assert not slot.stream.pending
+    for p, m, v, w in zip(params, opt.m, opt.v, opt.master_weights):
+        np.testing.assert_array_equal(m, 0.125)
+        np.testing.assert_array_equal(v, 0.015625)
+        np.testing.assert_array_equal(w, p.data)
+
+
+@pytest.mark.gpu
+@pytest.mark.skipif(BACKEND_NAME != "cupy" or xp.cuda.runtime.is_hip, reason="CUDA CuPy only")
+def test_adamw_pipeline_full_offload_cuda(monkeypatch):
+    """Exact serial parity across slot reuse, partial chunks and local Adam ages."""
+    monkeypatch.setenv("MINI_LLM_OPTIMIZER_OFFLOAD", "full")
+    monkeypatch.setenv("MINI_LLM_OPTIMIZER_OFFLOAD_CHUNK_MB", "1")
+    chunk = 1024 * 1024 // 4
+    rng = np.random.default_rng(812)
+    initial = rng.normal(size=2 * chunk + 17).astype(np.float16)
+
+    def build():
+        return AdamW([
+            Parameter(xp.asarray(initial), name="matrix"),
+            Parameter(xp.ones((3, 5), dtype="float32"), name="output_proj.W"),
+        ], unembedding_lr_ratio=0.3, weight_decay=0.07)
+
+    with xp.cuda.Stream(non_blocking=True):
+        monkeypatch.delenv("MINI_LLM_MODEL_D_PIPELINE_ADAMW", raising=False)
+        serial = build()
+        monkeypatch.setenv("MINI_LLM_MODEL_D_PIPELINE_ADAMW", "1")
+        pipeline = build()
+        assert not serial._pipeline_slots and len(pipeline._pipeline_slots) == 2
+        assert serial.offload_stage_bytes == 4 * chunk * 4
+        assert pipeline.offload_stage_bytes == 7 * chunk * 4
+        assert pipeline.offload_host_bytes == serial.offload_host_bytes
+
+        for step, active in enumerate((None, {"matrix", "bias"}, {"output_proj.W"}, None)):
+            if step == 1:
+                for opt in (serial, pipeline):
+                    opt.add_parameters([Parameter(xp.zeros((), dtype="float32"),
+                                                  name="bias", decay=False)])
+            for a, b in zip(serial.parameters, pipeline.parameters):
+                grad = xp.asarray(rng.standard_normal(a.shape, dtype=np.float32))
+                a.grad[...] = grad
+                b.grad[...] = grad
+            for opt in (serial, pipeline):
+                opt.numerical_debug = step == 3
+                opt.step(lr=0.002 / (step + 1), active_parameter_names=active)
+
+            # Snapshot pinned state before any GPU read or explicit synchronization.
+            snapshot = [[x.copy() for x in group] for group in
+                        (pipeline.m, pipeline.v, pipeline.master_weights)]
+            for actual, expected in zip(snapshot, (serial.m, serial.v, serial.master_weights)):
+                for a, b in zip(actual, expected):
+                    np.testing.assert_array_equal(a, b)
+            assert pipeline.parameter_birth_step_state() == serial.parameter_birth_step_state()
+            for a, b in zip(serial.parameters, pipeline.parameters):
+                np.testing.assert_array_equal(a.data.get(), b.data.get())

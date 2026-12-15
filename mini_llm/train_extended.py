@@ -176,6 +176,8 @@ class ExtendedTrainer:
         optimizer_enabled: bool = True,
         source_sampling_stats: Optional[dict] = None,
         token_kv_only: bool = False,
+        *,
+        min_lr_ratio: float = 0.1,
     ):
         """
         Initialize the extended trainer.
@@ -190,6 +192,7 @@ class ExtendedTrainer:
             gradient_accumulation_weighting: microbatch or supervised_tokens
             warmup_steps: Warmup steps for learning rate schedule
             total_steps: Total training steps
+            min_lr_ratio: Final cosine learning rate divided by peak learning rate
             peak_lr: Peak learning rate
             unembedding_lr_ratio: Multiplier for the output vocabulary weight update
             grad_clip: Gradient clipping norm
@@ -552,6 +555,8 @@ class ExtendedTrainer:
         if not 1 <= self.short_batch_window <= 2048:
             raise ValueError("short-batch-window must be in [1, 2048]")
         self.short_batch_tokens = int(os.environ.get("MINI_LLM_SHORT_BATCH_TOKENS", "0"))
+        self.cost_aware_grouping = (getattr(getattr(model, 'config', None), 'is_model_d', False)
+                                    and os.environ.get('MINI_LLM_MODEL_D_COST_AWARE_GROUPING') == '1')
         self.streamed_lm_head_training = (
             BACKEND_NAME == "cupy" and not xp.cuda.runtime.is_hip
             and os.environ.get("MINI_LLM_STREAMED_LM_HEAD_TRAINING", "0") == "1"
@@ -752,6 +757,7 @@ class ExtendedTrainer:
             peak_lr=peak_lr,
             warmup_steps=warmup_steps,
             total_steps=total_steps,
+            min_lr_ratio=min_lr_ratio,
         )
         
         # Training state (Issue #16: Track tokens processed separately)
@@ -2331,6 +2337,7 @@ class ExtendedTrainer:
             grouped, stats = regroup_dual_resolution_document_batches(
                 sampled, batch_size=1, context_length=self.seq_length,
                 eos_token_id=self.eos_token_id, target_batch_tokens=self.short_batch_tokens,
+                cost_aware=getattr(self, 'cost_aware_grouping', False),
             )
             self.tokens_processed += stats["bucketed_rows"] - stats["original_rows"]
             del sampled

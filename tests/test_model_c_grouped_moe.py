@@ -249,3 +249,15 @@ def test_peer_weights_are_bitwise_lossless(tmp_path):
     _copy([source], buffer, 'data', True)
     _copy([destination], buffer, 'data', False)
     np.testing.assert_array_equal(asnumpy(destination.data.view('uint16')), initial)
+
+
+def test_peer_direct_fp32_gradient_export_preserves_bits(tmp_path):
+    from mini_llm.heterogeneous_production import _copy
+
+    words = np.array([0x00000000, 0x80000000, 0x3f800000, 0xff800000,
+                      0x7f800000, 0x7fc00001], dtype=np.uint32).reshape(2, 3)
+    source = xp.asarray(words).view('float32')
+    parameters = [SimpleNamespace(grad=source), SimpleNamespace(grad=source.T)]
+    buffer = np.memmap(tmp_path / 'wire-fp32', dtype=np.float32, mode='w+', shape=(words.size * 2,))
+    _copy(parameters, buffer, 'grad', True, direct_fp32_export=True)
+    np.testing.assert_array_equal(buffer.view('uint32'), np.concatenate([words.ravel(), words.T.ravel()]))

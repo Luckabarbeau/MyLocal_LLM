@@ -525,6 +525,8 @@ class ModelConfig:
     # Optional block-compressed long-context attention. Disabled configurations
     # preserve the historical attention implementation and parameter layout.
     dual_resolution: DualResolutionConfig = field(default_factory=DualResolutionConfig)
+    # Checkpoints predating residual scaling added the full convolution output.
+    convolution_residual_scale: float = 1.0
 
     def __post_init__(self):
         object.__setattr__(
@@ -607,6 +609,8 @@ class ModelConfig:
                     or self.convolution_window < 2 or self.convolution_projection_dim < 1
                     or self.d_ff < 1 or self.dense_ffn_chunk_tokens < 1):
                 raise ValueError("invalid Model D convolution or FFN dimensions")
+            if not math.isfinite(self.convolution_residual_scale) or self.convolution_residual_scale <= 0:
+                raise ValueError("Model D convolution residual scale must be finite and positive")
         if self.is_model_c != (self.ffn_mode == "granular"):
             raise ValueError("granular FFNs require the Model C block order")
         if self.is_model_c:
@@ -1556,6 +1560,8 @@ class ModelConfig:
             tie_embeddings=True, rope_base=1_000_000.0,
             ffn_mode="dense", block_order="convolution_first_dense",
             convolution_groups=16, convolution_projection_dim=16,
+            # Unlike Wo and W_down, the convolution has no depth-scaled output matrix.
+            convolution_residual_scale=1.0 / math.sqrt(4 * 16),
             sparse_attention_phases=(4, 9, 15),
             dual_resolution=DualResolutionConfig(
                 enabled=True, compression_mode="local_sparse", global_enabled=False,

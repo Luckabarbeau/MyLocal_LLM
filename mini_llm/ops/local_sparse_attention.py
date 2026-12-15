@@ -7,11 +7,13 @@ import os
 
 from ..backend import BACKEND_NAME, RandomStream, is_bfloat16_dtype, is_low_precision_dtype, resolve_dtype, xp
 from ..init import matrix_parameter
-from .attention import _fused_packed_qkv_rope_forward_bf16, softmax_forward
+from .attention import (
+    _fused_packed_qkv_rope_forward_bf16, _prepare_inverse_rope_pack_tiles, softmax_forward,
+)
 from .dual_resolution_attention import _add_parameter_grad, _linear_forward, _work_array
 from .rope import (
-    PreparedRoPEPositions, get_rope_cos_sin, prepare_rope_positions,
-    rope_backward, rope_forward,
+    PreparedRoPEPositions, _fused_rope_backward_enabled, get_rope_cos_sin,
+    prepare_rope_positions, rope_backward, rope_forward,
 )
 from .sparse_stride_history_0102z import sparse_backward, sparse_forward
 
@@ -23,6 +25,25 @@ class _DecodeKV:
         self.limit = limit
         self.count = 0
         self.k = self.v = None
+
+    def load_prefix(self, k, v):
+        """Seed the ring in the same physical slots as successive appends."""
+        length = k.shape[1]
+        if not length:
+            return
+        self.count = min(length, self.limit or length)
+        capacity = 1 << (self.count - 1).bit_length()
+        if self.limit is not None:
+            capacity = min(capacity, self.limit)
+        shape = (k.shape[0], capacity, *k.shape[2:])
+        self.k = xp.empty(shape, dtype=k.dtype)
+        self.v = xp.empty(shape, dtype=v.dtype)
+        # A wrapped ring's oldest entry belongs at length % limit.
+        split = length % self.count
+        for dst, src in ((self.k, k), (self.v, v)):
+            dst[:, split:self.count] = src[:, length - self.count:length - split]
+            if split:
+                dst[:, :split] = src[:, -split:]
 
     def append(self, k, v, position):
         if self.limit is not None and self.count == self.limit:
@@ -104,9 +125,18 @@ class LocalSparseAttention:
                 (self.long_local_heads, self.n_local_heads, self.local_window),
             ) if begin < end
         )
+        self.group_sparse_heads = os.environ.get('MINI_LLM_MODEL_D_GROUP_SPARSE_HEADS') == '1'
+        self.group_local_heads = os.environ.get('MINI_LLM_MODEL_D_GROUP_LOCAL_HEADS') == '1'
+        self.local_tile_max = os.environ.get('MINI_LLM_MODEL_D_LOCAL_TILE_MAX') == '1'
         self._query_chunk = 64
         self.projection_chunk_tokens = 4096
         self.tune_sparse_kv = os.environ.get("MINI_LLM_MODEL_D_TUNED_SPARSE_KV", "0") == "1"
+        self.bf16_context_grad = os.environ.get("MINI_LLM_MODEL_D_BF16_CONTEXT_GRAD", "0") == "1"
+        self.reuse_sparse_delta = os.environ.get("MINI_LLM_MODEL_D_REUSE_SPARSE_DELTA", "0") == "1"
+        self.fused_qkv_grad = os.environ.get("MINI_LLM_MODEL_D_FUSED_QKV_GRAD", "0") == "1"
+        self.fused_decode = (BACKEND_NAME == 'cupy' and not xp.cuda.runtime.is_hip
+                             and self.d_head == 64 and is_bfloat16_dtype(self.dtype)
+                             and os.environ.get('MINI_LLM_MODEL_D_FUSED_DECODE', '1') == '1')
         if rng is None:
             rng = RandomStream(0)
         width = self.d_model
@@ -126,10 +156,16 @@ class LocalSparseAttention:
     def _project(self, x, positions):
         batch, length = x.shape[:2]
         packed = _linear_forward(x, self.Wqkv).reshape(-1, 3 * self.d_model)
-        if positions is None:
-            cos, sin = get_rope_cos_sin(length, self.d_head, self.rope_base, packed.dtype)
+        if positions is None or isinstance(positions, int):
+            # Decode already validates its host position. Slice a shared table
+            # instead of uploading an index and synchronizing every layer.
+            start = 0 if positions is None else positions
+            end = start + length
+            capacity = 1 << (end - 1).bit_length()
+            cos, sin = get_rope_cos_sin(capacity, self.d_head, self.rope_base, packed.dtype)
             positions = PreparedRoPEPositions(
-                (length,), self.d_head, self.rope_base, str(packed.dtype), cos, sin,
+                (length,), self.d_head, self.rope_base, str(packed.dtype),
+                cos[:, start:end], sin[:, start:end],
             )
         elif not isinstance(positions, PreparedRoPEPositions):
             positions = prepare_rope_positions(
@@ -188,10 +224,12 @@ class LocalSparseAttention:
                     dv[:, key_slice, head] += probs.swapaxes(-2, -1) @ grad
         return out if dout is None else (dq, dk, dv)
 
+    def _local_grid(self):
+        if self.group_local_heads and len(self._local_groups) == 2:
+            return ((0, self.n_local_heads, self.local_window),), self.long_local_heads
+        return self._local_groups, 0
+
     def _cuda_forward(self, q, k, v, docs):
-        # The public Model B wrapper has a single skip_head. Launch the same
-        # tiled kernels on just the contiguous local groups, then fill the
-        # remaining output/LSE views with independent compact sparse launches.
         from . import triton_dual_resolution_local as local
 
         batch, length = q.shape[:2]
@@ -199,14 +237,25 @@ class LocalSparseAttention:
         lse = xp.empty(q.shape[:3], dtype=xp.float32)
         args = (q, k, v, docs, out, lse)
         strides = _tiled_strides(local, args)
-        for begin, end, window in self._local_groups:
+        groups, long_heads = self._local_grid()
+        for begin, end, window in groups:
             local._fwd_kernel[(local.triton.cdiv(length, 64), batch * (end - begin))](
                 *map(local._ptr, (*args, docs)), *strides,
                 n_ctx=length, scale_log2=self.scale * local._LOG2E,
                 active_mask=(1 << self.n_local_heads) - 1, head_begin=begin,
                 head_count=end - begin, use_head_indices=False, group_size=1,
-                window=window, block_m=64, block_n=64, num_warps=4, num_stages=3,
+                window=window, long_heads=long_heads, long_window=self.long_local_window,
+                reuse_tile_max=self.local_tile_max, block_m=64, block_n=64, num_warps=4, num_stages=3,
             )
+        if (self.group_sparse_heads and len(self.sparse_phases) == 3
+                and self.sparse_stride <= 256 and length % self.sparse_stride == 0):
+            from .triton_dual_resolution_dense import forward
+            h = slice(self.n_local_heads, None)
+            _, cache = forward(q[:, :, h], k[:, :, h], v[:, :, h], documents=docs,
+                               bounded_causal=True, scale=self.scale, sparse_stride=self.sparse_stride,
+                               sparse_phases=self.sparse_phases, out=out[:, :, h], lse=lse[:, :, h],
+                               runtime_length=True)
+            return out, (lse, [cache])
         sparse_caches = []
         for head, phase in enumerate(self.sparse_phases, self.n_local_heads):
             h = slice(head, head + 1)
@@ -227,20 +276,26 @@ class LocalSparseAttention:
         delta = xp.empty(q.shape[:3], dtype=xp.float32)
         grid = local.triton.cdiv(length, 64)
         mask = (1 << self.n_local_heads) - 1
+        # This local reduction rounds its upstream to BF16. Reuse it for
+        # the sparse heads only when their upstream is already BF16.
+        reuse_delta = self.reuse_sparse_delta and sparse_caches and is_bfloat16_dtype(dout.dtype)
+        delta_mask = (1 << heads) - 1 if reuse_delta else mask
         local._delta_kernel[(grid, batch * heads)](
             *map(local._ptr, (out, dout, delta)), * _tiled_strides(local, (out, dout, delta), doc_index=-1),
-            n_ctx=length, active_mask=mask, block_m=64, num_warps=4,
+            n_ctx=length, active_mask=delta_mask, block_m=64, num_warps=4,
         )
         args = (q, k, v, docs, dout, lse, delta)
         strides = _tiled_strides(local, args)
         common = dict(n_ctx=length, scale=self.scale, scale_log2=self.scale * local._LOG2E,
                       active_mask=mask, group_size=1, block_m=64, block_n=64,
                       num_warps=4, num_stages=3)
-        for begin, end, window in self._local_groups:
+        groups, long_heads = self._local_grid()
+        for begin, end, window in groups:
             local._dq_kernel[(grid, batch * (end - begin))](
                 *map(local._ptr, (*args, dq, docs)), *strides, *local._element_strides(dq)[:3],
                 head_begin=begin, head_count=end - begin, use_head_indices=False,
-                window=window, loop_stages=2, **common,
+                window=window, long_heads=long_heads, long_window=self.long_local_window,
+                loop_stages=2, **common,
             )
         # Inactive sparse heads get zero dK/dV at nonselected positions. The
         # compact backward overwrites just the strided selected positions.
@@ -250,10 +305,15 @@ class LocalSparseAttention:
             local_window=self.local_window, long_window=self.long_local_window,
             long_heads=self.long_local_heads, skip_head=-1, kv_heads=heads, **common,
         )
-        for head, (phase, sparse_cache) in enumerate(zip(self.sparse_phases, sparse_caches), self.n_local_heads):
-            h, selected = slice(head, head + 1), slice(phase, None, self.sparse_stride)
+        for head, sparse_cache in enumerate(sparse_caches, self.n_local_heads):
+            if sparse_cache.packed_phases >= 0:
+                h, selected = slice(head, None), slice(None)
+            else:
+                h = slice(head, head + 1)
+                selected = slice(sparse_cache.sparse_phase, None, self.sparse_stride)
             sparse_backward(dout[:, :, h], sparse_cache, kernel="triton", dq=dq[:, :, h],
-                            dk=dk[:, selected, h], dv=dv[:, selected, h], tune_sparse_kv=self.tune_sparse_kv)
+                            dk=dk[:, selected, h], dv=dv[:, selected, h], tune_sparse_kv=self.tune_sparse_kv,
+                            kv_delta=delta[:, :, h] if reuse_delta else None)
         return dq, dk, dv
 
     def forward(self, x, return_cache=True, position_ids=None, dual_resolution_metadata=None):
@@ -288,20 +348,35 @@ class LocalSparseAttention:
         return y, dict(x=x, q=q, k=k, v=v, docs=docs, out=out, activation=activation,
                        q_rope=q_rope, k_rope=k_rope, attention=attention_cache)
 
-    def _projection_backward(self, parts, activation, parameter, accumulate):
+    def _projection_backward(self, parts, activation, parameter, accumulate, *, pack_tile=None):
         """Chunk the packed upstream and FP32 wgrad operands by token row."""
         x = activation.reshape(-1, activation.shape[-1])
         parts = tuple(part.reshape(x.shape[0], -1) for part in parts)
         low_gpu = BACKEND_NAME == "cupy" and is_low_precision_dtype(parameter.data.dtype)
         weight = parameter.data if low_gpu else _work_array(parameter.data)
-        dx = xp.empty(x.shape, dtype=_work_array(x[:0]).dtype)
+        direct_context = (parameter is self.Wo and self.bf16_context_grad and low_gpu
+                          and is_bfloat16_dtype(weight.dtype) and not xp.cuda.runtime.is_hip)
+        if direct_context:
+            from .cublas_fp16_gemm import bf16_matmul_into, prepare_fp16_gemm_context
+
+            cuda_context = prepare_fp16_gemm_context(xp.cuda.get_current_stream())
+        # Wo's dInput GEMM already returns BF16 on CUDA. Store that result
+        # without widening it; attention's delta reduction still runs in FP32.
+        dx = xp.empty(x.shape, dtype=weight.dtype if direct_context else _work_array(x[:0]).dtype)
         chunk = self.projection_chunk_tokens
         for start in range(0, x.shape[0], chunk):
-            rows = slice(start, start + chunk)
-            gradients = tuple(part[rows] for part in parts)
-            grad = gradients[0] if len(gradients) == 1 else xp.concatenate(gradients, axis=-1)
-            compute = grad.astype(weight.dtype, copy=False) if low_gpu else _work_array(grad)
-            dx[rows] = compute @ weight.T
+            stop = min(start + chunk, x.shape[0])
+            rows = slice(start, stop)
+            if pack_tile is None:
+                gradients = tuple(part[rows] for part in parts)
+                grad = gradients[0] if len(gradients) == 1 else xp.concatenate(gradients, axis=-1)
+                compute = grad.astype(weight.dtype, copy=False) if low_gpu else _work_array(grad)
+            else:
+                grad, compute = pack_tile(start, stop)
+            if direct_context:
+                bf16_matmul_into(xp.ascontiguousarray(compute), weight.T, dx[rows], context=cuda_context)
+            else:
+                dx[rows] = compute @ weight.T
             if accumulate:
                 _add_parameter_grad(parameter, _work_array(x[rows]).T @ _work_array(grad))
         return dx.reshape(activation.shape)
@@ -318,11 +393,17 @@ class LocalSparseAttention:
             dq, dk, dv = self._cuda_backward(dout, q, k, v, docs, cache["out"], cache["attention"])
         else:
             dq, dk, dv = self._reference(q, k, v, docs, dout)
-        dq = rope_backward(dq, cache["q_rope"], allow_inplace=True)
-        dk = rope_backward(dk, cache["k_rope"], allow_inplace=True)
+        q_rope, k_rope = cache["q_rope"], cache["k_rope"]
         if consume_cache:
             cache.clear()
         del q, k, v, docs, dout
+        pack = (_prepare_inverse_rope_pack_tiles(dq, dk, dv, q_rope, k_rope,
+                                                chunk_tokens=self.projection_chunk_tokens)
+                if self.fused_qkv_grad and accumulate_parameter_grads and _fused_rope_backward_enabled() else None)
+        if pack is not None:
+            return self._projection_backward((), x, self.Wqkv, accumulate_parameter_grads, pack_tile=pack)
+        dq = rope_backward(dq, q_rope, allow_inplace=True)
+        dk = rope_backward(dk, k_rope, allow_inplace=True)
         return self._projection_backward((dq, dk, dv), x, self.Wqkv, accumulate_parameter_grads)
 
     @staticmethod
@@ -331,6 +412,30 @@ class LocalSparseAttention:
         k = _work_array(store.k[:, :store.count]).transpose(0, 2, 3, 1)
         v = _work_array(store.v[:, :store.count]).transpose(0, 2, 1, 3)
         return k, v
+
+    def _new_cache(self, batch, position):
+        return LocalSparseDecodeCache(
+            self, batch, position,
+            tuple(_DecodeKV(window) for _, _, window in self._local_groups),
+            tuple(_DecodeKV() for _ in self.sparse_phases),
+        )
+
+    def prefill(self, x, cache=None):
+        """Use parallel projections even when appending to an existing stream."""
+        if cache is not None:
+            if cache.owner is not self or cache.batch != x.shape[0]:
+                raise ValueError('prompt cache does not match the attention operator/batch')
+            return self._decode_chunk(x, cache.next_position, cache)
+        output, tape = self.forward(x)
+        k, v = tape['k'], tape['v']
+        del tape
+        cache = self._new_cache(*x.shape[:2])
+        for (begin, end, _), store in zip(self._local_groups, cache.local):
+            store.load_prefix(k[:, :, begin:end], v[:, :, begin:end])
+        for head, (phase, store) in enumerate(zip(self.sparse_phases, cache.sparse), self.n_local_heads):
+            selected = slice(phase, None, self.sparse_stride)
+            store.load_prefix(k[:, selected, head:head + 1], v[:, selected, head:head + 1])
+        return output, cache
 
     def decode_one(self, x, position, cache=None):
         """Return ``(delta, cache)`` for x shaped [B,1,d_model].
@@ -343,18 +448,34 @@ class LocalSparseAttention:
         if x.ndim != 3 or x.shape[1:] != (1, self.d_model) or not x.shape[0]:
             raise ValueError("decode input must be nonempty [B,1,d_model]")
         if cache is None:
-            cache = LocalSparseDecodeCache(
-                self, x.shape[0], 0,
-                tuple(_DecodeKV(window) for _, _, window in self._local_groups),
-                tuple(_DecodeKV() for _ in self.sparse_phases),
-            )
+            cache = self._new_cache(x.shape[0], 0)
         if cache.owner is not self or cache.batch != x.shape[0] or position != cache.next_position:
             raise ValueError("decode requires the same operator/batch and consecutive positions from zero")
-        q, k, v, _, _ = self._project(x, xp.asarray([position], dtype=xp.int64))
-        q, k, v = q[:, 0], k[:, 0], v[:, 0]
-        out = xp.zeros(q.shape, dtype=_work_array(q[:0]).dtype)
+        return self._decode_chunk(x, position, cache)
 
+    def _decode_chunk(self, x, position, cache):
+        q, k, v, _, _ = self._project(x, position)
+        out = xp.empty(q.shape, dtype=xp.float32 if is_low_precision_dtype(q.dtype) else q.dtype)
+        for t in range(x.shape[1]):
+            self._attend_one(q[:, t], k[:, t], v[:, t], out[:, t], position + t, cache)
+        return _linear_forward(out.reshape(x.shape).astype(x.dtype, copy=False), self.Wo), cache
+
+    def _attend_one(self, q, k, v, out, position, cache):
         def attend(heads, store):
+            if self.fused_decode and q.dtype == self.dtype:
+                from .triton_dual_resolution_local import decode_group
+                decode_group(q[:, heads], store.k, store.v, out[:, heads], store.count, self.scale)
+                return
+            if BACKEND_NAME == 'numpy' and q.dtype == xp.float32:
+                keys = store.k[:, :store.count].transpose(0, 2, 3, 1)
+                values = store.v[:, :store.count].transpose(0, 2, 1, 3)
+                scores = q[:, heads, None, :] @ keys
+                scores *= self.scale
+                scores -= scores.max(axis=-1, keepdims=True)
+                xp.exp(scores, out=scores)
+                scores /= scores.sum(axis=-1, keepdims=True)
+                out[:, heads] = (scores @ values)[:, :, 0]
+                return
             keys, values = self._decode_context(q, store)
             scores = (_work_array(q[:, heads])[:, :, None, :] @ keys) * self.scale
             out[:, heads] = (softmax_forward(scores, axis=-1) @ values)[:, :, 0]
@@ -369,8 +490,9 @@ class LocalSparseAttention:
                 store.append(k[:, heads], v[:, heads], position)
             if store.count:
                 attend(heads, store)
+            else:
+                out[:, heads] = 0
         cache.next_position += 1
-        return _linear_forward(out.reshape(x.shape).astype(x.dtype, copy=False), self.Wo), cache
 
 
 def _tiled_strides(local, arrays, doc_index=3):

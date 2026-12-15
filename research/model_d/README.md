@@ -1,6 +1,8 @@
 # Model D: native dense hybrid baseline
 
-`model-d` initializes from scratch with the existing 32K tokenizer. It repeats grouped causal convolution → packed dense SwiGLU → independent-KV local/sparse attention → packed dense SwiGLU 16 times, each behind its own pre-RMSNorm and residual addition. It has no summary pooling and no router. The convolution mixes 15 previous valid positions; the residual supplies the current position. RoPE uses document-relative positions; sparse sampling uses absolute indices within each packed row (phases 4, 9 and 15 modulo 16), matching Model B's indexing convention. A sparse head includes its current token when it matches the phase, has no recent-token exclusion, and returns zero if it has no valid keys. Attention and FFN residual-output matrices initialize with `init_std / sqrt(64)`; the convolution uses normally initialized Q/K and zero bias without a zero-output override.
+`model-d` initializes from scratch with the existing 32K tokenizer. It repeats grouped causal convolution → packed dense SwiGLU → independent-KV local/sparse attention → packed dense SwiGLU 16 times, each behind its own pre-RMSNorm and residual addition. It has no summary pooling and no router. The convolution mixes 15 previous valid positions; the residual supplies the current position. RoPE uses document-relative positions; sparse sampling uses absolute indices within each packed row (phases 4, 9 and 15 modulo 16), matching Model B's indexing convention. A sparse head includes its current token when it matches the phase, has no recent-token exclusion, and returns zero if it has no valid keys. Attention and FFN residual-output matrices initialize with `init_std / sqrt(64)`; the convolution uses normally initialized Q/K and zero bias. Fresh `model-d` presets now multiply the convolution residual by **1/8** (the same depth factor as the output matrices) in addition to the window normalization. This fixed factor is saved as `convolution_residual_scale`; old configs without that field retain **1.0** on load and resume. Do not change it on an existing run. The historical training measurements below predate this scale change.
+
+Native inference processes a fresh multi-token prompt in parallel on NumPy and supported CUDA BF16 models. It retains only the convolution tail, windowed K/V rings, and stride-selected sparse K/V for subsequent tokens. Appended chunks batch the projections and FFNs but advance attention histories in causal order. Only the final pair's last FFN needs to run on the last prompt row alone. CUDA BF16 decode uses a fused online softmax over each compact K/V group; set `MINI_LLM_MODEL_D_FUSED_DECODE=0` before model construction to compare against eager decode. As with other batched versus incremental GEMMs, low-precision outputs need not be bitwise identical.
 
 The instantiated model has **713,102,080 unique trainable parameters**, including 603,979,776 dense FFN parameters. Embedding/unembedding share one parameter. Useful projection arithmetic is about **4.278 GFLOP per processed token** for forward and backward, excluding attention interactions, replay, or padding. BF16 weights plus FP32 gradients occupy **3.985 GiB** by element count. Packed gate/up, attention Q/K/V, and convolution Q/K have one stored weight each; Hybrid Muon splits their logical columns before Newton–Schulz and applies decay once to the physical weight.
 
@@ -11,6 +13,8 @@ The instantiated model has **713,102,080 unique trainable parameters**, includin
 - Native heterogeneous **RTX 5080 owner + RTX 5070 Ti peer**: one 65K microbatch on each device per update, fully supervised temporary shards, standard validator and saver. Scratch step 1 reported **9,156 supervised tok/s**, saved, and validated at loss **10.6028**. Exact resume restored owner optimizer state and peer synchronization, completed step 2 at **8,903 supervised tok/s**, saved, and validated at loss **10.6003**. Neither update was screened for compilation or intended as a sustained throughput measurement. The checkpoint and temporary shards were removed by the acceptance harness.
 
 ## Native launch baseline
+
+For the bounded-validated, from-scratch **4K RTX 5080 + RTX 5070 Ti** AdamW launch, see the [Model D DCLM-enriched launch and resume guide](../../docs/model_d_dclm_4k.md). The recipe below is the separate 65K acceptance baseline.
 
 Use a new checkpoint directory and a compatible 32K tokenizer. For the bounded acceptance baseline below, use local shards, not an active training directory. The peer profile should select the second CUDA device and set `batch_size: 1`, `context_length: 65536`, `max_microbatches: 1` and `warmup_microbatches: 0` for this bounded test. Use a dedicated peer work directory and log file. For single-GPU execution omit `--heterogeneous-peer-config` and `--acknowledge-heterogeneous-fork`. Resume with the same launch settings and `--resume-from "$CHECKPOINT"`; Model D does not accept weights-only `--init-from`.
 
@@ -66,15 +70,65 @@ Run tuning and full-pipeline comparisons on the 5070 Ti without a peer. The nati
 | Setup | Timed updates | Supervised tok/s | Useful projection TFLOP/s | Fraction of 87.9 TFLOP/s |
 |---|---:|---:|---:|---:|
 | Model B, production-style replay | 2 | 20,691 | 46.6 | 53.0% |
-| Model D, tuned below | 2 | 11,283 | 48.3 | 54.9% |
+| Model D, first tuning pass | 2 | 11,283 | 48.3 | 54.9% |
+| D + 3 GiB tiled FFN tape / 2 GiB split checkpoints | 2 | 11,621 | 49.7 | 56.6% |
+| D + direct BF16 attention context gradient | 2 | 11,654 | 49.9 | 56.7% |
+| D + full residency through 10,240 physical rows | 2 | 11,704 | 50.1 | 57.0% |
+| D + fused packed SwiGLU and shared sparse delta | 2 | 12,037 | 51.5 | 58.6% |
+| D + direct FFN tile outputs and fused residual/RMSNorm | 2 | 12,090 | 51.7 | 58.8% |
+| D + fused QKV gradient packing and intermediate resident tail | 2 | 12,218 | 52.3 | 59.5% |
+| D + 384 MiB transient replay FFN tape | 2 | 12,265 | 52.5 | 59.7% |
+| D + asynchronous pair inputs, 4 GiB resident split budget, one resident long pair | 2 | 12,422 | 53.1 | 60.5% |
 
-Both timed runs used the same **3,659,064 supervised tokens** in **3,856,688 grouped rows**, after one settling update. Neither timed run compiled kernels. Model D led the useful projection proxy by **3.7%** in this comparison, not in raw tokens/s. These are matched, bounded results, not full MFU/HFU or a claim about sustained dual-GPU throughput.
+Each run timed the same **3,659,064 supervised tokens** in **3,856,688 grouped rows**, after one settling update. No kernels compiled in the timed updates. The latest setup improved the useful projection proxy by **6.1%** over the 50.1 TFLOP/s residency baseline and **14.2%** over Model B, not in raw tokens/s. The cutoff-only delta was **0.43%** and has not been replicated. These are matched, bounded results, not full MFU/HFU or a sustained dual-GPU claim.
 
 - `MINI_LLM_MODEL_D_PACKED_SWIGLU_BWD=1`: the existing fused SwiGLU backward writes the packed gradient directly; a private replayed projection can be overwritten after its down weight-gradient consumer. At 4,096 rows on the 5070 Ti, complete FFN backward changed from **5.217 → 4.882 ms** with replay and **4.139 → 3.798 ms** with resident projections. Both CUDA paths matched the original gradients bitwise in focused tests.
-- `MINI_LLM_MODEL_D_SPLIT_REPLAY_MIB=1024`: retain up to 1 GiB of exact post-convolution FFN residuals for the deepest pairs. This skips replay of the convolution FFN's output while still reconstructing its backward tape. It uses the ordinary replay path if host offload or segmented replay is active. On a warmed synthetic body-only comparison, **16K improved 1.496 → 1.374 s** (16 retained checkpoints), and **65K improved 6.101 → 5.978 s** (four retained checkpoints).
+- `MINI_LLM_MODEL_D_SPLIT_REPLAY_MIB=1024`: retain up to 1 GiB of exact post-convolution FFN residuals for the deepest pairs. This skips replay of the convolution FFN's output while still reconstructing its backward tape. This first setup used GPU-resident pair inputs; with the later asynchronous combination below, split checkpoints can coexist with host-offloaded pair inputs. Segmented replay still bypasses split checkpoints. On a warmed synthetic body-only comparison, **16K improved 1.496 → 1.374 s** (16 retained checkpoints), and **65K improved 6.101 → 5.978 s** (four retained checkpoints).
 - `MINI_LLM_MODEL_D_TUNED_SPARSE_KV=1`: reuse the existing sparse K/V backward kernel with one pipeline stage and 16 key columns through 16K, then 32 columns. The three sparse backward calls on the 5070 Ti changed from **3.342 → 1.074 ms at 8K** and **28.370 → 12.523 ms at 65K**. The isolated gradients matched the existing schedule; focused CUDA parity also covered packed documents. Models B and C keep their existing schedules.
 
-The tuned single-GPU setup also completed two 65,536-token train/validate/save updates on temporary shards and an exact resumed third update. Resume restored all five tuning flags, even when omitted from the launch environment. Sampled device use reached **12.37 GiB** (**12.05 GiB CuPy reserved**) on the profiled scratch update, and **12.34 GiB** after resume. These are stage samples, not true allocation peaks. The profiled 65K update spent **2.57 s in combined FFN backward**, **0.92 s in attention backward**, and **0.45 s in convolution forward/backward**. Scopes can include replay and should not be summed with their parent scopes.
+### GPU-resident tapes and attention gradient
+
+- `MINI_LLM_MODEL_D_RESIDENT_FFN_MIB=3072` retains all packed gate/up tiles for selected deep pairs **only in already-resident batches**, counting physical rows conservatively even with padding compaction. Tiles keep their existing 4,096-row GEMM partition and are released as backward consumes them. At 8,192 rows, full body forward/backward improved **0.613 → 0.578 s**, with **11.62 GiB peak CuPy live** and **11.94 GiB observed device use** in the isolated probe.
+- `MINI_LLM_MODEL_D_SPLIT_REPLAY_MIB=2048` applies only to replayed batches, so the two budgets do not stack. It retains eight exact attention inputs at 65K instead of four. An interleaved body-only test isolated **5.749 → 5.625 s** at 65K, with **12.50 GiB peak CuPy live** and **14.37 GiB observed device use** at 2 GiB. A 2.5 GiB budget reached **14.74 GiB observed device use** and was not selected. At 10,240 rows, full residency with a 3 GiB tape budget improved **0.811 → 0.737 s** with **13.53 GiB observed device use**. Full residency at 16K reached **14.26 GiB** even without the extra FFN tape, so the tested cutoff stays below 16K.
+- `MINI_LLM_MODEL_D_BF16_CONTEXT_GRAD=1` writes the output-projection input gradient directly into BF16 storage. The previous CUDA GEMM already returned BF16 and immediately widened it; the new path does not round an FP32 gradient operand or change the weight-gradient GEMM or FP32 softmax reductions. Per-layer attention backward at 65K improved **53.85 → 52.63 ms**, with identical gradients in the isolated comparison and focused packed-document test. A three-part compensated BF16 weight-gradient candidate was slower than FP32 and was not adopted.
+
+The seven-flag configuration passed two native 65,536-token train/validate/save updates and an exact resumed third on temporary shards. Checkpoint resume restored all seven flags when omitted from the environment. Device use reached **13.62 GiB** (**13.30 GiB CuPy reserved**) on the profiled scratch step and **13.59 GiB** after resume. These are stage samples, separate from the allocation-hook measurements of the isolated body probes above.
+
+### Where the 65K step spends compute
+
+At 4,096 rows the six isolated FFN GEMMs delivered **93–99 TFLOP/s**: gate/up forward **95.1**, down forward **96.5**, down-input gradient **93.4**, gate/up-input gradient **97.7**, down weight gradient **98.5**, and gate/up weight gradient **93.3**. Busy SM clocks in the separate sustained body probe had a median of **2,790 MHz**; scaling the **87.9 TFLOP/s** nominal-clock reference (2,452 MHz) gives a rough **100 TFLOP/s** reference at that observed clock. This is not a measured peak for every update. The main gap is not the large BF16 GEMMs; it is useful work lost to replay and lower-throughput operations around them.
+
+| Component, native 65K profile | Scope time | Estimated useful work / scope time |
+|---|---:|---:|
+| Both FFNs, forward + backward | 3.766 s | 63.1 TFLOP/s |
+| Local and sparse attention + projections | 1.351 s | 29.2 TFLOP/s |
+| Dynamic convolution + Q/K projections | 0.458 s | 7.5 TFLOP/s |
+| Streamed head and loss | 0.266 s | 49.6 TFLOP/s |
+| Optimizer update | 0.928 s | Not included |
+
+This breakdown estimates useful GEMM and temporal-mixing arithmetic for one 65K document. Attention counts allowed causal query/key pairs, not tiled masking or replay; pointwise operations are excluded from the numerator. The recorded scopes include replay and their own non-GEMM work. The single-draw optimizer time is far less amortized than in the 512-draw mixed runs. The profile is diagnostic, not full MFU/HFU.
+
+### Packed epilogues and replay budget
+
+A separate Nsight Systems 64-draw mixed trace recorded **60.9 s of summed kernel time over a 65.5 s kernel span**. Tensor/misc GEMMs occupied 39.3 s, FP32 GEMMs 3.9 s, tiled attention 5.4 s, SwiGLU 4.4 s, array copies/adds/scatters 3.9 s, RMSNorm 1.8 s, and other kernels 2.3 s. The trace includes both updates and startup GPU work; it is diagnostic, not the 512-draw throughput benchmark. At unchanged GEMM time, a 50% improvement in that span would leave only about 0.45 s for all non-GEMM work. This is an Amdahl-style constraint on that trace, not a hardware impossibility proof.
+
+- `MINI_LLM_MODEL_D_FUSED_PACKED_SWIGLU=1` vectorizes aligned packed BF16 inputs. During backward it builds the down weight-gradient operand and packed gate/up gradients in the same pass. Complete 4,096-row FFN forward/backward improved **5.659 → 5.463 ms**; at 512 rows it improved **0.802 → 0.738 ms**. The CUDA tests verify exact agreement, including the compacted and resident paths.
+- `MINI_LLM_MODEL_D_REUSE_SPARSE_DELTA=1` reuses the FP32 per-query softmax reduction for sparse K/V backward when the incoming attention gradient is already BF16. It does not round FP32 upstream gradients. The complete 65K attention backward changed **52.522 → 49.631 ms** per layer in the isolated A/B, with identical gradients in that probe. Other local-attention tile/stage settings did not provide a meaningful gain and were not adopted.
+- `MINI_LLM_MODEL_D_DIRECT_FFN_TILE_OUTPUT=1` writes eligible dense GEMM results directly into their output slices; compacted rows still scatter. `MINI_LLM_MODEL_D_FUSE_RESIDUAL_NORM=1` reuses the existing residual/RMSNorm kernel where the branch is BF16 and the residual is FP32. These two flags added **about 0.4% together** in the bounded mixed run, not an independently replicated gain.
+- A replay-work audit on the first two matching 512-draw updates counted **1.651 and 1.433 PFLOP** in repeated FFN projections (**18.6% and 18.5%** of executed FFN projection arithmetic). At 95 TFLOP/s that represents roughly **17.4 and 15.1 s per update**; it is an arithmetic estimate, not measured removable time. A 65K single-FFN test with the existing pinned stager ran **104.7 ms** with replay, **159.2 ms** with every tile offloaded, **119.5 ms** with every second tile, and **104.6 ms** with every fourth tile. All outputs and gradients matched; host activation offload was not enabled.
+
+The full eleven-flag configuration passed two native 65K train/validate/save updates and a third update after exact resume. Sampled device use reached **14.12 GiB** before resume and **13.71 GiB** after. This **51.7 TFLOP/s** result remained below the **75.1 TFLOP/s** target (50% above 50.1).
+
+### Real-bucket GEMMs and asynchronous residual replay
+
+A tagged 128-draw Nsight trace measured **about 94 TFLOP/s** for the dominant 4K BF16 FFN GEMMs on real batches, including backward replay. Smaller/unaligned tiles used much less total time. The FP32/BF16 attention projection backward GEMMs achieved **47–49 TFLOP/s** in the dominant longer buckets. Direct FP32 accumulation saved little on the 4K packed projection (0.836 → 0.817 ms); CUDA 13 BF16x9 emulation showed no further gain in that probe. Separate-stream FP32/BF16 gradient GEMMs saved about 6% in the isolated 65K projections but almost nothing in 4K calls; neither candidate was adopted.
+
+- `MINI_LLM_MODEL_D_FUSED_QKV_GRAD=1` packs inverse-RoPE Q/K and V into one FP32 tile for weight gradients and a BF16 tile for input gradients. It reuses the scratch across chunks, supports batch-specific positions, and retains the original path for unsupported tables or disabled fused RoPE. The isolated 65K attention backward changed **49.60 → 47.27 ms**, with bitwise-equal gradients in that probe and a packed-position CUDA test.
+- `MINI_LLM_MODEL_D_RESIDENT_TAIL_ROWS=24576` and `MINI_LLM_MODEL_D_RESIDENT_TAIL_PAIR_ROWS=98304` keep the deepest complete pair tapes on-device while replaying only the prefix. In the synthetic body test, **12K improved 0.933 → 0.874 s**, **16K 1.248 → 1.187 s**, and **24K 1.889 → 1.840 s**. A 32K trial reached **14.80 GiB observed device use** and was excluded. `MINI_LLM_MODEL_D_REPLAY_FFN_TILE_MIB=384` retains transient gate/up tiles only for the active pair if its convolution FFN output must be replayed.
+- With `MINI_LLM_BLOCK_REPLAY_OFFLOAD_THRESHOLD=49152` and `MINI_LLM_BLOCK_REPLAY_OFFLOAD_KEEP_LAYERS=3`, the existing CUDA stager offloads primary pair inputs and prefetches the next one during backward. `MINI_LLM_MODEL_D_SPLIT_REPLAY_MIB=4096` keeps up to sixteen post-convolution attention inputs resident at 65K. In the interleaved body probe, **5.340 → 5.144 s** versus 2 GiB splits without host offload, using **3.25 GiB pinned host memory** and reducing observed device use **13.81 → 12.37 GiB**.
+- `MINI_LLM_MODEL_D_OFFLOADED_TAIL_LAYERS=1` keeps one complete long pair resident instead of replaying it, without adding the multi-tile FFN tape to that pair. Two resident pairs improved isolated body time only **5.116 → 5.101 s** over one while reaching **14.59 GiB**; three hit an allocation failure. A separate whole-model prototype offloaded every fourth original gate/up tile (11.25 GiB extra pinned) and improved body time **5.124 → 5.036 s**. That host-memory trade was not added to the trainer.
+
+The final configuration passed native 65K train/validate/save and exact resume, restoring all eighteen tuned settings. Maximum sampled device use was **12.72 GiB** before resume and **12.69 GiB** after. The matched 512-draw measurement moved from **312.64 to 294.56 s** across two updates. The 50% gain requires **208.43 s** on that same work, so about **86 s** still need to be removed. The trace establishes that tuning small tiles and epilogues alone cannot close that gap at unchanged GEMM time; the numbers do not prove a universal throughput limit.
 
 Reproduce the mixed run with PCI bus device order (`1` was the RTX 5070 Ti on the tested host; verify the local GPU mapping):
 
@@ -86,16 +140,22 @@ CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 OPENBLAS_NUM_THREADS=1 OMP_N
 
 CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
   MINI_LLM_MODEL_D_RETAIN_REPLAYED_CONV=1 MINI_LLM_MODEL_D_DIRECT_FFN_WGRAD=1 \
-  MINI_LLM_MODEL_D_PACKED_SWIGLU_BWD=1 MINI_LLM_MODEL_D_SPLIT_REPLAY_MIB=1024 \
-  MINI_LLM_MODEL_D_TUNED_SPARSE_KV=1 \
+  MINI_LLM_MODEL_D_PACKED_SWIGLU_BWD=1 MINI_LLM_MODEL_D_SPLIT_REPLAY_MIB=4096 \
+  MINI_LLM_MODEL_D_RESIDENT_FFN_MIB=3072 MINI_LLM_MODEL_D_BF16_CONTEXT_GRAD=1 \
+  MINI_LLM_MODEL_D_TUNED_SPARSE_KV=1 MINI_LLM_MODEL_D_REUSE_SPARSE_DELTA=1 \
+  MINI_LLM_MODEL_D_FUSED_PACKED_SWIGLU=1 MINI_LLM_MODEL_D_DIRECT_FFN_TILE_OUTPUT=1 \
+  MINI_LLM_MODEL_D_FUSE_RESIDUAL_NORM=1 MINI_LLM_MODEL_D_FUSED_QKV_GRAD=1 \
+  MINI_LLM_MODEL_D_RESIDENT_TAIL_ROWS=24576 MINI_LLM_MODEL_D_RESIDENT_TAIL_PAIR_ROWS=98304 \
+  MINI_LLM_MODEL_D_REPLAY_FFN_TILE_MIB=384 MINI_LLM_MODEL_D_OFFLOADED_TAIL_LAYERS=1 \
+  MINI_LLM_BLOCK_REPLAY_OFFLOAD_THRESHOLD=49152 MINI_LLM_BLOCK_REPLAY_OFFLOAD_KEEP_LAYERS=3 \
   .venv/bin/python -u -m research.model_c.benchmark_mixed --single-gpu --model model-d \
-  --data "$SHARDS" --shape-bucket fine --draws 512 --model-d-resident-rows 8192 \
+  --data "$SHARDS" --shape-bucket fine --draws 512 --model-d-resident-rows 10240 \
   --settle-updates 1 --steps 2 --require-warm --timeout 620 \
   --match-log /tmp/model-b-5070ti.log --keep-log /tmp/model-d-5070ti.log
 ```
 
 ## Remaining production work
 
-- Quantify actual peak-live memory, attention interactions, and replay-inclusive hardware work. The largest remaining optimization opportunity is the FFN backward/tape path, followed by attention backward. Current results do not establish a hardware efficiency limit.
+- Trace full-update peak memory and repeat the comparison across more data windows. Approaching the target requires substantially less FFN rematerialization or higher useful projection throughput on the exact matched rows, beyond the tested offload and residency policies. Current results do not establish a hardware efficiency limit.
 - Inference uses compact per-connectivity caches and a sequential token-loop prefill, which supports successive prompt chunks but is not an optimized parallel prefill. Automatic per-row EOS reset is not supported for Model D; reset the state between independent prompts.
 - These runs do not establish learning quality per GPU-hour or the proposed 120–130 useful projection TFLOP/s target.

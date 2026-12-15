@@ -65,6 +65,80 @@ def _row_signatures(batches):
     return collections.Counter(rows)
 
 
+@pytest.mark.parametrize("shape_bucket", ["none", "geometric", "fine"])
+@pytest.mark.parametrize("batch_size", [1, 2])
+def test_cost_aware_preserves_stable_rows_and_draws(shape_bucket, batch_size):
+    lengths = [512, 4096, 512, 2048, 512, 4096, 512, 2048, 512, 512, 512, 512]
+    batches = _batches(lengths, batch=batch_size, cap=4096, shape_bucket=shape_bucket)
+    batches[0][1][0, 6] = EOS
+    batches[0][3]["target_loss_mask"][0, 6] = 0
+    kwargs = dict(batch_size=batch_size, context_length=4096, eos_token_id=EOS,
+                  target_batch_tokens=8192, return_draw_indices=True)
+    greedy, baseline = regroup_dual_resolution_document_batches(batches, **kwargs)
+    state = np.random.get_state()
+    result, stats = regroup_dual_resolution_document_batches(batches, cost_aware=True, **kwargs)
+    np.testing.assert_equal(np.random.get_state(), state)
+    assert _row_signatures(batches) == _row_signatures(result)
+    assert [x.shape for _, x, _, _ in result] == [(2, 4096), (2, 2048), (8, 512)]
+    assert stats["bucketed_rows"] == sum(lengths) < baseline["bucketed_rows"]
+    assert stats["genuine_rows"] == sum(lengths) - 1
+    assert stats["microbatches"] == len(greedy) == 3
+    order = sorted(range(len(lengths)), key=lambda i: -lengths[i])
+    assert [i for *_, md in result for i in md["draw_indices"]] == [
+        i // batch_size for i in order]
+    assert [i for *_, md in result for i in md["document_starts"]] == [
+        i * 1000 for i in order]
+    for _, x, _, md in result:
+        assert md["sampled_microbatches"] == len(md["draw_indices"]) == len(x)
+        assert "dual_resolution_metadata" not in md
+
+
+@pytest.mark.parametrize("short, expected", [
+    (1024, [(2, 2048), (2, 1024)]),  # substantial savings pay for one launch
+    (1920, [(4, 2048)]),             # small savings do not
+    (128, [(4, 2048)]),              # avoid a tiny new tail
+])
+def test_cost_aware_launch_tradeoff(short, expected):
+    batches = _batches([2048, short, 2048, short], batch=1, cap=2048)
+    kwargs = dict(batch_size=1, context_length=2048, eos_token_id=EOS,
+                  target_batch_tokens=8192)
+    for options in ({}, {"cost_aware": False}, {"cost_aware": True}):
+        result, _ = regroup_dual_resolution_document_batches(batches, **kwargs, **options)
+        shapes = [x.shape for _, x, _, _ in result]
+        assert shapes == (expected if options.get("cost_aware") else [(4, 2048)])
+        assert all("draw_indices" not in md for *_, md in result)
+
+
+def test_cost_aware_rounded_width_strata_oversize_and_ties_across_groups():
+    batches = _batches([2048, 2049, 2048, 2049], batch=1, cap=10000, shape_bucket="fine")
+    batches.insert(1, _batches([9000], batch=1, cap=10000)[0])
+    batches.extend(_batches([4096] * 3, batch=1, source="other", cap=10000,
+                            shape_bucket="fine"))
+    kwargs = dict(batch_size=1, context_length=10000, eos_token_id=EOS,
+                  target_batch_tokens=8192, cost_aware=True, return_draw_indices=True)
+    for _ in range(2):
+        result, stats = regroup_dual_resolution_document_batches(batches, **kwargs)
+        assert stats["strata"] == 3
+        assert _row_signatures(result) == _row_signatures(batches)
+        assert [(src, md["shape_bucket"], x.shape, md["draw_indices"])
+                for src, x, _, md in result] == [
+            ("fineweb", "fine", (2, 2176), [2, 4]),
+            ("fineweb", "fine", (2, 2048), [0, 3]),
+            ("fineweb", "none", (1, 9000), [1]),
+            ("other", "fine", (2, 4096), [5, 6]),
+            ("other", "fine", (1, 4096), [7]),
+        ]
+
+
+def test_cost_aware_without_token_budget_keeps_fixed_batches():
+    batches = _batches([24, 2, 23, 3])
+    kwargs = dict(batch_size=2, context_length=24, eos_token_id=EOS, return_draw_indices=True)
+    default, baseline = regroup_dual_resolution_document_batches(batches, **kwargs)
+    result, stats = regroup_dual_resolution_document_batches(batches, cost_aware=True, **kwargs)
+    assert stats == baseline
+    np.testing.assert_equal(result, default)
+
+
 def test_repacking_preserves_all_documents_and_reduces_padding():
     batches = _batches([24, 2, 23, 3, 22, 4, 21, 5], cap=24)
     repacked, stats = regroup_dual_resolution_document_batches(

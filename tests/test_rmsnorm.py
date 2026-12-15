@@ -1,6 +1,33 @@
 import numpy as np
-from mini_llm.backend import xp
+import pytest
+from mini_llm.backend import BACKEND_NAME, xp
 from mini_llm.ops.rmsnorm import RMSNorm
+
+
+@pytest.mark.parametrize('branch_dtype', ['float32', 'bfloat16'])
+def test_residual_gradient_only_affects_dx(monkeypatch, branch_dtype):
+    if BACKEND_NAME != 'cupy' and branch_dtype == 'bfloat16':
+        pytest.skip('CUDA BF16 path')
+    monkeypatch.setenv('MINI_LLM_FUSED_BF16_RMSNORM', '1')
+    rng = np.random.default_rng(193)
+    dtype = 'bfloat16' if BACKEND_NAME == 'cupy' else 'float32'
+    norm = RMSNorm(1024, dtype=dtype)
+    x, skip, branch = [xp.asarray(rng.standard_normal((2, 193, 1024), dtype=np.float32)) for _ in range(3)]
+    branch = branch.astype(branch_dtype)
+    _, tape = norm.forward_compute(x, norm.gamma.data.dtype)
+    if BACKEND_NAME == 'cupy':
+        assert norm._can_use_fused_bf16_backward(branch, tape)
+    expected = skip + norm.backward(branch, tape)
+    dg = norm.gamma.grad.copy()
+    actual = norm.backward_residual(branch, tape, residual_grad=skip)
+    xp.testing.assert_array_equal(actual, expected)
+    xp.testing.assert_allclose(norm.gamma.grad, 2 * dg, rtol=2e-6, atol=2e-5)
+    before = norm.gamma.grad.copy()
+    frozen = norm.backward_residual(branch, tape, residual_grad=skip, accumulate_parameter_grads=False)
+    xp.testing.assert_array_equal(frozen, expected)
+    xp.testing.assert_array_equal(norm.gamma.grad, before)
+    fallback = norm.backward_residual(branch, tape, residual_grad=skip[:, ::-1])
+    xp.testing.assert_array_equal(fallback, skip[:, ::-1] + norm.backward(branch, tape))
 
 
 def test_rmsnorm_backward_direction():

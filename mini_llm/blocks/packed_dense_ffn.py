@@ -6,6 +6,7 @@ import os
 from mini_llm.backend import BACKEND_NAME, is_bfloat16_dtype, xp
 from mini_llm.ops.experts import (
     _down_projection_wgrad,
+    _fused_packed_swiglu,
     _fused_swiglu_backward,
     _fused_swiglu_forward,
 )
@@ -31,7 +32,18 @@ def _active_indices(rows, count):
 
 def _swiglu(gate, up):
     h = _fused_swiglu_forward(gate, up)
-    return silu(gate) * up if h is None else h
+    if h is not None:
+        return h
+    if BACKEND_NAME == 'numpy' and gate.dtype == xp.float32:
+        # Reuse one contiguous temporary without overwriting the packed backward tape.
+        h = xp.negative(gate)
+        xp.exp(h, out=h)
+        h += 1.0
+        xp.reciprocal(h, out=h)
+        h *= gate
+        h *= up
+        return h
+    return silu(gate) * up
 
 
 def _accumulate_wgrad(weight, x, dy, *, down=False, cuda_context=None):
@@ -60,8 +72,8 @@ class PackedDenseFFN:
     """Bias-free SwiGLU with two projections and a bounded activation tape.
 
     A one-tile forward can retain G/U, giving four GEMMs in its backward.
-    Longer forwards and checkpoint replay save only input/row metadata, so
-    backward pays one extra gate/up GEMM per tile, not a full G/U tape.
+    Longer forwards normally save only input/row metadata. A resident pair
+    may opt in to a single-use G/U tape for its existing token tiles.
     """
 
     def __init__(self, d_model, d_ff, input_std, output_std, rng,
@@ -73,6 +85,10 @@ class PackedDenseFFN:
                              and os.environ.get("MINI_LLM_MODEL_D_DIRECT_FFN_WGRAD", "0") == "1")
         self.packed_swiglu_bwd = (BACKEND_NAME == "cupy" and not xp.cuda.runtime.is_hip
                                   and os.environ.get("MINI_LLM_MODEL_D_PACKED_SWIGLU_BWD", "0") == "1")
+        self.fused_packed_swiglu = (BACKEND_NAME == "cupy" and not xp.cuda.runtime.is_hip
+                                   and os.environ.get("MINI_LLM_MODEL_D_FUSED_PACKED_SWIGLU", "0") == "1")
+        self.direct_tile_output = (BACKEND_NAME == "cupy" and not xp.cuda.runtime.is_hip
+                                   and os.environ.get("MINI_LLM_MODEL_D_DIRECT_FFN_TILE_OUTPUT", "0") == "1")
         if min(self.d_model, self.d_ff, self.chunk_tokens) <= 0:
             raise ValueError("d_model, d_ff and chunk_tokens must be positive")
         shape = (self.d_model, self.d_ff)
@@ -103,28 +119,57 @@ class PackedDenseFFN:
     def _split(self, packed):
         return packed[:, :self.d_ff], packed[:, self.d_ff:]
 
+    def _output_buffer(self, x, rows):
+        if (self.direct_tile_output and rows is None and x.shape[0] > self.chunk_tokens
+                and is_bfloat16_dtype(x.dtype) and x.dtype == self.W_down.data.dtype):
+            return xp.empty(x.shape, dtype=x.dtype)
+        return None
+
     def _flatten(self, value):
         if value.ndim == 0 or value.shape[-1] != self.d_model:
             raise ValueError("PackedDenseFFN requires the last dimension to be d_model")
         return value.reshape(-1, self.d_model)
 
-    def forward(self, x, return_cache=True, *, active_rows=None):
+    def forward(self, x, return_cache=True, *, active_rows=None, retain_tiled_gate_up=False,
+                tiled_gate_up_budget_bytes=0):
         x_2d = self._flatten(x)
         rows = _active_indices(active_rows, x_2d.shape[0])
         cache = {"x": x_2d, "active_rows": rows} if return_cache else None
         count = x_2d.shape[0] if rows is None else rows.size
         retain_projection = return_cache and count <= self.chunk_tokens
-        y = None
+        tiled_gate_up = None
+        if return_cache and not retain_projection and (retain_tiled_gate_up or tiled_gate_up_budget_bytes):
+            tiled_gate_up = cache['tiled_gate_up'] = []
+        y = self._output_buffer(x_2d, rows)
+        direct = y is not None
         for tile in self._tiles(x_2d.shape[0], rows):
             packed = x_2d[tile] @ self.W_gate_up.data
-            out = _swiglu(*self._split(packed)) @ self.W_down.data
-            if y is None:
-                allocate = xp.empty if rows is None else xp.zeros
-                y = allocate(x_2d.shape, dtype=out.dtype)
-            y[tile] = out
+            act = _fused_packed_swiglu(packed) if self.fused_packed_swiglu else None
+            if act is None:
+                act = _swiglu(*self._split(packed))
+            if direct:
+                xp.matmul(act, self.W_down.data, out=y[tile])
+            else:
+                out = act @ self.W_down.data
+                if rows is None and count <= self.chunk_tokens:
+                    y = out
+                else:
+                    if y is None:
+                        allocate = xp.empty if rows is None else xp.zeros
+                        y = allocate(x_2d.shape, dtype=out.dtype)
+                    y[tile] = out
+                del out
+            del act
             if retain_projection:
                 cache["gate_up"] = packed
-            del packed, out
+            elif tiled_gate_up is not None:
+                if retain_tiled_gate_up or packed.nbytes <= tiled_gate_up_budget_bytes:
+                    tiled_gate_up.append(packed)
+                    if not retain_tiled_gate_up:
+                        tiled_gate_up_budget_bytes -= packed.nbytes
+                else:
+                    tiled_gate_up.append(None)
+            del packed
         if y is None:
             y = _empty_output(x_2d, self.W_down.data)
         y = y.reshape(x.shape)
@@ -136,7 +181,7 @@ class PackedDenseFFN:
 
     def backward(self, dy, cache, *, output_scale=None,
                  return_output_scale_grad=False,
-                 accumulate_parameter_grads=True):
+                 accumulate_parameter_grads=True, consume_cache=False):
         if output_scale is not None or return_output_scale_grad:
             raise NotImplementedError("PackedDenseFFN does not implement progressive gates")
         dy_2d = self._flatten(dy)
@@ -147,33 +192,57 @@ class PackedDenseFFN:
         if self.direct_wgrad and accumulate_parameter_grads and is_bfloat16_dtype(x.dtype):
             from mini_llm.ops.cublas_fp16_gemm import prepare_fp16_gemm_context
             cuda_context = prepare_fp16_gemm_context(xp.cuda.get_current_stream())
-        dx = None
-        for tile in self._tiles(x.shape[0], rows):
+        dx = self._output_buffer(x, rows)
+        direct = dx is not None
+        tiled_gate_up = cache.pop('tiled_gate_up', None)
+        saved_projection = cache.pop('gate_up', None) if consume_cache else cache.get('gate_up')
+        for index, tile in enumerate(self._tiles(x.shape[0], rows)):
+            packed = saved_projection if tiled_gate_up is None else tiled_gate_up[index]
+            if tiled_gate_up is not None:
+                tiled_gate_up[index] = None
             result = self._backward_tile(
-                x[tile], dy_2d[tile], cache.get("gate_up"), accumulate_parameter_grads, cuda_context,
+                x[tile], dy_2d[tile], packed, accumulate_parameter_grads, cuda_context,
+                consume_projection=consume_cache or tiled_gate_up is not None,
+                output=dx[tile] if direct else None,
             )
-            if dx is None:
-                allocate = xp.empty if rows is None else xp.zeros
-                dx = allocate(dy_2d.shape, dtype=result.dtype)
-            dx[tile] = result
+            del packed
+            if not direct:
+                if rows is None and x.shape[0] <= self.chunk_tokens:
+                    dx = result
+                else:
+                    if dx is None:
+                        allocate = xp.empty if rows is None else xp.zeros
+                        dx = allocate(dy_2d.shape, dtype=result.dtype)
+                    dx[tile] = result
             del result
         if dx is None:
             dx = _empty_output(dy_2d, self.W_gate_up.data)
         return dx.reshape(dy.shape)
 
-    def _backward_tile(self, x, dy, packed, accumulate, cuda_context):
+    def _backward_tile(self, x, dy, packed, accumulate, cuda_context, *, consume_projection=False, output=None):
         if is_bfloat16_dtype(self.W_down.data.dtype):
             dy = dy.astype(self.W_down.data.dtype, copy=False)
-        private_projection = packed is None
-        if private_projection:
+        private_projection = packed is None or consume_projection
+        if packed is None:
             packed = x @ self.W_gate_up.data
         gate, up = self._split(packed)
+        dh = act = d_gate_up = None
+        if accumulate and self.fused_packed_swiglu and is_bfloat16_dtype(packed.dtype):
+            dh = dy @ self.W_down.data.T
+            destination = packed if private_projection else xp.empty_like(packed)
+            act = _fused_packed_swiglu(packed, dh=dh, out_grad=destination)
+            if act is not None:
+                d_gate_up = destination
+            del destination
         if accumulate:
-            _accumulate_wgrad(self.W_down, _swiglu(gate, up), dy, down=True, cuda_context=cuda_context)
-        dh = dy @ self.W_down.data.T
-        d_gate_up = None
-        if self.packed_swiglu_bwd and is_bfloat16_dtype(dh.dtype):
-            # The recomputed projection has no other consumer after dW_down.
+            if act is None:
+                act = _swiglu(gate, up)
+            _accumulate_wgrad(self.W_down, act, dy, down=True, cuda_context=cuda_context)
+            del act
+        if dh is None:
+            dh = dy @ self.W_down.data.T
+        if d_gate_up is None and self.packed_swiglu_bwd and is_bfloat16_dtype(dh.dtype):
+            # A private projection has no other consumer after dW_down.
             destination = packed if private_projection else xp.empty_like(packed)
             if _fused_swiglu_backward(dh, gate, up, out=self._split(destination)) is not None:
                 d_gate_up = destination
@@ -185,4 +254,6 @@ class PackedDenseFFN:
             d_gate_up = xp.concatenate(grads, axis=1)
         if accumulate:
             _accumulate_wgrad(self.W_gate_up, x, d_gate_up, cuda_context=cuda_context)
+        if output is not None:
+            return xp.matmul(d_gate_up, self.W_gate_up.data.T, out=output)
         return d_gate_up @ self.W_gate_up.data.T

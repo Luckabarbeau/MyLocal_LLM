@@ -17,7 +17,8 @@ class GroupedDynamicCausalConvolution:
     ``muon_column_splits`` can update the Q and K matrices independently.
     """
 
-    def __init__(self, d_model, groups, projection_dim, window, std, rng, name, dtype):
+    def __init__(self, d_model, groups, projection_dim, window, std, rng, name, dtype,
+                 *, residual_scale=1.0):
         if d_model < 1 or groups < 1 or d_model % groups:
             raise ValueError("d_model and groups must be positive, and groups must divide d_model")
         if projection_dim < 1 or window < 2:
@@ -27,10 +28,13 @@ class GroupedDynamicCausalConvolution:
         self.projection_dim = projection_dim
         self.window = window
         self.score_scale = 1 / sqrt(projection_dim)
-        self.value_scale = 1 / sqrt(window - 1)
+        self.value_scale = residual_scale / sqrt(window - 1)
         self.triton = (BACKEND_NAME == "cupy" and not xp.cuda.runtime.is_hip
                        and os.environ.get("MINI_LLM_MODEL_D_GROUPED_CONV_TRITON", "1") == "1"
                        and self.group_width <= 128 and projection_dim <= 64 and window <= 33)
+        self.retain_rows = int(os.environ.get('MINI_LLM_MODEL_D_RETAIN_CONV_ROWS', '0'))
+        if self.retain_rows < 0:
+            raise ValueError('Model D convolution retention limit must be nonnegative')
         qk_half = groups * projection_dim
         self.W_qk = matrix_parameter((d_model, 2 * qk_half), std, rng,
                                      f"{name}.W_qk", dtype=dtype)
@@ -71,27 +75,39 @@ class GroupedDynamicCausalConvolution:
     def forward(self, x, *, documents=None, valid=None, return_cache=True):
         """Convolve [B,T,D] inputs, masking with optional [B,T] metadata."""
         if self.triton:
-            from .triton_grouped_dynamic_convolution import forward
             x = xp.ascontiguousarray(x)
-            result = forward(x, self._project(x, promote=False), self.bias.data,
-                             documents, valid, self.score_scale, self.value_scale)
-            return (result, (x, documents, valid)) if return_cache else result
+        qk = self._project(x, promote=not self.triton)
+        retain = self.triton and return_cache and x.shape[0] * x.shape[1] <= self.retain_rows
+        result = self._apply_projected(x, qk, documents, valid, return_coefficients=retain)
+        if retain:
+            output, coefficients = result
+            return output, (x, documents, valid, qk, coefficients)
+        return (result, (x, documents, valid)) if return_cache else result
+
+    def _apply_projected(self, x, qk, documents, valid, *, return_coefficients=False):
+        if self.triton:
+            from .triton_grouped_dynamic_convolution import forward
+            return forward(x, qk, self.bias.data, documents, valid, self.score_scale, self.value_scale,
+                           return_coefficients=return_coefficients)
         h = self._group_values(x)
-        qk = self._project(x)
         q, k = qk[:, :, 0], qk[:, :, 1]
         result = xp.zeros_like(h)
         for _, current, past, a, _ in self._offsets(q, k, documents, valid):
             result[:, current] += a[..., None] * h[:, past]
-        result = result.reshape(x.shape) * self.value_scale
-        return (result, (x, documents, valid)) if return_cache else result
+        return result.reshape(x.shape) * self.value_scale
 
     def backward(self, dy, cache, *, accumulate_parameter_grads=True):
-        """Recompute Q/K and visit one offset at a time; no window-sized tape."""
-        x, documents, valid = cache
+        """Reuse compact CUDA intermediates when retained; never cache feature windows."""
+        x, documents, valid = cache[:3]
         if self.triton:
             from .triton_grouped_dynamic_convolution import backward
-            dh, d_qk, db = backward(x, xp.ascontiguousarray(dy), self._project(x, promote=False),
-                                    self.bias.data, documents, valid, self.score_scale, self.value_scale)
+            if len(cache) == 5:
+                qk, coefficients = cache[3:]
+            else:
+                qk, coefficients = self._project(x, promote=False), None
+            dh, d_qk, db = backward(x, xp.ascontiguousarray(dy), qk, self.bias.data,
+                                    documents, valid, self.score_scale, self.value_scale,
+                                    coefficients=coefficients)
             if accumulate_parameter_grads:
                 _add_parameter_grad(self.bias, db)
             return self._projection_backward(x, dh, d_qk, accumulate_parameter_grads)
@@ -121,6 +137,23 @@ class GroupedDynamicCausalConvolution:
         dx += d_proj @ _work_array(self.W_qk.data).T
         return dh
 
+    def prefill(self, x, cache=None):
+        """Reuse projected keys for both prompt convolution and the next decode."""
+        length = x.shape[1]
+        qk = self._project(x, promote=not self.triton)
+        if cache is not None:
+            previous_h, previous_k = cache
+            # Only past keys and values can affect the new rows. Past queries
+            # are immaterial because their output rows are discarded.
+            x = xp.concatenate((previous_h.astype(x.dtype, copy=False), x), axis=1)
+            history = xp.zeros((*previous_k.shape[:2], 2, self.groups, self.projection_dim), dtype=qk.dtype)
+            history[:, :, 1] = previous_k
+            qk = xp.concatenate((history, qk), axis=1)
+        output = self._apply_projected(xp.ascontiguousarray(x), qk, None, None)
+        tail = slice(1 - self.window, None)
+        return output[:, -length:], (x[:, tail].astype(_work_array(x[:0]).dtype),
+                                     _work_array(qk[:, tail, 1]).copy())
+
     def decode_one(self, x, cache=None, *, document_positions=None):
         """Advance [B,D] inputs; optional [B] positions are zero-based within each doc.
 
@@ -130,17 +163,19 @@ class GroupedDynamicCausalConvolution:
         qk = self._project(x)
         q, k = qk[:, 0], qk[:, 1]
         h = _work_array(x)
-        output = xp.zeros_like(self._group_values(x))
         if cache is None:
+            output = xp.zeros_like(h)
             next_cache = (h[:, None].copy(), k[:, None].copy())
         else:
             previous_h, previous_k = cache
-            grouped_h = self._group_values(previous_h)
-            for offset in range(1, previous_h.shape[1] + 1):
-                a = self._coefficients(q, previous_k[:, -offset], offset)
-                if document_positions is not None:
-                    a = xp.where(document_positions[:, None] >= offset, a, 0)
-                output += a[..., None] * grouped_h[:, -offset]
+            # History is chronological, but bias[0] belongs to the newest key.
+            length = previous_h.shape[1]
+            scores = (q[:, None] * previous_k).sum(axis=-1) * self.score_scale
+            a = xp.tanh(scores + self.bias.data[:length][::-1])
+            if document_positions is not None:
+                offsets = xp.arange(length, 0, -1)
+                a = xp.where((document_positions[:, None] >= offsets)[..., None], a, 0)
+            output = (a[..., None] * self._group_values(previous_h)).sum(axis=1)
             start = max(previous_h.shape[1] - (self.window - 2), 0)
             next_cache = (xp.concatenate((previous_h[:, start:], h[:, None]), axis=1),
                           xp.concatenate((previous_k[:, start:], k[:, None]), axis=1))

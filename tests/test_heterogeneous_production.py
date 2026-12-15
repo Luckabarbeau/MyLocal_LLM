@@ -1,4 +1,4 @@
-"""CPU native production-peer integration, using only temporary packed shards."""
+"""CPU production-peer integration and isolated CUDA owner reduction checks."""
 
 from contextlib import contextmanager
 from copy import deepcopy
@@ -6,6 +6,7 @@ from dataclasses import replace
 import json
 import sys
 import time
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -94,6 +95,165 @@ def _session(trainer, native, training_state=None):
         if session is not None:
             session.close()
             trainer.accumulation_peer = None
+
+
+@pytest.fixture(params=["simulated", pytest.param("cuda", marks=pytest.mark.gpu)])
+def peer_reducer(request, monkeypatch):
+    """Exercise the same tile dispatch on CPU, or the actual kernel under CuPy."""
+    from mini_llm import backend, heterogeneous_production as production
+
+    if request.param == "cuda":
+        if backend.BACKEND_NAME != "cupy" or backend.xp.cuda.runtime.is_hip:
+            pytest.skip("requires MINI_LLM_BACKEND=cupy on CUDA")
+    else:
+        if backend.BACKEND_NAME != "numpy":
+            pytest.skip("CPU dispatch simulation requires NumPy")
+
+        class Array(np.ndarray):
+            def set(self, source):
+                self[...] = source
+
+            def get(self):
+                return np.asarray(self)
+
+        def simulate(grid, block, args):
+            owner, peer, n, a, b, counts, index = args
+            assert 0 < n <= grid[0] * block[0]
+            counts[index, 0] += np.isnan(peer[:n]).sum()
+            counts[index, 1] += np.isinf(peer[:n]).sum()
+            owner[:n] = owner[:n] * a + peer[:n] * b
+
+        monkeypatch.setattr(backend, "BACKEND_NAME", "cupy")
+        monkeypatch.setattr(backend, "xp", SimpleNamespace(
+            cuda=SimpleNamespace(runtime=SimpleNamespace(is_hip=False)),
+            ndarray=np.ndarray, asarray=np.asarray,
+            empty=lambda *a, **kw: np.empty(*a, **kw).view(Array),
+            zeros=lambda *a, **kw: np.zeros(*a, **kw).view(Array)))
+        monkeypatch.setattr(production, "_peer_reduce_kernel", lambda: simulate)
+
+    monkeypatch.setenv("MINI_LLM_MODEL_D_FUSED_PEER_REDUCE", "1")
+    monkeypatch.setattr(production, "_PEER_REDUCE_TILE", 521)
+    calls = []
+    reduce = production._fused_peer_reduce
+
+    def tracked(*args):
+        calls.append(True)
+        return reduce(*args)
+
+    monkeypatch.setattr(production, "_fused_peer_reduce", tracked)
+    return backend.xp, calls
+
+
+def _reduction_session(tmp_path, xp):
+    from mini_llm.heterogeneous_production import SAMPLER_FIELDS, ProductionPeerSession, sampler_state
+
+    trainer = SimpleNamespace(model=SimpleNamespace(config=SimpleNamespace(is_model_d=True)),
+                              step=3, grad_accum_steps=2, batch_size=1, target_seq_length=9,
+                              train_rng=np.random.default_rng(42), **dict.fromkeys(SAMPLER_FIELDS, 0))
+    trainer.tokens_processed = 100
+    session = object.__new__(ProductionPeerSession)
+    session.diagnostics = session.pending_replay = None
+    session.round_sampler = sampler_state(trainer)
+    session.replay_budget = 1
+    session.channel = SimpleNamespace(send=lambda **message: None)
+    session._expect = lambda event: dict(step=3, avg_loss=4., supervised_tokens=10,
+                                         microbatches=7, executed_tokens=13, nominal_tokens=14,
+                                         source_metrics={})
+    rng = np.random.default_rng(100)
+    session.parameters = []
+    for name, shape in (("first", (3,)), ("middle", (37, 31)), ("last", (9,))):
+        grad = xp.empty(shape, dtype=np.float32)
+        grad[...] = xp.asarray(rng.standard_normal(shape, dtype=np.float32))
+        session.parameters.append(SimpleNamespace(name=name, grad=grad, size=grad.size))
+    count = sum(p.size for p in session.parameters)
+    peer = np.memmap(tmp_path / "peer", mode="w+", dtype=np.float32, shape=(count,))
+    peer[:] = rng.standard_normal(count, dtype=np.float32)
+    session.buffers = {"peer-gradient": peer}
+    return session, trainer, peer
+
+
+def test_model_d_fused_peer_reduce_fallbacks(tmp_path, monkeypatch):
+    from mini_llm import backend, heterogeneous_production as production
+
+    assert backend.BACKEND_NAME == "numpy"
+    session, trainer, peer = _reduction_session(tmp_path, np)
+    monkeypatch.setattr(production, "_fused_peer_reduce", lambda *args: pytest.fail("unexpected fusion"))
+    monkeypatch.setenv("MINI_LLM_MODEL_D_FUSED_PEER_REDUCE", "1")
+    session._reduce_peer_gradients(trainer, 0.5, 0.5)  # NumPy
+    runtime = SimpleNamespace(is_hip=True)
+    monkeypatch.setattr(backend, "BACKEND_NAME", "cupy")
+    monkeypatch.setattr(backend, "xp", SimpleNamespace(cuda=SimpleNamespace(runtime=runtime),
+                                                       ndarray=np.ndarray, asarray=np.asarray))
+    session._reduce_peer_gradients(trainer, 0.5, 0.5)  # HIP
+    runtime.is_hip = False
+    trainer.model.config.is_model_d = False
+    session._reduce_peer_gradients(trainer, 0.5, 0.5)
+    trainer.model.config.is_model_d = True
+    monkeypatch.delenv("MINI_LLM_MODEL_D_FUSED_PEER_REDUCE")
+    session._reduce_peer_gradients(trainer, 0.5, 0.5)
+    monkeypatch.setenv("MINI_LLM_MODEL_D_FUSED_PEER_REDUCE", "1")
+    middle = session.parameters[1]
+    middle.grad = middle.grad.T
+    before = middle.grad.copy()
+    session._reduce_peer_gradients(trainer, 0.5, 0.5)
+    np.testing.assert_array_equal(middle.grad, before * 0.5 + peer[3:-9].reshape(before.shape) * 0.5)
+    middle.grad = middle.grad.astype(np.float64, order="C")
+    session._reduce_peer_gradients(trainer, 0.5, 0.5)
+
+
+def test_model_d_fused_peer_reduce_bitwise(peer_reducer, tmp_path, monkeypatch):
+    from mini_llm.backend import asnumpy
+
+    xp, calls = peer_reducer
+    session, trainer, peer = _reduction_session(tmp_path, xp)
+    # Subnormals, signed zero and random cancellation across unaligned tile boundaries.
+    session.parameters[0].grad[:] = xp.asarray(np.array([-0., 1.e-38, -1.], np.float32))
+    peer[:3] = [-0., 1.e-38, 1.8]
+    original = [p.grad.copy() for p in session.parameters]
+    export = peer.copy()
+    monkeypatch.delenv("MINI_LLM_MODEL_D_FUSED_PEER_REDUCE")
+    assert session._reduce_peer_gradients(trainer, 18 / 28, 10 / 28) == []
+    expected = [asnumpy(p.grad).copy() for p in session.parameters]
+    assert not calls
+    for p, grad in zip(session.parameters, original):
+        p.grad[...] = grad
+    monkeypatch.setenv("MINI_LLM_MODEL_D_FUSED_PEER_REDUCE", "1")
+    result = session.synchronize_gradients(trainer, avg_loss=2., supervised_tokens=18,
+                                           executed_tokens=20, microbatches=2, source_observations=[])
+    assert len(calls) == 1
+    assert result == dict(loss=76 / 28, supervised_tokens=28, executed_tokens=33, nominal_tokens=32)
+    assert trainer.tokens_processed == 113
+    for p, ref in zip(session.parameters, expected):
+        np.testing.assert_array_equal(asnumpy(p.grad).view(np.uint32), ref.view(np.uint32))
+    np.testing.assert_array_equal(peer, export)
+
+
+def test_model_d_fused_peer_reduce_replay(peer_reducer, tmp_path):
+    xp, calls = peer_reducer
+    session, trainer, peer = _reduction_session(tmp_path, xp)
+    stats = dict(avg_loss=2., supervised_tokens=18, executed_tokens=20,
+                 microbatches=2, source_observations=[])
+    trainer.tokens_processed += 20
+    peer.fill(-5.)
+    peer[[0, 520, 521, 1042, -1]] = [np.inf, np.nan, -np.inf, np.nan, -np.inf]
+    result = session.synchronize_gradients(trainer, **stats)
+    assert len(calls) == 1
+    assert result["rejected"] == dict(reason="peer_nonfinite_export", replay_queued=True, parameters=[
+        dict(name="first", nonfinite=1, nan=0, inf=1, max_finite_abs=5.),
+        dict(name="middle", nonfinite=3, nan=2, inf=1, max_finite_abs=5.),
+        dict(name="last", nonfinite=1, nan=0, inf=1, max_finite_abs=5.),
+    ])
+    assert trainer.tokens_processed == 100
+    assert session.pending_replay["peer_microbatches"] == 7
+    assert session.pending_replay["peer_supervised_tokens"] == 10
+    peer.fill(1.)
+    for p in session.parameters:
+        p.grad.fill(0.)
+    # The combined-gradient audit, not peer replay, owns bad local gradients.
+    session.parameters[0].grad[0] = np.inf
+    assert session.synchronize_gradients(trainer, **stats)["supervised_tokens"] == 28
+    assert session.pending_replay is None and trainer.tokens_processed == 113
+    assert len(calls) == 2
 
 
 def test_peer_survives_owner_idle_longer_than_round_timeout(native, tmp_path):

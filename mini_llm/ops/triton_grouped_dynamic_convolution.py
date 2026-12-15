@@ -125,15 +125,21 @@ def _apply(x, a, scale, *, future=False):
     return y
 
 
-def forward(h, qk, bias, documents, valid, score_scale, value_scale):
+def forward(h, qk, bias, documents, valid, score_scale, value_scale, *, return_coefficients=False):
     a, _, _ = _coefficients(qk, bias, documents, valid, score_scale)
-    return _apply(h, a, value_scale)
+    output = _apply(h, a, value_scale)
+    return (output, a) if return_coefficients else output
 
 
-def backward(h, dy, qk, bias, documents, valid, score_scale, value_scale):
+def backward(h, dy, qk, bias, documents, valid, score_scale, value_scale, *, coefficients=None):
     b, t, _, g, p = qk.shape
     r, d = bias.shape[0], h.shape[-1] // g
-    a, docs, mask = _coefficients(qk, bias, documents, valid, score_scale)
+    if coefficients is None:
+        a, docs, mask = _coefficients(qk, bias, documents, valid, score_scale)
+    else:
+        a = coefficients
+        # A zero coefficient can also be a valid tanh(0); dScore still needs the mask.
+        docs, mask = _metadata(documents, valid, a)
     ds = xp.empty_like(a)
     bg = min(4, triton.next_power_of_2(g), max(1, 256 // triton.next_power_of_2(d)))
     _delta[(b * t, triton.cdiv(g, bg))](

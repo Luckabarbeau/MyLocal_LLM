@@ -27,6 +27,16 @@ def _offload_mode():
     return raw
 
 
+class _OffloadSlot:
+    """One full-offload window; its stream orders writeback before reuse."""
+
+    def __init__(self, m, v, w):
+        self.m, self.v, self.w = m, v, w
+        self.stream = xp.cuda.Stream(non_blocking=True)
+        self.loaded = xp.cuda.Event(disable_timing=True)
+        self.updated = xp.cuda.Event(disable_timing=True)
+
+
 class AdamW:
     """
     AdamW optimizer with explicit mixed precision support.
@@ -117,6 +127,7 @@ class AdamW:
         self._v_stage = None
         self._w_stage = None
         self._update_stage = None
+        self._pipeline_slots = ()
         self.offload_host_bytes = 0
         self.offload_stage_bytes = 0
 
@@ -179,8 +190,19 @@ class AdamW:
         # Reused first for scaled gradient products and then for sqrt(v)/update.
         self._update_stage = xp.empty((elems,), dtype="float32")
         n_stages = 4 if self.master_weights_offloaded else 3
+        if (
+            self.master_weights_offloaded
+            and os.environ.get("MINI_LLM_MODEL_D_PIPELINE_ADAMW") == "1"
+            and not xp.cuda.runtime.is_hip
+        ):
+            # Only the caller's stream uses scratch, so double-buffer state alone.
+            self._pipeline_slots = (
+                _OffloadSlot(self._m_stage, self._v_stage, self._w_stage),
+                _OffloadSlot(xp.empty_like(self._m_stage), xp.empty_like(self._v_stage),
+                             xp.empty_like(self._w_stage)),
+            )
+            n_stages += 3
         self.offload_stage_bytes = n_stages * elems * np.dtype(np.float32).itemsize
-
 
     def _init_pinned_master_weights(self):
         """0055C: allocate and initialize contiguous pinned FP32 masters."""
@@ -448,9 +470,16 @@ class AdamW:
             self._debug_check_master(i, p)
             p.data[...] = self.master_weights[i].astype(p.data.dtype)
 
+    def _drain_pipeline(self):
+        for slot in self._pipeline_slots:
+            slot.stream.synchronize()
+
     def _step_offloaded_moments(self, eta, active_parameter_names=None):
         """0055B/0055C streamed Adam with pinned host optimizer state."""
         stream = xp.cuda.get_current_stream()
+        copy_stream = stream
+        m_stage, v_stage, w_stage = self._m_stage, self._v_stage, self._w_stage
+        next_slot = 0
         one_minus_b1 = 1.0 - self.beta1
         one_minus_b2 = 1.0 - self.beta2
 
@@ -476,22 +505,30 @@ class AdamW:
             for start in range(0, size, self._offload_chunk_elems):
                 stop = min(size, start + self._offload_chunk_elems)
                 n = stop - start
-                m_dev = self._m_stage[:n]
-                v_dev = self._v_stage[:n]
+                if self._pipeline_slots:
+                    # Alternate across parameter boundaries, including tiny tensors.
+                    slot = self._pipeline_slots[next_slot]
+                    next_slot = 1 - next_slot
+                    copy_stream = slot.stream
+                    m_stage, v_stage, w_stage = slot.m, slot.v, slot.w
+                m_dev = m_stage[:n]
+                v_dev = v_stage[:n]
                 scratch = self._update_stage[:n]
                 mh = m_host[start:stop]
                 vh = v_host[start:stop]
 
-                # Pinned H2D copies enqueue on the same stream as the Adam math.
-                m_dev.set(mh, stream=stream)
-                v_dev.set(vh, stream=stream)
+                m_dev.set(mh, stream=copy_stream)
+                v_dev.set(vh, stream=copy_stream)
                 if self.master_weights_offloaded:
                     wh = w_host[start:stop]
-                    w = self._w_stage[:n]
-                    w.set(wh, stream=stream)
+                    w = w_stage[:n]
+                    w.set(wh, stream=copy_stream)
                 else:
                     wh = None
                     w = w_flat[start:stop]
+                if self._pipeline_slots:
+                    slot.loaded.record(copy_stream)
+                    stream.wait_event(slot.loaded)
                 g = g_flat[start:stop]
 
                 # m = beta1*m + (1-beta1)*g, reusing scratch for the scaled g.
@@ -518,15 +555,18 @@ class AdamW:
                 # persistent full-parameter conversion buffer.
                 p_flat[start:stop] = w
 
-                # Queue updated host state and synchronize once before this
-                # bounded staging window is reused.
-                m_dev.get(out=mh, stream=stream, blocking=False)
-                v_dev.get(out=vh, stream=stream, blocking=False)
+                if self._pipeline_slots:
+                    slot.updated.record(stream)
+                    copy_stream.wait_event(slot.updated)
+                m_dev.get(out=mh, stream=copy_stream, blocking=False)
+                v_dev.get(out=vh, stream=copy_stream, blocking=False)
                 if self.master_weights_offloaded:
-                    w.get(out=wh, stream=stream, blocking=False)
-                stream.synchronize()
+                    w.get(out=wh, stream=copy_stream, blocking=False)
+                if not self._pipeline_slots:
+                    stream.synchronize()
 
             if self.numerical_debug and np is not None:
+                self._drain_pipeline()
                 if not (
                     np.all(np.isfinite(m_host)) and np.all(np.isfinite(v_host))
                 ):
@@ -569,7 +609,16 @@ class AdamW:
         eta = self.lr if lr is None else float(lr)
 
         if self.moments_offloaded:
-            self._step_offloaded_moments(eta, active)
+            try:
+                self._step_offloaded_moments(eta, active)
+            except BaseException:
+                # An interrupted chunk may not have recorded its update fence.
+                if self._pipeline_slots:
+                    xp.cuda.get_current_stream().synchronize()
+                raise
+            finally:
+                # Host state must be ready for checkpointing as soon as step returns.
+                self._drain_pipeline()
         else:
             self._step_device_moments(eta, active)
 

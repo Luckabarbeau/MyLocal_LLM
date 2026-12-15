@@ -142,6 +142,7 @@ def _get_fused_bf16_rmsnorm_module():
         const float* __restrict__ dy,
         const __nv_bfloat16* __restrict__ gamma,
         const float* __restrict__ inv_rms,
+        const float* __restrict__ residual_grad,
         float* __restrict__ dx,
         int n_rows,
         int d_model)
@@ -170,7 +171,8 @@ def _get_fused_bf16_rmsnorm_module():
 
         for (int col = tid; col < d_model; col += (int)blockDim.x) {
             float dxhat = dy[base + col] * __bfloat162float(gamma[col]);
-            dx[base + col] = dxhat * inv - x[base + col] * coeff;
+            float grad = dxhat * inv - x[base + col] * coeff;
+            dx[base + col] = residual_grad ? residual_grad[base + col] + grad : grad;
         }
     }
 
@@ -182,6 +184,7 @@ def _get_fused_bf16_rmsnorm_module():
         const __nv_bfloat16* __restrict__ dy,
         const __nv_bfloat16* __restrict__ gamma,
         const float* __restrict__ inv_rms,
+        const float* __restrict__ residual_grad,
         float* __restrict__ dx,
         int n_rows,
         int d_model)
@@ -212,7 +215,8 @@ def _get_fused_bf16_rmsnorm_module():
         for (int col = tid; col < d_model; col += (int)blockDim.x) {
             float dyf = __bfloat162float(dy[base + col]);
             float dxhat = dyf * __bfloat162float(gamma[col]);
-            dx[base + col] = dxhat * inv - x[base + col] * coeff;
+            float grad = dxhat * inv - x[base + col] * coeff;
+            dx[base + col] = residual_grad ? residual_grad[base + col] + grad : grad;
         }
     }
 
@@ -493,7 +497,7 @@ class RMSNorm:
             return False
         return _get_fused_bf16_rmsnorm_module() is not None
 
-    def _backward_fused_bf16(self, dy, cache, accumulate_parameter_grads=True):
+    def _backward_fused_bf16(self, dy, cache, accumulate_parameter_grads=True, residual_grad=None):
         module = _get_fused_bf16_rmsnorm_module()
         if module is None:
             return None
@@ -513,7 +517,8 @@ class RMSNorm:
             module.get_function(dx_name)(
                 (n_rows,), (self._FUSED_THREADS,),
                 (
-                    x, dy, self.gamma.data, inv_rms, dx,
+                    x, dy, self.gamma.data, inv_rms,
+                    np.uint64(0) if residual_grad is None else residual_grad, dx,
                     np.int32(n_rows), np.int32(self.d_model),
                 ),
             )
@@ -535,13 +540,14 @@ class RMSNorm:
             )
         return dx
 
-    def backward_residual(self, dy, cache, *, accumulate_parameter_grads=True):
-        """Backward helper for an FP32 residual stream fed by BF16 branch grads.
-
-        The fused path consumes BF16 ``dy`` directly.  If fusion is unavailable,
-        :meth:`backward` promotes it before entering the reference FP32 math.
-        """
-        return self.backward(dy, cache, accumulate_parameter_grads=accumulate_parameter_grads)
+    def backward_residual(self, dy, cache, *, accumulate_parameter_grads=True, residual_grad=None):
+        """Add the skip gradient to dX only; dGamma always sees just the branch."""
+        if (residual_grad is not None and residual_grad.dtype == xp.float32
+                and residual_grad.shape == dy.shape and residual_grad.flags.c_contiguous
+                and self._can_use_fused_bf16_backward(dy, cache)):
+            return self._backward_fused_bf16(dy, cache, accumulate_parameter_grads, residual_grad)
+        dx = self.backward(dy, cache, accumulate_parameter_grads=accumulate_parameter_grads)
+        return dx if residual_grad is None else residual_grad + dx
 
     def backward(self, dy, cache, *, accumulate_parameter_grads=True):
         """Backward pass with FP32 reductions and residual-gradient accumulation."""

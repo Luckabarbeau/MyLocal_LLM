@@ -39,18 +39,21 @@ def test_cuda_packed_wgrad_fp32_accumulation(monkeypatch):
 
 
 @pytest.mark.parametrize('rows', (48, 128))
-def test_cuda_packed_swiglu_gradients_match_unpacked(rows, monkeypatch):
+@pytest.mark.parametrize('fused', ('0', '1'))
+def test_cuda_packed_swiglu_gradients_match_unpacked(rows, fused, monkeypatch):
     if BACKEND_NAME != 'cupy' or xp.cuda.runtime.is_hip:
         pytest.skip('requires CUDA CuPy')
     monkeypatch.setenv('MINI_LLM_FUSED_SWIGLU', '1')
     monkeypatch.setenv('MINI_LLM_FUSED_SWIGLU_STRICT', '1')
     monkeypatch.setenv('MINI_LLM_MODEL_D_DIRECT_FFN_WGRAD', '1')
     monkeypatch.setenv('MINI_LLM_MODEL_D_PACKED_SWIGLU_BWD', '1')
+    monkeypatch.setenv('MINI_LLM_MODEL_D_FUSED_PACKED_SWIGLU', fused)
+    monkeypatch.setenv('MINI_LLM_MODEL_D_DIRECT_FFN_TILE_OUTPUT', fused)
     rng = np.random.default_rng(441)
     x, dy = (xp.asarray(rng.normal(size=(rows, 16)).astype(np.float32)).astype('bfloat16')
              for _ in range(2))
     ffn = PackedDenseFFN(16, 32, .08, .07, RandomStream(441), dtype='bfloat16', chunk_tokens=64)
-    _, cache = ffn.forward(x)
+    y, cache = ffn.forward(x)
     assert ('gate_up' in cache) == (rows <= ffn.chunk_tokens)
     if 'gate_up' in cache:
         original_gate_up = asnumpy(cache['gate_up']).copy()
@@ -62,8 +65,68 @@ def test_cuda_packed_swiglu_gradients_match_unpacked(rows, monkeypatch):
         np.testing.assert_array_equal(asnumpy(cache['gate_up']), original_gate_up)
     ffn.zero_grad()
     ffn.packed_swiglu_bwd = False
+    ffn.fused_packed_swiglu = False
+    ffn.direct_tile_output = False
+    np.testing.assert_array_equal(asnumpy(y), asnumpy(ffn.forward(x, return_cache=False)))
     for _ in range(2):
         expected = asnumpy(ffn.backward(dy, cache))
     np.testing.assert_array_equal(actual, expected)
     for gradient, p in zip(gradients, ffn.parameters()):
         np.testing.assert_array_equal(gradient, asnumpy(p.grad))
+
+
+@pytest.mark.parametrize('fused', ('0', '1'))
+def test_cuda_consuming_single_tile_reuses_projection_with_equal_gradients(monkeypatch, fused):
+    if BACKEND_NAME != 'cupy' or xp.cuda.runtime.is_hip:
+        pytest.skip('requires CUDA CuPy')
+    for flag in ('MINI_LLM_FUSED_SWIGLU', 'MINI_LLM_FUSED_SWIGLU_STRICT',
+                 'MINI_LLM_MODEL_D_DIRECT_FFN_WGRAD', 'MINI_LLM_MODEL_D_PACKED_SWIGLU_BWD'):
+        monkeypatch.setenv(flag, '1')
+    monkeypatch.setenv('MINI_LLM_MODEL_D_FUSED_PACKED_SWIGLU', fused)
+    rng = np.random.default_rng(771)
+    x, dy = (xp.asarray(rng.normal(size=(64, 16)).astype(np.float32)).astype('bfloat16')
+             for _ in range(2))
+    ffn = PackedDenseFFN(16, 32, .08, .07, RandomStream(773), dtype='bfloat16', chunk_tokens=64)
+    for rows in (None, xp.arange(0, 64, 2, dtype=xp.int32)):
+        ffn.zero_grad()
+        _, reference = ffn.forward(x, active_rows=rows)
+        dx = asnumpy(ffn.backward(dy, reference))
+        gradients = [asnumpy(p.grad).copy() for p in ffn.parameters()]
+        ffn.zero_grad()
+        _, scratch = ffn.forward(x, active_rows=rows)
+        packed = scratch['gate_up']
+        np.testing.assert_array_equal(asnumpy(ffn.backward(dy, scratch, consume_cache=True)), dx)
+        assert 'gate_up' not in scratch
+        assert bool(xp.any(packed != reference['gate_up']))
+        for expected, p in zip(gradients, ffn.parameters()):
+            np.testing.assert_array_equal(asnumpy(p.grad), expected)
+
+
+@pytest.mark.parametrize('fused', (False, True))
+@pytest.mark.parametrize('limited', (False, True))
+def test_cuda_retained_tiles_match_replay_with_compaction(fused, limited, monkeypatch):
+    if BACKEND_NAME != 'cupy' or xp.cuda.runtime.is_hip:
+        pytest.skip('requires CUDA CuPy')
+    for flag in ('MINI_LLM_FUSED_SWIGLU', 'MINI_LLM_FUSED_SWIGLU_STRICT',
+                 'MINI_LLM_MODEL_D_DIRECT_FFN_WGRAD', 'MINI_LLM_MODEL_D_PACKED_SWIGLU_BWD'):
+        monkeypatch.setenv(flag, '1')
+    rng = np.random.default_rng(271)
+    x, dy = (xp.asarray(rng.normal(size=(131, 16)).astype(np.float32)).astype('bfloat16')
+             for _ in range(2))
+    rows = xp.arange(x.shape[0], dtype=xp.int32)
+    rows = rows[rows % 4 != 3]
+    ffn = PackedDenseFFN(16, 32, .08, .07, RandomStream(272), dtype='bfloat16', chunk_tokens=64)
+    want, original = ffn.forward(x, active_rows=rows)
+    expected_dx = asnumpy(ffn.backward(dy, original))
+    grads = [asnumpy(p.grad).copy() for p in ffn.parameters()]
+    ffn.zero_grad()
+    ffn.fused_packed_swiglu = fused
+    actual, cache = ffn.forward(x, active_rows=rows, retain_tiled_gate_up=not limited,
+                                tiled_gate_up_budget_bytes=64 * 64 * x.dtype.itemsize if limited else 0)
+    retained = cache['tiled_gate_up']
+    assert [None if a is None else a.shape[0] for a in retained] == [64, None if limited else rows.size - 64]
+    np.testing.assert_array_equal(asnumpy(actual), asnumpy(want))
+    np.testing.assert_array_equal(asnumpy(ffn.backward(dy, cache)), expected_dx)
+    assert 'tiled_gate_up' not in cache and all(a is None for a in retained)
+    for reference, p in zip(grads, ffn.parameters()):
+        np.testing.assert_array_equal(reference, asnumpy(p.grad))

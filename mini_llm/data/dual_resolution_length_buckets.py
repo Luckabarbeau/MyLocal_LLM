@@ -14,9 +14,58 @@ from .token_shards import (
 )
 
 
+def _execution_width(length, shape_bucket, context_length):
+    if shape_bucket == "none":
+        return length
+    if shape_bucket == "geometric":
+        return _dual_resolution_geometric_length(length, context_length)
+    return _dual_resolution_fine_length(length, context_length)
+
+
+def _cost_aware_group_ends(widths, budget):
+    """Choose contiguous groups of nonincreasing execution widths."""
+    n = len(widths)
+    # Keep greedy feasible, including its possibly underfilled final group.
+    start = 0
+    while True:
+        end = start + max(1, budget // widths[start])
+        if end >= n:
+            greedy_tail = (n - start) * widths[start]
+            break
+        start = end
+
+    # Row-equivalent heuristics, not device timings. Charge for each launch
+    # and disallow tiny GEMMs except for an already-small stratum tail.
+    launch = max(1, budget // 8)
+    floor = max(1, budget // 4)
+    tail_floor = min(floor, greedy_tail)
+    ends = [0] * n
+    best = [(float("inf"), 0)] * n + [(0, 0)]
+    for start in range(n - 1, -1, -1):
+        width = widths[start]
+        limit = min(n, start + max(1, budget // width))
+        # A uniform suffix that fits cannot benefit from another launch.
+        if limit == n and width == widths[-1]:
+            if (n - start) * width >= tail_floor:
+                best[start] = ((n - start) * width + launch, 1)
+                ends[start] = n
+            continue
+        # Minimize total cost, then launches, then prefer a fuller first group.
+        for end in range(limit, start, -1):
+            work = (end - start) * width
+            if work < (tail_floor if end == n else floor):
+                break
+            cost, count = best[end]
+            candidate = (work + launch + cost, count + 1)
+            if candidate < best[start]:
+                best[start] = candidate
+                ends[start] = end
+    return ends
+
+
 def regroup_dual_resolution_document_batches(
     batches, *, batch_size, context_length, eos_token_id, target_batch_tokens=0,
-    return_draw_indices=False,
+    return_draw_indices=False, cost_aware=False,
 ):
     """Return regrouped `(source, inputs, targets, sampler_metadata)` batches.
 
@@ -28,6 +77,8 @@ def regroup_dual_resolution_document_batches(
     A positive target_batch_tokens groups as many sorted documents as fit in
     that padded-token budget; oversized documents remain singletons. This mode
     can increase padding and change the number of returned microbatches.
+    With a positive budget, cost_aware chooses group boundaries by trading
+    padded rows against launch overhead. Fixed-size grouping is unchanged.
     """
     batch_size = int(batch_size)
     context_length = int(context_length)
@@ -85,18 +136,20 @@ def regroup_dual_resolution_document_batches(
             raise AssertionError("source stratum lacks a complete microbatch")
         # Stable sorting keeps ties in original sampling order.
         rows.sort(key=lambda row: -row[0])
+        if cost_aware and target_batch_tokens:
+            widths = [_execution_width(row[0], shape_bucket, context_length) for row in rows]
+            ends = _cost_aware_group_ends(widths, target_batch_tokens)
         offset = 0
         while offset < len(rows):
-            max_valid = rows[offset][0]
-            if shape_bucket == "none":
-                width = max_valid
-            elif shape_bucket == "geometric":
-                width = _dual_resolution_geometric_length(max_valid, context_length)
-            else:  # fine, already validated above
-                width = _dual_resolution_fine_length(max_valid, context_length)
-            group_size = (max(1, target_batch_tokens // width)
-                          if target_batch_tokens else batch_size)
-            subset = rows[offset:offset + group_size]
+            if cost_aware and target_batch_tokens:
+                width = widths[offset]
+                end = ends[offset]
+            else:
+                width = _execution_width(rows[offset][0], shape_bucket, context_length)
+                group_size = (max(1, target_batch_tokens // width)
+                              if target_batch_tokens else batch_size)
+                end = offset + group_size
+            subset = rows[offset:end]
             offset += len(subset)
             output_batch_size = len(subset)
             inp = np.full((output_batch_size, width), eos_token_id, dtype=subset[0][1].dtype)

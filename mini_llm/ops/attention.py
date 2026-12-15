@@ -397,6 +397,71 @@ def _fused_inverse_rope_pack_bf16(dq, dk, dv, rope_cache, *, seq_len, d_head):
     return out
 
 
+def _prepare_inverse_rope_pack_tiles(dq, dk, dv, q_rope, k_rope, *, chunk_tokens):
+    """Reuse a tile for the FP32 weight-gradient and BF16 input-gradient operands."""
+    if BACKEND_NAME != 'cupy' or xp.cuda.runtime.is_hip:
+        return None
+    if any(a.shape != dq.shape or a.dtype != xp.float32 or not a.flags.c_contiguous for a in (dq, dk, dv)):
+        return None
+    batch, seq_len, heads, d_head = map(int, dq.shape)
+    width = heads * d_head
+    if d_head % 2 or batch * seq_len * 3 * width >= 2**31:
+        return None
+    cos, sin = q_rope['cos'], q_rope['sin']
+    if (cos is not k_rope['cos'] or sin is not k_rope['sin'] or cos.ndim != 4
+            or cos.shape != sin.shape or cos.shape[0] not in (1, batch)
+            or cos.shape[1:] != (seq_len, 1, d_head // 2)
+            or not all(is_bfloat16_dtype(a.dtype) and a.flags.c_contiguous for a in (cos, sin))):
+        return None
+    kernel = getattr(_prepare_inverse_rope_pack_tiles, '_kernel', None)
+    if kernel is None:
+        kernel = xp.RawKernel(r'''
+        #include <cuda_bf16.h>
+        extern "C" __global__ void inverse_rope_pack_qkv_dual(
+            const float* q, const float* k, const float* v,
+            const __nv_bfloat16* cos, const __nv_bfloat16* sin,
+            float* hi, __nv_bfloat16* lo,
+            int rows, int seq, int offset, int factor_batches, int width, int head_dim) {
+            const int pairs = width / 2;
+            const int i = blockIdx.x * blockDim.x + threadIdx.x;
+            if (i >= rows * pairs) return;
+            const int row = i / pairs, lane = i % pairs, orig = offset + row;
+            const int pos = factor_batches == 1 ? orig % seq : orig;
+            const int half = head_dim / 2;
+            const int trig = pos * half + lane % half;
+            const float c = __bfloat162float(cos[trig]), s = __bfloat162float(sin[trig]);
+            const int p = orig * width + 2 * lane;
+            int out = row * 3 * width + 2 * lane;
+            #pragma unroll
+            for (int branch = 0; branch < 3; ++branch, out += width) {
+                const float* values = branch == 0 ? q : (branch == 1 ? k : v);
+                const float a = values[p], b = values[p+1];
+                const float first = branch < 2 ? a*c + b*s : a;
+                const float second = branch < 2 ? -a*s + b*c : b;
+                hi[out] = first;
+                hi[out+1] = second;
+                lo[out] = __float2bfloat16_rn(first);
+                lo[out+1] = __float2bfloat16_rn(second);
+            }
+        }
+        ''', 'inverse_rope_pack_qkv_dual', options=('--std=c++11',))
+        _prepare_inverse_rope_pack_tiles._kernel = kernel
+    shape = (min(batch * seq_len, chunk_tokens), 3 * width)
+    hi, lo = xp.empty(shape, dtype=xp.float32), xp.empty(shape, dtype=cos.dtype)
+
+    def pack(start, stop):
+        count = stop - start
+        blocks = (count * (width // 2) + 255) // 256
+        kernel((blocks,), (256,), (
+            dq, dk, dv, cos, sin, hi, lo,
+            np.int32(count), np.int32(seq_len), np.int32(start),
+            np.int32(cos.shape[0]), np.int32(width), np.int32(d_head),
+        ))
+        return hi[:count], lo[:count]
+
+    return pack
+
+
 def softmax_forward(x, axis=-1, logit_multiplier=1.0):
     """Stable softmax with FP32 reductions for low-precision logits.
 

@@ -48,6 +48,17 @@ def _hip_lm_head_weight_gradient_enabled(flat_x, weight):
             and os.environ.get("MINI_LLM_HIP_FP32_PROJECTION_WGRAD", "1") == "1")
 
 
+def _model_d_direct_head_wgrad_enabled(config, flat_x, projection):
+    """Only the tied CUDA BF16 head has a [vocab, width] FP32 destination."""
+    if not (BACKEND_NAME == "cupy" and not xp.cuda.runtime.is_hip
+            and os.environ.get("MINI_LLM_MODEL_D_DIRECT_HEAD_WGRAD") == "1"
+            and config.is_model_d and isinstance(projection, TiedOutputProjection)):
+        return False
+    owner = projection.W.embedding_weight
+    return (is_bfloat16_dtype(flat_x.dtype) and is_bfloat16_dtype(owner.data.dtype)
+            and owner.grad.dtype == xp.float32 and owner.grad.flags.c_contiguous)
+
+
 class DecoderLanguageModel:
     """
     Decoder-only language model.
@@ -1518,6 +1529,7 @@ class DecoderLanguageModel:
         attention_checkpoints = None
         model_d_attention_inputs = {}
         model_d_split_start = active_layers
+        model_d_ffn_start = active_layers
         split_stride = 1
         first_tail_layer = active_layers - 1
         if (checkpoint_blocks and self.config.dual_resolution.enabled
@@ -1569,16 +1581,37 @@ class DecoderLanguageModel:
                     capacity = min(PINNED_BUDGET, bytes_per_token * max(x.shape[1], self.config.context_length))
                     replay_offload = BlockReplayOffload(capacity)
                     segment_size = 1
-        if (checkpoint_blocks and self.config.is_model_d
-                and replay_offload is None and segment_size == 1):
-            budget_mib = int(os.environ.get("MINI_LLM_MODEL_D_SPLIT_REPLAY_MIB", "0"))
-            if budget_mib < 0:
-                raise ValueError("Model D split replay budget must be nonnegative")
-            checkpoint_bytes = x.size * max(4, x.dtype.itemsize)
-            count = min(active_layers - cache_start_layer, budget_mib * 1024**2 // checkpoint_bytes)
-            # Keep the deepest pairs so their extra checkpoints are released first.
-            model_d_split_start = active_layers - count
         replay_end_layer = active_layers
+        if checkpoint_blocks and self.config.is_model_d and segment_size == 1:
+            budget_mib = int(os.environ.get("MINI_LLM_MODEL_D_SPLIT_REPLAY_MIB", "0"))
+            tail_rows = int(os.environ.get("MINI_LLM_MODEL_D_RESIDENT_TAIL_ROWS", "0"))
+            tail_budget = int(os.environ.get("MINI_LLM_MODEL_D_RESIDENT_TAIL_PAIR_ROWS", "0"))
+            offload_tail = int(os.environ.get("MINI_LLM_MODEL_D_OFFLOADED_TAIL_LAYERS", "0"))
+            if min(budget_mib, tail_rows, tail_budget, offload_tail) < 0:
+                raise ValueError("Model D replay budgets must be nonnegative")
+            rows = x.shape[0] * x.shape[1]
+            tail_count = offload_tail if replay_offload is not None else (tail_budget // rows if 0 < rows <= tail_rows else 0)
+            replay_end_layer -= min(tail_count, active_layers - cache_start_layer - 1)
+            # The offloader owns pair inputs only. Split attention inputs can
+            # stay on-device while the normal lookahead restores pair inputs.
+            checkpoint_bytes = x.size * max(4, x.dtype.itemsize)
+            count = min(replay_end_layer - cache_start_layer, budget_mib * 1024**2 // checkpoint_bytes)
+            # Reserve split checkpoints for the prefix that still needs replay.
+            model_d_split_start = replay_end_layer - count
+        if (return_cache and self.config.is_model_d and replay_offload is None
+                and (not checkpoint_blocks or replay_end_layer < active_layers)):
+            budget_mib = int(os.environ.get("MINI_LLM_MODEL_D_RESIDENT_FFN_MIB", "0"))
+            if budget_mib < 0:
+                raise ValueError("Model D resident FFN budget must be nonnegative")
+            rows = x.shape[0] * x.shape[1]
+            ffn = self.blocks[0].conv_ffn
+            if budget_mib and rows > ffn.chunk_tokens:
+                # Two packed projections per pair. Physical rows are a safe
+                # upper bound when the FFNs skip grouped suffix padding.
+                bytes_per_pair = 2 * rows * ffn.W_gate_up.shape[1] * ffn.W_gate_up.data.itemsize
+                first_resident = replay_end_layer if checkpoint_blocks else cache_start_layer
+                count = min(active_layers - first_resident, budget_mib * 1024**2 // bytes_per_pair)
+                model_d_ffn_start -= count
         resident_tail = []
         if checkpoint_blocks and self.config.is_model_c and replay_offload is None:
             tail_count = int(os.environ.get("MINI_LLM_MODEL_C_RESIDENT_TAIL_LAYERS", "0"))
@@ -1641,6 +1674,8 @@ class DecoderLanguageModel:
                     )
             elif retain_block:
                 tail_options = {"consume_resident_tape": True} if retain_tail else {}
+                if i >= model_d_ffn_start:
+                    tail_options["retain_ffn_tiles"] = True
                 if layer_memory_audit is not None:
                     layer_memory_audit.before_layer(i)
                 try:
@@ -1721,7 +1756,8 @@ class DecoderLanguageModel:
             cache["block_checkpoints"] = block_checkpoints
             cache["block_replay_segment_size"] = segment_size
             if resident_tail:
-                cache["model_c_resident_tail"] = resident_tail
+                tail_key = "model_d_resident_tail" if self.config.is_model_d else "model_c_resident_tail"
+                cache[tail_key] = resident_tail
             if replay_offload is not None:
                 cache["block_replay_offload"] = replay_offload
             if attention_checkpoints is not None:
@@ -1974,6 +2010,14 @@ class DecoderLanguageModel:
         # staged path combines into the registered embedding gradient instead.
         weight_gradient_owner = getattr(self.output_proj.W, "embedding_weight",
                                         self.output_proj.W)
+        direct_context = None
+        if W_grad is not None and _model_d_direct_head_wgrad_enabled(
+            self.config, flat_x, self.output_proj,
+        ):
+            from mini_llm.ops.cublas_fp16_gemm import (
+                bf16_wgrad_accumulate, prepare_fp16_gemm_context,
+            )
+            direct_context = prepare_fp16_gemm_context(xp.cuda.get_current_stream())
         weight_scratch = None
         staged_chunks = 0
         for chunk_index, start in enumerate(range(0, n, chunk_tokens)):
@@ -2002,7 +2046,15 @@ class DecoderLanguageModel:
                     loss_sum += tile_loss
                 del ce
             with performance_scope("model.output_projection.chunk_backward"):
-                if staged_weight_gradient:
+                if direct_context is not None and is_bfloat16_dtype(d_logits.dtype):
+                    # Accumulate d_logits.T @ x directly into the shared embedding.
+                    # Unlike the default, this skips BF16 rounding of each tile's
+                    # product before the FP32 add, so gradients can differ in low bits.
+                    bf16_wgrad_accumulate(
+                        xp.ascontiguousarray(d_logits), xp.ascontiguousarray(x_chunk),
+                        weight_gradient_owner.grad, context=direct_context,
+                    )
+                elif staged_weight_gradient:
                     if weight_scratch is None:
                         weight_scratch = xp.empty((din, dout), dtype=xp.float32)
                     projection_wgrad(x_chunk, d_logits, out=weight_scratch,
@@ -2193,7 +2245,8 @@ class DecoderLanguageModel:
             dual_resolution_metadata = cache.pop("dual_resolution_metadata", None)
             cache_start_layer = int(cache.pop("block_cache_start_layer", 0))
             segment_size = int(cache.pop("block_replay_segment_size", 1))
-            resident_tail = cache.pop("model_c_resident_tail", [])
+            tail_key = "model_d_resident_tail" if self.config.is_model_d else "model_c_resident_tail"
+            resident_tail = cache.pop(tail_key, [])
             replay_end_layer = active_layers - len(resident_tail)
             expected = (replay_end_layer - cache_start_layer + segment_size - 1) // segment_size
             if len(block_checkpoints) != expected:
@@ -2201,7 +2254,7 @@ class DecoderLanguageModel:
                     "block activation checkpoint count does not match retained depth"
                 )
             for i in range(active_layers - 1, replay_end_layer - 1, -1):
-                with performance_scope("model.model_c_resident_tail_backward"):
+                with performance_scope(f"model.{tail_key}_backward"):
                     dx = self.blocks[i].backward(
                         dx, resident_tail.pop(),
                         shared_context_kv_grad=(None if shared_context_kv_grads is None

@@ -77,6 +77,9 @@ def _fwd_kernel(
     window: tl.constexpr,
     block_m: tl.constexpr,
     block_n: tl.constexpr,
+    long_heads: tl.constexpr = 0,
+    long_window: tl.constexpr = 0,
+    reuse_tile_max: tl.constexpr = False,
 ):
     pid_m = tl.program_id(0)
     pid_bh = tl.program_id(1)
@@ -87,6 +90,7 @@ def _fwd_kernel(
     else:
         head = head_begin + head_slot
     kv_head = head // group_size
+    head_window = tl.where(head < long_heads, long_window, window) if long_heads else window
     enabled = True
 
     offs_m = pid_m * block_m + tl.arange(0, block_m)
@@ -110,7 +114,7 @@ def _fwd_kernel(
     acc = tl.zeros((block_m, 64), tl.float32)
 
     q_start = pid_m * block_m
-    key_begin = tl.maximum(0, q_start - window + 1)
+    key_begin = tl.maximum(0, q_start - head_window + 1)
     key_begin = (key_begin // block_n) * block_n
     key_end = tl.minimum(n_ctx, q_start + block_m)
 
@@ -132,14 +136,18 @@ def _fwd_kernel(
         valid = (
             (offs_m[:, None] < n_ctx)
             & (key_offsets[None, :] <= offs_m[:, None])
-            & (key_offsets[None, :] >= offs_m[:, None] - window + 1)
+            & (key_offsets[None, :] >= offs_m[:, None] - head_window + 1)
             & (key_offsets[None, :] < n_ctx)
             & (query_docs[:, None] == key_docs[None, :])
             & enabled
         )
         scores = tl.where(valid, scores, -float("inf"))
-        tile_has_values = tl.sum(valid.to(tl.int32), axis=1) > 0
         tile_max = tl.max(scores, axis=1)
+        if reuse_tile_max:
+            # Masked scores are -inf; a finite maximum implies a visible key.
+            tile_has_values = tile_max != -float("inf")
+        else:
+            tile_has_values = tl.sum(valid.to(tl.int32), axis=1) > 0
         new_max = tl.where(
             tile_has_values, tl.maximum(row_max, tile_max), row_max
         )
@@ -280,6 +288,8 @@ def _dq_kernel(
     block_m: tl.constexpr,
     block_n: tl.constexpr,
     loop_stages: tl.constexpr = 2,
+    long_heads: tl.constexpr = 0,
+    long_window: tl.constexpr = 0,
 ):
     pid_m = tl.program_id(0)
     pid_bh = tl.program_id(1)
@@ -290,6 +300,7 @@ def _dq_kernel(
     else:
         head = head_begin + head_slot
     kv_head = head // group_size
+    head_window = tl.where(head < long_heads, long_window, window) if long_heads else window
     enabled = True
     offs_m = pid_m * block_m + tl.arange(0, block_m)
     offs_n = tl.arange(0, block_n)
@@ -329,7 +340,7 @@ def _dq_kernel(
     dq_acc = tl.zeros((block_m, 64), tl.float32)
 
     q_start = pid_m * block_m
-    key_begin = tl.maximum(0, q_start - window + 1)
+    key_begin = tl.maximum(0, q_start - head_window + 1)
     key_begin = (key_begin // block_n) * block_n
     key_end = tl.minimum(n_ctx, q_start + block_m)
     for key_start in tl.range(key_begin, key_end, block_n, num_stages=loop_stages):
@@ -358,7 +369,7 @@ def _dq_kernel(
         valid = (
             (offs_m[:, None] < n_ctx)
             & (key_offsets[None, :] <= offs_m[:, None])
-            & (key_offsets[None, :] >= offs_m[:, None] - window + 1)
+            & (key_offsets[None, :] >= offs_m[:, None] - head_window + 1)
             & (key_offsets[None, :] < n_ctx)
             & (query_docs[:, None] == key_docs[None, :])
             & enabled
@@ -583,6 +594,45 @@ def _ptr(array):
     else:
         dtype = tl.float32
     return _Pointer(array, dtype)
+
+
+@triton.jit(do_not_specialize=['count', 'kv_sb'])
+def _decode_group_kernel(q, k, v, out, count, q_sb, kv_sb, out_sb,
+                         HEADS: tl.constexpr, SCALE: tl.constexpr, BLOCK: tl.constexpr):
+    # Each store contains only valid, already rotated keys. Ring order does not
+    # affect the result, and sparse stores already omit all non-selected rows.
+    batch = tl.program_id(0)
+    head = tl.program_id(1)
+    d = tl.arange(0, 64)
+    query = tl.load(q + batch * q_sb + head * 64 + d).to(tl.float32)
+    acc = tl.zeros((64,), tl.float32)
+    maximum = -float('inf')
+    denominator = 0.0
+    for start in tl.range(0, count, BLOCK):
+        row = start + tl.arange(0, BLOCK)
+        valid = row < count
+        offset = batch * kv_sb + (row[:, None] * HEADS + head) * 64 + d[None, :]
+        keys = tl.load(k + offset, valid[:, None], other=0.).to(tl.float32)
+        scores = tl.sum(keys * query[None, :], axis=1) * SCALE
+        scores = tl.where(valid, scores, -float('inf'))
+        new_max = tl.maximum(maximum, tl.max(scores, axis=0))
+        correction = tl.exp(maximum - new_max)
+        probs = tl.exp(scores - new_max)
+        values = tl.load(v + offset, valid[:, None], other=0.).to(tl.float32)
+        acc = acc * correction + tl.sum(probs[:, None] * values, axis=0)
+        denominator = denominator * correction + tl.sum(probs, axis=0)
+        maximum = new_max
+    tl.store(out + batch * out_sb + head * 64 + d, acc / denominator)
+
+
+def decode_group(q, k, v, out, count, scale):
+    """One BF16 Model D decode group, [B,H,64] and compact [B,capacity,H,64]."""
+    batch, heads, _ = q.shape
+    _decode_group_kernel[(batch, heads)](
+        *map(_ptr, (q, k, v, out)), count, q.strides[0] // q.itemsize,
+        k.strides[0] // k.itemsize, out.strides[0] // out.itemsize,
+        HEADS=heads, SCALE=scale, BLOCK=64, num_warps=4,
+    )
 
 
 @dataclass(frozen=True)

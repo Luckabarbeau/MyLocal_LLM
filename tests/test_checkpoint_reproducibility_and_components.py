@@ -277,6 +277,80 @@ def _resolve_options(argv, state):
     )
 
 
+@pytest.mark.parametrize("switch,saved,expected", [("", "0", "1"), ("no-", "1", "0")])
+def test_model_d_peer_weight_transport_cli_overrides_resume(monkeypatch, switch, saved, expected):
+    monkeypatch.setattr(os, "environ", {})
+    key = "MINI_LLM_MODEL_D_COMPACT_PEER_WEIGHTS"
+    state = {"training_resume_contract": {"runtime_environment": {key: saved}}}
+    args, sources, _ = _resolve_options([f"--{switch}model-d-compact-peer-weights"], state)
+    config = train_model.model_config_from_name("model-d")
+    _, runtime_sources, _ = train_model.resolve_training_runtime(args, sources, state, config, 4096, "cupy")
+    assert os.environ[key] == expected
+    assert runtime_sources[key] == "explicit argument"
+
+
+def test_model_d_training_tape_overrides_resume(monkeypatch):
+    monkeypatch.setattr(os, 'environ', {})
+    expected = {'MINI_LLM_MODEL_D_RETAIN_CONV_ROWS': '4096',
+                'MINI_LLM_MODEL_D_FUSE_NORM_BACKWARD': '1',
+                'MINI_LLM_MODEL_D_CONSUME_FFN_CACHE': '1'}
+    state = {'training_resume_contract': {'runtime_environment': dict.fromkeys(expected, '0')}}
+    args, sources, _ = _resolve_options(['--model-d-retain-conv-rows', '4096',
+                                         '--model-d-fuse-norm-backward', '--model-d-consume-ffn-cache'], state)
+    cfg = train_model.model_config_from_name('model-d')
+    train_model.resolve_training_runtime(args, sources, state, cfg, 4096, 'cupy')
+    assert {key: os.environ[key] for key in expected} == expected
+
+
+@pytest.mark.parametrize('enable', [False, True])
+def test_model_d_trials_override_saved_runtime(monkeypatch, enable):
+    monkeypatch.setattr(os, 'environ', {})
+    flags = ['pipeline-adamw', 'direct-head-wgrad', 'fused-peer-reduce', 'cost-aware-grouping',
+             'group-sparse-heads', 'group-local-heads', 'local-tile-max']
+    keys = ['MINI_LLM_MODEL_D_' + flag.upper().replace('-', '_') for flag in flags]
+    saved = dict.fromkeys(keys, str(int(not enable)))
+    state = {'training_resume_contract': {'runtime_environment': saved}}
+    prefix = '--model-d-' if enable else '--no-model-d-'
+    args, sources, _ = _resolve_options([prefix + flag for flag in flags], state)
+    cfg = train_model.model_config_from_name('model-d')
+    train_model.resolve_training_runtime(args, sources, state, cfg, 4096, 'cupy')
+    assert all(os.environ[key] == str(int(enable)) for key in keys)
+
+
+def test_model_d_pipeline_not_enabled_for_model_b(monkeypatch):
+    key = 'MINI_LLM_MODEL_D_PIPELINE_ADAMW'
+    monkeypatch.setattr(os, 'environ', {key: '1'})
+    cfg = train_model.model_config_from_name('model-b')
+    args, sources, _ = _resolve_options([], {})
+    train_model.resolve_training_runtime(args, sources, {}, cfg, 4096, 'cupy')
+    assert key not in os.environ
+    args, sources, _ = _resolve_options(['--model-d-pipeline-adamw'], {})
+    with pytest.raises(ValueError, match='requires Model D'):
+        train_model.resolve_training_runtime(args, sources, {}, cfg, 4096, 'cupy')
+
+
+def test_native_cosine_floor_and_resume(tmp_path):
+    shard = tmp_path / "train.bin"
+    np.arange(128, dtype=np.uint16).tofile(shard)
+    args, _, _ = _resolve_options(
+        ["--min-lr-ratio", "0.03", "--peak-lr", "0.001", "--warmup-steps", "2000",
+         "--total-steps", "100000"], {},
+    )
+    trainer = _trainer(_model(), shard, tmp_path / "ckpt", peak_lr=args.peak_lr,
+                       warmup_steps=args.warmup_steps, total_steps=args.total_steps,
+                       min_lr_ratio=args.min_lr_ratio)
+    assert [trainer.scheduler(step) for step in (0, 1999, 99999)] == pytest.approx(
+        [5e-7, 1e-3, 3e-5]
+    )
+    state = {"training_resume_contract": trainer.training_resume_contract()}
+    for options in ({}, {"min_lr_ratio": args.min_lr_ratio}):
+        resumed, _, _ = _resolve_options([], {**state, "training_options": options})
+        assert resumed.min_lr_ratio == pytest.approx(0.03)
+    assert _resolve_options([], {})[0].min_lr_ratio == 0.1
+    legacy = _trainer(_model(), shard, tmp_path / "legacy")
+    assert legacy.scheduler.min_lr == legacy.scheduler.peak_lr * 0.1
+
+
 def test_context_runtime_round_trip(monkeypatch):
     # Exercise CuPy policy without allocating GPU model parameters.
     monkeypatch.setattr(os, "environ", {})

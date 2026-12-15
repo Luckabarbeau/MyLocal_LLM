@@ -105,7 +105,7 @@ def _forward(
     GLOBAL: tl.constexpr, BF16: tl.constexpr, SKIP_EMPTY: tl.constexpr,
     BOUNDED: tl.constexpr, HISTORY_BLOCK: tl.constexpr,
     SUMMARIES_PER_BLOCK: tl.constexpr, Q_TILE_OFFSET: tl.constexpr,
-    SPARSE_STRIDE: tl.constexpr, SPARSE_PHASE,
+    SPARSE_STRIDE: tl.constexpr, SPARSE_PHASE, PHASES: tl.constexpr,
     BM: tl.constexpr, BN: tl.constexpr,
 ):
     tile = tl.program_id(0) + Q_TILE_OFFSET
@@ -113,6 +113,8 @@ def _forward(
     batch = bh // HQ
     head = bh % HQ
     kvhead = head // GROUP
+    if PHASES >= 0:
+        SPARSE_PHASE = (PHASES >> (8 * kvhead)) & 255
     m = tile * BM + tl.arange(0, BM)
     n = tl.arange(0, BN)
     d = tl.arange(0, 64)
@@ -142,8 +144,9 @@ def _forward(
             )
     for key_start in tl.range(0, key_stop, BN):
         kn = key_start + n
+        row = SPARSE_PHASE + kn * SPARSE_STRIDE if PHASES >= 0 else kn
         if GLOBAL:
-            kdoc = tl.load(KDOC + batch*kdsb + kn*kdst, mask=kn < NK, other=-2)
+            kdoc = tl.load(KDOC + batch*kdsb + row*kdst, mask=kn < NK, other=-2)
             if SPARSE_STRIDE > 0:
                 kend = SPARSE_PHASE + kn * SPARSE_STRIDE - 1
                 kval = tl.full((BN,), 1, tl.int32)
@@ -165,9 +168,9 @@ def _forward(
         if has_pairs:
             if GLOBAL:
                 ever_visible = ever_visible | (tl.sum(allowed.to(tl.int32), axis=1) > 0).to(tl.int32)
-            k = tl.load(K + batch*ksb + kn[:,None]*kst + kvhead*ksh + d[None,:],
+            k = tl.load(K + batch*ksb + row[:,None]*kst + kvhead*ksh + d[None,:],
                         mask=kn[:,None] < NK, other=0.)
-            v = tl.load(V + batch*vsb + kn[:,None]*vst + kvhead*vsh + d[None,:],
+            v = tl.load(V + batch*vsb + row[:,None]*vst + kvhead*vsh + d[None,:],
                         mask=kn[:,None] < NK, other=0.)
             if BF16:
                 scores = tl.dot(q, tl.trans(k)) * SCALE_LOG2
@@ -216,7 +219,7 @@ def _dq(
     SCALE:tl.constexpr,SCALE_LOG2:tl.constexpr,GLOBAL:tl.constexpr,
     BF16:tl.constexpr,SKIP_EMPTY:tl.constexpr,BOUNDED:tl.constexpr,
     HISTORY_BLOCK:tl.constexpr,SUMMARIES_PER_BLOCK:tl.constexpr,
-    Q_TILE_OFFSET:tl.constexpr,SPARSE_STRIDE:tl.constexpr,SPARSE_PHASE,
+    Q_TILE_OFFSET:tl.constexpr,SPARSE_STRIDE:tl.constexpr,SPARSE_PHASE,PHASES:tl.constexpr,
     BM:tl.constexpr,BN:tl.constexpr,
 ):
     tile=tl.program_id(0)+Q_TILE_OFFSET
@@ -224,6 +227,8 @@ def _dq(
     batch=bh//HQ
     head=bh%HQ
     kvhead=head//GROUP
+    if PHASES >= 0:
+        SPARSE_PHASE = (PHASES >> (8 * kvhead)) & 255
     m=tile*BM+tl.arange(0,BM)
     n=tl.arange(0,BN)
     d=tl.arange(0,64)
@@ -253,8 +258,9 @@ def _dq(
             )
     for key_start in tl.range(0,key_stop,BN):
         kn=key_start+n
+        row = SPARSE_PHASE + kn * SPARSE_STRIDE if PHASES >= 0 else kn
         if GLOBAL:
-            kdoc=tl.load(KDOC+batch*kdsb+kn*kdst,mask=kn<NK,other=-2)
+            kdoc=tl.load(KDOC+batch*kdsb+row*kdst,mask=kn<NK,other=-2)
             if SPARSE_STRIDE > 0:
                 kend=SPARSE_PHASE+kn*SPARSE_STRIDE-1
                 kval=tl.full((BN,),1,tl.int32)
@@ -271,8 +277,8 @@ def _dq(
         else:
             has_pairs = True
         if has_pairs:
-            k=tl.load(K+batch*ksb+kn[:,None]*kst+kvhead*ksh+d[None,:],mask=kn[:,None]<NK,other=0.)
-            v=tl.load(V+batch*vsb+kn[:,None]*vst+kvhead*vsh+d[None,:],mask=kn[:,None]<NK,other=0.)
+            k=tl.load(K+batch*ksb+row[:,None]*kst+kvhead*ksh+d[None,:],mask=kn[:,None]<NK,other=0.)
+            v=tl.load(V+batch*vsb+row[:,None]*vst+kvhead*vsh+d[None,:],mask=kn[:,None]<NK,other=0.)
             if BF16:
                 s=tl.dot(q,tl.trans(k))*SCALE_LOG2
                 dp=tl.dot(dout.to(tl.bfloat16),tl.trans(v))
@@ -291,7 +297,7 @@ def _dq(
 
 @triton.jit(do_not_specialize=['qsb', 'ksb', 'vsb', 'osb', 'dosb', 'lsb', 'dksb', 'dvsb', 'qdsb', 'qpsb', 'kdsb', 'kesb', 'kvsb', 'NQ', 'NK', 'SPARSE_PHASE'])
 def _dkdv(
-    Q,K,V,QDOC,QPOS,KDOC,KEND,KVALID,O,DO,LSE,DK,DV,
+    Q,K,V,QDOC,QPOS,KDOC,KEND,KVALID,O,DO,LSE,DK,DV,DOT_OUT_GRAD,
     qsb,qst:tl.constexpr,qsh:tl.constexpr,
     ksb,kst:tl.constexpr,ksh:tl.constexpr,
     vsb,vst:tl.constexpr,vsh:tl.constexpr,
@@ -307,20 +313,24 @@ def _dkdv(
     SCALE:tl.constexpr,SCALE_LOG2:tl.constexpr,GLOBAL:tl.constexpr,
     BF16:tl.constexpr,SKIP_EMPTY:tl.constexpr,BOUNDED:tl.constexpr,
     HISTORY_BLOCK:tl.constexpr,SUMMARIES_PER_BLOCK:tl.constexpr,
-    Q_TILE_OFFSET:tl.constexpr,SPARSE_STRIDE:tl.constexpr,SPARSE_PHASE,
+    Q_TILE_OFFSET:tl.constexpr,SPARSE_STRIDE:tl.constexpr,SPARSE_PHASE,PHASES:tl.constexpr,
     ADD_DKDV:tl.constexpr,BM:tl.constexpr,BN:tl.constexpr,
+    REUSE_DOT:tl.constexpr,dds,ddt:tl.constexpr,ddh:tl.constexpr,
 ):
     ktile=tl.program_id(0)
     bh=tl.program_id(1)
     batch=bh//HK
     kvhead=bh%HK
+    if PHASES >= 0:
+        SPARSE_PHASE = (PHASES >> (8 * kvhead)) & 255
     kn=ktile*BN+tl.arange(0,BN)
+    row = SPARSE_PHASE + kn * SPARSE_STRIDE if PHASES >= 0 else kn
     mbase=tl.arange(0,BM)
     d=tl.arange(0,64)
-    k=tl.load(K+batch*ksb+kn[:,None]*kst+kvhead*ksh+d[None,:],mask=kn[:,None]<NK,other=0.)
-    v=tl.load(V+batch*vsb+kn[:,None]*vst+kvhead*vsh+d[None,:],mask=kn[:,None]<NK,other=0.)
+    k=tl.load(K+batch*ksb+row[:,None]*kst+kvhead*ksh+d[None,:],mask=kn[:,None]<NK,other=0.)
+    v=tl.load(V+batch*vsb+row[:,None]*vst+kvhead*vsh+d[None,:],mask=kn[:,None]<NK,other=0.)
     if GLOBAL:
-        kdoc=tl.load(KDOC+batch*kdsb+kn*kdst,mask=kn<NK,other=-2)
+        kdoc=tl.load(KDOC+batch*kdsb+row*kdst,mask=kn<NK,other=-2)
         if SPARSE_STRIDE > 0:
             kend=SPARSE_PHASE+kn*SPARSE_STRIDE-1
             kval=tl.full((BN,),1,tl.int32)
@@ -360,10 +370,13 @@ def _dkdv(
                 has_pairs = True
             if has_pairs:
                 q=tl.load(Q+batch*qsb+m[:,None]*qst+head*qsh+d[None,:],mask=m[:,None]<NQ,other=0.)
-                o=tl.load(O+batch*osb+m[:,None]*ost+head*osh+d[None,:],mask=m[:,None]<NQ,other=0.)
                 dout=tl.load(DO+batch*dosb+m[:,None]*dost+head*dosh+d[None,:],mask=m[:,None]<NQ,other=0.)
                 lse=tl.load(LSE+batch*lsb+m*lst+head*lsh,mask=m<NQ,other=0.)
-                delta=tl.sum(o.to(tl.float32)*dout.to(tl.float32),axis=1)
+                if REUSE_DOT:
+                    delta=tl.load(DOT_OUT_GRAD+batch*dds+m*ddt+head*ddh,mask=m<NQ,other=0.)
+                else:
+                    o=tl.load(O+batch*osb+m[:,None]*ost+head*osh+d[None,:],mask=m[:,None]<NQ,other=0.)
+                    delta=tl.sum(o.to(tl.float32)*dout.to(tl.float32),axis=1)
                 if BF16:
                     st=tl.dot(k,tl.trans(q))*SCALE_LOG2
                     dp=tl.dot(v,tl.trans(dout.to(tl.bfloat16)))
@@ -380,15 +393,15 @@ def _dkdv(
                     dkacc=tl.dot(ds,q.to(tl.float32),dkacc,input_precision=_FP32_DOT_PRECISION)
     if ADD_DKDV:
         dkacc=dkacc*SCALE+tl.load(
-            DK+batch*dksb+kn[:,None]*dkst+kvhead*dksh+d[None,:],
+            DK+batch*dksb+row[:,None]*dkst+kvhead*dksh+d[None,:],
             mask=kn[:,None]<NK,other=0.)
         dvacc=dvacc+tl.load(
-            DV+batch*dvsb+kn[:,None]*dvst+kvhead*dvsh+d[None,:],
+            DV+batch*dvsb+row[:,None]*dvst+kvhead*dvsh+d[None,:],
             mask=kn[:,None]<NK,other=0.)
     else:
         dkacc=dkacc*SCALE
-    tl.store(DK+batch*dksb+kn[:,None]*dkst+kvhead*dksh+d[None,:],dkacc,mask=kn[:,None]<NK)
-    tl.store(DV+batch*dvsb+kn[:,None]*dvst+kvhead*dvsh+d[None,:],dvacc,mask=kn[:,None]<NK)
+    tl.store(DK+batch*dksb+row[:,None]*dkst+kvhead*dksh+d[None,:],dkacc,mask=kn[:,None]<NK)
+    tl.store(DV+batch*dvsb+row[:,None]*dvst+kvhead*dvsh+d[None,:],dvacc,mask=kn[:,None]<NK)
 
 
 @dataclass(frozen=True)
@@ -409,6 +422,7 @@ class TiledAttentionCache:
     sparse_stride: int = 0
     sparse_phase: int = 0
     runtime_length: bool = False
+    packed_phases: int = -1
 
 
 def _validate(q, k, v, scale):
@@ -455,27 +469,37 @@ def _static_batch_stride(strides):
 def forward(q,k,v,*,scale,documents=None,positions=None,
             block_documents=None,block_ends=None,block_valid=None,
             bounded_causal=False,history_block_size=128,summaries_per_block=1,
-            sparse_stride=0,sparse_phase=0,out=None,lse=None,runtime_length=False):
+            sparse_stride=0,sparse_phase=0,out=None,lse=None,runtime_length=False,
+            sparse_phases=None):
     """FP32 output; full bidirectional attention if metadata is omitted."""
     import cupy as cp
     _validate(q,k,v,scale)
     sparse_stride = int(sparse_stride)
     sparse_phase = int(sparse_phase)
+    packed_phases = -1
+    if sparse_phases is not None:
+        # Keep full K/V views: only the loop index is compact. Each head
+        # addresses its own physical rows, including document and gradient rows.
+        if (not 0 < sparse_stride <= 256 or sparse_phase or q.shape != k.shape
+                or q.shape[1] % sparse_stride or q.shape[2] != 3 or len(sparse_phases) != 3
+                or any(not 0 <= phase < sparse_stride for phase in sparse_phases)):
+            raise ValueError('grouped sparse attention needs three aligned full-length heads')
+        packed_phases = sum(int(phase) << (8 * i) for i, phase in enumerate(sparse_phases))
     if sparse_stride:
         if documents is None or documents.shape != q.shape[:2]:
             raise ValueError("sparse stride requires query document IDs")
         expected_keys = max(0, (q.shape[1] - sparse_phase + sparse_stride - 1) // sparse_stride)
-        if not 0 <= sparse_phase < sparse_stride or k.shape[1] != expected_keys:
+        if packed_phases < 0 and (not 0 <= sparse_phase < sparse_stride or k.shape[1] != expected_keys):
             raise ValueError("sparse stride requires a valid phase and matching K/V view")
         documents = cp.asarray(documents, dtype=cp.int32)
-        key_documents = documents[:, sparse_phase::sparse_stride]
+        key_documents = documents if packed_phases >= 0 else documents[:, sparse_phase::sparse_stride]
         meta = (documents, documents, key_documents, key_documents, key_documents)
         global_mask = True
     else:
         meta,global_mask=_metadata(q,k,documents=documents,positions=positions,
             block_documents=block_documents,block_ends=block_ends,block_valid=block_valid)
     batch,nq,hq,_=q.shape
-    nk=k.shape[1]
+    nk=k.shape[1] if packed_phases < 0 else nq // sparse_stride
     if out is None:
         out=cp.zeros(q.shape,dtype=cp.float32)
     elif out.shape != q.shape or str(out.dtype) != 'float32':
@@ -498,7 +522,7 @@ def forward(q,k,v,*,scale,documents=None,positions=None,
     cache=TiledAttentionCache(
         q,k,v,out,lse,availability.view(cp.bool_),meta,float(scale),global_mask,
         skip_empty,bounded,history_block_size,summaries_per_block,
-        sparse_stride,sparse_phase,runtime_length,
+        sparse_stride,sparse_phase,runtime_length,packed_phases,
     )
     if nk==0 or (bounded and not sparse_stride and nq<=history_block_size):
         # Caller-owned views may be the intentionally unwritten sparse head.
@@ -525,7 +549,7 @@ def forward(q,k,v,*,scale,documents=None,positions=None,
         SCALE_LOG2=float(scale)*_LOG2E,GLOBAL=global_mask,SKIP_EMPTY=skip_empty,
         BOUNDED=bounded,HISTORY_BLOCK=history_block_size,
         SUMMARIES_PER_BLOCK=summaries_per_block,Q_TILE_OFFSET=q_tile_offset,
-        SPARSE_STRIDE=sparse_stride,SPARSE_PHASE=shape_arg(sparse_phase),
+        SPARSE_STRIDE=sparse_stride,SPARSE_PHASE=shape_arg(sparse_phase),PHASES=packed_phases,
         BF16=str(q.dtype)=='bfloat16',BM=bm,BN=bn,
         num_warps=4,num_stages=2,
     )
@@ -533,14 +557,16 @@ def forward(q,k,v,*,scale,documents=None,positions=None,
 
 
 def backward(dout,cache,*,dq=None,dk=None,dv=None,add_dkdv=False,tune_global_kv=False,
-             tune_sparse_kv=False):
+             tune_sparse_kv=False, kv_delta=None):
     """Return deterministic FP32 dQ,dK,dV (GQA reductions included)."""
     import cupy as cp
     q,k,v=cache.q,cache.k,cache.v
     if dout.shape!=q.shape:
         raise ValueError('upstream gradient shape mismatch')
+    if kv_delta is not None and (kv_delta.shape != q.shape[:3] or kv_delta.dtype != cp.float32):
+        raise ValueError('precomputed attention delta must be FP32 [B,T,Hq]')
     nq=q.shape[1]
-    nk=k.shape[1]
+    nk=k.shape[1] if cache.packed_phases < 0 else nq // cache.sparse_stride
     if dq is None:
         dq=cp.zeros(q.shape,dtype=cp.float32)
     if dk is None:
@@ -579,6 +605,7 @@ def backward(dout,cache,*,dq=None,dk=None,dv=None,add_dkdv=False,tune_global_kv=
                 SUMMARIES_PER_BLOCK=cache.summaries_per_block,
                 Q_TILE_OFFSET=q_tile_offset,
                 SPARSE_STRIDE=cache.sparse_stride,SPARSE_PHASE=shape_arg(cache.sparse_phase),
+                PHASES=cache.packed_phases,
                 BF16=str(q.dtype)=='bfloat16',
                 BM=bm,BN=bn,num_warps=4,num_stages=2)
     _dq[(q_tiles,q.shape[0]*q.shape[2])](
@@ -603,9 +630,11 @@ def backward(dout,cache,*,dq=None,dk=None,dv=None,add_dkdv=False,tune_global_kv=
         # wider tile. A single stage avoids excess resources in the key-major loop.
         bn = 16 if nq <= 16384 else 32
         config.update(BN=bn, num_stages=1)
+    dot_strides = (0, 0, 0) if kv_delta is None else _strides(kv_delta)[:3]
     _dkdv[(triton.cdiv(nk,bn),q.shape[0]*k.shape[2])](
-        *common,_ptr(dk),_ptr(dv),
+        *common,_ptr(dk),_ptr(dv),_ptr(cache.lse if kv_delta is None else kv_delta),
         *qstr[:3],*kstr[:3],*vstr[:3],*ostr[:3],*dostr[:3],*lstr[:3],
         *dkstr[:3],*dvstr[:3],*qds[:2],*qps[:2],*kds[:2],*kes[:2],*kvs[:2],
-        HK=k.shape[2],ADD_DKDV=bool(add_dkdv),**config)
+        HK=k.shape[2],ADD_DKDV=bool(add_dkdv),REUSE_DOT=kv_delta is not None,
+        dds=dot_strides[0],ddt=dot_strides[1],ddh=dot_strides[2],**config)
     return dq,dk,dv

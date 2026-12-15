@@ -82,6 +82,9 @@ tests/htmlcov/
 
 # Checkpoints and model weights (runtime state; never clean automatically)
 checkpoints/
+!ops/checkpoints/
+ops/checkpoints/*
+!ops/checkpoints/migrate_model_d.py
 *.ckpt
 *.pt
 *.pth

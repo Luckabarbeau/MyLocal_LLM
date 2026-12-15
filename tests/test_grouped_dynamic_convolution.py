@@ -17,7 +17,7 @@ def make_op(window=4, groups=3, dtype='float64'):
                                             'blocks.0.convolution', dtype)
 
 
-def oracle(x, weight, bias, documents, valid):
+def oracle(x, weight, bias, temporal, documents, valid):
     expected = np.zeros_like(x)
     groups = bias.shape[1]
     width = x.shape[-1] // groups
@@ -35,7 +35,7 @@ def oracle(x, weight, bias, documents, valid):
                 q = x[b, t] @ weight[:, q_cols]
                 k = x[b, t-j] @ weight[:, k_cols]
                 a = np.tanh((q @ k) / np.sqrt(p) + bias[j-1, g])
-                expected[b, t, values] += a * x[b, t-j, values] / np.sqrt(bias.shape[0])
+                expected[b, t, values] += a * temporal[j-1, values] * x[b, t-j, values] / np.sqrt(bias.shape[0])
     return expected
 
 
@@ -44,7 +44,9 @@ def oracle(x, weight, bias, documents, valid):
 def test_forward_matches_scalar_oracle(use_documents, use_valid):
     rng = np.random.default_rng(812)
     op = make_op()
-    weight, bias = op.parameters()
+    weight, bias, temporal = op.parameters()
+    assert not temporal.decay and not hybrid_muon.muon_eligible(temporal)
+    temporal.data[...] = rng.normal(size=temporal.shape)
     assert (weight.name, weight.shape, weight.decay) == ('blocks.0.convolution.W_qk', (6, 12), True)
     assert (bias.name, bias.shape, bias.decay) == ('blocks.0.convolution.bias', (3, 3), False)
     assert weight.muon_column_splits == (6, 6)
@@ -57,7 +59,7 @@ def test_forward_matches_scalar_oracle(use_documents, use_valid):
     valid = valid if use_valid else None
     actual, cache = op.forward(x, documents=documents, valid=valid)
     assert cache[0] is x and cache[1] is documents and cache[2] is valid
-    expected = oracle(x, weight.data, bias.data, documents, valid)
+    expected = oracle(x, weight.data, bias.data, temporal.data, documents, valid)
     np.testing.assert_allclose(actual, expected, atol=1e-14, rtol=1e-13)
     np.testing.assert_array_equal(op.forward(x, documents=documents, valid=valid,
                                              return_cache=False), actual)
@@ -66,20 +68,21 @@ def test_forward_matches_scalar_oracle(use_documents, use_valid):
 def test_analytical_gradients_and_accumulation():
     rng = np.random.default_rng(813)
     op = make_op(window=5)
-    weight, bias = op.parameters()
+    weight, bias, temporal = op.parameters()
+    temporal.data[...] = rng.normal(size=temporal.shape)
     bias.data[...] = rng.normal(scale=0.3, size=bias.shape)
     x, dy = rng.normal(size=(2, 2, 4, 6))
     documents = np.array([[0, 0, 1, 1], [0, 0, 0, 0]])
     valid = np.array([[1, 1, 1, 0], [1, 0, 1, 1]], dtype=bool)
     _, cache = op.forward(x, documents=documents, valid=valid)
     dx = op.backward(dy, cache)
-    dw, db = weight.grad.copy(), bias.grad.copy()
+    dw, db, dt = weight.grad.copy(), bias.grad.copy(), temporal.grad.copy()
 
     def objective():
         return (op.forward(x, documents=documents, valid=valid, return_cache=False) * dy).sum()
 
     eps = 1e-5
-    for data, analytical in ((x, dx), (weight.data, dw), (bias.data, db)):
+    for data, analytical in ((x, dx), (weight.data, dw), (bias.data, db), (temporal.data, dt)):
         numeric = np.zeros_like(data)
         for index in np.ndindex(data.shape):
             value = data[index]
@@ -96,7 +99,9 @@ def test_analytical_gradients_and_accumulation():
     np.testing.assert_array_equal(op.backward(dy, cache, accumulate_parameter_grads=False), dx)
     np.testing.assert_array_equal(weight.grad, dw)
     np.testing.assert_array_equal(bias.grad, db)
+    np.testing.assert_array_equal(temporal.grad, dt)
     np.testing.assert_array_equal(op.backward(dy, cache), dx)
+    np.testing.assert_array_equal(temporal.grad, 2 * dt)
     np.testing.assert_array_equal(weight.grad, 2 * dw)
     np.testing.assert_array_equal(bias.grad, 2 * db)
 
@@ -105,7 +110,7 @@ def test_group_isolation_with_dense_projection():
     rng = np.random.default_rng(814)
     op = make_op()
     x = rng.normal(size=(2, 5, 6))
-    weight, bias = op.parameters()
+    weight, bias, _ = op.parameters()
     before = op.forward(x, return_cache=False)
     weight.data[:, 2:4] += 0.3  # middle group's Q
     weight.data[:, 8:10] -= 0.2  # middle group's K
@@ -129,6 +134,7 @@ def test_decode_matches_forward_with_independent_document_resets(window, groups)
     op = make_op(window, groups)
     x = rng.normal(size=(2, 8, 6))
     op.bias.data[...] = rng.normal(scale=0.3, size=op.bias.shape)
+    op.W_temporal.data[...] = rng.normal(size=op.W_temporal.shape)
     documents = np.array([[0, 0, 1, 1, 1, 1, 2, 2], [0, 0, 0, 0, 0, 1, 1, 1]])
     packed = op.forward(x, documents=documents, return_cache=False)
     unpacked = op.forward(x, return_cache=False)
@@ -153,12 +159,12 @@ def test_decode_matches_forward_with_independent_document_resets(window, groups)
                     reason='optimizer does not support logical column splits')
 def test_packed_muon_matches_two_independent_updates():
     rng = np.random.default_rng(817)
-    packed, bias = make_op(groups=2, dtype='float32').parameters()
+    packed, bias, temporal = make_op(groups=2, dtype='float32').parameters()
     q = Parameter(packed.data[:, :4].copy(), 'blocks.0.convolution.W_q')
     k = Parameter(packed.data[:, 4:].copy(), 'blocks.0.convolution.W_k')
     kwargs = dict(lr=0.02, beta1=0.9, beta2=0.99, eps=1e-8, weight_decay=0.1,
                   muon_matmul_precision='fp32')
-    packed_optimizer = hybrid_muon.HybridMuonAdamW([packed, bias], **kwargs)
+    packed_optimizer = hybrid_muon.HybridMuonAdamW([packed, bias, temporal], **kwargs)
     split_optimizer = hybrid_muon.HybridMuonAdamW([q, k], **kwargs)
     assert packed_optimizer.muon_names == {packed.name}
     assert split_optimizer.muon_names == {q.name, k.name}

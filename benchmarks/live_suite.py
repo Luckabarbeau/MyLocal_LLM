@@ -796,9 +796,12 @@ class LiveBenchmarkScheduler:
                 'unhashed_session': None if parameters or checkpoint_id is not None else self.session_id}
 
     @classmethod
-    def from_file(cls, path, tokenizer, trainer):
+    def from_file(cls, path, tokenizer, trainer, *, output_root=None):
         path = Path(path)
         suite = json.loads(path.read_text(encoding='utf-8'))
+        if output_root is not None:
+            # Placement is independent of the suite bytes and scoring protocol.
+            suite['output_root'] = str(output_root)
         scheduler = cls(suite, tokenizer, trainer.supervised_tokens_total, suite_path=path)
         for item in suite['benchmarks']:
             name = item['id']
@@ -807,6 +810,39 @@ class LiveBenchmarkScheduler:
                 scheduler.next_due[name]['value'] = (int(trainer.step) // amount + 1) * amount
         scheduler._startup_manifest()
         return scheduler
+
+    def checkpoint_due(self, trainer):
+        """Pin the original threshold before saving a crossing update.
+
+        Even an interruption between the first checkpoint and maybe_run must
+        not recalculate the first threshold from the post-crossing counter.
+        """
+        for due in self.next_due.values():
+            current = trainer.step if due['unit'] == 'optimizer_steps' else trainer.supervised_tokens_total
+            if current >= due['value']:
+                if not self.state_path.exists():
+                    self._save_state()
+                return True
+        return False
+
+    def resume_before_training(self, trainer):
+        """Never advance past a pending live evaluation or replay a rolled-back step."""
+        if not self.state_path.exists():
+            return
+        for name, event in self.pending.items():
+            expected = event['model_identity']
+            if (expected['optimizer_step'] != trainer.step or
+                    expected['supervised_tokens_total'] != trainer.supervised_tokens_total):
+                raise ValueError(
+                    f'Pending benchmark {name} in {self.output_root} requires original '
+                    f'step={expected["optimizer_step"]}, tokens={expected["supervised_tokens_total"]:,.0f}; '
+                    f'loaded step={trainer.step}, tokens={trainer.supervised_tokens_total:,.0f}. '
+                    'Restore the exact checkpoint or explicitly select a fresh '
+                    '--benchmark-output-root for a new evaluation history.'
+                )
+        # maybe_run also verifies the actual weights and existing attempt identity.
+        if self.pending or self.checkpoint_due(trainer):
+            self.maybe_run(trainer)
 
     def run_selected(self, model, *, step, supervised_tokens_total, provenance,
                      benchmark_ids=None, checkpoint_id=None, checkpoint_path=None):

@@ -32,7 +32,7 @@ def _scores(QK, BIAS, DOC, VALID, A, T, R: tl.constexpr, G: tl.constexpr,
 
 
 @triton.jit(do_not_specialize=['T'])
-def _delta(H, DY, DOC, VALID, A, DS, T, R: tl.constexpr, G: tl.constexpr,
+def _delta(H, DY, W, DOC, VALID, A, DS, T, R: tl.constexpr, G: tl.constexpr,
            D: tl.constexpr, SCALE: tl.constexpr, BR: tl.constexpr,
            BG: tl.constexpr, BD: tl.constexpr, DOCS: tl.constexpr, MASK: tl.constexpr):
     row = tl.program_id(0)
@@ -49,12 +49,14 @@ def _delta(H, DY, DOC, VALID, A, DS, T, R: tl.constexpr, G: tl.constexpr,
     ij = j[:, None] * G + g[None, :]
     active = (j[:, None] < R) & (g[None, :] < G)
     a = tl.load(A + row * R * G + ij, active, other=0)
-    ds = tl.sum(u[None, :, :] * h, axis=2) * SCALE * (1.0 - a * a)
+    w = tl.load(W + j[:, None, None] * G * D + gd[None, :, :],
+                (j[:, None, None] < R) & lane[None, :, :], other=0).to(tl.float32)
+    ds = tl.sum(u[None, :, :] * h * w, axis=2) * SCALE * (1.0 - a * a)
     tl.store(DS + row * R * G + ij, tl.where(use[:, None], ds, 0.0), active)
 
 
 @triton.jit(do_not_specialize=['T'])
-def _gather(X, A, Y, T, R: tl.constexpr, G: tl.constexpr, D: tl.constexpr,
+def _gather(X, A, W, Y, T, R: tl.constexpr, G: tl.constexpr, D: tl.constexpr,
             SCALE: tl.constexpr, FUTURE: tl.constexpr, BG: tl.constexpr, BD: tl.constexpr):
     row = tl.program_id(0)
     g = tl.program_id(1) * BG + tl.arange(0, BG)
@@ -72,8 +74,27 @@ def _gather(X, A, Y, T, R: tl.constexpr, G: tl.constexpr, D: tl.constexpr,
             use = row % T > j
             a = tl.load(A + (row * R + j) * G + g, g < G, other=0)
         v = tl.load(X + src * G * D + gd, use & lane, other=0).to(tl.float32)
-        acc += a[:, None] * v
+        w = tl.load(W + j * G * D + gd, lane, other=0).to(tl.float32)
+        acc += a[:, None] * v * w
     tl.store(Y + row * G * D + gd, acc * SCALE, lane)
+
+
+@triton.jit(do_not_specialize=['N', 'T'])
+def _temporal_partials(H, DY, A, PART, N, T, R: tl.constexpr, G: tl.constexpr,
+                       D: tl.constexpr, SCALE: tl.constexpr, BT: tl.constexpr, BC: tl.constexpr):
+    # One FP32 vector per tile and offset, not one window per token. Masked
+    # document edges already have a=0, including the first row of each batch.
+    tile, j = tl.program_id(0), tl.program_id(1)
+    c = tl.program_id(2) * BC + tl.arange(0, BC)
+    row = tile * BT + tl.arange(0, BT)
+    use = (row < N) & (row % T > j)
+    lane = use[:, None] & (c[None, :] < G * D)
+    addr = row[:, None] * G * D + c[None, :]
+    h = tl.load(H + addr - (j + 1) * G * D, lane, other=0).to(tl.float32)
+    dy = tl.load(DY + addr, lane, other=0).to(tl.float32)
+    a = tl.load(A + (row[:, None] * R + j) * G + c[None, :] // D, lane, other=0)
+    partial = tl.sum((a * SCALE) * (dy * h), axis=0)
+    tl.store(PART + (tile * R + j) * G * D + c, partial, c < G * D)
 
 
 @triton.jit(do_not_specialize=['T'])
@@ -113,26 +134,27 @@ def _coefficients(qk, bias, documents, valid, score_scale):
     return a, docs, mask
 
 
-def _apply(x, a, scale, *, future=False):
+def _apply(x, a, temporal, scale, *, future=False):
     b, t, hidden = x.shape
     _, r, g = a.shape
     d = hidden // g
     y = xp.empty(x.shape, dtype=xp.float32)
     bg = min(8, triton.next_power_of_2(g), max(1, 512 // triton.next_power_of_2(d)))
     triton_on_current_stream(_gather, (b * t, triton.cdiv(g, bg)))(
-        _ptr(x), _ptr(a), _ptr(y), t, r, g, d, scale, future, bg,
+        _ptr(x), _ptr(a), _ptr(temporal), _ptr(y), t, r, g, d, scale, future, bg,
         triton.next_power_of_2(d), enable_fp_fusion=False,
     )
     return y
 
 
-def forward(h, qk, bias, documents, valid, score_scale, value_scale, *, return_coefficients=False):
+def forward(h, qk, bias, temporal, documents, valid, score_scale, value_scale, *, return_coefficients=False):
     a, _, _ = _coefficients(qk, bias, documents, valid, score_scale)
-    output = _apply(h, a, value_scale)
+    output = _apply(h, a, temporal, value_scale)
     return (output, a) if return_coefficients else output
 
 
-def backward(h, dy, qk, bias, documents, valid, score_scale, value_scale, *, coefficients=None):
+def backward(h, dy, qk, bias, temporal, documents, valid, score_scale, value_scale, *,
+             coefficients=None, temporal_grad=None):
     b, t, _, g, p = qk.shape
     r, d = bias.shape[0], h.shape[-1] // g
     if coefficients is None:
@@ -144,7 +166,7 @@ def backward(h, dy, qk, bias, documents, valid, score_scale, value_scale, *, coe
     ds = xp.empty_like(a)
     bg = min(4, triton.next_power_of_2(g), max(1, 256 // triton.next_power_of_2(d)))
     _delta[(b * t, triton.cdiv(g, bg))](
-        _ptr(h), _ptr(dy), docs, mask, _ptr(a), _ptr(ds), t, r, g, d, value_scale,
+        _ptr(h), _ptr(dy), _ptr(temporal), docs, mask, _ptr(a), _ptr(ds), t, r, g, d, value_scale,
         triton.next_power_of_2(r), bg, triton.next_power_of_2(d),
         documents is not None, valid is not None, enable_fp_fusion=False,
     )
@@ -154,4 +176,11 @@ def backward(h, dy, qk, bias, documents, valid, score_scale, value_scale, *, coe
         _ptr(qk), _ptr(ds), _ptr(dqk), t, r, g, p, score_scale, bg,
         triton.next_power_of_2(p), enable_fp_fusion=False,
     )
-    return _apply(dy, a, value_scale, future=True), dqk, ds.sum(axis=0)
+    if temporal_grad is not None:
+        tiles = triton.cdiv(b * t, 128)
+        part = xp.empty((tiles, r, g * d), dtype=xp.float32)
+        _temporal_partials[(tiles, r, triton.cdiv(g * d, 64))](
+            _ptr(h), _ptr(dy), _ptr(a), _ptr(part), b * t, t, r, g, d, value_scale, 128, 64,
+        )
+        temporal_grad += part.sum(axis=0)
+    return _apply(dy, a, temporal, value_scale, future=True), dqk, ds.sum(axis=0)

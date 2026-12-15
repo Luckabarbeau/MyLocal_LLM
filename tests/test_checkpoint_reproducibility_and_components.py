@@ -289,6 +289,16 @@ def test_model_d_peer_weight_transport_cli_overrides_resume(monkeypatch, switch,
     assert runtime_sources[key] == "explicit argument"
 
 
+def test_benchmark_root_resume_is_scoped_to_selected_suite():
+    saved = {'training_options': {'benchmark_suite': 'suite.json', 'benchmark_output_root': 'old'}}
+    args, _, _ = _resolve_options(['--benchmark-output-root', 'fresh'], saved)
+    assert (args.benchmark_suite, args.benchmark_output_root) == ('suite.json', 'fresh')
+    args, _, _ = _resolve_options([], saved)
+    assert args.benchmark_output_root == 'old'
+    args, _, _ = _resolve_options(['--benchmark-suite', 'other.json'], saved)
+    assert args.benchmark_output_root is None
+
+
 def test_model_d_training_tape_overrides_resume(monkeypatch):
     monkeypatch.setattr(os, 'environ', {})
     expected = {'MINI_LLM_MODEL_D_RETAIN_CONV_ROWS': '4096',

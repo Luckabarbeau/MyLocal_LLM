@@ -35,7 +35,7 @@ train_model_d() {
     --seed 42 --gpu-memory-audit \
     --heterogeneous-peer-config ./ops/training/heterogeneous/configs/model_d_5070ti_peer_dclm_4k.json \
     --model-d-compact-peer-weights --model-d-direct-peer-grad-export \
-    --benchmark-suite ./benchmarks/configs/foundation_capabilities_0097_model_d_4k_no_retrieval.json \
+    --benchmark-suite ./benchmarks/configs/foundation_capabilities_0097_model_d_4k.json \
     --checkpoint-dir ./checkpoints/model_D --log-file ./logs/model_D.csv "$@"
 }
 ```
@@ -46,15 +46,52 @@ Start from scratch only when the checkpoint path is new:
 test ! -e ./checkpoints/model_D && train_model_d --acknowledge-heterogeneous-fork
 ```
 
-Resume a production checkpoint with the same function and paths:
+Resume an **unforked** production checkpoint with the same function and paths. For the temporal-filter continuation below, use its own suite and log instead:
 
 ```sh
 train_model_d --resume-from ./checkpoints/model_D
 ```
 
-The [4K suite without retrieval](../benchmarks/configs/foundation_capabilities_0097_model_d_4k_no_retrieval.json) preserves the enabled checks in Model B's pinned post-KV-adaptation suite except long retrieval and natural long-context utilization. The basic and advanced coding, generation, reference, narrative, math and logic checks, including both full Reasoning V2 banks, still run. PG-19 and C4 are rolling language-model loss checks, not retrieval tests. For Model D, corpus batch sizes are bounded to 4,096 total rows and Model B-specific CUDA-graph decode flags are dropped; benchmark populations and scoring settings are otherwise unchanged.
+The [basic 4K suite](../benchmarks/configs/foundation_capabilities_0097_model_d_4k.json) enables 16 checks: WikiText (1K and 4K), PTB, PG-19, C4, LAMBADA, quick generation, two reference-continuation checks, Python syntax and correctness, C++, basic math, logic, terminal and narrative. Both Reasoning V2 banks, advanced challenges, long retrieval and natural long-context utilization are disabled. PG-19 and C4 are rolling language-model loss checks.
 
-The suite runs after the first completed optimizer update crossing each **500M cumulative supervised-token** milestone. The first milestone on resume is the next multiple above the checkpoint's saved counter; it does not backfill. The full reasoning banks can take substantially longer than the basic checks. Results go under `benchmarks/results/model_d_4k_no_retrieval_500m/`, separate from the [earlier basic suite](../benchmarks/configs/foundation_capabilities_0097_model_d_4k.json). An already running trainer retains its loaded suite. Switch only on a normal checkpoint resume, and keep the selected suite bytes and output path fixed to preserve scheduler identity.
+The suite runs after the first completed optimizer update crossing each **500M cumulative supervised-token** milestone. An already running trainer retains its loaded suite. Switch on resume by explicitly passing the basic suite as above, without the previous `--benchmark-output-root`. Its separate history under `benchmarks/results/model_d_4k_500m/` starts at the next threshold above the loaded counter, without backfilling. This leaves the [larger suite](../benchmarks/configs/foundation_capabilities_0097_model_d_4k_no_retrieval.json) and any pending Reasoning V2 attempts intact.
+
+## Temporal-filter continuation (step 1,030)
+
+The grouped convolution now requires `W_temporal` in every pair. To migrate an **idle, pre-change AdamW** checkpoint to a new staging directory, run `MINI_LLM_BACKEND=numpy .venv/bin/python -m ops.checkpoints.migrate_model_d SOURCE NEW_STAGE`. This is a one-way architecture change, not a weights-only restart. Compare the staged checkpoint with the original before publishing; retain the original independently of `.previous` rotation. The original `checkpoints/model_D.pre_temporal_step1030` needs the pre-change code (`9adbae2`). Do not migrate the current `checkpoints/model_D` again.
+
+The original step-1,033 benchmark had unfinished work tied to different weights. Its scheduler and results are not reusable. The historical local suite `benchmarks/results/model_d_temporal_4k_500m.json` is a byte copy of the larger no-retrieval suite with only `./benchmarks/results/model_d_4k_no_retrieval_500m` replaced by `./benchmarks/results/model_d_temporal_4k_500m` (new suite SHA-256 `169b2f281fcf13b058ceebab5d3ffafc5e98af62fcd546b1a9917bdc7058108b`). Keep this file with the continuation. Never run a second trainer while `model-d-temporal-1100.service` is active or reuse a pending benchmark with different weights.
+
+```sh
+# Resume only after a clean stop; explicitly override automatic context defaults.
+train_model_d --resume-from ./checkpoints/model_D \
+  --log-file ./logs/model_D_temporal.csv \
+
+  --activation-checkpoint none --dual-resolution-checkpoint-threshold 10240 --lm-head-chunk 4096
+
+# Rolling supervised-token-weighted CE and per-source CE from logs (no model load).
+.venv/bin/python -m research.model_d.readjustment logs/model_D_temporal.csv --window 10
+
+# Only on an idle GPU and an inactive checkpoint. Uses the saved runtime settings.
+CUDA_VISIBLE_DEVICES=GPU-bea264b4-9e76-3be5-5883-7bde3fe9f82d \
+  .venv/bin/python -m research.model_d.temporal_probe checkpoints/model_D \
+  token_shards_ensemble_32k_mixed/dclm/file_00000/val_shard_00000.bin
+```
+
+The fixed probe uses 4,092 supervised targets from the first 4,096 packed rows, excluding predictions across EOS. It reports per-pair branch and residual RMS, valid-edge fraction with `abs(tanh) > 0.99`, gradient norms and temporal-weight statistics. Timing is the median of five synchronized, warmed full-logits forward/CE/backward passes (no optimizer or peer exchange). At migration, sample CE changed **4.04426 → 4.36184**, first convolution RMS **0.62644 → 0.07830**, final residual RMS **5.03535 → 4.33774**, gradient norm **1.560 → 3.275**, median RTX 5080 time **267.7 → 259.8 ms**. These are diagnostic measurements, not a sustained speedup or a quality comparison. Steps 1,031–1,032 used automatic block replay and 8,192-row head chunks; the continuation from 1,032 restores the original production settings explicitly.
+
+### Recovering an interrupted milestone
+
+Model D saves the complete crossing update before a due live benchmark, even between regular saves. This includes the heterogeneous sampler and pending draws. When an interrupted event matches the loaded checkpoint, the trainer retries it **before** starting the peer or taking another optimizer step. Matching the step number alone is insufficient: supervised tokens, weights and evaluation identity must also match. Completed events are not rescored on an exact retry.
+
+If the original crossing checkpoint is unavailable, replaying the preceding step with an uncapped peer can produce a different batch. Do not delete `pending` or reuse prior receipts. To explicitly start an independent evaluation history, keep the existing training resume command and set both options below, using a previously unused root on the first recovery:
+
+```sh
+  --benchmark-suite ./benchmarks/configs/foundation_capabilities_0097_model_d_4k.json \
+  --benchmark-output-root ./benchmarks/results/model_d_4k_basic_recovery_500m
+```
+
+The suite bytes and the old results remain untouched. The new history starts at the first threshold above the **loaded** token counter. For a checkpoint at 999,679,822 tokens, all 16 basic checks run at the 1B crossing. Retain the same new root on subsequent resumes; the checkpoint also stores the override. A fresh root does not backfill earlier milestones.
 
 ## Sampling and memory policy
 

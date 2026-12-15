@@ -160,7 +160,7 @@ Add the current suite to the normal `train_model.py` launch:
 --benchmark-suite benchmarks/configs/foundation_capabilities_0097_progressive.json
 ```
 
-For the Model D 4K run, use the [500M-token suite without long retrieval or natural long-context utilization](configs/foundation_capabilities_0097_model_d_4k_no_retrieval.json). It retains the other enabled checks from the Model B post-adaptation suite, including the full reasoning banks, and uses separate live results and scheduler state. See the [Model D resume command](../docs/model_d_dclm_4k.md#scratch-and-resume-commands).
+For the Model D 4K run, use the [basic 500M-token suite](configs/foundation_capabilities_0097_model_d_4k.json). It keeps 16 checks, including basic math, logic, Python and C++, and excludes Reasoning V2, advanced challenges, long retrieval and natural long-context utilization. Its scheduler state is separate from the [larger suite](configs/foundation_capabilities_0097_model_d_4k_no_retrieval.json). See the [Model D resume command](../docs/model_d_dclm_4k.md#scratch-and-resume-commands).
 
 For a resumed checkpoint created before `supervised_tokens_total` was saved, also
 supply the verified historical total:

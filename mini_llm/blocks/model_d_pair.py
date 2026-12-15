@@ -32,7 +32,7 @@ class ModelDPair:
         self.conv = GroupedDynamicCausalConvolution(
             d, cfg.convolution_groups, cfg.convolution_projection_dim, cfg.convolution_window,
             cfg.init_std, rng, f"{name}.convolution", dtype,
-            residual_scale=cfg.convolution_residual_scale,
+            n_layers=cfg.n_layers,
         )
         self.attention = LocalSparseAttention(
             d, cfg.n_q_heads, cfg.n_kv_heads, cfg.d_head, cfg.init_std, cfg.residual_init_std,

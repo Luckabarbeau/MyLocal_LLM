@@ -36,7 +36,7 @@ typedef __nv_bfloat16 bf;
 
 // Sixteen slots keep the current write disjoint from all 15 readers.
 extern "C" __global__ void conv_step(const bf* x, const bf* qk, const bf* bias,
-        bf* values, bf* keys, float* residual, const int* pos, float scale) {
+        const bf* temporal, bf* values, bf* keys, float* residual, const int* pos, float scale) {
     int g = blockIdx.x, t = threadIdx.x, j = t / 16, d = t % 16, p = *pos;
     int at = g * 16 + d, prev = (p - 1 - j) & 15;
     __shared__ float weights[16];
@@ -53,7 +53,8 @@ extern "C" __global__ void conv_step(const bf* x, const bf* qk, const bf* bias,
         float sum = 0.f;
         #pragma unroll
         for (int i = 0; i < 15; ++i)
-            if (i < p) sum += weights[i] * float(values[((p-1-i)&15)*1024 + col]);
+            if (i < p) sum += weights[i] * float(values[((p-1-i)&15)*1024 + col])
+                              * float(temporal[i*1024 + col]);
         values[(p&15)*1024 + col] = x[col];
         residual[col] += sum * scale;
     }
@@ -249,7 +250,8 @@ class ModelDCudaGraph:
             delta = conv._apply_projected(x[None], qk.reshape(1, n, 2, 16, 16), None, None)
             residual += delta[0]
         else:
-            self.kernels['conv_step']((16,), (256,), (x, qk, conv.bias.data, self.h[i], self.ck[i],
+            self.kernels['conv_step']((16,), (256,), (x, qk, conv.bias.data, conv.W_temporal.data,
+                                                      self.h[i], self.ck[i],
                                                       residual, self.pos, np.float32(conv.value_scale)))
         residual, x = self._norm(residual, block.conv_ffn_norm.gamma.data)
         residual, x = self._norm(residual, block.norm1.gamma.data, self._ffn(x, block.conv_ffn))

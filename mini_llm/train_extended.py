@@ -4779,11 +4779,17 @@ class ExtendedTrainer:
                     memory_interval_seconds = 0.0
                     memory_interval_steps = 0
             
-            if self.live_benchmark_scheduler is not None:
-                self.live_benchmark_scheduler.maybe_run(self)
+            scheduler = self.live_benchmark_scheduler
+            # An uncapped peer can choose different draws when repeating the same
+            # optimizer step. Save the actual crossing weights and peer sampler.
+            save_before_eval = (scheduler is not None and self.checkpoint_dir is not None
+                                and getattr(self.model.config, 'is_model_d', False)
+                                and scheduler.checkpoint_due(self))
+            if scheduler is not None and not save_before_eval:
+                scheduler.maybe_run(self)
 
             # Save using the completed optimizer-step count.
-            if self.step % self.save_interval == 0 or (
+            if save_before_eval or self.step % self.save_interval == 0 or (
                 self.token_kv_only and self.kv_adaptation.updates in KV_MILESTONES
             ):
                 self._gpu_memory_boundary("before_checkpoint_save")
@@ -4793,7 +4799,10 @@ class ExtendedTrainer:
                     self._gpu_memory_boundary(
                         "after_checkpoint_save_trimmed", trim_idle_pool=True,
                     )
-        
+            if save_before_eval:
+                self._benchmark_checkpoint_step = self.step
+                scheduler.maybe_run(self)
+
         print(f"\nTraining complete!")
         print(f"  Final loss: {losses[-1]:.4f}")
         print(f"  Average loss: {np.mean(losses):.4f}")

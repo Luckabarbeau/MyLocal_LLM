@@ -29,9 +29,9 @@ def test_preset_geometry_count_and_roundtrip():
     assert (cfg.n_layers, cfg.n_q_heads, cfg.n_kv_heads, cfg.d_ff) == (16, 16, 16, 6144)
     assert (cfg.convolution_groups, cfg.convolution_projection_dim) == (16, 16)
     assert cfg.sparse_attention_phases == (4, 9, 15)
-    assert cfg.convolution_residual_scale == 0.125
+    assert 'convolution_residual_scale' not in asdict(cfg)
     assert not cfg.dual_resolution.global_enabled
-    assert cfg.estimated_parameter_count() == 713_102_080
+    assert cfg.estimated_parameter_count() == 713_347_840
     assert ModelConfig(**json.loads(json.dumps(asdict(cfg)))) == cfg
 
 
@@ -132,32 +132,27 @@ def test_replayed_convolution_retains_only_budgeted_gate_up_tile():
         np.testing.assert_array_equal(p.grad, reference)
 
 
-def test_convolution_scale_and_legacy_checkpoint_graph():
-    cfg = _tiny()
-    saved = json.loads(json.dumps(asdict(cfg)))
-    del saved['convolution_residual_scale']
-    old = ModelConfig(**saved)
-    assert old.convolution_residual_scale == 1.0
-    with pytest.raises(ValueError, match='residual scale'):
-        replace(cfg, convolution_residual_scale=0.0)
-    rng = np.random.default_rng(44)
-    x, dy = rng.normal(size=(2, 2, 23, cfg.d_model))
-    results = []
-    for config in (old, cfg):
-        conv = DecoderLanguageModel(config, rng_seed=8, dtype='float64').blocks[0].conv
-        out, tape = conv.forward(x)
-        dx = conv.backward(dy, tape)
-        results.append((out, dx, conv.W_qk.grad, conv.bias.grad))
-    for original, scaled in zip(*results):
-        assert np.any(original)
-        np.testing.assert_allclose(scaled, original * 0.125, atol=1e-14, rtol=1e-13)
+@pytest.mark.parametrize('depth', [2, 16])
+def test_temporal_filter_initialization(depth):
+    cfg = replace(_tiny(), n_layers=depth)
+    model = DecoderLanguageModel(cfg, rng_seed=8, dtype='float64')
+    for block in model.blocks:
+        conv = block.conv
+        assert conv.W_temporal.shape == (15, cfg.d_model)
+        assert conv.value_scale == 1 / np.sqrt(15)
+        np.testing.assert_array_equal(conv.W_temporal.data, 1 / np.sqrt(4 * depth))
+    model.blocks[0].conv.W_temporal.data[0, 0] = -2
+    assert model.blocks[1].conv.W_temporal.data[0, 0] > 0
 
 
 @pytest.mark.parametrize('prefix', [2, 8, 11, 21, 27])
-@pytest.mark.parametrize('scale', [1.0, 0.125])
-def test_parallel_prefill_seeds_wrapped_and_sparse_caches(prefix, scale, monkeypatch):
-    cfg = replace(_tiny(), convolution_residual_scale=scale)
+def test_parallel_prefill_seeds_wrapped_and_sparse_caches(prefix, monkeypatch):
+    cfg = _tiny()
     model = DecoderLanguageModel(cfg, rng_seed=42, dtype='float64')
+    rng = np.random.default_rng(45)
+    for block in model.blocks:
+        w = block.conv.W_temporal
+        w.data[...] = rng.normal(size=w.shape)
     ids = np.random.default_rng(33).integers(cfg.vocab_size, size=(2, 32), dtype=np.int32)
     expected = model.forward(ids, return_cache=False)
     engine = InferenceModel(cfg, dtype=model.dtype)

@@ -83,7 +83,7 @@ def test_model_d_cuda_defaults_without_training_flags(monkeypatch):
         if name.startswith(('MINI_LLM_MODEL_D_', 'MINI_LLM_FUSED_', 'MINI_LLM_NATIVE_CUDA_GRAPH')):
             monkeypatch.delenv(name)
     cfg = replace(ModelConfig.model_d(), n_layers=1, tokenizer_vocab_size=64,
-                  dense_ffn_chunk_tokens=256, convolution_residual_scale=1.0)
+                  dense_ffn_chunk_tokens=256)
     with no_parameter_grad_allocation():
         model = DecoderLanguageModel(cfg, rng_seed=24, dtype='bfloat16')
     engine = InferenceModel(cfg, dtype=model.dtype)
@@ -124,6 +124,9 @@ def test_model_d_graph_prompt_decode_wrap_and_reset(monkeypatch):
     cfg = replace(ModelConfig.model_d(), n_layers=2, tokenizer_vocab_size=512)
     with no_parameter_grad_allocation():
         model = DecoderLanguageModel(cfg, rng_seed=716, dtype='bfloat16')
+    for block in model.blocks:
+        w = block.conv.W_temporal
+        w.data[...] = xp.where(xp.arange(w.size).reshape(w.shape) % 3, 0.125, -0.25)
     engine = InferenceModel(cfg, dtype=model.dtype)
     engine.set_weights(model)
     ids = xp.asarray(np.random.default_rng(303).integers(0, 512, size=(1, 4128), dtype=np.int32))

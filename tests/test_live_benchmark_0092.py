@@ -295,6 +295,81 @@ def test_completed_steps_persist_actual_supervised_total(tmp_path):
     assert [float(r['supervised_tokens_total']) for r in rows] == [32., 64.]
 
 
+def test_model_d_crossing_checkpoint_and_interrupted_retry(tmp_path, monkeypatch):
+    from mini_llm.checkpoint import load_checkpoint
+    from mini_llm.model.decoder_lm import DecoderLanguageModel
+    from test_model_d import _tiny
+
+    shard = tmp_path / 'train.bin'
+    (np.arange(4096, dtype=np.uint16) % 35).tofile(shard)
+    checkpoint = tmp_path / 'checkpoint'
+    model = DecoderLanguageModel(_tiny(), dtype='float32')
+    trainer = ExtendedTrainer(
+        model, [str(shard)], [str(shard)], eos_token_id=36,
+        batch_size=1, seq_length=16, grad_accum_steps=2, total_steps=3,
+        warmup_steps=0, val_interval=100, save_interval=10,
+        checkpoint_dir=str(checkpoint), log_file=str(tmp_path / 'train.csv'),
+    )
+    path = tmp_path / 'suite.json'
+    original = tmp_path / 'original'
+    root = tmp_path / 'new'
+    path.write_text(json.dumps({'version': 1, 'output_root': str(original), 'benchmarks': [
+        {'id': 'wiki', 'type': 'wikitext', 'every_supervised_tokens': 25,
+         'parameters': {'data': 'unused', 'context_length': 2}},
+    ]}))
+    def scheduler():
+        return live_suite.LiveBenchmarkScheduler.from_file(path, object(), trainer, output_root=root)
+    trainer.live_benchmark_scheduler = scheduler()
+    def interrupt(*args, **kwargs):
+        raise KeyboardInterrupt('injected')
+    monkeypatch.setattr(live_suite, 'run_wikitext', interrupt)
+    with pytest.raises(KeyboardInterrupt, match='injected'):
+        trainer.train(num_steps=1, log_interval=1)
+    weights, _, state = load_checkpoint(checkpoint, skip_optimizer=True)
+    assert state['step'] == trainer.step == 1
+    assert state['supervised_tokens_total'] == trainer.supervised_tokens_total == 32
+    for parameter in model.parameters():
+        np.testing.assert_array_equal(parameter.data, weights[parameter.name])
+    resumed = scheduler()
+    assert resumed.pending['wiki']['status'] == 'interrupted'
+    before = resumed.state_path.read_bytes()
+    trainer.supervised_tokens_total -= 1
+    with pytest.raises(ValueError, match='--benchmark-output-root'):
+        resumed.resume_before_training(trainer)
+    trainer.supervised_tokens_total += 1
+    param = model.parameters()[0]
+    param.data.flat[0] = 99
+    with pytest.raises(ValueError, match='requires original weights'):
+        resumed.resume_before_training(trainer)
+    param.data[...] = weights[param.name]
+    assert resumed.state_path.read_bytes() == before
+    monkeypatch.setattr(live_suite, 'run_wikitext', lambda *a, **kw: {
+        'cross_entropy': 1., 'perplexity': 2.71828, 'bits_per_byte': 1., 'scored_tokens': 10})
+    resumed.resume_before_training(trainer)
+    assert not resumed.pending and resumed.next_due['wiki']['value'] == 50
+    assert (root / 'step_00000001/wiki/completion.json').is_file()
+    assert not original.exists()
+
+
+def test_checkpoint_before_first_attempt_preserves_crossed_threshold(tmp_path, monkeypatch):
+    path = tmp_path / 'suite.json'
+    path.write_text(json.dumps({'version': 1, 'output_root': str(tmp_path / 'results'),
+        'benchmarks': [{'id': 'wiki', 'type': 'wikitext', 'every_supervised_tokens': 500_000_000,
+                        'parameters': {'data': 'unused', 'context_length': 2}}]}))
+    trainer = SimpleNamespace(step=1032, supervised_tokens_total=999_679_822,
+                              supervised_tokens_provenance='measured', model=object())
+    initial = live_suite.LiveBenchmarkScheduler.from_file(path, object(), trainer)
+    assert not initial.checkpoint_due(trainer)
+    trainer.step, trainer.supervised_tokens_total = 1033, 1_000_728_240
+    assert initial.checkpoint_due(trainer)
+    resumed = live_suite.LiveBenchmarkScheduler.from_file(path, object(), trainer)
+    assert resumed.next_due['wiki']['value'] == 1_000_000_000
+    monkeypatch.setattr(live_suite, 'run_wikitext', lambda *a, **kw: {
+        'cross_entropy': 1., 'perplexity': 2.71828, 'bits_per_byte': 1., 'scored_tokens': 10})
+    resumed.resume_before_training(trainer)
+    assert resumed.next_due['wiki']['value'] == 1_500_000_000
+
+
 def test_step_based_scheduler(tmp_path, monkeypatch):
     config = tmp_path / 'suite.json'
     config.write_text(json.dumps({

@@ -25,6 +25,9 @@ def test_grouped_cuda_parity(monkeypatch, dtype, groups, width, proj, length):
     valid = t < xp.asarray([[length], [max(0, length - 3)]])
     op = GroupedDynamicCausalConvolution(dim, groups, proj, 16, .04, RandomStream(134), 'conv', dtype)
     op.bias.data[...] = xp.asarray(rng.normal(scale=.2, size=(15, groups)).astype(np.float32))
+    temporal = rng.uniform(0.05, 1.5, size=op.W_temporal.shape).astype(np.float32)
+    temporal[:, ::2] *= -1
+    op.W_temporal.data[...] = xp.asarray(temporal)
     assert op.triton
 
     def run():

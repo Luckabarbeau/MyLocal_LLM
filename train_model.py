@@ -597,6 +597,10 @@ def parse_args(argv=None, *, capture_explicit=False):
         help="0092: Optional JSON benchmark suite evaluated in-process at supervised-token milestones",
     )
     parser.add_argument(
+        "--benchmark-output-root", type=str, default=None,
+        help="Override live suite output/state location; a fresh directory starts a new evaluation history",
+    )
+    parser.add_argument(
         "--benchmark-supervised-tokens-offset", type=float, default=None,
         help="0092: Explicit cumulative supervised-token count for legacy checkpoints lacking the counter",
     )
@@ -880,6 +884,8 @@ def resolve_training_options(parsed, state):
     explicit = parsed._explicit
     saved = {key: value for key, value in checkpoint_training_options(state).items()
              if key in defaults and key not in _ONE_SHOT_OPTIONS and key not in _RUNTIME_OPTIONS}
+    if 'benchmark_suite' in explicit and explicit['benchmark_suite'] != saved.get('benchmark_suite'):
+        saved.pop('benchmark_output_root', None)
     values = defaults | saved | explicit
     sources = {key: "explicit argument" if key in explicit else
                "checkpoint" if key in saved else "default" for key in values}
@@ -2935,6 +2941,8 @@ def main():
         raise ValueError("--max-run-steps must be >= 1")
 
     print()
+    if args.benchmark_output_root is not None and (not args.benchmark_suite or not args.benchmark_output_root.strip()):
+        raise ValueError('--benchmark-output-root requires a suite and a nonempty directory path')
     if args.benchmark_suite:
         if training_objective is not None:
             raise ValueError("0092 live benchmark runner currently supports only AR objective")
@@ -2942,8 +2950,10 @@ def main():
             raise ValueError("0092 requires an existing tokenizer file")
         from benchmarks.live_suite import LiveBenchmarkScheduler
         trainer.live_benchmark_scheduler = LiveBenchmarkScheduler.from_file(
-            Path(args.benchmark_suite), tokenizer, trainer,
+            Path(args.benchmark_suite), tokenizer, trainer, output_root=args.benchmark_output_root,
         )
+        if config.is_model_d:
+            trainer.live_benchmark_scheduler.resume_before_training(trainer)
 
     print("=" * 60)
     print("Starting Training")
@@ -2968,9 +2978,9 @@ def main():
         )
         # A short invocation may finish between periodic checkpoint saves.
         # Snapshot active streamed segments before closing their backing cache.
-        if args.checkpoint_dir and trainer.step % trainer.save_interval != 0 and (
-            not token_kv_only or phase.updates not in KV_MILESTONES
-        ):
+        if (args.checkpoint_dir and trainer.step % trainer.save_interval != 0
+                and getattr(trainer, '_benchmark_checkpoint_step', None) != trainer.step
+                and (not token_kv_only or phase.updates not in KV_MILESTONES)):
             trainer.save()
     finally:
         try:

@@ -10,7 +10,7 @@ from .dual_resolution_attention import _add_parameter_grad, _linear_forward, _wo
 
 
 class GroupedDynamicCausalConvolution:
-    """Dense Q/K projections, with one signed causal kernel per value group.
+    """Dense Q/K gates per group, with signed temporal filters per channel.
 
     ``W_qk`` is packed as [all query groups | all key groups], each in group
     order. Gradients use the same layout. Optimizers supporting
@@ -18,7 +18,7 @@ class GroupedDynamicCausalConvolution:
     """
 
     def __init__(self, d_model, groups, projection_dim, window, std, rng, name, dtype,
-                 *, residual_scale=1.0):
+                 *, n_layers=16):
         if d_model < 1 or groups < 1 or d_model % groups:
             raise ValueError("d_model and groups must be positive, and groups must divide d_model")
         if projection_dim < 1 or window < 2:
@@ -28,7 +28,7 @@ class GroupedDynamicCausalConvolution:
         self.projection_dim = projection_dim
         self.window = window
         self.score_scale = 1 / sqrt(projection_dim)
-        self.value_scale = residual_scale / sqrt(window - 1)
+        self.value_scale = 1 / sqrt(window - 1)
         self.triton = (BACKEND_NAME == "cupy" and not xp.cuda.runtime.is_hip
                        and os.environ.get("MINI_LLM_MODEL_D_GROUPED_CONV_TRITON", "1") == "1"
                        and self.group_width <= 128 and projection_dim <= 64 and window <= 33)
@@ -43,8 +43,13 @@ class GroupedDynamicCausalConvolution:
         self.bias = Parameter(xp.zeros((window - 1, groups), dtype=resolve_dtype(dtype)),
                               f"{name}.bias", decay=False)
 
+        self.W_temporal = Parameter(
+            xp.full((window - 1, d_model), 1 / sqrt(4 * n_layers), dtype=resolve_dtype(dtype)),
+            f"{name}.W_temporal", decay=False,
+        )
+
     def parameters(self):
-        return [self.W_qk, self.bias]
+        return [self.W_qk, self.bias, self.W_temporal]
 
     def _project(self, x, *, promote=True):
         qk = _linear_forward(x, self.W_qk)
@@ -87,13 +92,14 @@ class GroupedDynamicCausalConvolution:
     def _apply_projected(self, x, qk, documents, valid, *, return_coefficients=False):
         if self.triton:
             from .triton_grouped_dynamic_convolution import forward
-            return forward(x, qk, self.bias.data, documents, valid, self.score_scale, self.value_scale,
-                           return_coefficients=return_coefficients)
+            return forward(x, qk, self.bias.data, self.W_temporal.data, documents, valid,
+                           self.score_scale, self.value_scale, return_coefficients=return_coefficients)
         h = self._group_values(x)
         q, k = qk[:, :, 0], qk[:, :, 1]
         result = xp.zeros_like(h)
-        for _, current, past, a, _ in self._offsets(q, k, documents, valid):
-            result[:, current] += a[..., None] * h[:, past]
+        w = self._group_values(self.W_temporal.data)
+        for offset, current, past, a, _ in self._offsets(q, k, documents, valid):
+            result[:, current] += a[..., None] * h[:, past] * w[offset - 1]
         return result.reshape(x.shape) * self.value_scale
 
     def backward(self, dy, cache, *, accumulate_parameter_grads=True):
@@ -105,9 +111,11 @@ class GroupedDynamicCausalConvolution:
                 qk, coefficients = cache[3:]
             else:
                 qk, coefficients = self._project(x, promote=False), None
-            dh, d_qk, db = backward(x, xp.ascontiguousarray(dy), qk, self.bias.data,
-                                    documents, valid, self.score_scale, self.value_scale,
-                                    coefficients=coefficients)
+            dh, d_qk, db = backward(
+                x, xp.ascontiguousarray(dy), qk, self.bias.data, self.W_temporal.data,
+                documents, valid, self.score_scale, self.value_scale, coefficients=coefficients,
+                temporal_grad=self.W_temporal.grad if accumulate_parameter_grads else None,
+            )
             if accumulate_parameter_grads:
                 _add_parameter_grad(self.bias, db)
             return self._projection_backward(x, dh, d_qk, accumulate_parameter_grads)
@@ -116,15 +124,19 @@ class GroupedDynamicCausalConvolution:
         q, k = qk[:, :, 0], qk[:, :, 1]
         dh, d_qk = xp.zeros_like(h), xp.zeros_like(qk)
         dq, dk = d_qk[:, :, 0], d_qk[:, :, 1]
+        w = self._group_values(self.W_temporal.data)
         for offset, current, past, a, mask in self._offsets(q, k, documents, valid):
-            delta = (g[:, current] * h[:, past]).sum(axis=-1) * self.value_scale * (1 - a * a)
+            product = g[:, current] * h[:, past]
+            delta = (product * w[offset - 1]).sum(axis=-1) * self.value_scale * (1 - a * a)
             if mask is not None:
                 delta = xp.where(mask, delta, 0)
             scaled = delta[..., None] * self.score_scale
             dq[:, current] += scaled * k[:, past]
             dk[:, past] += scaled * q[:, current]
-            dh[:, past] += (a[..., None] * self.value_scale) * g[:, current]
+            gate = a[..., None] * self.value_scale
+            dh[:, past] += gate * g[:, current] * w[offset - 1]
             if accumulate_parameter_grads:
+                self.W_temporal.grad[offset - 1] += (gate * product).sum(axis=(0, 1)).reshape(-1)
                 self.bias.grad[offset - 1] += delta.sum(axis=(0, 1))
 
         return self._projection_backward(h, dh.reshape(x.shape), d_qk, accumulate_parameter_grads)
@@ -175,7 +187,8 @@ class GroupedDynamicCausalConvolution:
             if document_positions is not None:
                 offsets = xp.arange(length, 0, -1)
                 a = xp.where((document_positions[:, None] >= offsets)[..., None], a, 0)
-            output = (a[..., None] * self._group_values(previous_h)).sum(axis=1)
+            w = self._group_values(self.W_temporal.data[:length][::-1])
+            output = (a[..., None] * self._group_values(previous_h) * w).sum(axis=1)
             start = max(previous_h.shape[1] - (self.window - 2), 0)
             next_cache = (xp.concatenate((previous_h[:, start:], h[:, None]), axis=1),
                           xp.concatenate((previous_k[:, start:], k[:, None]), axis=1))

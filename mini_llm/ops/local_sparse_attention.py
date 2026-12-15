@@ -238,8 +238,10 @@ class LocalSparseAttention:
         args = (q, k, v, docs, out, lse)
         strides = _tiled_strides(local, args)
         groups, long_heads = self._local_grid()
+        from .inference_graph import triton_on_current_stream
         for begin, end, window in groups:
-            local._fwd_kernel[(local.triton.cdiv(length, 64), batch * (end - begin))](
+            grid = (local.triton.cdiv(length, 64), batch * (end - begin))
+            triton_on_current_stream(local._fwd_kernel, grid)(
                 *map(local._ptr, (*args, docs)), *strides,
                 n_ctx=length, scale_log2=self.scale * local._LOG2E,
                 active_mask=(1 << self.n_local_heads) - 1, head_begin=begin,

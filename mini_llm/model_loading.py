@@ -113,6 +113,13 @@ def load_native_checkpoint(checkpoint: str | Path, *,
     context = resolve_native_context(config, requested_context)
     tokenizer, tokenizer_path = _load_native_tokenizer(path)
     model = DecoderLanguageModel(config, rng_seed=42, dtype=config.dtype)
+    if config.is_model_d:
+        # Keep explicit reference requests local to the loaded instance, not
+        # in the checkpoint config or a global flag affecting other models.
+        model._model_d_reference = bool(
+            (policy_result and policy_result.requested == 'reference') or
+            (profile and profile.resolved == 'reference')
+        )
     parameters = model.parameters()
     names = [p.name for p in parameters]
     if len(names) != len(set(names)):

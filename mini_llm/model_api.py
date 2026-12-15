@@ -295,12 +295,13 @@ class Model:
             )
         from .backend import BACKEND_NAME
         from .inference_policy import configure_inference
-        configure_inference(self._native_model.config, backend=BACKEND_NAME,
-                            dtype=self._native_model.dtype, policy=self.execution_policy)
+        policy = configure_inference(self._native_model.config, backend=BACKEND_NAME,
+                                     dtype=self._native_model.dtype, policy=self.execution_policy)
         from .generation import GenerationSession, NativeGeneratorAdapter
         from .legacy_generation import TextGenerator
         return GenerationSession(NativeGeneratorAdapter(TextGenerator(
-            self._native_model, self.tokenizer, max_context=self._context_length)))
+            self._native_model, self.tokenizer, max_context=self._context_length,
+            reference=policy.requested == 'reference')))
 
     def save_weights(self, path):
         """Write a canonical, weights-only native checkpoint snapshot.

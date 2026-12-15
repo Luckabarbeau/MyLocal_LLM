@@ -50,7 +50,8 @@ def top_p_sample(logits, p: float, temperature: float = 1.0) -> int:
 class TextGenerator:
     """Text generation wrapper for the language model."""
 
-    def __init__(self, model, tokenizer, max_context: int = 512):
+    def __init__(self, model, tokenizer, max_context: int = 512, *, reference=False):
+        self.reference = reference
         self.model = model
         self.tokenizer = tokenizer
         self.max_context = max_context
@@ -213,6 +214,8 @@ class TextGenerator:
                 dtype=self.model.dtype
             )
             self._inference_model.set_weights(self.model)
+            if self.reference and self._inference_model.is_model_d:
+                self._inference_model.model_d_reference = True
 
             self._state = self._inference_model.create_generation_state(
                 batch_size=1,

@@ -14,6 +14,21 @@ import numpy as np
 from mini_llm.backend import BACKEND_NAME, xp
 
 
+def triton_on_current_stream(kernel, grid):
+    """Torch-free Triton defaults to stream zero, even inside a CuPy capture."""
+    stream = xp.cuda.get_current_stream().ptr
+    if not stream:
+        return kernel[grid]
+
+    def launch(*args, **kwargs):
+        # CompiledKernel accepts a stream but requires the full positional ABI.
+        ordered = args + tuple(kwargs.pop(name) for name in kernel.arg_names[len(args):])
+        compiled = kernel.warmup(*ordered, grid=grid, **kwargs)
+        compiled[(*grid, 1)](*ordered, stream=stream)
+
+    return launch
+
+
 @lru_cache(maxsize=8)
 def _device_copy_kernel(device):
     with xp.cuda.Device(device):

@@ -364,6 +364,8 @@ class InferenceModel:
             raise ValueError("training model active depth is outside inference depth")
         self.n_layers = active_layers
         if self.is_model_d:
+            self._model_d_binding = object()
+            self.model_d_reference = getattr(training_model, '_model_d_reference', False)
             self.blocks = list(training_model.blocks[:active_layers])
         else:
             self.blocks = self.blocks[:active_layers]
@@ -925,6 +927,32 @@ class InferenceModel:
         caches = state.model_d_layer_caches
         if caches is None or len(caches) != len(self.blocks):
             raise ValueError("generation state does not match Model D inference depth")
+
+        if BACKEND_NAME == 'cupy' and state.batch_size == 1:
+            from mini_llm.native_model_d_cuda_graph import ModelDCudaGraph, eligible
+            graph = getattr(state, '_native_cuda_graph', None)
+            if graph is not None and (graph.engine is not self or state._model_d_binding is not self._model_d_binding):
+                raise ValueError('Model D graph is bound to different inference weights')
+            if (not state.length and not getattr(state, '_native_cuda_graph_failure', None)
+                    and eligible(self, state)):
+                # Fallback is safe only before consuming any input. Once decoding
+                # starts, the graph holds the sole live copy of both histories.
+                try:
+                    if graph is None:
+                        graph = ModelDCudaGraph(self, state)
+                        state._native_cuda_graph = graph
+                        state._model_d_binding = self._model_d_binding
+                        state._native_cuda_graph_failure = None
+                    return graph.run(input_ids, state)
+                except Exception as exc:
+                    if state.length or os.getenv('MINI_LLM_NATIVE_CUDA_GRAPH_DECODE_STRICT') == '1':
+                        raise
+                    state._native_cuda_graph_failure = f'{type(exc).__name__}: {exc}'
+                    state._native_cuda_graph = None
+            elif graph is not None and state.length:
+                return graph.run(input_ids, state)
+            elif graph is not None:
+                state._native_cuda_graph = None
 
         if (input_ids.shape[1] > 1
                 and all(hasattr(block, 'prefill') for block in self.blocks)

@@ -6,6 +6,7 @@ from triton.language.extra.cuda import libdevice
 
 from mini_llm.backend import xp
 from .triton_dynamic_convolution import _edges, _metadata, _ptr
+from .inference_graph import triton_on_current_stream
 
 
 @triton.jit(do_not_specialize=['T'])
@@ -104,7 +105,7 @@ def _coefficients(qk, bias, documents, valid, score_scale):
     a = xp.empty((b * t, r, g), dtype=xp.float32)
     docs, mask = _metadata(documents, valid, a)
     bg = min(4, triton.next_power_of_2(g))
-    _scores[(b * t, triton.cdiv(g, bg))](
+    triton_on_current_stream(_scores, (b * t, triton.cdiv(g, bg)))(
         _ptr(qk), _ptr(bias), docs, mask, _ptr(a), t, r, g, p, score_scale,
         triton.next_power_of_2(r), bg, triton.next_power_of_2(p),
         documents is not None, valid is not None, enable_fp_fusion=False,
@@ -118,7 +119,7 @@ def _apply(x, a, scale, *, future=False):
     d = hidden // g
     y = xp.empty(x.shape, dtype=xp.float32)
     bg = min(8, triton.next_power_of_2(g), max(1, 512 // triton.next_power_of_2(d)))
-    _gather[(b * t, triton.cdiv(g, bg))](
+    triton_on_current_stream(_gather, (b * t, triton.cdiv(g, bg)))(
         _ptr(x), _ptr(a), _ptr(y), t, r, g, d, scale, future, bg,
         triton.next_power_of_2(d), enable_fp_fusion=False,
     )

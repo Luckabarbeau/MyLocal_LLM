@@ -39,8 +39,8 @@ def _down_projection_wgrad(h, dy):
     return h.T @ dy
 
 
-def _fused_swiglu_enabled(dtype):
-    default = "0" if is_bfloat16_dtype(dtype) else "1"
+def _fused_swiglu_enabled(dtype, *, inference=False):
+    default = "0" if not inference and is_bfloat16_dtype(dtype) else "1"
     raw = os.environ.get("MINI_LLM_FUSED_SWIGLU", default).strip().lower()
     return (
         BACKEND_NAME == "cupy"
@@ -450,13 +450,13 @@ def _fused_swiglu_backward(dh, g, u, *, reuse_dh=False, reuse_g=False, out=None)
     return dg, du
 
 
-def _fused_packed_swiglu(packed, *, dh=None, out_grad=None):
+def _fused_packed_swiglu(packed, *, dh=None, out_grad=None, inference=False):
     """Produce H and optionally packed dG/dU from one read of BF16 gate/up.
 
     The caller can use private packed input as out_grad, but dh and the
     projection must not alias. Unsupported layouts keep the original path.
     """
-    if (not _fused_swiglu_enabled(packed.dtype) or not is_bfloat16_dtype(packed.dtype)
+    if (not _fused_swiglu_enabled(packed.dtype, inference=inference) or not is_bfloat16_dtype(packed.dtype)
             or xp.cuda.runtime.is_hip or packed.ndim != 2 or not packed.flags.c_contiguous):
         return None
     rows, width = packed.shape

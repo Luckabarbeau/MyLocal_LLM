@@ -541,7 +541,8 @@ def forward(q,k,v,*,scale,documents=None,positions=None,
         qstr,kstr,vstr,ostr,lstr,qds,qps,kds,kes,kvs,astr = map(
             _static_batch_stride, (qstr,kstr,vstr,ostr,lstr,qds,qps,kds,kes,kvs,astr))
     shape_arg = int if runtime_length else tl.constexpr
-    _forward[(q_tiles,batch*hq)](
+    from .inference_graph import triton_on_current_stream
+    triton_on_current_stream(_forward, (q_tiles, batch*hq))(
         *map(_ptr,(q,k,v,*meta,out,lse,availability)),
         *qstr[:3],*kstr[:3],*vstr[:3],*ostr[:3],*lstr[:3],
         *qds[:2],*qps[:2],*kds[:2],*kes[:2],*kvs[:2],*astr[:2],

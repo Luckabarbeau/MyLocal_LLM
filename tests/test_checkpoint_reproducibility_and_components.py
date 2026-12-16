@@ -312,11 +312,57 @@ def test_model_d_training_tape_overrides_resume(monkeypatch):
     assert {key: os.environ[key] for key in expected} == expected
 
 
+_MODEL_D_BACKWARD_KEYS = (
+    'MINI_LLM_MODEL_D_SHORT_NORM_TILES', 'MINI_LLM_MODEL_D_TILED_CONV_BIAS',
+    'MINI_LLM_MODEL_D_TUNED_FFN_BACKWARD', 'MINI_LLM_MODEL_D_CONTIGUOUS_HEAD_WGRAD',
+)
+
+
+@pytest.mark.parametrize('profile', ['auto', 'consumer-gpu', 'gpu-fast'])
+@pytest.mark.parametrize('saved', [None, {}, dict.fromkeys(_MODEL_D_BACKWARD_KEYS, '0')])
+def test_model_d_backward_defaults_and_resume(monkeypatch, profile, saved):
+    from types import SimpleNamespace
+    from mini_llm import backend
+
+    monkeypatch.setattr(backend, 'xp', SimpleNamespace(cuda=SimpleNamespace(runtime=SimpleNamespace(is_hip=False))))
+    monkeypatch.setattr(os, 'environ', {})
+    state = {} if saved is None else {'training_resume_contract': {'runtime_environment': saved}}
+    args, sources, _ = _resolve_options(['--runtime-profile', profile, '--precision', 'bf16-mixed'], state)
+    cfg = train_model.model_config_from_name('model-d')
+    _, origins, _ = train_model.resolve_training_runtime(args, sources, state, cfg, 4096, 'cupy')
+    for key in _MODEL_D_BACKWARD_KEYS:
+        assert os.environ[key] == ('0' if saved else '1')
+        assert origins[key] == ('checkpoint' if saved else 'profile')
+    assert 'MINI_LLM_MODEL_D_DIRECT_HEAD_WGRAD' not in os.environ
+
+
+@pytest.mark.parametrize('model,profile,backend_name,training,precision,hip', [
+    ('model-b', 'consumer-gpu', 'cupy', True, 'bf16-mixed', False),
+    ('model-c', 'consumer-gpu', 'cupy', True, 'bf16-mixed', False),
+    ('model-d', 'reference', 'cupy', True, 'bf16-mixed', False),
+    ('model-d', 'consumer-gpu', 'numpy', True, 'bf16-mixed', False),
+    ('model-d', 'consumer-gpu', 'cupy', False, 'bf16-mixed', False),
+    ('model-d', 'consumer-gpu', 'cupy', True, 'float32', False),
+    ('model-d', 'consumer-gpu', 'cupy', True, 'bf16-mixed', True),
+])
+def test_model_d_backward_defaults_are_scoped(monkeypatch, model, profile, backend_name, training, precision, hip):
+    from types import SimpleNamespace
+    from mini_llm import backend
+    from mini_llm.runtime_defaults import apply_runtime_defaults
+
+    monkeypatch.setattr(backend, 'xp', SimpleNamespace(cuda=SimpleNamespace(runtime=SimpleNamespace(is_hip=hip))))
+    monkeypatch.setattr(os, 'environ', {})
+    apply_runtime_defaults(profile, backend_name=backend_name, config=train_model.model_config_from_name(model),
+                           training=training, precision=precision)
+    assert not set(_MODEL_D_BACKWARD_KEYS).intersection(os.environ)
+
+
 @pytest.mark.parametrize('enable', [False, True])
 def test_model_d_trials_override_saved_runtime(monkeypatch, enable):
     monkeypatch.setattr(os, 'environ', {})
     flags = ['pipeline-adamw', 'direct-head-wgrad', 'fused-peer-reduce', 'cost-aware-grouping',
-             'group-sparse-heads', 'group-local-heads', 'local-tile-max']
+             'group-sparse-heads', 'group-local-heads', 'local-tile-max',
+             'short-norm-tiles', 'tiled-conv-bias', 'tuned-ffn-backward', 'contiguous-head-wgrad']
     keys = ['MINI_LLM_MODEL_D_' + flag.upper().replace('-', '_') for flag in flags]
     saved = dict.fromkeys(keys, str(int(not enable)))
     state = {'training_resume_contract': {'runtime_environment': saved}}

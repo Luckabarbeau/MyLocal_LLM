@@ -120,6 +120,19 @@ def _qk_grad(QK, DS, DQK, T, R: tl.constexpr, G: tl.constexpr, P: tl.constexpr,
     tl.store(DQK + (row * 2 + 1) * G * P + gp, dk, lane)
 
 
+@triton.jit(do_not_specialize=['N'])
+def _bias_grad(DS, OUT, N, WIDTH: tl.constexpr, BT: tl.constexpr, BC: tl.constexpr):
+    # Parallelize over narrow columns of the compact [rows, offsets * groups]
+    # tape. Each output has a single writer, including partial final tiles.
+    c = tl.program_id(0) * BC + tl.arange(0, BC)
+    t = tl.arange(0, BT)
+    acc = tl.full((BT, BC), 0., tl.float32)
+    for i in range(0, N, BT):
+        acc += tl.load(DS + (i + t[:, None]) * WIDTH + c[None, :],
+                       (i + t[:, None] < N) & (c[None, :] < WIDTH), other=0.)
+    tl.store(OUT + c, tl.sum(acc, axis=0), c < WIDTH)
+
+
 def _coefficients(qk, bias, documents, valid, score_scale):
     b, t, _, g, p = qk.shape
     r = bias.shape[0]
@@ -154,7 +167,7 @@ def forward(h, qk, bias, temporal, documents, valid, score_scale, value_scale, *
 
 
 def backward(h, dy, qk, bias, temporal, documents, valid, score_scale, value_scale, *,
-             coefficients=None, temporal_grad=None):
+             coefficients=None, temporal_grad=None, tiled_bias_grad=False):
     b, t, _, g, p = qk.shape
     r, d = bias.shape[0], h.shape[-1] // g
     if coefficients is None:
@@ -183,4 +196,12 @@ def backward(h, dy, qk, bias, temporal, documents, valid, score_scale, value_sca
             _ptr(h), _ptr(dy), _ptr(a), _ptr(part), b * t, t, r, g, d, value_scale, 128, 64,
         )
         temporal_grad += part.sum(axis=0)
-    return _apply(dy, a, temporal, value_scale, future=True), dqk, ds.sum(axis=0)
+    dh = _apply(dy, a, temporal, value_scale, future=True)
+    if tiled_bias_grad and 1024 <= b * t <= 4096:
+        db = xp.empty((r, g), dtype=xp.float32)
+        triton_on_current_stream(_bias_grad, (triton.cdiv(r * g, 4),))(
+            _ptr(ds), _ptr(db), b * t, r * g, 256, 4, num_warps=4,
+        )
+    else:
+        db = ds.sum(axis=0)
+    return dh, dqk, db

@@ -30,6 +30,32 @@ def test_residual_gradient_only_affects_dx(monkeypatch, branch_dtype):
     xp.testing.assert_array_equal(fallback, skip[:, ::-1] + norm.backward(branch, tape))
 
 
+@pytest.mark.parametrize('rows', [1554, 4096])
+@pytest.mark.parametrize('branch_dtype', ['float32', 'bfloat16'])
+def test_cuda_short_norm_tiles(monkeypatch, rows, branch_dtype):
+    if BACKEND_NAME != 'cupy' or xp.cuda.runtime.is_hip:
+        pytest.skip('requires CUDA CuPy')
+    monkeypatch.setenv('MINI_LLM_FUSED_BF16_RMSNORM', '1')
+    rng = np.random.default_rng(389)
+    x, skip, branch = [xp.asarray(rng.standard_normal((1, rows, 1024), dtype=np.float32)) for _ in range(3)]
+    branch = branch.astype(branch_dtype)
+    layer = RMSNorm(1024, dtype='bfloat16', short_wgrad_tiles=True)
+    _, tape = layer.forward_compute(x, layer.gamma.data.dtype)
+    assert layer._can_use_fused_bf16_backward(branch, tape)
+    actual = layer.backward_residual(branch, tape, residual_grad=skip)
+    tuned = layer.gamma.grad.copy()
+    layer.gamma.zero_grad()
+    layer.short_wgrad_tiles = False
+    xp.testing.assert_array_equal(actual, skip + layer.backward(branch, tape))
+    # Only the order of FP32 scale reductions changes. Avoid per-channel
+    # relative errors near zero by comparing both to the FP64 vector norm.
+    x64 = x.astype(xp.float64)
+    ref = (branch.astype(xp.float64) * x64 / xp.sqrt((x64**2).mean(-1, keepdims=True) + layer.eps)).sum((0, 1))
+    for grad in (tuned, layer.gamma.grad):
+        error = float(xp.linalg.norm(grad - ref) / xp.linalg.norm(ref))
+        assert error < 2e-6, error
+
+
 def test_rmsnorm_backward_direction():
     layer = RMSNorm(5, eps=1e-8, dtype="float64")
     x = xp.asarray(np.random.default_rng(1).normal(size=(2,3,5)), dtype="float64")

@@ -435,6 +435,19 @@ def apply_runtime_defaults(
                 'MINI_LLM_HIP_DENSE_KV_BACKWARD': '1',
                 'MINI_LLM_HIP_FP32_PROJECTION_WGRAD': '1',
             }, applied)
+    if (training and getattr(config, "is_model_d", False)
+            and str(precision or config.dtype).lower() in {"bf16-mixed", "bfloat16", "bf16"}):
+        from .backend import xp as backend_xp
+        runtime = getattr(getattr(backend_xp, "cuda", None), "runtime", None)
+        if not getattr(runtime, "is_hip", False):
+            # The FFN plan still requires the direct FP32 wgrad and private
+            # fused tape paths; do not change gradient rounding to select it.
+            _setdefaults({
+                "MINI_LLM_MODEL_D_SHORT_NORM_TILES": "1",
+                "MINI_LLM_MODEL_D_TILED_CONV_BIAS": "1",
+                "MINI_LLM_MODEL_D_TUNED_FFN_BACKWARD": "1",
+                "MINI_LLM_MODEL_D_CONTIGUOUS_HEAD_WGRAD": "1",
+            }, applied)
     if training and resolved == "consumer-gpu" and getattr(config, "is_model_d", False):
         _setdefaults({"MINI_LLM_ACTIVATION_CHECKPOINT": "block",
                       "MINI_LLM_LM_HEAD_CACHE_LOGITS": "0",

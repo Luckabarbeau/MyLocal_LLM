@@ -32,6 +32,7 @@ class GroupedDynamicCausalConvolution:
         self.triton = (BACKEND_NAME == "cupy" and not xp.cuda.runtime.is_hip
                        and os.environ.get("MINI_LLM_MODEL_D_GROUPED_CONV_TRITON", "1") == "1"
                        and self.group_width <= 128 and projection_dim <= 64 and window <= 33)
+        self.tiled_bias_grad = os.environ.get('MINI_LLM_MODEL_D_TILED_CONV_BIAS') == '1'
         self.retain_rows = int(os.environ.get('MINI_LLM_MODEL_D_RETAIN_CONV_ROWS', '0'))
         if self.retain_rows < 0:
             raise ValueError('Model D convolution retention limit must be nonnegative')
@@ -115,6 +116,7 @@ class GroupedDynamicCausalConvolution:
                 x, xp.ascontiguousarray(dy), qk, self.bias.data, self.W_temporal.data,
                 documents, valid, self.score_scale, self.value_scale, coefficients=coefficients,
                 temporal_grad=self.W_temporal.grad if accumulate_parameter_grads else None,
+                tiled_bias_grad=self.tiled_bias_grad,
             )
             if accumulate_parameter_grads:
                 _add_parameter_grad(self.bias, db)

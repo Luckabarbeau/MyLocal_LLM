@@ -173,6 +173,37 @@ On the 5070 Ti, median isolated attention forward + backward at 1×4096 went fro
 - `--model-d-local-tile-max`: 0.898 → 0.905 ms at 4K with both grids grouped. Keep the existing row-validity reduction.
 - No production CUDA Graph capture. The isolated fixed-buffer graph required binding Triton to the CuPy capture stream; their default streams differed. With aligned streams it passed changed-input parity but saved only 0.012 ms per 4K interaction, using a 64.5 MiB private pool. An isolated no-document-comparison variant saved 0.057 ms on eligible 4K rows; only 58% of executed rows were in fully valid single-document batches. Neither probe changes training masks or dispatch.
 
+## Third 4K trial: temporal Model D, backward kernels and tied head
+
+These four optimizations are **on by default** for Model D CUDA BF16 training with `consumer-gpu` or `gpu-fast` (including `auto`). Keep the second trial's pool256/64, tape, transport, attention, AdamW and peer-reduction settings. No extra flags are needed on fresh launches or when resuming a checkpoint that lacks these settings. The first such resume can report the new runtime keys as a non-exact resume; the next checkpoint records them.
+
+Explicitly saved settings take precedence over defaults. To re-enable a previously disabled optimization, pass its positive switch:
+
+```sh
+  --model-d-short-norm-tiles --model-d-tiled-conv-bias \
+  --model-d-tuned-ffn-backward --model-d-contiguous-head-wgrad
+```
+
+Use the corresponding `--no-model-d-...` options to opt out, including on resume. Do not enable `--model-d-direct-head-wgrad` for this comparison: it takes precedence and skips the BF16 product rounding. No new weights, optimizer state, checkpoint migration, peer cap or change to sampling is required.
+
+- Short tiles increase parallelism for the four pair RMSNorm scale gradients at 512–4,096 rows. The tiled convolution bias reduction uses a single writer per output at 1,024–4,096 rows. Both retain FP32 reductions but change summation order.
+- The FFN option uses two zero-workspace cuBLASLt plans for 4,096-row private packed tiles: down input gradient and accumulated gate/up weight gradient. Requires SM120, cuBLASLt 130800, aligned contiguous operands and the existing direct and fused packed paths. Unsupported configurations retain the previous GEMMs. Public algorithm/tile/stage/split-K attributes: 21/15/12/1.
+- The head computes `d_logits.T @ X` in the contiguous embedding layout rather than adding `X.T @ d_logits` into a strided transpose. This preserves the BF16 tile product before FP32 accumulation. At 4,096 rows the product plus add took 4.91 → 3.24 ms on the 5070 Ti and 4.54 → 3.02 ms on the 5080. The add previously cost about 2 ms even for 512 rows on the 5070 Ti.
+
+**Measurement:** 713,347,840 parameters with learned temporal filters. Six independent five-update scratch launches on the indexed mixture, seed 42, 262 owner draws, uncapped 5070 Ti peer. Order A/B/B/A/C/C. Exclude update 1 per launch; sum supervised tokens and trainer update seconds across updates 2–5. No detected Triton/NVRTC builds on either process. Excludes startup, saves, validation and live benchmarks. The peer's finish signal is timing-dependent; these are not matched gradient trajectories or sustained rates.
+
+| Configuration | Supervised tokens | Seconds | Supervised tok/s | Useful projection TFLOP/s | Min sampled free MiB (5080 / 5070 Ti) |
+|---|---:|---:|---:|---:|---:|
+| A: second trial settings, fresh control | 7,655,431 | 249.2091 | 30,719 | 131.42 | 932 / 3,141 |
+| B: A + norm, convolution bias and FFN | 7,658,774 | 243.7403 | 31,422 | 134.42 | 1,188 / 3,141 |
+| C: B + contiguous head | 7,678,638 | 243.5455 | 31,529 | 134.88 | 1,069 / 3,141 |
+
+B improved 2.29% over A, C improved 2.64%. The C starts reached 31,665 and 31,394 tok/s; the incremental 0.34% over B is smaller than the spread between starts. C had finite loss and gradient norms, 8,071,040 executed rows (95.14% supervised), and 228–245 peer draws/update in the timed windows. Memory samples are not allocator high-water marks. Use **4.278 GFLOP per supervised token** only, excluding replay. C is 67.27% of the measured 200.5 TFLOP/s dense reference, not theoretical MFU or HFU.
+
+**Numerics:** both tuned FFN plans ran twice on each GPU; outputs, input gradients and both accumulated gradients matched exactly. The RMSNorm and convolution reductions passed FP64 reference checks (relative L2 limits `2e-6` and `1e-6` respectively). A 5070 Ti whole-model A/C check accumulated three masked batches (1×4096, 3×1280, 2×777) from identical random weights. Losses matched exactly; 128/210 gradient tensors were bitwise equal. Maximum per-tensor relative L2 difference `4.65e-7` (limit `4e-6`), maximum absolute difference `1.86e-8`. The tied head matched exactly before embedding scatter. Repeating the unchanged input embedding scatter alone varied by up to `1.86e-9`.
+
+**Gap to 150:** the target requires 35,063 supervised tok/s, or 3.07 s less per C update at the same token count. Peer drain, reduction and weight publication together accounted for about 1.38% of update time. In a separate all-supervised synthetic test, both GPUs concurrently ran independent complete replicas with the streamed head, accumulating gradients without AdamW or exchange. Sum of per-card rates from ten timed passes after three warmups: 1×4096 **142.07**, 2×2048 **143.84**, 4×1024 **144.86** useful projection TFLOP/s. These are diagnostics, not hard ceilings. Even those dense shapes need faster model computation. At 1×4096, backward alone took 159.1 of 237.9 ms on the 5080 and 171.5 of 256.2 ms on the 5070 Ti. Keep the FP32 attention projection gradients: on the 5070 Ti, a single BF16 QKV weight product had `1.66e-3` relative L2 error versus FP32, and a three-product decomposition took 808 vs 845 µs before charging for splitting.
+
 ## Initial bounded dual-GPU validation (140 owner draws, before DCLM indexing)
 
 Three scratch updates and one checkpoint-resumed update used the prepared mixture and the uncapped peer. Scratch update 1 is shown separately from the warmed update estimate. Both compiler traces were active and observed no Triton or NVRTC builds in the measured update windows.

@@ -786,8 +786,12 @@ _ONE_SHOT_OPTIONS = frozenset({
     "benchmark_supervised_tokens_offset", "full_history_only_steps",
 })
 _MODEL_D_TRIALS = {
+    'short_norm_tiles': 'Use 64-row FP32 scale gradient reductions in Model D pairs at 512–4096 rows',
+    'tiled_conv_bias': 'Use a tiled FP32 convolution bias reduction at 1024–4096 rows',
+    'tuned_ffn_backward': 'Use measured SM120 cuBLASLt plans for resident 4096-row FFN backward',
     'pipeline_adamw': 'Overlap full-offload AdamW state transfers with updates on CUDA',
     'direct_head_wgrad': 'Experimental: accumulate tied vocabulary gradients without BF16 product rounding',
+    'contiguous_head_wgrad': 'Form rounded BF16 vocabulary gradients in embedding layout unless direct head wgrad is enabled',
     'fused_peer_reduce': 'Fuse weighted FP32 peer reduction and finite checks on CUDA',
     'cost_aware_grouping': 'Trade group launch cost against padding within each source and shape bucket',
     'group_sparse_heads': 'Batch three aligned sparse phases in the same Triton grid',

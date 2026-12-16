@@ -60,3 +60,45 @@ def test_grouped_cuda_parity(monkeypatch, dtype, groups, width, proj, length):
         assert rel_error < 4e-6, (abs_error, rel_error)
     np.testing.assert_array_equal(actual[0][:, ::17], 0)
     np.testing.assert_array_equal(actual[0][~asnumpy(valid)], 0)
+
+
+@pytest.mark.parametrize('batch,length', [(1, 4096), (2, 777)])
+def test_cuda_tiled_convolution_bias(monkeypatch, batch, length):
+    if BACKEND_NAME != 'cupy' or xp.cuda.runtime.is_hip:
+        pytest.skip('requires CUDA CuPy')
+    pytest.importorskip('triton')
+    from mini_llm.ops import triton_grouped_dynamic_convolution as kernels
+
+    monkeypatch.setenv('MINI_LLM_MODEL_D_GROUPED_CONV_TRITON', '1')
+    monkeypatch.setenv('MINI_LLM_MODEL_D_TILED_CONV_BIAS', '1')
+    op = GroupedDynamicCausalConvolution(1024, 16, 16, 16, .02, RandomStream(178), 'conv', 'bfloat16')
+    assert op.triton and op.tiled_bias_grad
+    op.retain_rows = batch * length
+    rng = np.random.default_rng(178)
+    x, dy = [xp.asarray(rng.standard_normal((batch, length, 1024), dtype=np.float32)) for _ in range(2)]
+    x = x.astype('bfloat16')
+    t = xp.arange(length)[None, :]
+    docs = xp.broadcast_to(t // 133, (batch, length))
+    valid = t < (length - 3 - xp.arange(batch)[:, None])
+    y, tape = op.forward(x, documents=docs, valid=valid)
+    dx = op.backward(dy, tape)
+    grads = [p.grad.copy() for p in op.parameters()]
+    for p in op.parameters():
+        p.zero_grad()
+    op.tiled_bias_grad = False
+    y0, tape = op.forward(x, documents=docs, valid=valid)
+    xp.testing.assert_array_equal(y, y0)
+    xp.testing.assert_array_equal(dx, op.backward(dy, tape))
+    for grad, p in zip(grads, op.parameters()):
+        if p is op.bias:
+            assert float(xp.linalg.norm(grad - p.grad) / xp.linalg.norm(p.grad)) < 4e-6
+        else:
+            xp.testing.assert_array_equal(grad, p.grad)
+
+    ds = rng.standard_normal((batch * length, 15, 16), dtype=np.float32)
+    device_ds = xp.asarray(ds)
+    db = xp.empty((15, 16), dtype=xp.float32)
+    kernels.triton_on_current_stream(kernels._bias_grad, (60,))(
+        kernels._ptr(device_ds), kernels._ptr(db), ds.shape[0], 240, 256, 4, num_warps=4)
+    ref = ds.sum(axis=0, dtype=np.float64)
+    assert np.linalg.norm(asnumpy(db) - ref) / np.linalg.norm(ref) < 1e-6

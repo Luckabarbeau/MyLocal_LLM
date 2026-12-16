@@ -81,6 +81,7 @@ class PackedDenseFFN:
         self.d_model = index(d_model)
         self.d_ff = index(d_ff)
         self.chunk_tokens = index(chunk_tokens)
+        self.tuned_backward = os.environ.get('MINI_LLM_MODEL_D_TUNED_FFN_BACKWARD') == '1'
         self.direct_wgrad = (BACKEND_NAME == "cupy" and not xp.cuda.runtime.is_hip
                              and os.environ.get("MINI_LLM_MODEL_D_DIRECT_FFN_WGRAD", "0") == "1")
         self.packed_swiglu_bwd = (BACKEND_NAME == "cupy" and not xp.cuda.runtime.is_hip
@@ -226,9 +227,16 @@ class PackedDenseFFN:
         if packed is None:
             packed = x @ self.W_gate_up.data
         gate, up = self._split(packed)
-        dh = act = d_gate_up = None
+        dh = act = d_gate_up = plans = None
         if accumulate and self.fused_packed_swiglu and is_bfloat16_dtype(packed.dtype):
-            dh = dy @ self.W_down.data.T
+            if self.tuned_backward and cuda_context is not None and private_projection:
+                from mini_llm.ops.cublaslt_ffn import backward_plans
+                plans = backward_plans(x, dy, packed, self.W_down.data, self.W_gate_up.grad)
+            if plans is not None:
+                dh = xp.empty((x.shape[0], self.d_ff), dtype=x.dtype)
+                plans[0](self.W_down.data, dy, dh)
+            else:
+                dh = dy @ self.W_down.data.T
             destination = packed if private_projection else xp.empty_like(packed)
             act = _fused_packed_swiglu(packed, dh=dh, out_grad=destination)
             if act is not None:
@@ -252,7 +260,9 @@ class PackedDenseFFN:
             if grads is None:
                 grads = (dh * up * silu_prime(gate), dh * silu(gate))
             d_gate_up = xp.concatenate(grads, axis=1)
-        if accumulate:
+        if plans is not None and d_gate_up is packed:
+            plans[1](d_gate_up, x, self.W_gate_up.grad)
+        elif accumulate:
             _accumulate_wgrad(self.W_gate_up, x, d_gate_up, cuda_context=cuda_context)
         if output is not None:
             return xp.matmul(d_gate_up, self.W_gate_up.data.T, out=output)

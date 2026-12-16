@@ -25,10 +25,12 @@ class ModelDPair:
             raise ValueError("Model D replayed FFN tile budget must be nonnegative")
         self.replay_ffn_tile_bytes = replay_tile_mib * 1024**2
         d = cfg.d_model
-        self.conv_norm = RMSNorm(d, eps=cfg.rms_eps, name=f"{name}.convolution.norm1", dtype=dtype)
-        self.conv_ffn_norm = RMSNorm(d, eps=cfg.rms_eps, name=f"{name}.convolution.norm2", dtype=dtype)
-        self.norm1 = RMSNorm(d, eps=cfg.rms_eps, name=f"{name}.norm1", dtype=dtype)
-        self.norm2 = RMSNorm(d, eps=cfg.rms_eps, name=f"{name}.norm2", dtype=dtype)
+        norm_options = dict(eps=cfg.rms_eps, dtype=dtype,
+                            short_wgrad_tiles=os.environ.get('MINI_LLM_MODEL_D_SHORT_NORM_TILES') == '1')
+        self.conv_norm = RMSNorm(d, name=f"{name}.convolution.norm1", **norm_options)
+        self.conv_ffn_norm = RMSNorm(d, name=f"{name}.convolution.norm2", **norm_options)
+        self.norm1 = RMSNorm(d, name=f"{name}.norm1", **norm_options)
+        self.norm2 = RMSNorm(d, name=f"{name}.norm2", **norm_options)
         self.conv = GroupedDynamicCausalConvolution(
             d, cfg.convolution_groups, cfg.convolution_projection_dim, cfg.convolution_window,
             cfg.init_std, rng, f"{name}.convolution", dtype,

@@ -315,7 +315,8 @@ class RMSNorm:
 
     _FUSED_THREADS = 256
 
-    def __init__(self, d_model, eps=1e-6, name="rmsnorm", dtype="float32"):
+    def __init__(self, d_model, eps=1e-6, name="rmsnorm", dtype="float32", *, short_wgrad_tiles=False):
+        self.short_wgrad_tiles = short_wgrad_tiles
         self.d_model = int(d_model)
         self.eps = float(eps)
         self.gamma = ones_parameter((d_model,), f"{name}.gamma", dtype=dtype, decay=False)
@@ -526,9 +527,12 @@ class RMSNorm:
         if not accumulate_parameter_grads:
             return dx
 
-        # 16-32 row chunks give enough independent blocks for d_model=512 while
-        # keeping the number of FP32 atomics tiny relative to the token count.
-        row_chunks = max(1, min(32, (n_rows + 511) // 512))
+        # A 4K x 1024 scale gradient otherwise launches only 32 blocks. Split
+        # the rows more finely without changing the per-row dX reduction.
+        if self.short_wgrad_tiles and self.d_model == 1024 and 512 <= n_rows <= 4096:
+            row_chunks = (n_rows + 63) // 64
+        else:
+            row_chunks = max(1, min(32, (n_rows + 511) // 512))
         col_blocks = (self.d_model + self._FUSED_THREADS - 1) // self._FUSED_THREADS
         with PERFORMANCE_PROFILER.rmsnorm_detail_scope("rmsnorm.bwd.wgrad"):
             module.get_function(wg_name)(

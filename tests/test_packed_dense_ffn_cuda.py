@@ -7,6 +7,55 @@ from mini_llm.backend import BACKEND_NAME, RandomStream, asnumpy, xp
 from mini_llm.blocks.packed_dense_ffn import PackedDenseFFN
 
 
+def test_cuda_tuned_model_d_backward_accumulates_twice(monkeypatch):
+    if BACKEND_NAME != 'cupy' or xp.cuda.runtime.is_hip or xp.cuda.Device().compute_capability != '120':
+        pytest.skip('requires CUDA SM120')
+    import ctypes
+    from unittest.mock import Mock
+    from mini_llm.ops import cublaslt_ffn as lt
+
+    try:
+        lib = ctypes.CDLL('libcublasLt.so.13')
+    except OSError:
+        pytest.skip('requires CUDA 13 cuBLASLt')
+    lib.cublasLtGetVersion.restype = ctypes.c_size_t
+    if lib.cublasLtGetVersion() != 130800:
+        pytest.skip('not the tuned cuBLASLt version')
+    for flag in ('MINI_LLM_FUSED_SWIGLU', 'MINI_LLM_FUSED_SWIGLU_STRICT',
+                 'MINI_LLM_MODEL_D_DIRECT_FFN_WGRAD', 'MINI_LLM_MODEL_D_PACKED_SWIGLU_BWD',
+                 'MINI_LLM_MODEL_D_FUSED_PACKED_SWIGLU', 'MINI_LLM_MODEL_D_TUNED_FFN_BACKWARD'):
+        monkeypatch.setenv(flag, '1')
+    plans = lt._plans(xp.cuda.runtime.getDevice())
+    assert plans is not None
+    calls = tuple(Mock(wraps=plan) for plan in plans)
+    monkeypatch.setattr(lt, '_plans', lambda device: calls)
+    layer = PackedDenseFFN(1024, 6144, .02, .003, RandomStream(719), dtype='bfloat16', chunk_tokens=4096)
+    assert layer.tuned_backward
+    rng = np.random.default_rng(719)
+    x, dy = [xp.asarray(rng.standard_normal((4096, 1024), dtype=np.float32)) for _ in range(2)]
+    x = x.astype('bfloat16')
+    _, tape = layer.forward(x)
+    args = (x, tape['gate_up'], layer.W_down.data, layer.W_gate_up.grad)
+    assert lt.backward_plans(x[:-1], *args) is None
+    assert lt.backward_plans(x[:, ::-1], *args) is None
+
+    def run(tuned):
+        layer.tuned_backward = tuned
+        layer.zero_grad()
+        values = []
+        for upstream in (dy, dy * .375):
+            y, cache = layer.forward(x)
+            dx = layer.backward(upstream, cache, consume_cache=True)
+            values.extend((y, dx, *(p.grad.copy() for p in layer.parameters())))
+        return values
+
+    baseline = run(False)
+    actual = run(True)
+    assert [call.call_count for call in calls] == [2, 2]
+    for got, want in zip(actual, baseline):
+        assert bool(xp.all(got == want))
+
+
 def test_cuda_packed_wgrad_fp32_accumulation(monkeypatch):
     if BACKEND_NAME != 'cupy' or xp.cuda.runtime.is_hip:
         pytest.skip('requires CUDA CuPy')

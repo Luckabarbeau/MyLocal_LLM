@@ -48,10 +48,11 @@ def _hip_lm_head_weight_gradient_enabled(flat_x, weight):
             and os.environ.get("MINI_LLM_HIP_FP32_PROJECTION_WGRAD", "1") == "1")
 
 
-def _model_d_direct_head_wgrad_enabled(config, flat_x, projection):
+def _model_d_direct_head_wgrad_enabled(config, flat_x, projection, *,
+                                       flag="MINI_LLM_MODEL_D_DIRECT_HEAD_WGRAD"):
     """Only the tied CUDA BF16 head has a [vocab, width] FP32 destination."""
     if not (BACKEND_NAME == "cupy" and not xp.cuda.runtime.is_hip
-            and os.environ.get("MINI_LLM_MODEL_D_DIRECT_HEAD_WGRAD") == "1"
+            and os.environ.get(flag) == "1"
             and config.is_model_d and isinstance(projection, TiedOutputProjection)):
         return False
     owner = projection.W.embedding_weight
@@ -2018,6 +2019,10 @@ class DecoderLanguageModel:
                 bf16_wgrad_accumulate, prepare_fp16_gemm_context,
             )
             direct_context = prepare_fp16_gemm_context(xp.cuda.get_current_stream())
+        contiguous_wgrad = (W_grad is not None and direct_context is None
+                            and _model_d_direct_head_wgrad_enabled(
+                                self.config, flat_x, self.output_proj,
+                                flag="MINI_LLM_MODEL_D_CONTIGUOUS_HEAD_WGRAD"))
         weight_scratch = None
         staged_chunks = 0
         for chunk_index, start in enumerate(range(0, n, chunk_tokens)):
@@ -2054,6 +2059,10 @@ class DecoderLanguageModel:
                         xp.ascontiguousarray(d_logits), xp.ascontiguousarray(x_chunk),
                         weight_gradient_owner.grad, context=direct_context,
                     )
+                elif contiguous_wgrad and is_bfloat16_dtype(d_logits.dtype):
+                    # (X.T @ dZ).T = dZ.T @ X. Keep the BF16 product rounding,
+                    # but add it in the contiguous embedding layout, not via W.T.
+                    weight_gradient_owner.grad[...] += d_logits.T @ x_chunk
                 elif staged_weight_gradient:
                     if weight_scratch is None:
                         weight_scratch = xp.empty((din, dout), dtype=xp.float32)

@@ -293,6 +293,44 @@ def test_model_d_direct_head_wgrad_gate(monkeypatch):
 
 
 @pytest.mark.gpu
+def test_cuda_model_d_contiguous_head_wgrad(monkeypatch):
+    if BACKEND_NAME != 'cupy' or xp.cuda.runtime.is_hip:
+        pytest.skip('requires CUDA CuPy')
+    from dataclasses import replace
+    from mini_llm.config import ModelConfig
+    from mini_llm.model import decoder_lm
+
+    flag = 'MINI_LLM_MODEL_D_CONTIGUOUS_HEAD_WGRAD'
+    monkeypatch.setenv('MINI_LLM_MODEL_D_DIRECT_HEAD_WGRAD', '0')
+    monkeypatch.setenv('MINI_LLM_FUSED_BF16_CE', '1')
+    cfg = replace(ModelConfig.model_d(), n_layers=1, dtype='bfloat16')
+    model = decoder_lm.DecoderLanguageModel(cfg, rng_seed=88)
+    head = xp.asarray(np.random.default_rng(89).standard_normal((1, 1289, 1024), dtype=np.float32)).astype(cfg.dtype)
+    targets = xp.arange(1289, dtype=xp.int32)[None, :]
+    mask = np.ones((1, 1289), dtype=np.float32)
+    mask[:, ::17] = 0
+    grad = model.embedding.W.grad
+
+    def run(enabled, frozen=False):
+        monkeypatch.setenv(flag, str(int(enabled)))
+        assert decoder_lm._model_d_direct_head_wgrad_enabled(cfg, head, model.output_proj, flag=flag) == enabled
+        grad.fill(.001)
+        return model.chunked_lm_head_loss_and_backward(
+            head, targets, chunk_tokens=512, loss_mask=mask, normalizer_count=float(mask.sum()),
+            grad_scale=.125, frozen_output_projection=frozen,
+        )
+
+    loss, dx = run(False)
+    expected = grad.copy()
+    actual_loss, actual_dx = run(True)
+    assert float(actual_loss) == float(loss)
+    xp.testing.assert_array_equal(actual_dx, dx)
+    xp.testing.assert_array_equal(grad, expected)
+    run(True, frozen=True)
+    assert bool(xp.all(grad == xp.float32(.001)))
+
+
+@pytest.mark.gpu
 @pytest.mark.parametrize("mode", ["streamed", "recompute", "cached"])
 def test_cuda_model_d_direct_head_wgrad(monkeypatch, mode):
     if BACKEND_NAME != "cupy" or xp.cuda.runtime.is_hip:

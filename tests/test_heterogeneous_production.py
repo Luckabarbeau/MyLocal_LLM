@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import replace
+from pathlib import Path
 import json
 import sys
 import time
@@ -52,7 +53,7 @@ def native(tmp_path, monkeypatch):
     return model_config, shards, config_path
 
 
-def _trainer(native, tmp_path, *, peer=False, optimizer_kind="hybrid-muon"):
+def _trainer(native, tmp_path, *, peer=False, optimizer_kind="hybrid-muon", owner_context=9):
     from mini_llm.model.decoder_lm import DecoderLanguageModel
     from mini_llm.train_extended import ExtendedTrainer
 
@@ -60,7 +61,7 @@ def _trainer(native, tmp_path, *, peer=False, optimizer_kind="hybrid-muon"):
     return ExtendedTrainer(
         DecoderLanguageModel(config, rng_seed=42, dtype="float32"),
         train_shard_paths=[shards[0]], val_shard_paths=[shards[1]],
-        batch_size=2 if peer else 1, seq_length=5 if peer else 9,
+        batch_size=2 if peer else 1, seq_length=5 if peer else owner_context,
         grad_accum_steps=1 if peer else 2,
         gradient_accumulation_weighting="supervised_tokens",
         optimizer_kind=optimizer_kind, optimizer_enabled=not peer,
@@ -72,7 +73,7 @@ def _trainer(native, tmp_path, *, peer=False, optimizer_kind="hybrid-muon"):
 
 
 @contextmanager
-def _session(trainer, native, training_state=None):
+def _session(trainer, native, training_state=None, *, allow_nonexact_resume=False):
     from mini_llm.heterogeneous_production import ProductionPeerSession
 
     config_path = native[2]
@@ -81,12 +82,11 @@ def _session(trainer, native, training_state=None):
     try:
         session = ProductionPeerSession(
             trainer, config_path=config_path, training_state=training_state or {},
-            acknowledge_fork=True, tokenizer_path=None,
+            acknowledge_fork=True, tokenizer_path=None, allow_nonexact_resume=allow_nonexact_resume,
         )
         trainer.accumulation_peer = session
         yield session
     except Exception as exc:
-        from pathlib import Path
         log = Path(log_path)
         if log.exists():
             exc.add_note(f"native peer subprocess log:\n{log.read_text()}")
@@ -425,6 +425,59 @@ def test_peer_draw_pool_stops_between_groups_refills_and_reconstructs(native, tm
         assert owner.tokens_processed == (2 + 2 + 8) * 9
 
 
+@pytest.mark.parametrize("suffix", ["", "_pool256"])
+def test_model_d_peer_profiles_inherit_context(suffix):
+    profiles = Path(__file__).resolve().parents[1] / "ops/training/heterogeneous/configs"
+    profile = profiles / f"model_d_5070ti_peer_dclm_4k{suffix}.json"
+    assert "context_length" not in json.loads(profile.read_text())
+
+
+def test_peer_pool_inherits_larger_context_without_resampling(native, tmp_path, monkeypatch):
+    monkeypatch.setenv("MINI_LLM_SHORT_BATCH_TOKENS", "24")
+    monkeypatch.setenv("NATIVE_GPU_LOG", "0")
+    config = json.loads(native[2].read_text())
+    config.update(batch_size=1, context_length=9, draw_pool={"initial": 5, "refill": 2})
+    native[2].write_text(json.dumps(config))
+    owner = _trainer(native, tmp_path)
+    with _session(owner, native) as session:
+        owner.train_step()
+        state = session.state_dict(owner)
+    saved = {"heterogeneous_state": state}
+    pending = state["peer_pending_draws"]
+    assert [draw["span"][3] for draw in pending] == [9] * 4
+    del config["context_length"]
+    native[2].write_text(json.dumps(config))
+    grown = _trainer(native, tmp_path / "grown", owner_context=18)
+    grown.step = owner.step
+    with pytest.raises(ValueError, match="--allow-nonexact-resume"), _session(grown, native, saved):
+        pass
+    with _session(grown, native, saved, allow_nonexact_resume=True) as session:
+        assert session.contract["peer"]["context_length"] == 18
+        before = session.state_dict(grown)
+        _assert_tree_equal(before["peer_sampler"], state["peer_sampler"])
+        assert before["peer_pending_draws"] == pending
+        grown.train_step()
+        after = session.state_dict(grown)
+        assert session.last_report["supervised_tokens"] == 9
+        assert session.last_report["draw_pool"]["new_draws"] == 1
+        assert after["peer_pending_draws"][:-1] == pending[1:]
+        assert after["peer_pending_draws"][-1]["span"][3] == 18
+
+    with pytest.raises(ValueError, match="context growth"), _session(
+        owner, native, {"heterogeneous_state": after}, allow_nonexact_resume=True
+    ):
+        pass
+    for pool in (None, {"initial": 3, "refill": 2}):
+        config.pop("draw_pool", None)
+        if pool:
+            config["draw_pool"] = pool
+        native[2].write_text(json.dumps(config))
+        with pytest.raises(ValueError, match="cannot discard"), _session(
+            grown, native, saved, allow_nonexact_resume=True
+        ):
+            pass
+
+
 def test_peer_draw_pool_checkpoint_and_rejection_keep_pending_draws(native, tmp_path, monkeypatch):
     from mini_llm.checkpoint import load_checkpoint
 
@@ -456,7 +509,11 @@ def test_peer_draw_pool_checkpoint_and_rejection_keep_pending_draws(native, tmp_
     from mini_llm.heterogeneous_production import restore_sampler
     restore_sampler(restored, saved)
     restored.restore_source_metrics(saved["source_metrics"])
+    # An inherited context must match the older explicit same-length contract.
+    del config["context_length"]
+    native[2].write_text(json.dumps(config))
     with _session(restored, native, saved) as session:
+        assert session.contract == state["contract"]
         original = session._expect
         injected = False
 

@@ -295,6 +295,47 @@ def test_completed_steps_persist_actual_supervised_total(tmp_path):
     assert [float(r['supervised_tokens_total']) for r in rows] == [32., 64.]
 
 
+def test_model_d_memory_guard_brackets_crossing_and_next_update(tmp_path, monkeypatch):
+    from mini_llm.model.decoder_lm import DecoderLanguageModel
+    from test_model_d import _tiny
+
+    monkeypatch.setenv('MINI_LLM_GPU_MEMORY_TRIM_BELOW_MIB', '1024')
+    monkeypatch.setenv('MINI_LLM_GPU_MEMORY_TRIM_TRAIN_INTERVAL', '0')
+    monkeypatch.setenv('MINI_LLM_GPU_MEMORY_TRIM_AFTER_CHECKPOINT', '0')
+    shard = tmp_path / 'train.bin'
+    (np.arange(4096, dtype=np.uint16) % 35).tofile(shard)
+    trainer = ExtendedTrainer(
+        DecoderLanguageModel(_tiny(), dtype='float32'), [str(shard)], [str(shard)], eos_token_id=36,
+        batch_size=1, seq_length=16, grad_accum_steps=2, total_steps=3,
+        warmup_steps=0, val_interval=100, save_interval=10,
+        checkpoint_dir=str(tmp_path / 'checkpoint'), log_file=str(tmp_path / 'train.csv'),
+    )
+    assert trainer.gpu_memory_trim_below_mib == 1024
+    calls = []
+
+    class Scheduler:
+        def checkpoint_due(self, trainer):
+            return trainer.step == 1
+
+        def maybe_run(self, trainer):
+            if self.checkpoint_due(trainer):
+                calls.append((trainer.step, 'evaluate', False))
+
+    def record(phase, *, check_pressure=False):
+        calls.append((trainer.step, phase, check_pressure))
+
+    trainer.live_benchmark_scheduler = Scheduler()
+    monkeypatch.setattr(trainer, '_gpu_memory_boundary', record)
+    monkeypatch.setattr(trainer, 'save', lambda: calls.append((trainer.step, 'save', False)))
+    trainer.train(num_steps=2, log_interval=1)
+    assert calls == [
+        (0, 'before_training', True), (1, 'after_training_step', True),
+        (1, 'before_checkpoint_save', False), (1, 'save', False), (1, 'after_checkpoint_save', True),
+        (1, 'before_live_benchmark', False), (1, 'evaluate', False), (1, 'after_live_benchmark', True),
+        (2, 'after_training_step', True),
+    ]
+
+
 def test_model_d_crossing_checkpoint_and_interrupted_retry(tmp_path, monkeypatch):
     from mini_llm.checkpoint import load_checkpoint
     from mini_llm.model.decoder_lm import DecoderLanguageModel

@@ -121,6 +121,50 @@ def test_grouped_long_batch_trims_before_forward_only(monkeypatch, shape, expect
     assert not calls
 
 
+@pytest.mark.parametrize("free_mib,interval,expected", [
+    (4096, 0, 0), (1024, 0, 0), (512, 0, 1), (512, 5, 1),
+])
+def test_pressure_guard_without_audit(monkeypatch, capsys, free_mib, interval, expected):
+    pool = FakePool()
+    syncs = []
+    monkeypatch.setattr(train_extended, "synchronize", lambda: syncs.append(1))
+    monkeypatch.setattr(train_extended, "xp", SimpleNamespace(
+        get_default_memory_pool=lambda: pool,
+        cuda=SimpleNamespace(runtime=SimpleNamespace(memGetInfo=lambda: (free_mib * 1024**2, 16 * 1024**3))),
+    ))
+    trainer = _trainer(interval)
+    trainer.gpu_memory_trim_below_mib = 1024
+    assert trainer._gpu_memory_maybe_trim_after_training_step() is None
+    trainer.step = 5
+    record = trainer._gpu_memory_maybe_trim_after_training_step()
+    assert syncs == [1]
+    assert pool.calls == record['trimmed'] == expected
+    assert record['cupy_live_mib'] == 100
+    assert record['device_free_mib'] == free_mib
+    if not interval and free_mib < 1024:
+        assert 'still low' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize('idle', [0, 200])
+def test_pressure_guard_no_reclaimable_blocks(monkeypatch, capsys, idle):
+    pool = FakePool()
+    pool.reserved = pool.live + idle * 1024**2
+    calls = []
+    pool.free_all_blocks = lambda: calls.append(1)  # Simulate split, non-releasable blocks.
+    monkeypatch.setattr(train_extended, 'synchronize', lambda: None)
+    monkeypatch.setattr(train_extended, 'xp', SimpleNamespace(
+        get_default_memory_pool=lambda: pool,
+        cuda=SimpleNamespace(runtime=SimpleNamespace(memGetInfo=lambda: (200 * 1024**2, 16 * 1024**3))),
+    ))
+    trainer = _trainer(0)
+    trainer.gpu_memory_trim_below_mib = 1024
+    trainer.step = 1
+    record = trainer._gpu_memory_maybe_trim_after_training_step()
+    assert len(calls) == int(bool(idle))
+    assert record['cupy_idle_mib'] == idle
+    assert 'still low' in capsys.readouterr().out
+
+
 def test_trim_cpu_backend_is_noop(monkeypatch):
     monkeypatch.setattr(train_extended, "xp", SimpleNamespace())
     trainer = _trainer(5)

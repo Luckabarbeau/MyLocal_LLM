@@ -528,6 +528,11 @@ class ExtendedTrainer:
         ))
         if self.gpu_memory_trim_train_interval < 0:
             raise ValueError("MINI_LLM_GPU_MEMORY_TRIM_TRAIN_INTERVAL must be >= 0")
+        self.gpu_memory_trim_below_mib = int(os.environ.get(
+            "MINI_LLM_GPU_MEMORY_TRIM_BELOW_MIB", "0"
+        ))
+        if self.gpu_memory_trim_below_mib < 0:
+            raise ValueError("MINI_LLM_GPU_MEMORY_TRIM_BELOW_MIB must be >= 0")
         # 0078J: opt-in GC/allocator isolation probe, executed only after
         # validation has returned and all training microbatches have completed.
         # Do not run cyclic GC inside forward/backward or accumulation loops.
@@ -1509,28 +1514,46 @@ class ExtendedTrainer:
                 f"selected_mass={layer['selected_mass']:.3f}"
             )
 
-    def _gpu_memory_boundary(self, phase: str, *, trim_idle_pool=False):
+    def _gpu_memory_boundary(self, phase: str, *, trim_idle_pool=False, check_pressure=False):
         """0078H: diagnose live allocations versus retained CuPy pool blocks.
 
         Collect at safe training/validation boundaries only; the optional
         trim is *not* a remedy for live-reference leaks.  No GPU behavior is
-        changed with the default (both environment flags disabled).
+        changed with auditing and both trim policies disabled.
         """
-        if not (self.gpu_memory_audit or trim_idle_pool):
+        floor = getattr(self, "gpu_memory_trim_below_mib", 0) if check_pressure else 0
+        if not (self.gpu_memory_audit or trim_idle_pool or floor):
             return None
         get_pool = getattr(xp, "get_default_memory_pool", None)
         if get_pool is None:
             return None
         pool = get_pool()
-        # Synchronize only at infrequent checkpoints; without this, temporary
-        # allocations still used by queued kernels can confuse the diagnosis.
+        # Never synchronize inside accumulation. A pressure check and any
+        # resulting trim share this one completed-work boundary.
         synchronize()
         if trim_idle_pool:
             pool.free_all_blocks()
+        free, total = xp.cuda.runtime.memGetInfo()
+        record = self._record_gpu_memory(phase, pool, free, total, trim_idle_pool)
+        if free < floor * 1024**2:
+            before = free
+            # Split blocks may still have live siblings. Try once, then report
+            # actual driver headroom rather than assuming all idle bytes returned.
+            if not trim_idle_pool and pool.total_bytes() > pool.used_bytes():
+                pool.free_all_blocks()
+                free, total = xp.cuda.runtime.memGetInfo()
+                record = self._record_gpu_memory(
+                    phase + "_pressure_trimmed", pool, free, total, True,
+                )
+            status = "still low" if free < floor * 1024**2 else "recovered"
+            print(f"  GPU memory pressure [{phase}] step={self.step}: "
+                  f"free={before / 1024**2:.1f} -> {free / 1024**2:.1f} MiB, "
+                  f"threshold={floor} MiB ({status})", flush=True)
+        return record
+
+    def _record_gpu_memory(self, phase, pool, free, total, trim_idle_pool):
         live = int(pool.used_bytes())
         reserved = int(pool.total_bytes())
-        # Use the CUDA driver's own accounting as a complementary measure.
-        free, total = xp.cuda.runtime.memGetInfo()
         mib = 1024.0 ** 2
         record = {
             "step": int(self.step),
@@ -1548,7 +1571,8 @@ class ExtendedTrainer:
                 f"CuPy live={record['cupy_live_mib']:.1f} MiB, "
                 f"reserved={record['cupy_reserved_mib']:.1f} MiB, "
                 f"idle={record['cupy_idle_mib']:.1f} MiB, "
-                f"CUDA free={record['device_free_mib']:.1f} MiB"
+                f"CUDA free={record['device_free_mib']:.1f} MiB "
+                f"utc={time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}"
             )
             if self.log_file is not None:
                 path = self.log_file.with_name(
@@ -1628,6 +1652,8 @@ class ExtendedTrainer:
             return self._gpu_memory_boundary(
                 "after_training_step_trimmed", trim_idle_pool=True,
             )
+        if self.step > 0 and getattr(self, "gpu_memory_trim_below_mib", 0):
+            return self._gpu_memory_boundary("after_training_step", check_pressure=True)
         return None
 
     def _gpu_memory_after_validation_stage(self, phase: str):
@@ -4454,6 +4480,7 @@ class ExtendedTrainer:
             active_tokens_per_optimizer_step = source_tokens_per_optimizer_step
             target_tokens_per_optimizer_step = source_tokens_per_optimizer_step
         
+        self._gpu_memory_boundary("before_training", check_pressure=True)
         if self.streaming_cache is not None:
             self.streaming_cache.prefetch()
         for step in range(num_steps):
@@ -4515,7 +4542,8 @@ class ExtendedTrainer:
                 and self.gpu_memory_audit_train_interval > 0
                 and self.step % self.gpu_memory_audit_train_interval == 0
             ):
-                self._gpu_memory_boundary("after_training_step")
+                if not self.gpu_memory_trim_below_mib:
+                    self._gpu_memory_boundary("after_training_step")
                 self._print_gpu_history_shapes()
             if self.step % self.val_interval == 0:
                 self._gpu_memory_boundary("before_validation")
@@ -4533,7 +4561,7 @@ class ExtendedTrainer:
                 if self.val_fixed_mixed_steps:
                     self._log_fixed_mixed_loss(self.compute_val_loss_fixed_mixed())
                     self._gpu_memory_after_validation_stage("after_fixed_mixed_validation")
-                self._gpu_memory_boundary("after_all_validation")
+                self._gpu_memory_boundary("after_all_validation", check_pressure=True)
                 self._gpu_memory_post_validation_gc_probe()
             else:
                 val_loss = None
@@ -4794,14 +4822,18 @@ class ExtendedTrainer:
             ):
                 self._gpu_memory_boundary("before_checkpoint_save")
                 self.save()
-                self._gpu_memory_boundary("after_checkpoint_save")
+                self._gpu_memory_boundary(
+                    "after_checkpoint_save", check_pressure=not self.gpu_memory_trim_after_checkpoint,
+                )
                 if self.gpu_memory_trim_after_checkpoint:
                     self._gpu_memory_boundary(
                         "after_checkpoint_save_trimmed", trim_idle_pool=True,
                     )
             if save_before_eval:
                 self._benchmark_checkpoint_step = self.step
+                self._gpu_memory_boundary("before_live_benchmark")
                 scheduler.maybe_run(self)
+                self._gpu_memory_boundary("after_live_benchmark", check_pressure=True)
 
         print(f"\nTraining complete!")
         print(f"  Final loss: {losses[-1]:.4f}")

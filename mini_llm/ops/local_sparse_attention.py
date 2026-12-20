@@ -134,6 +134,10 @@ class LocalSparseAttention:
         self.bf16_context_grad = os.environ.get("MINI_LLM_MODEL_D_BF16_CONTEXT_GRAD", "0") == "1"
         self.reuse_sparse_delta = os.environ.get("MINI_LLM_MODEL_D_REUSE_SPARSE_DELTA", "0") == "1"
         self.fused_qkv_grad = os.environ.get("MINI_LLM_MODEL_D_FUSED_QKV_GRAD", "0") == "1"
+        self.split_qkv_wgrad = os.environ.get("MINI_LLM_MODEL_D_SPLIT_QKV_WGRAD") == "1"
+        self.shallow_local_dq = (os.environ.get('MINI_LLM_MODEL_D_SHALLOW_LOCAL_DQ') == '1'
+                                 and BACKEND_NAME == 'cupy' and not xp.cuda.runtime.is_hip
+                                 and xp.cuda.Device().compute_capability == '120')
         self.fused_decode = (BACKEND_NAME == 'cupy' and not xp.cuda.runtime.is_hip
                              and self.d_head == 64 and is_bfloat16_dtype(self.dtype)
                              and os.environ.get('MINI_LLM_MODEL_D_FUSED_DECODE', '1') == '1')
@@ -292,12 +296,14 @@ class LocalSparseAttention:
                       active_mask=mask, group_size=1, block_m=64, block_n=64,
                       num_warps=4, num_stages=3)
         groups, long_heads = self._local_grid()
+        shallow = self.shallow_local_dq and 2048 <= batch * length <= 4096
+        dq_config = dict(common, num_stages=1) if shallow else common
         for begin, end, window in groups:
             local._dq_kernel[(grid, batch * (end - begin))](
                 *map(local._ptr, (*args, dq, docs)), *strides, *local._element_strides(dq)[:3],
                 head_begin=begin, head_count=end - begin, use_head_indices=False,
                 window=window, long_heads=long_heads, long_window=self.long_local_window,
-                loop_stages=2, **common,
+                loop_stages=1 if shallow else 2, **dq_config,
             )
         # Inactive sparse heads get zero dK/dV at nonselected positions. The
         # compact backward overwrites just the strided selected positions.
@@ -350,21 +356,23 @@ class LocalSparseAttention:
         return y, dict(x=x, q=q, k=k, v=v, docs=docs, out=out, activation=activation,
                        q_rope=q_rope, k_rope=k_rope, attention=attention_cache)
 
-    def _projection_backward(self, parts, activation, parameter, accumulate, *, pack_tile=None):
+    def _projection_backward(self, parts, activation, parameter, accumulate, *, pack_tile=None,
+                             split_wgrad=False, bf16_input_grad=False):
         """Chunk the packed upstream and FP32 wgrad operands by token row."""
         x = activation.reshape(-1, activation.shape[-1])
         parts = tuple(part.reshape(x.shape[0], -1) for part in parts)
         low_gpu = BACKEND_NAME == "cupy" and is_low_precision_dtype(parameter.data.dtype)
         weight = parameter.data if low_gpu else _work_array(parameter.data)
-        direct_context = (parameter is self.Wo and self.bf16_context_grad and low_gpu
-                          and is_bfloat16_dtype(weight.dtype) and not xp.cuda.runtime.is_hip)
-        if direct_context:
-            from .cublas_fp16_gemm import bf16_matmul_into, prepare_fp16_gemm_context
+        direct_dx = (((parameter is self.Wo and self.bf16_context_grad)
+                      or (parameter is self.Wqkv and bf16_input_grad)) and low_gpu
+                     and is_bfloat16_dtype(weight.dtype) and not xp.cuda.runtime.is_hip)
+        if direct_dx or split_wgrad:
+            from .cublas_fp16_gemm import bf16_matmul_into, bf16_wgrad_accumulate, prepare_fp16_gemm_context
 
             cuda_context = prepare_fp16_gemm_context(xp.cuda.get_current_stream())
-        # Wo's dInput GEMM already returns BF16 on CUDA. Store that result
-        # without widening it; attention's delta reduction still runs in FP32.
-        dx = xp.empty(x.shape, dtype=weight.dtype if direct_context else _work_array(x[:0]).dtype)
+        # Both CUDA products already round to BF16. Only omit the widening
+        # for consumers that promote inside their FP32 reductions.
+        dx = xp.empty(x.shape, dtype=weight.dtype if direct_dx else _work_array(x[:0]).dtype)
         chunk = self.projection_chunk_tokens
         for start in range(0, x.shape[0], chunk):
             stop = min(start + chunk, x.shape[0])
@@ -375,15 +383,21 @@ class LocalSparseAttention:
                 compute = grad.astype(weight.dtype, copy=False) if low_gpu else _work_array(grad)
             else:
                 grad, compute = pack_tile(start, stop)
-            if direct_context:
+            if direct_dx:
                 bf16_matmul_into(xp.ascontiguousarray(compute), weight.T, dx[rows], context=cuda_context)
             else:
                 dx[rows] = compute @ weight.T
-            if accumulate:
+            if split_wgrad:
+                # compute is the unchanged BF16 dX operand. The second product
+                # restores the leading bits discarded by its BF16 conversion.
+                bf16_wgrad_accumulate(x[rows], compute, parameter.grad, context=cuda_context)
+                bf16_wgrad_accumulate(x[rows], grad, parameter.grad, context=cuda_context)
+            elif accumulate:
                 _add_parameter_grad(parameter, _work_array(x[rows]).T @ _work_array(grad))
         return dx.reshape(activation.shape)
 
-    def backward(self, dy, cache, accumulate_parameter_grads=True, *, consume_cache=False):
+    def backward(self, dy, cache, accumulate_parameter_grads=True, *, consume_cache=False,
+                 bf16_input_grad=False):
         """Return dX; optionally accumulate weight gradients and consume the cache."""
         x = cache["x"]
         if dy.shape != x.shape:
@@ -399,14 +413,21 @@ class LocalSparseAttention:
         if consume_cache:
             cache.clear()
         del q, k, v, docs, dout
-        pack = (_prepare_inverse_rope_pack_tiles(dq, dk, dv, q_rope, k_rope,
-                                                chunk_tokens=self.projection_chunk_tokens)
-                if self.fused_qkv_grad and accumulate_parameter_grads and _fused_rope_backward_enabled() else None)
-        if pack is not None:
-            return self._projection_backward((), x, self.Wqkv, accumulate_parameter_grads, pack_tile=pack)
+        if ((self.fused_qkv_grad or self.split_qkv_wgrad) and accumulate_parameter_grads
+                and _fused_rope_backward_enabled()):
+            split = (self.split_qkv_wgrad and is_bfloat16_dtype(x.dtype) and x.flags.c_contiguous
+                     and self.Wqkv.grad.dtype == xp.float32 and self.Wqkv.grad.flags.c_contiguous)
+            pack = _prepare_inverse_rope_pack_tiles(dq, dk, dv, q_rope, k_rope,
+                                                    chunk_tokens=self.projection_chunk_tokens,
+                                                    split_wgrad=split)
+            if pack is not None:
+                return self._projection_backward((), x, self.Wqkv, accumulate_parameter_grads,
+                                                 pack_tile=pack, split_wgrad=split,
+                                                 bf16_input_grad=bf16_input_grad)
         dq = rope_backward(dq, q_rope, allow_inplace=True)
         dk = rope_backward(dk, k_rope, allow_inplace=True)
-        return self._projection_backward((dq, dk, dv), x, self.Wqkv, accumulate_parameter_grads)
+        return self._projection_backward((dq, dk, dv), x, self.Wqkv, accumulate_parameter_grads,
+                                         bf16_input_grad=bf16_input_grad)
 
     @staticmethod
     def _decode_context(q, store):

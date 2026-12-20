@@ -20,7 +20,8 @@ Capture is independent of `NATIVE_GPU_LOG=0`. Both owner and peer record their
 actual execution batches under a shared run ID. Startup prints
 `Failure capture enabled [owner-cuda]`; the peer prints its corresponding message
 in the configured peer log. On an ordinary training exception, the exception
-notes give the saved bundle path. Training still aborts without retrying.
+notes give the saved bundle path. Capture re-raises the original exception; the
+trainer's separate `--max-restarts` policy decides whether to retry.
 
 Healthy updates retain a bounded in-memory history; they do not write payload
 bundles. The budget is per process and accounts for retained JSON/array payloads,
@@ -38,6 +39,41 @@ Validate a bundle without GPU initialization:
 ```sh
 python -m mini_llm.diagnostics.failure_capture /path/to/saved-bundle
 ```
+
+### Model D CUDA progress
+
+With failure capture enabled, each Model D CUDA worker keeps a private rolling
+history during `train_step`. No extra flag, CUDA event, synchronization or
+per-batch disk write is required. Restart with the existing full command to load
+new code. At the default budget, up to 512 KiB of the per-process payload budget
+is reserved for 1,024 completed checks and 128 FFN attempts. These histories
+roll independently of the batch ring and can span updates.
+
+The optional `gpu_progress` section of `manifest.json` distinguishes:
+
+- `completed_syncs`: host observations immediately after a successful nonempty
+  RoPE position validity read. This establishes progress on the recorded stream,
+  not on every GPU stream. Cached/prepared positions can skip this check.
+- `ffn_attempts`: selected host dispatch paths **before** calls, not proof of GPU
+  completion. For example, `triton_down_swiglu_wide` followed by `down_wgrad`
+  records which producer was selected before attempting the weight gradient.
+
+Records use Unix `time_ns`, `monotonic_ns`, the last completed `trainer_step`
+(the in-flight update is one higher), one-based `execution_batch`, zero-based
+`blocks.N` pair names, phase, physical and active rows, and stream pointer.
+Use the **owner** bundle and matching `krcWatchdog_IMPL` timestamp (including
+UTC offset) from the restart log, not the later Xid or exception timestamp:
+
+```sh
+MINI_LLM_BACKEND=numpy .venv/bin/python -m mini_llm.diagnostics.failure_capture \
+  /path/to/owner-bundle --watchdog-time '2026-12-17T20:56:04.605717-05:00'
+```
+
+`sync_to_watchdog_ms` is the signed wall-clock difference (watchdog minus last
+observed sync). `sync_to_exception_ms` uses the monotonic clock at capture entry.
+Neither measures kernel duration; compare only matching incidents on the same
+host, allowing for wall-clock adjustments. A missing sample is not a stall.
+Older bundles still load without `--watchdog-time`.
 
 `load_failure_capture(path)` also returns restored immutable NumPy batch payloads
 for regression tests. Inputs, targets, effective loss masks, host metadata,

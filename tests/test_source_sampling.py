@@ -233,7 +233,7 @@ def _make_trainer(tmp_path, paths, *, stats=None, val_paths=None, seed=42,
         val_source_shards=paths if val_paths is None else val_paths, source_weights=WEIGHTS,
         source_sampling_stats=stats, batch_size=batch_size, seq_length=cap,
         grad_accum_steps=grad_accum_steps, gradient_accumulation_weighting="supervised_tokens",
-        eos_token_id=EOS, rng_seed=seed, total_steps=4, warmup_steps=0, val_steps=1,
+        eos_token_id=EOS, rng_seed=seed, total_steps=kwargs.pop("total_steps", 4), warmup_steps=0, val_steps=1,
         checkpoint_dir=str(tmp_path / "ckpt"), log_file=str(tmp_path / "train.csv"), **kwargs,
     )
 

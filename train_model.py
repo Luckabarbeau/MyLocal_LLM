@@ -154,6 +154,18 @@ def parse_args(argv=None, *, capture_explicit=False):
         parser.add_argument('--model-d-' + flag.replace('_', '-'),
                             action=argparse.BooleanOptionalAction, default=None, help=help_text)
     parser.add_argument(
+        "--model-d-resident-ffn-mib", type=int, default=None,
+        help="GPU budget in MiB for retaining Model D resident FFN tiles (0 disables)",
+    )
+    parser.add_argument(
+        "--model-d-split-replay-mib", type=int, default=None,
+        help="GPU budget in MiB for saved Model D attention inputs during block replay (0 disables)",
+    )
+    parser.add_argument(
+        "--model-d-offloaded-split-replay-mib", type=int, default=None,
+        help="Replace the Model D split replay budget only when block inputs are offloaded to host RAM (0 disables splits there)",
+    )
+    parser.add_argument(
         "--model-d-retain-conv-rows", type=int, default=None,
         help="Retain Model D CUDA convolution Q/K and coefficients through this many physical rows (0 disables)",
     )
@@ -691,6 +703,10 @@ def parse_args(argv=None, *, capture_explicit=False):
         ),
     )
     
+    parser.add_argument('--max-restarts', type=int, default=0,
+                        help='Re-execute this resume command after training exceptions, at most N times (default: off)')
+    parser.add_argument('--restart-delay', type=int, default=60, metavar='SECONDS',
+                        help='Wait before each training restart (default: 60 seconds)')
     parser.add_argument(
         "--max-run-steps", type=int, default=None,
         help=("Run at most N optimizer updates without changing the LR "
@@ -778,7 +794,7 @@ def parse_args(argv=None, *, capture_explicit=False):
 # These switches act on this invocation, not on the training configuration.
 _ONE_SHOT_OPTIONS = frozenset({
     "resume_from", "init_from", "block_proposal_init_from_v1", "checkpoint_dir",
-    "log_file", "max_run_steps", "allow_nonexact_resume", "allow_streaming_fork",
+    "log_file", "max_run_steps", "max_restarts", "restart_delay", "allow_nonexact_resume", "allow_streaming_fork",
     "release_model_c_routing",
     "allow_intermediate_kv_transition", "kv_adaptation_return_momentum", "kv_adaptation_original_checkpoint",
     "kv_adaptation_adamw_lr",
@@ -786,9 +802,29 @@ _ONE_SHOT_OPTIONS = frozenset({
     "benchmark_supervised_tokens_offset", "full_history_only_steps",
 })
 _MODEL_D_TRIALS = {
+    'direct_ffn_wgrad': 'Accumulate Model D FFN weight gradients directly into FP32 buffers',
+    'packed_swiglu_bwd': 'Write SwiGLU gradients into the packed gate/up layout',
+    'bf16_context_grad': 'Store Model D attention context gradients in BF16',
+    'tuned_sparse_kv': 'Use the tuned sparse K/V backward kernel',
+    'reuse_sparse_delta': 'Reuse the attention delta for sparse backward',
+    'fused_packed_swiglu': 'Use fused packed BF16 SwiGLU kernels',
+    'direct_ffn_tile_output': 'Write FFN tile products into the output buffer',
+    'fuse_residual_norm': 'Fuse Model D residual addition and normalization',
+    'fused_qkv_grad': 'Fuse the packed Model D QKV gradient path',
+    'retain_replayed_conv': 'Keep the current replayed convolution tape until its backward pass',
+    'split_qkv_wgrad': 'Experimental: approximate FP32 QKV weight gradients with two BF16 products during fused inverse RoPE',
+    'fused_gate_up': 'Fuse the resident Model D gate/up GEMM and SwiGLU activation on SM120',
+    'fused_gate_up_no_tape': 'Extend fused gate/up to full 4096-row SM120 tiles without saving discarded projections',
+    'fused_ffn_tail': 'Extend enabled SM120 FFN fusions to irregular 2048–4096 row counts without padding gradients',
+    'wide_down_backward': 'Use eight warps for the aligned fused SM120 down/SwiGLU backward kernel',
+    'direct_conv_dx': 'Accumulate the FP32 convolution projection directly into the temporal input gradient',
+    'compact_qkv_dx': 'Pass the rounded BF16 QKV input gradient directly to fused residual RMSNorm',
+    'shallow_local_dq': 'Use single-stage local query backward on SM120 at 2K–4K rows',
+    'fused_down_swiglu': 'Fuse tuned private FFN down input gradient and packed SwiGLU backward on SM120',
+    'fused_temporal_grad': 'Fuse grouped convolution score and temporal weight gradients on aligned 2K–4K tiles',
     'short_norm_tiles': 'Use 64-row FP32 scale gradient reductions in Model D pairs at 512–4096 rows',
     'tiled_conv_bias': 'Use a tiled FP32 convolution bias reduction at 1024–4096 rows',
-    'tuned_ffn_backward': 'Use measured SM120 cuBLASLt plans for resident 4096-row FFN backward',
+    'tuned_ffn_backward': 'Use measured SM120 cuBLASLt FFN backward plans at 2048–4096 rows in multiples of 128',
     'pipeline_adamw': 'Overlap full-offload AdamW state transfers with updates on CUDA',
     'direct_head_wgrad': 'Experimental: accumulate tied vocabulary gradients without BF16 product rounding',
     'contiguous_head_wgrad': 'Form rounded BF16 vocabulary gradients in embedding layout unless direct head wgrad is enabled',
@@ -800,6 +836,9 @@ _MODEL_D_TRIALS = {
 }
 _RUNTIME_OPTIONS = {
     **{'model_d_' + flag: 'MINI_LLM_MODEL_D_' + flag.upper() for flag in _MODEL_D_TRIALS},
+    "model_d_resident_ffn_mib": "MINI_LLM_MODEL_D_RESIDENT_FFN_MIB",
+    "model_d_split_replay_mib": "MINI_LLM_MODEL_D_SPLIT_REPLAY_MIB",
+    "model_d_offloaded_split_replay_mib": "MINI_LLM_MODEL_D_OFFLOADED_SPLIT_REPLAY_MIB",
     "model_d_retain_conv_rows": "MINI_LLM_MODEL_D_RETAIN_CONV_ROWS",
     "model_d_fuse_norm_backward": "MINI_LLM_MODEL_D_FUSE_NORM_BACKWARD",
     "model_d_consume_ffn_cache": "MINI_LLM_MODEL_D_CONSUME_FFN_CACHE",
@@ -912,7 +951,7 @@ def resolve_training_runtime(args, sources, state, config, context, backend):
         requested = "consumer-gpu" if backend == "cupy" else "reference"
         sources["runtime_profile"] = "automatic context configuration"
     profile = apply_runtime_defaults(requested, backend_name=backend, config=config,
-                                     training=True, precision=args.precision)
+                                     training=True, precision=args.precision, resuming=bool(args.resume_from))
     if sources["runtime_profile"] == "default":
         sources["runtime_profile"] = "profile"
     args.runtime_profile = profile.resolved
@@ -920,6 +959,13 @@ def resolve_training_runtime(args, sources, state, config, context, backend):
     runtime_sources.update(dict.fromkeys(saved, "checkpoint"))
     if args.auto_context_runtime:
         automatic = context_training_defaults(config, context, backend, profile.resolved, args.precision)
+        # An inherited auto policy must not erase Model D's saved no-replay
+        # and head-chunk overrides on a like-for-like resume.
+        if (getattr(config, 'is_model_d', False) and args.resume_from
+                and sources['auto_context_runtime'] == 'checkpoint'
+                and contract.get('seq_length') == context and contract.get('backend') == backend
+                and sources['runtime_profile'] != 'explicit argument'):
+            automatic = {key: value for key, value in automatic.items() if key not in saved}
         os.environ.update(automatic)
         runtime_sources.update(dict.fromkeys(automatic, "automatic context configuration"))
     for option, env in _RUNTIME_OPTIONS.items():
@@ -936,8 +982,13 @@ def resolve_training_runtime(args, sources, state, config, context, backend):
         elif env in os.environ:
             setattr(args, option, os.environ[env])
             sources[option] = runtime_sources.get(env, "explicit environment")
+    memory_budgets = ('resident_ffn_mib', 'split_replay_mib', 'offloaded_split_replay_mib')
+    for flag in memory_budgets:
+        value = getattr(args, 'model_d_' + flag)
+        if value is not None and int(value) < 0:
+            raise ValueError('--model-d-' + flag.replace('_', '-') + ' must be nonnegative')
     if not getattr(config, 'is_model_d', False):
-        for flag in _MODEL_D_TRIALS:
+        for flag in (*_MODEL_D_TRIALS, *memory_budgets):
             option = 'model_d_' + flag
             if sources[option] == 'explicit argument' and getattr(args, option):
                 raise ValueError('--' + option.replace('_', '-') + ' requires Model D')
@@ -1497,6 +1548,12 @@ def main():
         with resume_metadata.open(encoding="utf8") as handle:
             saved_objective_state = json.load(handle)
     args, sources, saved_options = resolve_training_options(parsed, saved_objective_state or {})
+    if args.max_restarts < 0 or args.restart_delay < 0:
+        raise ValueError('--max-restarts and --restart-delay must be non-negative')
+    restart = None
+    if args.max_restarts:
+        from apps.training.restart import TrainingRestart
+        restart = TrainingRestart(args)
     from mini_llm.optim.kv_adaptation import KVAdaptation, KV_ARCHIVE_MARKER, KV_MILESTONES, set_kv_momentum
     token_kv_only = args.trainable_parameters == "token-kv-only"
     phase_state = (saved_objective_state or {}).get("kv_adaptation")
@@ -2957,7 +3014,9 @@ def main():
             Path(args.benchmark_suite), tokenizer, trainer, output_root=args.benchmark_output_root,
         )
         if config.is_model_d:
+            trainer._gpu_memory_boundary("before_benchmark_resume_check", check_pressure=True)
             trainer.live_benchmark_scheduler.resume_before_training(trainer)
+            trainer._gpu_memory_boundary("after_benchmark_resume_check", check_pressure=True)
 
     print("=" * 60)
     print("Starting Training")
@@ -2970,9 +3029,11 @@ def main():
             config_path=args.heterogeneous_peer_config,
             training_state=training_state or {},
             acknowledge_fork=args.acknowledge_heterogeneous_fork,
+            allow_nonexact_resume=args.allow_nonexact_resume,
             tokenizer_path=tokenizer_path,
         )
 
+    retry = False
     try:
         remaining = (phase.total_updates - phase.updates if token_kv_only
                      else args.total_steps - trainer.production_schedule_step())
@@ -2986,6 +3047,10 @@ def main():
                 and getattr(trainer, '_benchmark_checkpoint_step', None) != trainer.step
                 and (not token_kv_only or phase.updates not in KV_MILESTONES)):
             trainer.save()
+    except Exception as exc:
+        if restart is None or not restart.record_failure(exc, trainer.step):
+            raise
+        retry = True
     finally:
         try:
             peer = getattr(trainer, "accumulation_peer", None)
@@ -2994,6 +3059,12 @@ def main():
         finally:
             if trainer.streaming_cache is not None:
                 trainer.streaming_cache.close()
+
+    # Never replace the process until the peer and streamed data are closed.
+    if retry:
+        restart.relaunch()
+    if restart is not None:
+        restart.record('complete', step=trainer.step)
 
     print()
     print("=" * 60)

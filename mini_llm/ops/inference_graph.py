@@ -20,11 +20,14 @@ def triton_on_current_stream(kernel, grid):
     if not stream:
         return kernel[grid]
 
+    # Unlike the JIT launcher, CompiledKernel indexes all three grid axes.
+    launch_grid = tuple(grid) + (1,) * (3 - len(grid))
+
     def launch(*args, **kwargs):
         # CompiledKernel accepts a stream but requires the full positional ABI.
         ordered = args + tuple(kwargs.pop(name) for name in kernel.arg_names[len(args):])
         compiled = kernel.warmup(*ordered, grid=grid, **kwargs)
-        compiled[(*grid, 1)](*ordered, stream=stream)
+        compiled[launch_grid](*ordered, stream=stream)
 
     return launch
 

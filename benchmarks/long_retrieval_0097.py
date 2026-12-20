@@ -1,7 +1,7 @@
-"""Distance-controlled retrieval through Model B or legacy historical-read inference.
+"""Distance-controlled retrieval through native or legacy historical-read inference.
 
-Model B uses full-sequence no-cache forward, projecting ONLY the final hidden
-state to vocabulary logits. No artificial restriction to its training window.
+Model B and D use full-sequence no-cache forward, projecting ONLY the final
+hidden state to vocabulary logits.
 The benchmark records full-vocabulary target ranks even on incorrect answers.
 """
 from __future__ import annotations
@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 
 from mini_llm.backend import xp, asnumpy
+from mini_llm.config import native_full_sequence_capacity
 from benchmarks.live_suite import (
     _generator, _preserve_global_rng, _strict_graph_decode_for_generation,
 )
@@ -120,7 +121,7 @@ def _repeat_case(case, repeat, case_index):
     return variant
 
 
-def _model_b_final_logits(model, ids):
+def _final_logits(model, ids):
     # A full [T,vocab] LM head at 32K is >2 GiB even in BF16. Run all layers,
     # but project only the final time step. Never build an entire logits cube.
     hidden = model.forward_body(
@@ -208,16 +209,11 @@ def run_long_retrieval(model, tokenizer, *, tasks,
     supports = bool(memory_cfg is not None and memory_cfg.enabled and
                     memory_cfg.integration_mode == 'historical_read')
     dual_cfg = getattr(model.config, 'dual_resolution', None)
-    bounded_full_sequence = bool(
-        not supports and dual_cfg is not None and getattr(dual_cfg, 'enabled', False)
-        and getattr(dual_cfg, 'compression_mode', None) == 'matrix_pool'
-    )
-    # Model B's max_blocks gives its architectural horizon, even if checkpoint
-    # config.context_length was set to 8192 by the training launch.
-    # No weights, training config, or model object are mutated.
-    horizon = (int(dual_cfg.max_blocks) * int(dual_cfg.block_size)
-               if bounded_full_sequence else
-               int(memory_cfg.memory_length) if supports else working)
+    capacity = native_full_sequence_capacity(model.config)
+    bounded_full_sequence = not supports and capacity is not None
+    matrix_pool = bounded_full_sequence and dual_cfg.compression_mode == 'matrix_pool'
+    horizon = (int(memory_cfg.memory_length) if supports else
+               capacity if bounded_full_sequence else working)
     sparse_stride = (int(getattr(dual_cfg, 'sparse_retrieval_stride', 0))
                      if bounded_full_sequence else 0)
 
@@ -296,7 +292,7 @@ def run_long_retrieval(model, tokenizer, *, tasks,
             )
             choices = _one_token_choices(tokenizer, query, case['answer'])
             if bounded_full_sequence:
-                next_logits = _model_b_final_logits(model, ids)
+                next_logits = _final_logits(model, ids)
                 state = None
             else:
                 if reusable_state is not None:
@@ -321,7 +317,8 @@ def run_long_retrieval(model, tokenizer, *, tasks,
                 'history_path_active': bool(state is not None and state.long_memory_enabled),
                 'fact_in_historical_store': bool(len(ids) > working and
                                                  fact_end <= len(ids) - working),
-                'model_b_full_sequence': bounded_full_sequence,
+                'model_b_full_sequence': matrix_pool,
+                'cross_entropy': -score['correct_logprob'],
                 'source_answer_position': example['source_position'],
                 'source_answer_phase_mod16': (example['source_position'] % 16),
                 'sparse_phase': example['phase'],
@@ -336,7 +333,7 @@ def run_long_retrieval(model, tokenizer, *, tasks,
                 if len(modified) > horizon:
                     raise ValueError('Counterfactual prompt exceeds inference horizon')
                 if bounded_full_sequence:
-                    neg_logits = _model_b_final_logits(model, modified)
+                    neg_logits = _final_logits(model, modified)
                 else:
                     if reusable_state is not None:
                         state.reset()
@@ -383,6 +380,7 @@ def run_long_retrieval(model, tokenizer, *, tasks,
             'skipped_cases': len(skipped),
             'skip_reason': skipped[0]['reason'] if skipped else None,
             'accuracy': sum(r['correct'] for r in rows) / len(rows) if rows else None,
+            'cross_entropy': float(np.mean([r['cross_entropy'] for r in rows])) if rows else None,
             'mean_correct_margin': (float(np.mean([r['correct_margin'] for r in rows]))
                                     if rows else None),
             'mean_correct_logprob': (float(np.mean([r['correct_logprob'] for r in rows]))
@@ -409,6 +407,11 @@ def run_long_retrieval(model, tokenizer, *, tasks,
                 if (group := [g for g in rows if g['source_answer_phase_mod16'] == phase])
             },
         }
+        if rows:
+            metrics = by_distance[str(distance)]
+            print(f"[0097] Retrieval distance={distance} cases={len(rows)} "
+                  f"CE={metrics['cross_entropy']:.4f} choice_accuracy={metrics['accuracy']:.1%} "
+                  f"vocab_top1={metrics['full_vocab_top1_rate']:.1%}", flush=True)
     mode = ('native_inference_prefill_historical_read' if supports else
             'native_full_sequence_bounded_context' if bounded_full_sequence else
             'native_inference_prefill_bounded_context')
@@ -427,8 +430,8 @@ def run_long_retrieval(model, tokenizer, *, tasks,
             'prompt_tokens_per_second': (
                 processed_prompt_tokens / elapsed_seconds if elapsed_seconds > 0 else None),
         },
-        'warning': ('No prompt is truncated. Model B is evaluated using full-sequence '
-                    'no-cache attention and last-token-only LM projection; its context '
+        'warning': ('No prompt is truncated. Models B and D use full-sequence '
+                    'no-cache attention and last-token-only LM projection; evaluation '
                     'length may exceed the training window. Full-vocabulary rank and '
                     'counterfactual sensitivity are stronger diagnostics than four-choice '
                     'accuracy. Exact retrieval is not established by rank alone.'),

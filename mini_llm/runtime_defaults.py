@@ -385,6 +385,7 @@ def apply_runtime_defaults(
     config=None,
     training: bool,
     precision: str | None = None,
+    resuming: bool = False,
 ) -> RuntimeProfileResult:
     """Apply user-overridable runtime defaults and return what changed.
 
@@ -440,13 +441,42 @@ def apply_runtime_defaults(
         from .backend import xp as backend_xp
         runtime = getattr(getattr(backend_xp, "cuda", None), "runtime", None)
         if not getattr(runtime, "is_hip", False):
-            # The FFN plan still requires the direct FP32 wgrad and private
-            # fused tape paths; do not change gradient rounding to select it.
+            # Older checkpoints may omit switches that were opt-in. Do not change
+            # their gradient rounding or peer transport by filling in those keys.
+            if resolved == 'consumer-gpu' and not resuming:
+                _setdefaults({
+                    'MINI_LLM_DUAL_RESOLUTION_SHAPE_BUCKET': 'fine',
+                    'MINI_LLM_MODEL_D_DIRECT_FFN_WGRAD': '1',
+                    'MINI_LLM_MODEL_D_PACKED_SWIGLU_BWD': '1',
+                    'MINI_LLM_MODEL_D_BF16_CONTEXT_GRAD': '1',
+                    'MINI_LLM_MODEL_D_TUNED_SPARSE_KV': '1',
+                    'MINI_LLM_MODEL_D_REUSE_SPARSE_DELTA': '1',
+                    'MINI_LLM_MODEL_D_FUSED_PACKED_SWIGLU': '1',
+                    'MINI_LLM_MODEL_D_DIRECT_FFN_TILE_OUTPUT': '1',
+                    'MINI_LLM_MODEL_D_FUSE_RESIDUAL_NORM': '1',
+                    'MINI_LLM_MODEL_D_FUSED_QKV_GRAD': '1',
+                    'MINI_LLM_MODEL_D_FUSED_GATE_UP_NO_TAPE': '1',
+                    'MINI_LLM_MODEL_D_FUSE_NORM_BACKWARD': '1',
+                    'MINI_LLM_MODEL_D_CONSUME_FFN_CACHE': '1',
+                    'MINI_LLM_MODEL_D_GROUP_SPARSE_HEADS': '1',
+                    'MINI_LLM_MODEL_D_GROUP_LOCAL_HEADS': '1',
+                    'MINI_LLM_MODEL_D_PIPELINE_ADAMW': '1',
+                    'MINI_LLM_MODEL_D_FUSED_PEER_REDUCE': '1',
+                    'MINI_LLM_MODEL_D_COMPACT_PEER_WEIGHTS': '1',
+                    'MINI_LLM_MODEL_D_DIRECT_PEER_GRAD_EXPORT': '1',
+                }, applied)
             _setdefaults({
                 "MINI_LLM_MODEL_D_SHORT_NORM_TILES": "1",
                 "MINI_LLM_MODEL_D_TILED_CONV_BIAS": "1",
                 "MINI_LLM_MODEL_D_TUNED_FFN_BACKWARD": "1",
                 "MINI_LLM_MODEL_D_CONTIGUOUS_HEAD_WGRAD": "1",
+                "MINI_LLM_MODEL_D_FUSED_GATE_UP": "1",
+                "MINI_LLM_MODEL_D_FUSED_DOWN_SWIGLU": "1",
+                "MINI_LLM_MODEL_D_FUSED_TEMPORAL_GRAD": "1",
+                "MINI_LLM_MODEL_D_WIDE_DOWN_BACKWARD": "1",
+                "MINI_LLM_MODEL_D_SHALLOW_LOCAL_DQ": "1",
+                "MINI_LLM_MODEL_D_COMPACT_QKV_DX": "1",
+                "MINI_LLM_MODEL_D_DIRECT_CONV_DX": "1",
             }, applied)
     if training and resolved == "consumer-gpu" and getattr(config, "is_model_d", False):
         _setdefaults({"MINI_LLM_ACTIVATION_CHECKPOINT": "block",

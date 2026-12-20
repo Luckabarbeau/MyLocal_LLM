@@ -4,6 +4,7 @@ import os
 import numpy as np
 
 from ..backend import BACKEND_NAME, dtype_name, is_bfloat16_dtype, xp
+from ..diagnostics.gpu_progress import current_progress
 from .hip_bf16_source import adapt_bf16_source
 
 
@@ -80,8 +81,13 @@ def prepare_rope_positions(position_ids, *, d_head, base=10_000.0, dtype="float3
         raise ValueError("position_ids must have shape [T] or [B,T]")
     if positions.dtype.kind not in {"i", "u"}:
         raise TypeError("position_ids must use an integer dtype")
-    if positions.size and bool(xp.any(positions < 0)):
-        raise ValueError("position_ids must be non-negative")
+    if positions.size:
+        if bool(xp.any(positions < 0)):
+            raise ValueError("position_ids must be non-negative")
+        # Only the existing scalar read above establishes stream progress.
+        progress = current_progress.get()
+        if progress is not None:
+            progress.mark('rope_positions_validated')
     if int(d_head) % 2:
         raise ValueError("RoPE requires an even d_head")
     # The reference table computes these same float32 angles from positions.

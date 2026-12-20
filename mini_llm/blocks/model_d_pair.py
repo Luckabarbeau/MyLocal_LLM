@@ -3,6 +3,7 @@
 import os
 
 from mini_llm.backend import is_low_precision_dtype, xp
+from mini_llm.diagnostics.gpu_progress import current_progress
 from mini_llm.ops.grouped_dynamic_convolution import GroupedDynamicCausalConvolution
 from mini_llm.ops.local_sparse_attention import LocalSparseAttention
 from mini_llm.ops.rmsnorm import RMSNorm
@@ -14,12 +15,14 @@ from .packed_dense_ffn import PackedDenseFFN
 class ModelDPair:
     def __init__(self, *, model_config, rng, dtype, name, **_):
         cfg = model_config
+        self.name = name
         self.compute_dtype = dtype
         self.use_fp32_residual = is_low_precision_dtype(dtype)
         self.retain_replayed_convolution = os.environ.get("MINI_LLM_MODEL_D_RETAIN_REPLAYED_CONV", "0") == "1"
         self.fuse_residual_norm = os.environ.get("MINI_LLM_MODEL_D_FUSE_RESIDUAL_NORM", "0") == "1"
         self.consume_ffn_cache = os.environ.get("MINI_LLM_MODEL_D_CONSUME_FFN_CACHE", "0") == "1"
         self.fuse_norm_backward = os.environ.get("MINI_LLM_MODEL_D_FUSE_NORM_BACKWARD", "0") == "1"
+        self.compact_qkv_dx = os.environ.get('MINI_LLM_MODEL_D_COMPACT_QKV_DX') == '1'
         replay_tile_mib = int(os.environ.get("MINI_LLM_MODEL_D_REPLAY_FFN_TILE_MIB", "0"))
         if replay_tile_mib < 0:
             raise ValueError("Model D replayed FFN tile budget must be nonnegative")
@@ -108,6 +111,11 @@ class ModelDPair:
                 finite_trace=None, layer_idx=None, save_attention_input=None,
                 replay_attention_input=None, retain_ffn_tiles=False, **_):
         documents, valid, rows, metadata = self._metadata(dual_resolution_metadata)
+        progress = current_progress.get()
+        if progress is not None:
+            progress.pair, progress.phase = self.name, 'forward'
+            progress.rows = x.shape[0] * x.shape[1]
+            progress.active_rows = progress.rows if rows is None else rows.size
         x = self._residual(x)
         replay = return_cache and allow_dense_ffn_cache_only
         if replay_attention_input is None:
@@ -156,6 +164,9 @@ class ModelDPair:
     def backward(self, dy, cache, *, backbone_parameter_grads=True, token_kv_only=False, **_):
         if token_kv_only:
             raise ValueError("Model D Q/K/V are packed; token-KV-only training is unsupported")
+        progress = current_progress.get()
+        if progress is not None:
+            progress.pair, progress.phase = self.name, 'backward'
         options = {"accumulate_parameter_grads": backbone_parameter_grads}
         norm1, attention, norm2, ffn = cache.pop("attention")
         with performance_scope("block.dense_ffn.backward"):
@@ -163,7 +174,10 @@ class ModelDPair:
         dh = self._norm_backward(self.norm2, self._residual(dy), ds, norm2, options)
         del ds, norm2, ffn
         with performance_scope("block.attention.backward"):
-            dr = self.attention.backward(dh, attention, consume_cache=True, **options)
+            compact_dx = (self.compact_qkv_dx and self.fuse_norm_backward
+                          and norm1.get('fused_bf16_residual', False))
+            dr = self.attention.backward(dh, attention, consume_cache=True,
+                                         bf16_input_grad=compact_dx, **options)
         dz = self._norm_backward(self.norm1, dh, dr, norm1, options)
         del dr, dh, attention, norm1
         if "pair_input" in cache:

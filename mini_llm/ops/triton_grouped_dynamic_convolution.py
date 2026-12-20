@@ -98,6 +98,28 @@ def _temporal_partials(H, DY, A, PART, N, T, R: tl.constexpr, G: tl.constexpr,
 
 
 @triton.jit(do_not_specialize=['T'])
+def _delta_temporal(H, DY, W, DOC, VALID, A, DS, PART, T, SCALE: tl.constexpr,
+                    DOCS: tl.constexpr, MASK: tl.constexpr):
+    # One 64-row by 64-channel tile for a single offset and group. Both
+    # derivatives use dy * history but reduce it along different dimensions.
+    tile, g, j = tl.program_id(0), tl.program_id(1), tl.program_id(2)
+    row = tile * 64 + tl.arange(0, 64)
+    past = row - j - 1
+    c = g * 64 + tl.arange(0, 64)
+    use = _edges(DOC, VALID, row, past, j, T, 15, DOCS, MASK)
+    ij = row * 240 + j * 16 + g
+    a = tl.load(A + ij)
+    h = tl.load(H + past[:, None] * 1024 + c[None, :], use[:, None], other=0.).to(tl.float32)
+    dy = tl.load(DY + row[:, None] * 1024 + c[None, :]).to(tl.float32)
+    w = tl.load(W + j * 1024 + c).to(tl.float32)
+    product = dy * h
+    ds = tl.sum(product * w[None, :], axis=1) * SCALE * (1. - a * a)
+    tl.store(DS + ij, tl.where(use, ds, 0.))
+    dw = tl.sum((a * SCALE)[:, None] * product, axis=0)
+    tl.store(PART + (tile * 15 + j) * 1024 + c, dw)
+
+
+@triton.jit(do_not_specialize=['T'])
 def _qk_grad(QK, DS, DQK, T, R: tl.constexpr, G: tl.constexpr, P: tl.constexpr,
              SCALE: tl.constexpr, BG: tl.constexpr, BP: tl.constexpr):
     row = tl.program_id(0)
@@ -167,7 +189,7 @@ def forward(h, qk, bias, temporal, documents, valid, score_scale, value_scale, *
 
 
 def backward(h, dy, qk, bias, temporal, documents, valid, score_scale, value_scale, *,
-             coefficients=None, temporal_grad=None, tiled_bias_grad=False):
+             coefficients=None, temporal_grad=None, tiled_bias_grad=False, fused_temporal_grad=False):
     b, t, _, g, p = qk.shape
     r, d = bias.shape[0], h.shape[-1] // g
     if coefficients is None:
@@ -177,24 +199,35 @@ def backward(h, dy, qk, bias, temporal, documents, valid, score_scale, value_sca
         # A zero coefficient can also be a valid tanh(0); dScore still needs the mask.
         docs, mask = _metadata(documents, valid, a)
     ds = xp.empty_like(a)
-    bg = min(4, triton.next_power_of_2(g), max(1, 256 // triton.next_power_of_2(d)))
-    _delta[(b * t, triton.cdiv(g, bg))](
-        _ptr(h), _ptr(dy), _ptr(temporal), docs, mask, _ptr(a), _ptr(ds), t, r, g, d, value_scale,
-        triton.next_power_of_2(r), bg, triton.next_power_of_2(d),
-        documents is not None, valid is not None, enable_fp_fusion=False,
-    )
+    fused = (fused_temporal_grad and temporal_grad is not None and (r, g, d) == (15, 16, 64)
+             and 2048 <= b * t <= 4096 and (b * t) % 64 == 0)
+    if fused:
+        tiles = b * t // 64
+        part = xp.empty((tiles, r, g * d), dtype=xp.float32)
+        triton_on_current_stream(_delta_temporal, (tiles, g, r))(
+            _ptr(h), _ptr(dy), _ptr(temporal), docs, mask, _ptr(a), _ptr(ds), _ptr(part), t,
+            value_scale, documents is not None, valid is not None, num_warps=2, enable_fp_fusion=False,
+        )
+    else:
+        bg = min(4, triton.next_power_of_2(g), max(1, 256 // triton.next_power_of_2(d)))
+        triton_on_current_stream(_delta, (b * t, triton.cdiv(g, bg)))(
+            _ptr(h), _ptr(dy), _ptr(temporal), docs, mask, _ptr(a), _ptr(ds), t, r, g, d, value_scale,
+            triton.next_power_of_2(r), bg, triton.next_power_of_2(d),
+            documents is not None, valid is not None, enable_fp_fusion=False,
+        )
     dqk = xp.empty(qk.shape, dtype=xp.float32)
     bg = min(8, triton.next_power_of_2(g))
-    _qk_grad[(b * t, triton.cdiv(g, bg))](
+    triton_on_current_stream(_qk_grad, (b * t, triton.cdiv(g, bg)))(
         _ptr(qk), _ptr(ds), _ptr(dqk), t, r, g, p, score_scale, bg,
         triton.next_power_of_2(p), enable_fp_fusion=False,
     )
-    if temporal_grad is not None:
+    if temporal_grad is not None and not fused:
         tiles = triton.cdiv(b * t, 128)
         part = xp.empty((tiles, r, g * d), dtype=xp.float32)
-        _temporal_partials[(tiles, r, triton.cdiv(g * d, 64))](
+        triton_on_current_stream(_temporal_partials, (tiles, r, triton.cdiv(g * d, 64)))(
             _ptr(h), _ptr(dy), _ptr(a), _ptr(part), b * t, t, r, g, d, value_scale, 128, 64,
         )
+    if temporal_grad is not None:
         temporal_grad += part.sum(axis=0)
     dh = _apply(dy, a, temporal, value_scale, future=True)
     if tiled_bias_grad and 1024 <= b * t <= 4096:

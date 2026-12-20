@@ -152,16 +152,17 @@ class NativeScorer:
 
     def __init__(self, model, context, *, allow_extension=False):
         from mini_llm.backend import xp, asnumpy, synchronize
+        from mini_llm.config import native_full_sequence_capacity
 
         cfg = model.config
         if getattr(model, 'hierarchical_memory_enabled', False):
             raise NotImplementedError('Native scorer requires a plain causal body without routed input packing')
-        if context > cfg.context_length:
-            dual = getattr(cfg, 'dual_resolution', None)
-            if not (allow_extension and getattr(dual, 'enabled', False)
-                    and getattr(dual, 'compression_mode', None) == 'matrix_pool'
-                    and context <= dual.max_blocks * dual.block_size):
-                raise ValueError(f'Requested {context} input tokens, checkpoint supports {cfg.context_length}')
+        capacity = native_full_sequence_capacity(cfg)
+        if capacity is not None and context > capacity:
+            raise ValueError(f'Requested {context} input tokens, native capacity is {capacity}')
+        if context > cfg.context_length and not (allow_extension and capacity is not None):
+            raise ValueError(f'Requested {context} input tokens beyond working window '
+                             f'{cfg.context_length}; native extension is disabled or unsupported')
         self.model, self.xp, self.asnumpy, self.sync = model, xp, asnumpy, synchronize
 
     def score(self, ids, targets, *, ranks=False):

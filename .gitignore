@@ -111,6 +111,9 @@ archive/
 tokenizer_*.json
 tokenizer_*.meta.json
 
+# Local Model D statistics and provenance-checked training text.
+/research/model_d/artifacts/vocabulary/
+
 # Local benchmark payloads and rebuilds; put new captures under benchmarks/results/.
 benchmarks/data/
 benchmarks/results/

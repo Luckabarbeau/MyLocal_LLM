@@ -1,10 +1,46 @@
 # Model D: native dense hybrid baseline
 
+## Training vocabulary audit
+
+From the repository root, use a fresh output directory for each run:
+
+```bash
+MINI_LLM_BACKEND=numpy OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 TOKENIZERS_PARALLELISM=false \
+  .venv/bin/python -m research.model_d.vocabulary_analysis \
+  --root token_shards_ensemble_32k_mixed --tokens 10000000 --holdout 1000000 \
+  --output research/model_d/artifacts/vocabulary/pilot
+```
+
+Only `train_shard_*.bin` payloads are read. Discovery samples complete document-first windows up to `--context` (default 65536), stratified by target supervised-token share. Counts are for sampled input tokens, not a transcript of past updates. Whole windows overshoot quotas; rates per million reweight each source by its manifest share divided by its actual sample size. Distinct spans are shard-local document fragments, not deduplicated works. The holdout excludes discovery spans and shard edges, not duplicate content across independent files. Neither benchmark data nor validation shards are sampled.
+
+`word_frequency.csv` preserves case and one optional preceding space. It reports repeated lexical surfaces (at least two spans, up to 64 characters, ignoring window edges and digit-led terms). Identifier and math categories are heuristics, not parsers. `vocabulary_candidates.csv` ranks multi-token surfaces occurring in at least five spans by frequency × (standalone BPE length − 1). This is an estimate, not an additive compression guarantee. `trial_id` identifies the subset tested as direct two-piece, single-pretoken merges in a temporary in-memory BPE. `vocabulary_efficiency.json` compares actual counts after re-encoding the same decoded holdout windows under both tokenizers. No vocabulary or weights are saved. The text sample is separate: only provenance- and hash-verified USGPO training bills marked Public Domain are exported, with byte offsets and source links (`--bills 0` disables it). Keep these local outputs out of Git.
+
 `model-d` initializes from scratch with the existing 32K tokenizer. It repeats grouped causal convolution → packed dense SwiGLU → independent-KV local/sparse attention → packed dense SwiGLU 16 times, each behind its own pre-RMSNorm and residual addition. It has no summary pooling and no router. The convolution mixes 15 previous valid positions; the residual supplies the current position. RoPE uses document-relative positions; sparse sampling uses absolute indices within each packed row (phases 4, 9 and 15 modulo 16), matching Model B's indexing convention. A sparse head includes its current token when it matches the phase, has no recent-token exclusion, and returns zero if it has no valid keys. Attention and FFN residual-output matrices initialize with `init_std / sqrt(64)`; the convolution uses normally initialized Q/K and zero bias. Each pair has its own signed `W_temporal[15,1024]` trained by AdamW without decay. For each valid offset j and channel c the update adds `tanh(q_t · k_(t-j) / 4 + bias[j,g]) * W_temporal[j,c] * U[t-j,c] / sqrt(15)` using the channel's group g. Depth scaling is only the initial value `1/sqrt(4*n_layers)` (0.125), never a second multiplier. Older Model D checkpoints require offline migration; historical throughput measurements below predate the temporal filters.
 
 Native inference processes fresh multi-token prompts in parallel on NumPy and supported CUDA BF16 models. Each pair retains a convolution tail, windowed K/V rings and stride-selected sparse K/V. Only the last prompt row needs the final pointwise FFN. Eager inference batches appended projections and FFNs; the CUDA graph advances appended chunks one token at a time.
 
 The instantiated model has **713,347,840 unique trainable parameters**, including 245,760 temporal weights and 603,979,776 dense FFN parameters. Embedding/unembedding share one parameter. Useful projection arithmetic is about **4.278 GFLOP per processed token** for forward and backward, excluding attention interactions, replay, or padding. BF16 weights plus FP32 gradients occupy **3.986 GiB** by element count. Packed gate/up, attention Q/K/V, and convolution Q/K have one stored weight each; Hybrid Muon splits their logical columns before Newton–Schulz and applies decay once to the physical weight.
+
+## Isolated 4K allocator investigation
+
+`python -m research.model_d.pool_growth BUNDLE` validates the complete owner update immediately preceding a captured failure on CPU, including regenerated document boundaries and loss masks. Use a completed 262-draw Model D owner bundle. The failed update is excluded. No production checkpoint, dataset or weights are used.
+
+Only on an approved idle CUDA device, set `CUDA_VISIBLE_DEVICES` to one GPU UUID in a clean environment. In separate fresh processes add `--cuda --order full-first --groups 2 --output full.jsonl` and `--cuda --order short-first --groups 2 --output short.jsonl`. The two arms use identical 4096- and 3200-row groups in opposite order. Omit `--groups` for the full update. `--repeat` defaults to two updates; `--cleanup` optionally exercises just the live-suite cleanup between updates, not the evaluators. Use new output paths outside the repository.
+
+The study uses freshly initialized weights, local AdamW and no peer. It diagnoses allocation patterns, not numerical replay or throughput. JSONL byte counts distinguish actual backing allocations (CuPy 14.2 `alloc_postprocess`, not cache hits) from net reservation at group boundaries. `charged` includes the in-flight request; `idle_before` excludes it. A failed request may be retried after CuPy trims the pool. Driver measurements are synchronized only at setup, update and cleanup boundaries. Compare `update_end` and `final_trim` before interpreting a high reservation as a live leak. Hooks add CPU overhead and are not installed in production.
+
+### 2026-12-18: FFN allocation-order result
+
+On `922f0ea9` plus the local Model D optimizations, CuPy 14.2.0, driver 580.196.11, use completed owner update 8288 from run `ba63628e02204a35a53e184a510eee1e`. The 156 groups represent 262 draws and 534,318 supervised tokens. On the 5070 Ti, starting with 3,200 rows created 32 separate 75 MiB gate/up projections. The following 4,096-row group required **30 new 96 MiB** backing allocations. CuPy cannot join independent smaller allocations. A 4K training tape now backs 2,048–4,095 active BF16 rows with a 96 MiB block and passes only the real rows to forward and backward. This trades more live storage on short groups for less retained memory on mixed sizes; no permanent workspace or periodic trim is required. Applies to the fused SM120 Model D path with `--short-batch-tokens 4096`, 4,096-row FFN tiles and `--activation-checkpoint none`, including its compact matmul fallback.
+
+| Scratch workload | GPU | Before → after (MiB) |
+| --- | --- | ---: |
+| 2,816 → 3,328 → 4,096 rows | 5070 Ti | 13,854.08 → 10,436.58 reserved |
+| 2,304 → 3,200 → 3,840 → 4,096 rows | 5070 Ti | 15,407.11 → 10,602.61 maximum charged |
+| All groups, short-first, update 2 | 5070 Ti | 11,949.50 → 10,669.50 reserved |
+| All groups, full-first, cleanup before update 2 | 5080 | 10,148 → 10,084 reserved |
+
+For the two ramps, pass `run_cuda` the first captured `(1, width)` group for each listed width in that order, twice without intermediate cleanup. The four-width baseline **failed one backing request** and CuPy trimmed and retried successfully. Its maximum charge includes that pending 96 MiB request, not a successful reservation. The patched run had zero failed requests. Post-update live usage was 4,193.81 MiB. Loss and gradient norm matched the corresponding same-order baselines exactly for every measured update. Do not compare gradients across different orders. On the 5080, original captured order with the hook replaced by `contextlib.nullcontext()` averaged 30.561 → 30.822 s/update over updates 2–3; too few samples to resolve a small throughput change. This is not an Xid diagnosis or a sustained heterogeneous run.
 
 ## Batch-one CUDA inference
 

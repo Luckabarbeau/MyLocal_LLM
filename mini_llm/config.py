@@ -441,6 +441,20 @@ def _dual_resolution_from_mapping(value):
     return resolved
 
 
+def native_full_sequence_capacity(config):
+    """Architectural limit for native no-cache scoring, independent of the training window.
+
+    Return None for models without a supported dual-resolution full-sequence path.
+    """
+    dual = getattr(config, 'dual_resolution', None)
+    if not getattr(dual, 'enabled', False):
+        return None
+    mode = getattr(dual, 'compression_mode', None)
+    if mode == 'matrix_pool' or (mode == 'local_sparse' and getattr(config, 'is_model_d', False)):
+        return int(dual.block_size) * int(dual.max_blocks)
+    return None
+
+
 def _coerce_dual_resolution(value):
     if value is None:
         return DualResolutionConfig(enabled=False)

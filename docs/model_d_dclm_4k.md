@@ -2,6 +2,10 @@
 
 Run from the repository root. The RTX 5080 owns AdamW and publishes updated weights; the RTX 5070 Ti accumulates gradients on a separate replica. The [peer profile](../ops/training/heterogeneous/configs/model_d_5070ti_peer_dclm_4k.json) uses this host's CUDA UUIDs and **has no draw cap**. Check the UUIDs and device availability with `nvidia-smi -L` before launch. Keep the peer profile and dataset manifest unchanged on resume. Use separate output paths from Model B and from any smoke run.
 
+Both Model D peer profiles inherit the owner's `--context-length` despite the `4k` filenames. No peer edit is needed. For a deliberate 4K → 8K transition, keep the same profile and dataset and use `--context-length 8192 --allow-nonexact-resume`. Once the checkpoint records the new context, omit `--allow-nonexact-resume` for ordinary resumes. The 256/64 pool retains pending windows at their original offsets and lengths; only fresh draws use the larger sampling limit. Shrinking context with pending draws is rejected.
+
+The 4,096-token short-batch budget can stay unchanged: longer windows run alone. Tokens per update can change even at 262 owner draws. The 4K trials below do not establish 8K VRAM headroom on either GPU.
+
 ## Scratch and resume commands
 
 Define the function from the repository root. These commands use the existing tied 32,768-token tokenizer, BF16 mixed precision, and 4,096-token training context. The production validation/checkpoint intervals are 100/10. Use the current indexed DCLM shards and the same mixture and peer profile on resume.
@@ -56,6 +60,42 @@ The [basic 4K suite](../benchmarks/configs/foundation_capabilities_0097_model_d_
 
 The suite runs after the first completed optimizer update crossing each **500M cumulative supervised-token** milestone. An already running trainer retains its loaded suite. Switch on resume by explicitly passing the basic suite as above, without the previous `--benchmark-output-root`. Its separate history under `benchmarks/results/model_d_4k_500m/` starts at the next threshold above the loaded counter, without backfilling. This leaves the [larger suite](../benchmarks/configs/foundation_capabilities_0097_model_d_4k_no_retrieval.json) and any pending Reasoning V2 attempts intact.
 
+### 8K training with synthetic retrieval and natural text
+
+For the 8K run, replace only the `--benchmark-suite` argument with `--benchmark-suite ./benchmarks/configs/foundation_capabilities_0097_model_d_8k.json`. Do not override the output root with a previous run's path. Switch at a clean resume with no unfinished benchmark event. The new suite starts at the next 500M supervised-token crossing and writes to `benchmarks/results/model_d_8k_500m/`. The original 16 checks and their evaluation windows are unchanged.
+
+`long_retrieval_0097` uses the original eight synthetic project/word facts with two deterministic associations each at 1,000, 4,000, 8,000, 16,000, 24,000 and 32,000 tokens from fact end to query end (96 forward passes). At each distance it covers all 16 source positions modulo the sparse stride. It projects only the last hidden state. The exhaustive and counterfactual checks remain disabled.
+
+[`natural_smoke`](natural_long_context.md) scores the same 128 target tokens in each of nine v1 documents at 4,096, 8,192 and 65,536 tokens of input (27 forward passes). Compare domain-balanced `natural_unknown_ce_4096`, `natural_unknown_ce_8192` and `natural_unknown_ce_65536` in `metrics.csv`. Training overlap is unknown. No standard, full or expanded v2 run is scheduled. This small sample still requires a 65,536-token forward pass; evaluation beyond the training window measures extrapolation, not a change in training context.
+
+In `metrics.csv`, compare `retrieval_ce_8000` (mean negative log probability of the correct answer token over the **full vocabulary**, in nats; lower is better), `retrieval_accuracy_8000` (four choices; chance 25%) and `retrieval_vocab_top1_8000` (full-vocabulary rank 1). Replace `8000` with the desired distance for the other columns. CE is not averaged over filler. Each accuracy changes in increments of 1/16; use multiple milestones to assess trends. The event also includes `report.html`, `retrieval_by_case.csv` and `result.json`.
+
+## Bounded restart on failure (Linux, existing checkpoint only)
+
+Use `train_model.py` directly. Append `--max-restarts 3 --restart-delay 60` to your **full working resume command**. No wrapper, separator or extra trainer process is needed. For the optimized 262-draw run, first use the [256/64 profile and tape switches](#optional-4k-training-optimizations-bounded-dual-gpu-trials) in the function above, then:
+
+```sh
+train_model_d --resume-from ./checkpoints/model_D \
+  --model-d-group-sparse-heads --model-d-group-local-heads \
+  --model-d-pipeline-adamw --model-d-fused-peer-reduce \
+  --model-d-fused-gate-up --model-d-fused-down-swiglu --model-d-fused-temporal-grad \
+  --max-restarts 3 --restart-delay 60
+```
+
+Keep `--activation-checkpoint none --dual-resolution-checkpoint-threshold 10240 --lm-head-chunk 4096` from the full function. Block replay retains fewer activations but costs an extra forward pass. A same-context, same-backend Model D resume with inherited automatic runtime now respects saved overrides; explicitly requesting automatic configuration still recalculates defaults before applying explicit flags.
+
+- Restarts are off by default. A positive limit requires matching `--resume-from` and `--checkpoint-dir` and a separate `--log-file`. The example allows three additional attempts, waiting 60 seconds each. The budget is per invocation and is never saved in the checkpoint.
+- On an exception during training or final saving, the trainer closes its peer and streaming cache, checks the checkpoint, then replaces its own interpreter via `execve` (same PID, fresh Python/CUDA state, identical arguments). The native loader restores the latest published checkpoint; unsaved steps may be replayed and CSVs are not trimmed. Missing or damaged metadata, setup or cleanup errors, intentional stops, hangs and hard process crashes are not retried. No device reset or power changes.
+- With `--log-file ./logs/model_D.csv`, `logs/model_D.restarts.jsonl` records UTC events, attempts, PID, step and best-effort recent kernel watchdog/Xid messages. `logs/model_D.stderr.log` appends failure tracebacks. Peer output stays in its configured log. The sibling `.supervise.lock` excludes other retry-enabled trainers, not a second ordinary launch.
+
+### December 15–16 watchdog investigation
+
+The recorded 7 s Xid 8 timeouts were on PCI `02:00` (peer, 23:02:12), `04:00` (owner, 23:38:59) and `04:00` (owner, 09:33:57 the next day; step 4726, last recorded save 4720). The first followed the fourth/fifth trial files' modification time by 9m35s. This is correlation, not proof of the loaded code or a particular faulting kernel. The last error surfaced during a GPU-to-host RoPE validity check; asynchronous errors can surface after the faulty launch. No corresponding thermal slowdown or hardware power-brake counter increment was observed. The last timeout recurred with the lower peer power setting and stock owner clocks reported by the operator.
+
+Static review found no definite out-of-bounds access or overlap in the aligned fused FFN tiles, temporal gradients, direct GEMMs or compact QKV path. Grouped convolution now routes `_delta`, `_qk_grad` and `_temporal_partials` through the same CuPy current-stream launcher as the fused temporal producer. The launcher pads 1D and 2D grids to the three dimensions required by Triton 3.8's compiled launcher and preserves 3D grids. The previous grid handling predicts a host indexing error, not a timeout. Neither issue is confirmed as the Xid cause: no nondefault model compute stream was established for the failed runs; AdamW's copy streams have event dependencies.
+
+For an approved, isolated endurance control, keep power, topology, shapes, optimizer and data policy fixed. Disable the seven fourth/fifth trial switches **and** `--no-model-d-tuned-ffn-backward` (the existing switch now covers 17 row counts instead of one). This is a conservative control, not a bitwise rollback. Compare time to first Xid over comparable GPU-hours, with automatic retries disabled for the measurement. Record the last completed phase/shape per worker; short parity tests cannot establish endurance. Do not run the experiment against active production paths.
+
 ## Temporal-filter continuation (step 1,030)
 
 The grouped convolution now requires `W_temporal` in every pair. To migrate an **idle, pre-change AdamW** checkpoint to a new staging directory, run `MINI_LLM_BACKEND=numpy .venv/bin/python -m ops.checkpoints.migrate_model_d SOURCE NEW_STAGE`. This is a one-way architecture change, not a weights-only restart. Compare the staged checkpoint with the original before publishing; retain the original independently of `.previous` rotation. The original `checkpoints/model_D.pre_temporal_step1030` needs the pre-change code (`9adbae2`). Do not migrate the current `checkpoints/model_D` again.
@@ -100,6 +140,14 @@ The suite bytes and the old results remain untouched. The new history starts at 
 - Exact packed-document calibration at 4,096 rows gives 1,917.46 expected supervised tokens/draw. The production owner takes 262 draws; the uncapped peer's contribution is timing-dependent. Production measured about 0.97M combined supervised tokens/update, not an exact token budget.
 - Expected **supervised-token** mix: DCLM 30%, FineWeb 2%, FineWeb-Edu 8%, coding 20%, math 7%, long-form/scientific 26%, and Wikipedia/Cosmopedia 7%. The manifest intentionally uses the first 20 of 100 DCLM input files. These are expected token shares, not source-draw probabilities. Keep the tokenizer and manifest fixed on resume.
 - This is DCLM-inspired, not a recipe reproduction. Native Model D has pre-RMSNorm and RoPE but no per-head Q/K normalization, and the native streamed objective is masked next-token cross-entropy without a z-loss term. Neither was added.
+
+### Low VRAM headroom on the desktop GPU
+
+For a controlled launch, prefix the **full** resume command with `MINI_LLM_GPU_MEMORY_TRIM_BELOW_MIB=1024` and keep `--gpu-memory-audit`. The environment setting defaults to `0` (off); it is inherited by the peer unless overridden in its environment. It is not a hard pool limit. The example threshold is below the observed normal ~4 GiB free and above the low-headroom episodes (<512 MiB).
+
+The guard checks driver-free bytes after successful updates on each GPU, not during forward/backward. The owner also checks around the Model D pending-benchmark resume check, at training entry, after validation/checkpointing and after the live suite. Below the threshold, it asks CuPy to release idle device blocks once and measures the result. `still low` means headroom was not restored; live arrays, split blocks with live siblings and other GPU users can limit recovery. The guard cannot prevent a peak OOM inside an update or evaluator. Do not combine it with periodic trims for the initial comparison: a scheduled trim takes precedence.
+
+Compare `before_benchmark_resume_check`, `after_benchmark_resume_check`, `before_training`, `before_live_benchmark`, `after_live_benchmark` and the next `after_training_step` rows in the existing `.gpu_memory.csv`. A `_pressure_trimmed` row is the immediate post-trim reading; compare **reserved** and **live** deltas separately from driver-free bytes. Console audit lines include UTC. With the guard off, `MINI_LLM_GPU_MEMORY_AUDIT_TRAIN_INTERVAL=1` plus `--gpu-memory-audit` collects owner update samples without pressure trims. Checks synchronize at boundaries; pool rebuilding can cost time. Neither setting changes an already running interpreter.
 
 ## Production-shaped peer exchange
 
@@ -203,6 +251,92 @@ B improved 2.29% over A, C improved 2.64%. The C starts reached 31,665 and 31,39
 **Numerics:** both tuned FFN plans ran twice on each GPU; outputs, input gradients and both accumulated gradients matched exactly. The RMSNorm and convolution reductions passed FP64 reference checks (relative L2 limits `2e-6` and `1e-6` respectively). A 5070 Ti whole-model A/C check accumulated three masked batches (1×4096, 3×1280, 2×777) from identical random weights. Losses matched exactly; 128/210 gradient tensors were bitwise equal. Maximum per-tensor relative L2 difference `4.65e-7` (limit `4e-6`), maximum absolute difference `1.86e-8`. The tied head matched exactly before embedding scatter. Repeating the unchanged input embedding scatter alone varied by up to `1.86e-9`.
 
 **Gap to 150:** the target requires 35,063 supervised tok/s, or 3.07 s less per C update at the same token count. Peer drain, reduction and weight publication together accounted for about 1.38% of update time. In a separate all-supervised synthetic test, both GPUs concurrently ran independent complete replicas with the streamed head, accumulating gradients without AdamW or exchange. Sum of per-card rates from ten timed passes after three warmups: 1×4096 **142.07**, 2×2048 **143.84**, 4×1024 **144.86** useful projection TFLOP/s. These are diagnostics, not hard ceilings. Even those dense shapes need faster model computation. At 1×4096, backward alone took 159.1 of 237.9 ms on the 5080 and 171.5 of 256.2 ms on the 5070 Ti. Keep the FP32 attention projection gradients: on the 5070 Ti, a single BF16 QKV weight product had `1.66e-3` relative L2 error versus FP32, and a three-product decomposition took 808 vs 845 µs before charging for splitting.
+
+## Fourth 4K trial: fused FFN and temporal gradients
+
+Keep the third trial's settings, including the uncapped pool256/64 peer, resident tape, private cache consumption, direct FP32 FFN weight-gradient accumulation and tuned backward. The existing tuned option now covers 17 aligned buckets (2,048 through 4,096 rows at intervals of 128) on SM120 with cuBLASLt 130800. It does not force a gate/up input-gradient algorithm. These three fusions and the four fifth-trial optimizations below are **on by default** for Model D CUDA BF16 training with `consumer-gpu`, `gpu-fast` or `auto`. Keep the existing tape and transport settings; the kernels still check device, shape and tape eligibility. No additional flags are needed unless a saved setting disabled an optimization. To re-enable the three fusions explicitly:
+
+```sh
+  --model-d-fused-gate-up --model-d-fused-down-swiglu --model-d-fused-temporal-grad
+```
+
+Leave `--model-d-split-qkv-wgrad` and `--model-d-fused-ffn-tail` off. If a checkpoint enabled either, explicitly pass the corresponding `--no-model-d-...` switch. No changes to the production launcher, architecture, sampling, AdamW or live suite.
+
+- The resident gate/up GEMM writes the BF16 tape and computes SwiGLU from the rounded values without rereading them. The down-gradient GEMM rounds `dH` to BF16 in registers and reconstructs the activation and both derivatives. Only private tapes can be overwritten. At 4,096 rows this avoids writing and rereading 48 MiB of `dH` per FFN. The aligned forward and backward fusions target SM120; unsupported paths keep the existing operators.
+- The convolution backward shares the upstream × historical-input product across coefficient and temporal-filter gradients. It retains the document masks and changes FP32 temporal summation order. Eligible physical row counts are multiples of 64 from 2,048 through 4,096.
+
+**Dual-GPU updates.** Two five-update scratch starts per arm, 262 owner draws, indexed mixture, full CPU-offloaded AdamW. Order A/B/B/A, C/D/D/C, E/F/F/E. Exclude the first update of each start. No Triton/NVRTC builds detected in timed windows. Sum supervised tokens and trainer update seconds, excluding startup, saves, validation and live benchmarks. Peer membership varies with timing. Free memory is sampled, not an allocator guarantee.
+
+| Configuration | Supervised tokens | Seconds | Supervised tok/s | Useful projection TFLOP/s | Min free MiB (5080 / 5070 Ti) |
+|---|---:|---:|---:|---:|---:|
+| A: expanded aligned plans | 7,683,854 | 243.4314 | 31,565 | 135.03 | 1,065 / 3,141 |
+| B: A + split QKV | 7,698,968 | 239.2515 | 32,179 | 137.66 | 1,038 / 3,141 |
+| C: A + fused down and temporal gradients | 7,648,228 | 233.5717 | 32,745 | 140.08 | 1,098 / 2,885 |
+| D: C + split QKV | 7,657,068 | 229.1696 | 33,412 | 142.94 | 1,053 / 3,141 |
+| **E: C + fused gate/up** | **7,645,324** | **228.6957** | **33,430** | **143.01** | **876 / 3,141** |
+| F: E + split QKV (experimental) | 7,663,180 | 224.7501 | 34,096 | 145.86 | 876 / 2,885 |
+
+E is **6.03% faster** than the third trial's 31,529 tok/s; A alone is within run variation. E had 95.16% supervised density and reached 71.3% of the **measured** 200.5 TFLOP/s dense reference. This is not theoretical MFU or sustained production throughput. Only supervised tokens count at 4.278 GFLOP each; padding and replay do not. Reaching 150 requires about 35,064 tok/s or **1.33 s less per E update** at the same token count. Drain, reduction and publication together averaged about 0.465 s/update, insufficient even if completely hidden.
+
+**Full-model checks.** With the standard QKV path and the same random weights, three accumulated masked batches (1×4096, 3×1280, 2×777) gave identical losses with all three fusions off/on. Of 210 gradients, 128 matched bitwise, including all FFN and attention projections. Maximum per-tensor relative L2 difference `1.99e-7` (limit `4e-6`), maximum absolute difference `7.68e-9`. Differences were confined to RMSNorm scales, temporal filters and the tied embedding. A separate one-update dual-GPU scratch save and one-update resume restored all three flags without resupplying them, carried over all 19 pending peer draws, advanced LR from `5e-7` to `1e-6` and advanced supervised total from 920,441 to 1,860,334. Both updates had finite loss and gradient norm. This checks continuation, not bitwise identity of timing-dependent peer workloads.
+
+**Experimental split QKV.** The inverse-RoPE kernel emits a BF16 high part and BF16 residual. Two BF16 products accumulate into FP32 `dWqkv`; `dX` still uses the original high part. Input gradients matched for fixed inputs, but weight gradients differed by `4.47e-6` relative L2. Against sampled FP64, split error was about `4.41e-6` versus `3–4e-7` standard. In a three-update matched synthetic AdamW trial, 6, 2,925 and 38,327 BF16 QKV elements differed after successive updates. By update 3 the maximum layer QKV gradient relative difference was 0.03956 and maximum loss difference `4.97e-4`. No quality equivalence established. F is not a drop-in precision-preserving speedup.
+
+**Model-only diagnostic, E.** Concurrent independent complete replicas, random fully supervised inputs, streamed head and accumulated gradients. CUDA events, three warmups then ten passes per shape. Combined rate is the sum of per-card rates from median total times; stage medians need not sum to the total. No optimizer, sampling or exchange. These figures do not demonstrate 150 TFLOP/s in training.
+
+| Shape | 5080 forward / head / backward / total ms | 5070 Ti forward / head / backward / total ms | Combined useful TFLOP/s |
+|---|---:|---:|---:|
+| 1×4096 | 57.48 / 8.70 / 137.64 / 203.82 | 67.31 / 10.04 / 160.44 / 237.79 | 159.66 |
+| 2×2048 | 56.88 / 8.70 / 135.56 / 201.14 | 66.72 / 10.04 / 158.36 / 235.13 | 161.64 |
+| 4×1024 | 56.45 / 8.70 / 134.17 / 199.32 | 66.58 / 10.09 / 157.49 / 234.16 | 162.74 |
+
+**Irregular FFN tails, not recommended yet.** `--model-d-fused-ffn-tail` extends the enabled FFN fusions to irregular 2,048–4,096 row counts, masking the final 64-row tile as needed. It does not round up weight-gradient reduction lengths or add cuBLASLt descriptors. Both cards passed exact output, tape, input-gradient and repeated weight-gradient checks. Replaying eligible compacted shapes with synthetic indices reduced isolated FFN time 9.4% on the owner and 9.7% on the peer. But a fresh E/tail/tail/E comparison (eight warm updates each, no detected builds) measured **33,404 vs 33,235 tok/s** (142.90 vs 142.18 TFLOP/s). Both arms had 4,116,408 owner supervised tokens, but the peer contributed 3,535,228 vs 3,621,922. Do not infer an end-to-end win.
+
+A separate instrumented pair of starts gave 33,489 vs 33,639 tok/s over three warm updates each. Across the same 453 owner shapes, 54 eligible batches fell from 9.227 to 8.769 s, while 251 unchanged 4,096-row batches rose from 52.105 to 52.493 s. Total owner model time fell only 82.306 → 82.249 s. This does not attribute the variation in unaffected shapes to the tail kernel. The control's backward body accounted for 54.652 s of 86.221 s of trainer time. Prioritize these common shapes over further small-tail tuning.
+
+## Fifth 4K trial: backward kernels and synchronization
+
+Control = fourth trial E, **standard FP32 QKV weight gradients**, no masked FFN tails. The four candidate switches below now default on under the same Model D training profiles as the fourth trial. Resuming an older checkpoint fills only missing settings and may report a non-exact runtime resume once. Saved disables remain in effect unless overridden explicitly. Use `--no-model-d-...` to disable individual optimizations, or all four below to reproduce the fourth-trial control. The positive switches are:
+
+```sh
+  --model-d-wide-down-backward --model-d-shallow-local-dq \
+  --model-d-compact-qkv-dx --model-d-direct-conv-dx
+```
+
+- Eight warps instead of four in the fused down/SwiGLU backward for aligned tuned tiles. The private tape and BF16 rounding points stay the same. The existing 4K down weight-gradient GEMM was already within 1 µs of the best tested cuBLASLt plan on the 5070 Ti.
+- One pipeline stage for the local query gradient on SM120 at 2,048–4,096 physical rows. The local K/V and historical kernels, document checks and attention windows are unchanged.
+- Write the already BF16-rounded QKV input-gradient GEMM result straight to the BF16 input of the fused residual RMSNorm backward. The norm still reduces in FP32. This is not the experimental split weight gradient. Ordinary attention callers still receive FP32 input gradients.
+- Add the dense convolution gradient to the historical-path gradient via FP32 `gemm` with `beta=1`. Restrict to the measured SM120 2,048 and 4,096 row shapes. At 3,840 rows a separate 5080 probe found a relative L2 difference of `4.36e-8`; that shape retains the separate add.
+
+**Numerics.** On the 5070 Ti, the complete model accumulated four masked batches (1×4096, 3×1280, 2×1024, 2×777) from identical weights. All losses and projection gradients matched exactly. 144/210 tensors matched bitwise. Only norm scales and the tied embedding differed, with maximum per-tensor relative L2 `2.11e-7` (limit `4e-6`) and maximum absolute difference `1.12e-8`. Pair input gradients matched exactly on both cards at the three largest shapes.
+
+**Model-only comparison.** Independent concurrent replicas, identical fully supervised inputs, streamed head, no optimizer or exchange. Three warmups and 12 timed passes per arm, alternating order. Medians from CUDA events. Use the same 4.278 GFLOP per supervised token as above.
+
+| Shape | 5080 backward ms, control → candidate | 5070 Ti backward ms | Combined useful TFLOP/s |
+|---|---:|---:|---:|
+| 1×4096 | 137.97 → 136.53 | 161.71 → 160.07 | 158.97 → 160.06 |
+| 2×2048 | 136.08 → 134.69 | 160.25 → 158.74 | 160.47 → 161.55 |
+| 4×1024 | 134.66 → 133.36 | 159.16 → 157.74 | 161.73 → 162.76 |
+
+**Complete updates.** Indexed mixture, 262 owner draws, uncapped pool256/64 peer, full AdamW offload. A/B/B/A then D/C/C/D, five updates per launch, exclude the first each time. No detected builds in measured windows. Rates use summed tokens / summed update seconds; saves, validation and live benchmarks excluded. Free space is sampled, not guaranteed.
+
+| Arm | Supervised tokens | Seconds | Supervised tok/s | Useful TFLOP/s | Min free MiB (5080 / 5070 Ti) |
+|---|---:|---:|---:|---:|---:|
+| A: control | 7,645,606 | 228.8130 | 33,414 | 142.95 | 1,009 / 2,885 |
+| B: four backward switches | 7,654,542 | 228.4607 | 33,505 | 143.33 | 815 / 3,141 |
+| C: separate control | 7,682,839 | 231.4616 | 33,193 | 142.00 | 571 / 3,141 |
+| D: switches + 6 MiB optimizer staging chunks | 7,705,928 | 231.4350 | 33,296 | 142.44 | 571 / 3,141 |
+
+B averaged +0.27% over A, but B's starts ranged from 33,356 to 33,656 tok/s and the reversed comparison changed sign. Each arm had 4,116,408 owner supervised tokens; the peer's contribution varied. B was 95.14% supervised and still needs about 1.27 s/update at the same token count to reach 150. A separate isolated 5080 AdamW sweep found 16 → 6 MiB chunks reduced the median optimizer call from 667 to 635 ms and staging allocation from 112 to 42 MiB. D vs C cannot isolate the staging effect. Keep the 16 MiB profile for now.
+
+**Where the two-card time goes.** Separate instrumented candidate launches, 16 MiB staging. Measured owner wall time around `synchronize_gradients`, AdamW `step` and `finish_step`. The printed `peer_drain_s` stops before export completes. Drain and reduction are **inside** the gradient sync time, not additional costs. Peer compute overlaps owner work and must not be charged again.
+
+| Owner draws | Warm updates | Supervised/update | Update s | Gradient sync s | Publish/ack s | AdamW s | Supervised tok/s | Useful TFLOP/s |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 262 | 4 | 960,365 | 28.743 | 0.409 | 0.163 | 0.669 | 33,412 | 142.94 |
+| 524 | 3 | 1,862,351 | 54.546 | 0.384 | 0.166 | 0.670 | 34,143 | 146.06 |
+
+At 262 draws, gradient sync included 114 ms drain, 143 ms reduction and 152 ms remaining wait/export and bookkeeping. Together with publication this is 1.99% of the update. AdamW is another 2.33%. Subtracting just sync and publication at fixed work gives a hypothetical 145.84 TFLOP/s, not 150. At 524 draws those fixed costs are amortized, but the effective batch and token count per LR step change and the owner had only 354 MiB sampled free. This is a diagnostic, not a production batch recommendation.
 
 ## Initial bounded dual-GPU validation (140 owner draws, before DCLM indexing)
 

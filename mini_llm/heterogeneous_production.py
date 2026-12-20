@@ -262,7 +262,8 @@ def _peer_draw_pool_sizes(config):
 
 class ProductionPeerSession:
     """One owner/anchor plus one independently accumulating native peer."""
-    def __init__(self, trainer, *, config_path, training_state, acknowledge_fork, tokenizer_path):
+    def __init__(self, trainer, *, config_path, training_state, acknowledge_fork, tokenizer_path,
+                 allow_nonexact_resume=False):
         config = json.loads(Path(config_path).read_text())
         if not acknowledge_fork and not training_state.get("heterogeneous_state"):
             raise ValueError("adding a peer changes the training batch; pass --acknowledge-heterogeneous-fork")
@@ -293,7 +294,8 @@ class ProductionPeerSession:
         if type(warmup_count) is not int or warmup_count < 0:
             raise ValueError("peer warmup_microbatches must be a nonnegative integer")
         self.contract = {
-            "version": 1, "peer": config, "owner_batch_size": trainer.batch_size,
+            "version": 1, "peer": {**config, "context_length": peer_context},
+            "owner_batch_size": trainer.batch_size,
             "owner_context_length": trainer.seq_length, "owner_microbatches": trainer.grad_accum_steps,
             "mixture_sha256": trainer.local_mixture_manifest_sha256,
             "normalization": "global_supervised_tokens", "owner_is_anchor": True,
@@ -311,9 +313,18 @@ class ProductionPeerSession:
             previous = saved["contract"]
             previous_context = previous["peer"].get("context_length", previous["owner_context_length"])
             if (pool_sizes is None or len(pending_draws) > pool_sizes[0]
-                    or previous_context != peer_context
                     or previous["mixture_sha256"] != self.contract["mixture_sha256"]):
-                raise ValueError("cannot discard pending peer draws or change their dataset/context")
+                raise ValueError("cannot discard pending peer draws or change their dataset")
+            # Deferred spans retain their sampled offsets and lengths. Only new
+            # draws may use the extra capacity when both contexts grow together.
+            if previous_context != peer_context:
+                if ("context_length" in config or previous_context != previous["owner_context_length"]
+                        or previous_context > peer_context):
+                    raise ValueError("pending peer draws only support context growth with the owner")
+                if not allow_nonexact_resume:
+                    raise ValueError("growing context with pending peer draws requires --allow-nonexact-resume")
+                if any(not 1 <= draw["span"][3] <= previous_context for draw in pending_draws):
+                    raise ValueError("pending peer draw exceeds its saved context")
         if saved and saved["contract"] != self.contract:
             print("WARNING: heterogeneous topology/data contract changed; "
                   "continuing with current settings", flush=True)
@@ -373,7 +384,7 @@ class ProductionPeerSession:
                 train_source_shards=trainer.train_source_shards, val_source_shards=trainer.val_source_shards,
                 source_weights=trainer.source_weights, source_sampling_stats=source_sampling,
                 batch_size=config.get("batch_size", trainer.batch_size),
-                seq_length=config.get("context_length", trainer.seq_length), grad_accum_steps=1,
+                seq_length=peer_context, grad_accum_steps=1,
                 gradient_accumulation_weighting="supervised_tokens", eos_token_id=trainer.eos_token_id,
                 rng_seed=config.get("seed", 104729), optimizer_enabled=False,
                 total_steps=trainer.total_steps, warmup_steps=trainer.scheduler.warmup_steps,

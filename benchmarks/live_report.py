@@ -69,10 +69,15 @@ def summary_metrics(kind, result):
     if kind == 'long_retrieval':
         count = int(result['count'])
         out = {'task_count': count,
+               'long_retrieval_ce': (
+                   -sum(x['correct_logprob'] for x in result['cases'])/count if count else None),
                'long_retrieval_accuracy': (
                    sum(x['correct'] for x in result['cases'])/count if count else None)}
         for d, summary in result['by_distance'].items():
+            logprob = summary.get('mean_correct_logprob')
+            out['retrieval_ce_'+d] = -logprob if logprob is not None else None
             out['retrieval_accuracy_'+d] = summary['accuracy']
+            out['retrieval_vocab_top1_'+d] = summary.get('full_vocab_top1_rate')
             out['retrieval_margin_'+d] = summary['mean_correct_margin']
             out['retrieval_rank_'+d] = summary.get('mean_full_vocab_rank')
             out['retrieval_logprob_'+d] = summary.get('mean_correct_logprob')
@@ -251,6 +256,9 @@ def rebuild_summary_csv(root, config_hash):
         except (OSError, ValueError):
             continue
         if record.get('suite_hash') == config_hash and record.get('status') == 'complete':
+            if record.get('benchmark_type') == 'long_retrieval':
+                columns += tuple(k for k in record.get('summary_metrics', {})
+                                 if k.startswith(('long_retrieval_', 'retrieval_')) and k not in columns)
             if record.get('benchmark_type') == 'natural_long_context_utilization':
                 columns += tuple(f'natural_{status}_{metric}'
                                  for status in ('verified_holdout', 'probable_holdout', 'unknown')
@@ -368,14 +376,18 @@ def long_retrieval_html(result):
            '<h1>Distance-controlled factual retrieval</h1><p>' +
            html.escape(result['warning']) + '</p>',
            '<h2>By-distance metrics</h2><table><tr><th>Distance</th><th>Cases</th>'
-           '<th>Accuracy</th><th>Mean rank</th><th>Median rank</th>'
+           '<th>4-choice accuracy</th><th>Answer CE (nats)</th><th>Vocab top-1</th>'
+           '<th>Mean rank</th><th>Median rank</th>'
            '<th>Geometric mean rank</th><th>Mean log P(correct)</th>'
            '<th>Top-128 fraction</th><th>Skipped</th></tr>']
     for distance, metrics in result['by_distance'].items():
         def fmt(key):
             v = metrics.get(key)
             return '—' if v is None else (f'{v:.4g}' if isinstance(v, float) else str(v))
-        cells = [distance, fmt('count'), fmt('accuracy'), fmt('mean_full_vocab_rank'),
+        logprob = metrics.get('mean_correct_logprob')
+        cells = [distance, fmt('count'), fmt('accuracy'),
+                 '—' if logprob is None else f'{-logprob:.4g}', fmt('full_vocab_top1_rate'),
+                 fmt('mean_full_vocab_rank'),
                  fmt('median_full_vocab_rank'), fmt('geomean_full_vocab_rank'),
                  fmt('mean_correct_logprob'), fmt('full_vocab_top128_rate'),
                  fmt('skipped_cases')]
@@ -399,7 +411,7 @@ def long_retrieval_case_csv(result, destination):
             'measured_distance_tokens','prompt_tokens','source_answer_position',
             'source_answer_phase_mod16','sparse_phase','model_b_full_sequence',
             'history_path_active','fact_in_historical_store','answer','prediction',
-            'correct','correct_rank','full_vocab_rank','correct_logprob',
+            'correct','correct_rank','full_vocab_rank','correct_logprob','cross_entropy',
             'correct_probability','correct_margin','relative_choice_probability',
             'counterfactual_replacement','counterfactual_follows_replacement',
             'counterfactual_original_answer_logprob_change']
@@ -408,6 +420,7 @@ def long_retrieval_case_csv(result, destination):
         writer.writeheader()
         for row in result['cases']:
             flat = {key: row.get(key) for key in keys}
+            flat['cross_entropy'] = -row['correct_logprob']
             control = row.get('counterfactual', {})
             flat['counterfactual_replacement'] = control.get('replacement')
             flat['counterfactual_follows_replacement'] = control.get('follows_replacement')

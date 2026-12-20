@@ -59,6 +59,29 @@ def test_audit_records_live_reserved_and_driver_free(monkeypatch, tmp_path, caps
     assert [row['phase'] for row in rows] == ['before_checkpoint_save', 'after_validation_pool_trim']
 
 
+def test_pressure_audit_preserves_before_and_after_samples(monkeypatch, tmp_path, capsys):
+    pool = FakePool()
+    free = iter([1024 * 1024**2 - 1, 1224 * 1024**2])
+    monkeypatch.setattr(train_extended, 'xp', SimpleNamespace(
+        get_default_memory_pool=lambda: pool,
+        cuda=SimpleNamespace(runtime=SimpleNamespace(memGetInfo=lambda: (next(free), 16 * 1024**3))),
+    ))
+    syncs = []
+    monkeypatch.setattr(train_extended, 'synchronize', lambda: syncs.append(1))
+    trainer = _trainer(tmp_path)
+    trainer.gpu_memory_trim_below_mib = 1024
+    trainer._gpu_memory_boundary('after_live_benchmark', check_pressure=True)
+    assert pool.trim_count == 1 and syncs == [1]
+    with (tmp_path / 'test_run.gpu_memory.csv').open() as handle:
+        rows = list(csv.DictReader(handle))
+    assert [r['phase'] for r in rows] == ['after_live_benchmark', 'after_live_benchmark_pressure_trimmed']
+    assert [r['trimmed'] for r in rows] == ['0', '1']
+    assert [float(r['cupy_live_mib']) for r in rows] == [100, 100]
+    assert [float(r['cupy_idle_mib']) for r in rows] == [200, 0]
+    assert float(rows[1]['device_free_mib']) == 1224
+    assert 'recovered' in capsys.readouterr().out
+
+
 def test_disabled_audit_does_not_call_cuda(monkeypatch, tmp_path):
     t = _trainer(tmp_path, enabled=False)
     monkeypatch.setattr(train_extended, 'xp', SimpleNamespace(

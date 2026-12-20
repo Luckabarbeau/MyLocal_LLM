@@ -4,9 +4,11 @@ from operator import index
 import os
 
 from mini_llm.backend import BACKEND_NAME, is_bfloat16_dtype, xp
+from mini_llm.diagnostics.gpu_progress import current_progress
 from mini_llm.ops.experts import (
     _down_projection_wgrad,
     _fused_packed_swiglu,
+    _fused_swiglu_enabled,
     _fused_swiglu_backward,
     _fused_swiglu_forward,
 )
@@ -78,16 +80,32 @@ class PackedDenseFFN:
 
     def __init__(self, d_model, d_ff, input_std, output_std, rng,
                  name="dense_ffn", dtype="float32", chunk_tokens=4096):
+        self.name = name
         self.d_model = index(d_model)
         self.d_ff = index(d_ff)
         self.chunk_tokens = index(chunk_tokens)
         self.tuned_backward = os.environ.get('MINI_LLM_MODEL_D_TUNED_FFN_BACKWARD') == '1'
+        self.fused_down_swiglu = os.environ.get('MINI_LLM_MODEL_D_FUSED_DOWN_SWIGLU') == '1'
+        self.wide_down_backward = os.environ.get('MINI_LLM_MODEL_D_WIDE_DOWN_BACKWARD') == '1'
+        self.fused_ffn_tail = (os.environ.get('MINI_LLM_MODEL_D_FUSED_FFN_TAIL') == '1'
+                               and BACKEND_NAME == 'cupy' and not xp.cuda.runtime.is_hip
+                               and xp.cuda.Device().compute_capability == '120')
         self.direct_wgrad = (BACKEND_NAME == "cupy" and not xp.cuda.runtime.is_hip
                              and os.environ.get("MINI_LLM_MODEL_D_DIRECT_FFN_WGRAD", "0") == "1")
         self.packed_swiglu_bwd = (BACKEND_NAME == "cupy" and not xp.cuda.runtime.is_hip
                                   and os.environ.get("MINI_LLM_MODEL_D_PACKED_SWIGLU_BWD", "0") == "1")
         self.fused_packed_swiglu = (BACKEND_NAME == "cupy" and not xp.cuda.runtime.is_hip
                                    and os.environ.get("MINI_LLM_MODEL_D_FUSED_PACKED_SWIGLU", "0") == "1")
+        self.fused_gate_up = (self.fused_packed_swiglu and d_model == 1024 and d_ff == 6144
+                              and os.environ.get('MINI_LLM_MODEL_D_FUSED_GATE_UP') == '1'
+                              and xp.cuda.Device().compute_capability == '120')
+        self.fused_gate_up_no_tape = (self.fused_gate_up and self.chunk_tokens == 4096
+                                      and os.environ.get('MINI_LLM_MODEL_D_FUSED_GATE_UP_NO_TAPE') == '1')
+        # All 32 projections coexist until backward. Separate 54/75/90 MiB
+        # blocks cannot merge to satisfy a subsequent 96 MiB pool request.
+        self.bucket_4k_tape = (self.fused_gate_up and self.chunk_tokens == 4096
+                               and os.environ.get('MINI_LLM_SHORT_BATCH_TOKENS') == '4096'
+                               and os.environ.get('MINI_LLM_ACTIVATION_CHECKPOINT', 'none') == 'none')
         self.direct_tile_output = (BACKEND_NAME == "cupy" and not xp.cuda.runtime.is_hip
                                    and os.environ.get("MINI_LLM_MODEL_D_DIRECT_FFN_TILE_OUTPUT", "0") == "1")
         if min(self.d_model, self.d_ff, self.chunk_tokens) <= 0:
@@ -138,14 +156,40 @@ class PackedDenseFFN:
         cache = {"x": x_2d, "active_rows": rows} if return_cache else None
         count = x_2d.shape[0] if rows is None else rows.size
         retain_projection = return_cache and count <= self.chunk_tokens
+        # Bucket storage, never computation. Keep tiny groups and replay tiles exact-sized.
+        bucket = (self.bucket_4k_tape and retain_projection and 2048 <= count < 4096
+                  and is_bfloat16_dtype(x_2d.dtype) and x_2d.dtype == self.W_gate_up.data.dtype)
         tiled_gate_up = None
         if return_cache and not retain_projection and (retain_tiled_gate_up or tiled_gate_up_budget_bytes):
             tiled_gate_up = cache['tiled_gate_up'] = []
         y = self._output_buffer(x_2d, rows)
         direct = y is not None
+        progress = current_progress.get()
+        # Multi-tile replay rebuilds gate/up in backward. Never bypass a requested
+        # projection cache, including a partially retained list of tiles.
+        no_tape = self.fused_gate_up_no_tape and count > self.chunk_tokens and tiled_gate_up is None
+        resident = retain_projection and 2048 <= count <= 4096 and (count % 128 == 0 or self.fused_ffn_tail)
         for tile in self._tiles(x_2d.shape[0], rows):
-            packed = x_2d[tile] @ self.W_gate_up.data
-            act = _fused_packed_swiglu(packed) if self.fused_packed_swiglu else None
+            inputs = x_2d[tile]
+            if (self.fused_gate_up and (resident or (no_tape and inputs.shape[0] == 4096))
+                    and inputs.flags.c_contiguous and self.W_gate_up.data.flags.c_contiguous
+                    and inputs.dtype == self.W_gate_up.data.dtype and is_bfloat16_dtype(inputs.dtype)
+                    and _fused_swiglu_enabled(inputs.dtype)):
+                from mini_llm.ops.triton_packed_dense_ffn import gate_up
+                if progress is not None:
+                    progress.mark('triton_gate_up_no_tape' if no_tape else 'triton_gate_up',
+                                  ffn=self.name, tile_rows=inputs.shape[0])
+                packed, act = gate_up(inputs, self.W_gate_up.data, bucket_4k=bucket, store_packed=not no_tape)
+            else:
+                if progress is not None:
+                    progress.mark('matmul_gate_up', ffn=self.name, tile_rows=inputs.shape[0])
+                if bucket:
+                    packed = xp.empty((4096, 2 * self.d_ff), dtype=inputs.dtype)[:count]
+                    xp.matmul(inputs, self.W_gate_up.data, out=packed)
+                else:
+                    packed = inputs @ self.W_gate_up.data
+                act = _fused_packed_swiglu(packed) if self.fused_packed_swiglu else None
+            del inputs
             if act is None:
                 act = _swiglu(*self._split(packed))
             if direct:
@@ -223,31 +267,52 @@ class PackedDenseFFN:
     def _backward_tile(self, x, dy, packed, accumulate, cuda_context, *, consume_projection=False, output=None):
         if is_bfloat16_dtype(self.W_down.data.dtype):
             dy = dy.astype(self.W_down.data.dtype, copy=False)
+        progress = current_progress.get()
         private_projection = packed is None or consume_projection
         if packed is None:
             packed = x @ self.W_gate_up.data
         gate, up = self._split(packed)
         dh = act = d_gate_up = plans = None
         if accumulate and self.fused_packed_swiglu and is_bfloat16_dtype(packed.dtype):
+            tail = False
             if self.tuned_backward and cuda_context is not None and private_projection:
-                from mini_llm.ops.cublaslt_ffn import backward_plans
-                plans = backward_plans(x, dy, packed, self.W_down.data, self.W_gate_up.grad)
-            if plans is not None:
-                dh = xp.empty((x.shape[0], self.d_ff), dtype=x.dtype)
-                plans[0](self.W_down.data, dy, dh)
+                from mini_llm.ops.cublaslt_ffn import backward_plans, backward_tile_device
+                if self.fused_ffn_tail and x.shape[0] % 128:
+                    # Only the pointwise epilogue's GEMM can mask rows. Keep both
+                    # weight reductions at the exact, unpadded contraction length.
+                    tail = backward_tile_device(x, dy, packed, self.W_down.data, self.W_gate_up.grad) is not None
+                else:
+                    plans = backward_plans(x, dy, packed, self.W_down.data, self.W_gate_up.grad)
+            if (plans is not None or tail) and self.fused_down_swiglu and _fused_swiglu_enabled(packed.dtype):
+                from mini_llm.ops.triton_packed_dense_ffn import consume_down_swiglu
+                wide = self.wide_down_backward and plans is not None
+                if progress is not None:
+                    progress.mark('triton_down_swiglu_wide' if wide else 'triton_down_swiglu',
+                                  ffn=self.name, tile_rows=x.shape[0])
+                act = consume_down_swiglu(dy, self.W_down.data, packed, wide=wide)
+                d_gate_up = packed
             else:
-                dh = dy @ self.W_down.data.T
-            destination = packed if private_projection else xp.empty_like(packed)
-            act = _fused_packed_swiglu(packed, dh=dh, out_grad=destination)
-            if act is not None:
-                d_gate_up = destination
-            del destination
+                if progress is not None:
+                    progress.mark('cublaslt_dh' if plans is not None else 'matmul_dh',
+                                  ffn=self.name, tile_rows=x.shape[0])
+                if plans is not None:
+                    dh = xp.empty((x.shape[0], self.d_ff), dtype=x.dtype)
+                    plans[0](self.W_down.data, dy, dh)
+                else:
+                    dh = dy @ self.W_down.data.T
+                destination = packed if private_projection else xp.empty_like(packed)
+                act = _fused_packed_swiglu(packed, dh=dh, out_grad=destination)
+                if act is not None:
+                    d_gate_up = destination
+                del destination
         if accumulate:
             if act is None:
                 act = _swiglu(gate, up)
+            if progress is not None:
+                progress.mark('down_wgrad', ffn=self.name, tile_rows=x.shape[0])
             _accumulate_wgrad(self.W_down, act, dy, down=True, cuda_context=cuda_context)
             del act
-        if dh is None:
+        if dh is None and d_gate_up is None:
             dh = dy @ self.W_down.data.T
         if d_gate_up is None and self.packed_swiglu_bwd and is_bfloat16_dtype(dh.dtype):
             # A private projection has no other consumer after dW_down.

@@ -133,6 +133,42 @@ def test_fused_dispatch_tiles_and_checkpoint_replay(monkeypatch):
     np.testing.assert_array_equal(short_tape["gate_up"], gate_up)
 
 
+def test_full_tile_no_tape_dispatch_and_replay(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    layer, _ = _pair(4096)
+    assert not layer.fused_gate_up_no_tape
+    rng = np.random.default_rng(81)
+    x, dy = (rng.normal(size=(8195, 4)).astype(np.float32) for _ in range(2))
+    expected, cache = layer.forward(x)
+    dx = layer.backward(dy, cache)
+    grads = [p.grad.copy() for p in layer.parameters()]
+    layer.zero_grad()
+    calls = []
+
+    def gate_up(inputs, weight, *, bucket_4k, store_packed):
+        assert inputs.shape[0] == 4096 and not bucket_4k and not store_packed
+        calls.append(inputs.shape[0])
+        return None, packed_dense_ffn._swiglu(*layer._split(inputs @ weight))
+
+    monkeypatch.setitem(sys.modules, 'mini_llm.ops.triton_packed_dense_ffn', SimpleNamespace(gate_up=gate_up))
+    monkeypatch.setattr(packed_dense_ffn, 'is_bfloat16_dtype', lambda dtype: True)
+    monkeypatch.setattr(packed_dense_ffn, '_fused_swiglu_enabled', lambda dtype: True)
+    layer.fused_gate_up = layer.fused_gate_up_no_tape = True
+    actual, cache = layer.forward(x)
+    assert calls == [4096, 4096] and set(cache) == {'x', 'active_rows'}
+    np.testing.assert_array_equal(actual, expected)
+    np.testing.assert_array_equal(layer.backward(dy, cache), dx)
+    for p, want in zip(layer.parameters(), grads):
+        np.testing.assert_array_equal(p.grad, want)
+    np.testing.assert_array_equal(layer.forward(x, return_cache=False), expected)
+    assert len(calls) == 4
+    _, retained = layer.forward(x, tiled_gate_up_budget_bytes=4096 * 14 * 4)
+    assert len(calls) == 4
+    assert [v is not None for v in retained['tiled_gate_up']] == [True, False, False]
+
+
 def test_finite_difference_input_and_each_logical_weight():
     packed, _ = _pair(3, "float64")
     x, dy = (a.copy() for a in _inputs("float64"))

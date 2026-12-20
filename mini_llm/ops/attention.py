@@ -397,8 +397,8 @@ def _fused_inverse_rope_pack_bf16(dq, dk, dv, rope_cache, *, seq_len, d_head):
     return out
 
 
-def _prepare_inverse_rope_pack_tiles(dq, dk, dv, q_rope, k_rope, *, chunk_tokens):
-    """Reuse a tile for the FP32 weight-gradient and BF16 input-gradient operands."""
+def _prepare_inverse_rope_pack_tiles(dq, dk, dv, q_rope, k_rope, *, chunk_tokens, split_wgrad=False):
+    """Pack the full FP32 gradient (or BF16 rounding residual) and BF16 dX operand."""
     if BACKEND_NAME != 'cupy' or xp.cuda.runtime.is_hip:
         return None
     if any(a.shape != dq.shape or a.dtype != xp.float32 or not a.flags.c_contiguous for a in (dq, dk, dv)):
@@ -413,14 +413,20 @@ def _prepare_inverse_rope_pack_tiles(dq, dk, dv, q_rope, k_rope, *, chunk_tokens
             or cos.shape[1:] != (seq_len, 1, d_head // 2)
             or not all(is_bfloat16_dtype(a.dtype) and a.flags.c_contiguous for a in (cos, sin))):
         return None
-    kernel = getattr(_prepare_inverse_rope_pack_tiles, '_kernel', None)
+    cache_key = '_split_kernel' if split_wgrad else '_kernel'
+    kernel = getattr(_prepare_inverse_rope_pack_tiles, cache_key, None)
     if kernel is None:
         kernel = xp.RawKernel(r'''
         #include <cuda_bf16.h>
+        #ifdef SPLIT_WGRAD
+        using grad_t = __nv_bfloat16;
+        #else
+        using grad_t = float;
+        #endif
         extern "C" __global__ void inverse_rope_pack_qkv_dual(
             const float* q, const float* k, const float* v,
             const __nv_bfloat16* cos, const __nv_bfloat16* sin,
-            float* hi, __nv_bfloat16* lo,
+            grad_t* grad, __nv_bfloat16* compute,
             int rows, int seq, int offset, int factor_batches, int width, int head_dim) {
             const int pairs = width / 2;
             const int i = blockIdx.x * blockDim.x + threadIdx.x;
@@ -438,26 +444,35 @@ def _prepare_inverse_rope_pack_tiles(dq, dk, dv, q_rope, k_rope, *, chunk_tokens
                 const float a = values[p], b = values[p+1];
                 const float first = branch < 2 ? a*c + b*s : a;
                 const float second = branch < 2 ? -a*s + b*c : b;
-                hi[out] = first;
-                hi[out+1] = second;
-                lo[out] = __float2bfloat16_rn(first);
-                lo[out+1] = __float2bfloat16_rn(second);
+                const auto a16 = __float2bfloat16_rn(first);
+                const auto b16 = __float2bfloat16_rn(second);
+                compute[out] = a16;
+                compute[out+1] = b16;
+                #ifdef SPLIT_WGRAD
+                grad[out] = __float2bfloat16_rn(first - __bfloat162float(a16));
+                grad[out+1] = __float2bfloat16_rn(second - __bfloat162float(b16));
+                #else
+                grad[out] = first;
+                grad[out+1] = second;
+                #endif
             }
         }
-        ''', 'inverse_rope_pack_qkv_dual', options=('--std=c++11',))
-        _prepare_inverse_rope_pack_tiles._kernel = kernel
+        ''', 'inverse_rope_pack_qkv_dual',
+            options=('--std=c++11', '-DSPLIT_WGRAD') if split_wgrad else ('--std=c++11',))
+        setattr(_prepare_inverse_rope_pack_tiles, cache_key, kernel)
     shape = (min(batch * seq_len, chunk_tokens), 3 * width)
-    hi, lo = xp.empty(shape, dtype=xp.float32), xp.empty(shape, dtype=cos.dtype)
+    grad = xp.empty(shape, dtype=cos.dtype if split_wgrad else xp.float32)
+    compute = xp.empty(shape, dtype=cos.dtype)
 
     def pack(start, stop):
         count = stop - start
         blocks = (count * (width // 2) + 255) // 256
         kernel((blocks,), (256,), (
-            dq, dk, dv, cos, sin, hi, lo,
+            dq, dk, dv, cos, sin, grad, compute,
             np.int32(count), np.int32(seq_len), np.int32(start),
             np.int32(cos.shape[0]), np.int32(width), np.int32(d_head),
         ))
-        return hi[:count], lo[:count]
+        return grad[:count], compute[:count]
 
     return pack
 

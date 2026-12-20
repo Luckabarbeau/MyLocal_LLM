@@ -1,0 +1,297 @@
+{
+  "suite_name": "foundation_capabilities_0097_model_d_8k",
+  "version": 1,
+  "output_root": "./benchmarks/results/model_d_8k_500m",
+  "on_error": "raise",
+  "benchmarks": [
+    {
+      "id": "wikitext_1024",
+      "type": "wikitext",
+      "enabled": true,
+      "every_supervised_tokens": 500000000,
+      "parameters": {
+        "data": "../benchmarks/wikitext-2-raw/wiki.test.raw",
+        "context_length": 1024,
+        "stride": 1024,
+        "document_mode": "continuous"
+      }
+    },
+    {
+      "id": "wikitext_4096",
+      "type": "wikitext",
+      "enabled": true,
+      "every_supervised_tokens": 500000000,
+      "parameters": {
+        "data": "../benchmarks/wikitext-2-raw/wiki.test.raw",
+        "context_length": 4096,
+        "stride": 4096,
+        "document_mode": "continuous"
+      }
+    },
+    {
+      "id": "ptb_1024",
+      "type": "corpus",
+      "enabled": true,
+      "every_supervised_tokens": 500000000,
+      "parameters": {
+        "data": "../benchmarks/ptb/ptb.test.txt",
+        "data_format": "text",
+        "dataset_name": "Penn Treebank test",
+        "context_length": 1024,
+        "stride": 1024,
+        "batch_size": 4
+      }
+    },
+    {
+      "id": "pg19_4096",
+      "type": "corpus",
+      "enabled": true,
+      "every_supervised_tokens": 500000000,
+      "parameters": {
+        "data": "../benchmarks/pg19-test/pg19_test.jsonl",
+        "data_format": "jsonl",
+        "text_field": "text",
+        "dataset_name": "PG-19 test",
+        "context_length": 4096,
+        "stride": 4096,
+        "batch_size": 1,
+        "max_tokens": 262144
+      }
+    },
+    {
+      "id": "c4_validation_4096",
+      "type": "corpus",
+      "enabled": true,
+      "every_supervised_tokens": 500000000,
+      "parameters": {
+        "data": "../benchmarks/c4-validation/c4_validation_first_5000.jsonl",
+        "data_format": "jsonl",
+        "text_field": "text",
+        "dataset_name": "C4 validation fixed 5000",
+        "context_length": 4096,
+        "stride": 4096,
+        "batch_size": 1,
+        "max_tokens": 262144
+      }
+    },
+    {
+      "id": "lambada_openai",
+      "type": "lambada",
+      "enabled": true,
+      "every_supervised_tokens": 500000000,
+      "parameters": {
+        "data": "../benchmarks/lambada-openai/lambada_test_en.jsonl",
+        "text_field": "text",
+        "context_length": 4096
+      }
+    },
+    {
+      "id": "generation_quick",
+      "type": "generation",
+      "enabled": true,
+      "every_supervised_tokens": 500000000,
+      "parameters": {
+        "prompt_suite": "benchmarks/generation_prompts_v1.json",
+        "seeds": [
+          42
+        ],
+        "strategies": [
+          "greedy",
+          "top-k"
+        ],
+        "max_new_tokens": 128,
+        "temperature": 0.8,
+        "top_k": 40,
+        "use_kv_cache": true,
+        "max_context": 512,
+        "print_generations": false,
+        "prompt_ids": [
+          "code_python_short",
+          "code_cpp_short",
+          "math_general_medium",
+          "science_fluids_medium",
+          "story_fantasy_medium"
+        ]
+      }
+    },
+    {
+      "id": "reference_token_only_0095",
+      "type": "reference_continuation",
+      "enabled": true,
+      "every_supervised_tokens": 500000000,
+      "parameters": {
+        "references": "benchmarks/tasks/reference_texts_v2.json",
+        "top_k_predictions": 10,
+        "cutoffs": [],
+        "generation_tokens": 0,
+        "seeds": [],
+        "strategy": "top-k",
+        "temperature": 0.8,
+        "top_k": 40,
+        "max_context": 4096,
+        "use_kv_cache": true,
+        "branch_top_k": 0
+      }
+    },
+    {
+      "id": "reference_full_0095",
+      "type": "reference_continuation",
+      "enabled": true,
+      "every_supervised_tokens": 500000000,
+      "parameters": {
+        "references": "benchmarks/tasks/reference_texts_v2.json",
+        "top_k_predictions": 10,
+        "cutoffs": [
+          0.25,
+          0.5,
+          0.75
+        ],
+        "generation_tokens": 96,
+        "seeds": [
+          42
+        ],
+        "strategy": "top-k",
+        "temperature": 0.8,
+        "top_k": 40,
+        "max_context": 512,
+        "use_kv_cache": true,
+        "branch_top_k": 3
+      }
+    },
+    {
+      "id": "python_syntax",
+      "type": "python_code",
+      "enabled": true,
+      "every_supervised_tokens": 500000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/python_basic_0095.json",
+        "run_tests": false,
+        "max_new_tokens": 160,
+        "seeds": [
+          42
+        ],
+        "strategy": "greedy",
+        "use_kv_cache": true
+      }
+    },
+    {
+      "id": "python_correctness",
+      "type": "python_code",
+      "enabled": true,
+      "every_supervised_tokens": 500000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/python_basic_0095.json",
+        "run_tests": true,
+        "max_new_tokens": 160,
+        "seeds": [
+          42
+        ],
+        "strategy": "greedy",
+        "use_kv_cache": true
+      }
+    },
+    {
+      "id": "cpp_code",
+      "type": "cpp_code",
+      "enabled": true,
+      "every_supervised_tokens": 500000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/cpp_basic_0095.json",
+        "run_tests": true,
+        "max_new_tokens": 192,
+        "seeds": [
+          42
+        ],
+        "strategy": "greedy",
+        "use_kv_cache": true
+      }
+    },
+    {
+      "id": "math_basic",
+      "type": "math",
+      "enabled": true,
+      "every_supervised_tokens": 500000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/math_basic_0095.json",
+        "scoring": "mean",
+        "max_context": 4096
+      }
+    },
+    {
+      "id": "logic_basic",
+      "type": "logic",
+      "enabled": true,
+      "every_supervised_tokens": 500000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/logic_basic_0095.json",
+        "scoring": "mean",
+        "max_context": 4096
+      }
+    },
+    {
+      "id": "terminal_basic",
+      "type": "terminal",
+      "enabled": true,
+      "every_supervised_tokens": 500000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/terminal_basic_0095.json",
+        "seeds": [
+          42
+        ],
+        "max_new_tokens": 48,
+        "strategy": "greedy",
+        "use_kv_cache": true,
+        "max_context": 4096
+      }
+    },
+    {
+      "id": "narrative_basic",
+      "type": "narrative",
+      "enabled": true,
+      "every_supervised_tokens": 500000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/narrative_basic_0095.json",
+        "seeds": [
+          42
+        ],
+        "max_new_tokens": 96,
+        "strategy": "top-k",
+        "use_kv_cache": true,
+        "max_context": 4096
+      }
+    },
+    {
+      "id": "long_retrieval_0097",
+      "type": "long_retrieval",
+      "enabled": true,
+      "every_supervised_tokens": 500000000,
+      "parameters": {
+        "tasks": "benchmarks/tasks/long_retrieval_0097.json",
+        "distances": [
+          1000,
+          4000,
+          8000,
+          16000,
+          24000,
+          32000
+        ],
+        "include_counterfactual": false,
+        "skip_unsupported_distances": true,
+        "repetitions": 2
+      }
+    },
+    {
+      "id": "natural_smoke",
+      "type": "natural_long_context_utilization",
+      "enabled": true,
+      "every_supervised_tokens": 500000000,
+      "parameters": {
+        "manifest": "benchmarks/datasets/natural_long_context/v1/manifest.json",
+        "tier": "smoke",
+        "contexts": [4096, 8192, 65536],
+        "allow_native_context_extension": true
+      }
+    }
+  ],
+  "required": []
+}

@@ -98,6 +98,110 @@ def test_exact_roundtrip_deep_copies_and_latest_failure(trainer, tmp_path):
     assert second != path
 
 
+def test_progress_ring_only_counts_successful_reads(trainer, tmp_path, monkeypatch):
+    from mini_llm.diagnostics.gpu_progress import GPUProgress, current_progress
+    from mini_llm.ops import rope
+
+    stream = SimpleNamespace(ptr=19)
+    progress = GPUProgress(lambda: stream, 16384)
+    token = current_progress.set(progress)
+    try:
+        progress.begin_update(42)
+        for group in range(1, 41):
+            progress.begin_batch(group)
+            rope.prepare_rope_positions(np.arange(3), d_head=4)
+            progress.mark('triton_down_swiglu_wide', ffn='conv', tile_rows=4096)
+        assert len(progress.syncs) == 32 and len(progress.dispatches) == 4
+        assert progress.syncs[0]['execution_batch'] == 9
+        assert progress.syncs[-1]['stream'] == 19
+        last = progress.syncs[-1]
+        rope.prepare_rope_positions(np.array([], dtype=np.int32), d_head=4)
+        with pytest.raises(ValueError, match='non-negative'):
+            rope.prepare_rope_positions(np.array([-1]), d_head=4)
+        broken = SimpleNamespace(asarray=np.asarray, any=lambda _: pytest.fail('unexpected second read'))
+        def timeout(_):
+            broken.any = lambda _: pytest.fail('unexpected second read')
+            raise RuntimeError('device unavailable')
+        broken.any = timeout
+        monkeypatch.setattr(rope, 'xp', broken)
+        with pytest.raises(RuntimeError, match='device unavailable'):
+            rope.prepare_rope_positions(np.arange(3), d_head=4)
+        assert progress.syncs[-1] is last
+        progress.get_stream = lambda: timeout(None)
+        progress.mark('rope_positions_validated')
+        assert progress.errors == 1 and progress.syncs[-1] is last
+    finally:
+        current_progress.reset(token)
+
+
+def test_model_d_progress_failure_bundle(trainer, tmp_path, monkeypatch, capsys):
+    from datetime import datetime, timezone
+    from mini_llm.backend import BACKEND_NAME
+    from mini_llm.blocks import packed_dense_ffn
+    from mini_llm.diagnostics.gpu_progress import current_progress
+    from mini_llm.model.decoder_lm import DecoderLanguageModel
+    from mini_llm.ops.dual_resolution_attention import build_dual_resolution_metadata
+    from test_model_d import _tiny
+
+    if BACKEND_NAME != 'numpy':
+        pytest.skip('CPU fault injection')
+    trainer.model = model = DecoderLanguageModel(_tiny(), rng_seed=9)
+    directory = tmp_path / 'progress'
+    monkeypatch.setenv('MINI_LLM_FAILURE_CAPTURE_DIR', str(directory))
+    # Only the recorder sees a simulated stream. The whole pair graph runs on CPU.
+    cuda = SimpleNamespace(runtime=SimpleNamespace(is_hip=False),
+                           get_current_stream=lambda: SimpleNamespace(ptr=17))
+    backend = SimpleNamespace(xp=SimpleNamespace(cuda=cuda))
+    monkeypatch.setattr(fc, 'sys', SimpleNamespace(modules={'mini_llm.backend': backend}))
+    tokens = np.arange(16, dtype=np.int32).reshape(2, 8)
+    meta = build_dual_resolution_metadata(tokens, eos_token_id=36, block_size=2)
+    meta['dense_ffn_active_rows'] = np.arange(13)
+    original = packed_dense_ffn._accumulate_wgrad
+    error = RuntimeError('simulated down wgrad error')
+
+    def fail(weight, *args, **kwargs):
+        if weight is model.blocks[1].conv_ffn.W_down:
+            raise error
+        return original(weight, *args, **kwargs)
+
+    @fc.capture_training_failures
+    def run(self):
+        batch(self._failure_capture, self, 69, inputs=tokens)
+        logits, cache = model.forward(tokens, dual_resolution_metadata=meta)
+        model.backward(np.ones_like(logits), cache)
+
+    run(trainer)
+    assert current_progress.get() is None and not directory.exists()
+    monkeypatch.setattr(packed_dense_ffn, '_accumulate_wgrad', fail)
+    trainer.step += 1
+    with pytest.raises(RuntimeError) as caught:
+        run(trainer)
+    assert caught.value is error and current_progress.get() is None
+    path, = directory.glob('*.failure-*')
+    manifest, _ = fc.load_failure_capture(path)
+    assert manifest['limits']['retained_bytes'] <= manifest['limits']['max_bytes']
+    progress = manifest['gpu_progress']
+    sync = progress['completed_syncs'][-1]
+    attempt = progress['ffn_attempts'][-1]
+    assert sync['operation'] == 'rope_positions_validated' and sync['phase'] == 'forward'
+    assert attempt['operation'] == 'down_wgrad' and attempt['phase'] == 'backward'
+    assert attempt['ffn'] == 'blocks.1.convolution.dense_ffn'
+    assert sync['pair'] == attempt['pair'] == 'blocks.1'
+    assert sync['physical_rows'] == 16 and sync['active_rows'] == 13
+    assert sync['stream'] == 17 and sync['execution_batch'] == 69 and sync['trainer_step'] == 8
+    assert sync['monotonic_ns'] <= attempt['monotonic_ns'] <= progress['exception_monotonic_ns']
+    assert not progress['recording_errors']
+    capsys.readouterr()
+    sec, ns = divmod(sync['time_ns'], 10**9)
+    when = datetime.fromtimestamp(sec + 1, timezone.utc).replace(microsecond=ns // 1000)
+    assert fc.main([str(path), '--watchdog-time', when.isoformat()]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert 999.999 <= result['sync_to_watchdog_ms'] <= 1000
+    assert result['last_ffn_attempt'] == attempt
+    with pytest.raises(SystemExit):
+        fc.main([str(path), '--watchdog-time', '2026-12-17T20:56:04'])
+
+
 def test_entry_ring_latest_failed_batch(trainer, tmp_path):
     capture = recorder(trainer, tmp_path, max_batches=2)
     for i in range(5):

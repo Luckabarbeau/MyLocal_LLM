@@ -33,6 +33,18 @@ from mini_llm.ops.hierarchical_memory import (
 from mini_llm.performance_profiler import performance_scope
 
 
+def _model_d_split_replay_count(pairs, checkpoint_bytes, *, offloaded):
+    # A long batch can fall back to GPU-only replay if the pinned arena won't fit.
+    # Use the larger budget only after the offloader was actually created.
+    budget = os.environ.get("MINI_LLM_MODEL_D_SPLIT_REPLAY_MIB", "0")
+    if offloaded:
+        budget = os.environ.get("MINI_LLM_MODEL_D_OFFLOADED_SPLIT_REPLAY_MIB", budget)
+    budget_mib = int(budget)
+    if budget_mib < 0:
+        raise ValueError("Model D replay budgets must be nonnegative")
+    return min(pairs, budget_mib * 1024**2 // checkpoint_bytes)
+
+
 def _hip_lm_head_weight_gradient_enabled(flat_x, weight):
     """Gate the staged FP32 LM-head weight gradient.
 
@@ -1584,11 +1596,10 @@ class DecoderLanguageModel:
                     segment_size = 1
         replay_end_layer = active_layers
         if checkpoint_blocks and self.config.is_model_d and segment_size == 1:
-            budget_mib = int(os.environ.get("MINI_LLM_MODEL_D_SPLIT_REPLAY_MIB", "0"))
             tail_rows = int(os.environ.get("MINI_LLM_MODEL_D_RESIDENT_TAIL_ROWS", "0"))
             tail_budget = int(os.environ.get("MINI_LLM_MODEL_D_RESIDENT_TAIL_PAIR_ROWS", "0"))
             offload_tail = int(os.environ.get("MINI_LLM_MODEL_D_OFFLOADED_TAIL_LAYERS", "0"))
-            if min(budget_mib, tail_rows, tail_budget, offload_tail) < 0:
+            if min(tail_rows, tail_budget, offload_tail) < 0:
                 raise ValueError("Model D replay budgets must be nonnegative")
             rows = x.shape[0] * x.shape[1]
             tail_count = offload_tail if replay_offload is not None else (tail_budget // rows if 0 < rows <= tail_rows else 0)
@@ -1596,7 +1607,9 @@ class DecoderLanguageModel:
             # The offloader owns pair inputs only. Split attention inputs can
             # stay on-device while the normal lookahead restores pair inputs.
             checkpoint_bytes = x.size * max(4, x.dtype.itemsize)
-            count = min(replay_end_layer - cache_start_layer, budget_mib * 1024**2 // checkpoint_bytes)
+            count = _model_d_split_replay_count(
+                replay_end_layer - cache_start_layer, checkpoint_bytes, offloaded=replay_offload is not None,
+            )
             # Reserve split checkpoints for the prefix that still needs replay.
             model_d_split_start = replay_end_layer - count
         if (return_cache and self.config.is_model_d and replay_offload is None

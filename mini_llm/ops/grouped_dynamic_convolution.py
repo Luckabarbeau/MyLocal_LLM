@@ -32,7 +32,10 @@ class GroupedDynamicCausalConvolution:
         self.triton = (BACKEND_NAME == "cupy" and not xp.cuda.runtime.is_hip
                        and os.environ.get("MINI_LLM_MODEL_D_GROUPED_CONV_TRITON", "1") == "1"
                        and self.group_width <= 128 and projection_dim <= 64 and window <= 33)
+        self.direct_conv_dx = (self.triton and os.environ.get('MINI_LLM_MODEL_D_DIRECT_CONV_DX') == '1'
+                               and xp.cuda.Device().compute_capability == '120')
         self.tiled_bias_grad = os.environ.get('MINI_LLM_MODEL_D_TILED_CONV_BIAS') == '1'
+        self.fused_temporal_grad = os.environ.get('MINI_LLM_MODEL_D_FUSED_TEMPORAL_GRAD') == '1'
         self.retain_rows = int(os.environ.get('MINI_LLM_MODEL_D_RETAIN_CONV_ROWS', '0'))
         if self.retain_rows < 0:
             raise ValueError('Model D convolution retention limit must be nonnegative')
@@ -116,7 +119,7 @@ class GroupedDynamicCausalConvolution:
                 x, xp.ascontiguousarray(dy), qk, self.bias.data, self.W_temporal.data,
                 documents, valid, self.score_scale, self.value_scale, coefficients=coefficients,
                 temporal_grad=self.W_temporal.grad if accumulate_parameter_grads else None,
-                tiled_bias_grad=self.tiled_bias_grad,
+                tiled_bias_grad=self.tiled_bias_grad, fused_temporal_grad=self.fused_temporal_grad,
             )
             if accumulate_parameter_grads:
                 _add_parameter_grad(self.bias, db)
@@ -148,7 +151,16 @@ class GroupedDynamicCausalConvolution:
         d_proj = d_qk.reshape(dx.shape[0], self.W_qk.data.shape[1])
         if accumulate:
             _add_parameter_grad(self.W_qk, _work_array(x).reshape(dx.shape).T @ d_proj)
-        dx += d_proj @ _work_array(self.W_qk.data).T
+        weight = _work_array(self.W_qk.data)
+        # dh already owns the historical path. beta=1 adds the dense Q/K path
+        # without an extra FP32 matrix or add. Other lengths can select split-K.
+        if (self.direct_conv_dx and self.triton and dx.shape[0] in (2048, 4096)
+                and weight.shape == (1024, 512) and dx.dtype == d_proj.dtype == weight.dtype == xp.float32
+                and dx.flags.c_contiguous and d_proj.flags.c_contiguous and weight.flags.c_contiguous):
+            from cupy import cublas
+            cublas.gemm('N', 'T', d_proj, weight, out=dx, beta=1.0)
+        else:
+            dx += d_proj @ weight.T
         return dh
 
     def prefill(self, x, cache=None):

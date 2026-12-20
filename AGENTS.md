@@ -10,6 +10,10 @@ Before adding or moving a file:
 2. Use the ownership table below. Extend an existing owner when possible. If the target hasn't been introduced and the request is not a migration, use the current equivalent owner for the smallest safe change. Don't introduce an empty hierarchy or add unrelated files to `scripts/` just to avoid that decision.
 3. For a move, record the old and new paths, consumers, compatibility strategy, and verification before editing. Keep one canonical implementation. Update this plan when ownership or migration status changes.
 
+## Training run names
+
+Use the model's plain name for the checkpoint directory and training log basename (e.g. `model_B` and `model_B.csv` for Model B). Do not add prefixes or suffixes for the optimizer, context length, step, date, or restart. Keep those details in the run metadata. Reuse the model's established paths on resume; do not rename existing artifacts or mix different models' histories. If the requested name conflicts with the checkpoint identity or an existing run, ask before changing the destination.
+
 ## Migration status
 
 **Use canonical paths directly.** When a file moves, update all in-repository callers, tests, and current documentation in the same change. Remove the former path; do not leave forwarding modules, shell wrappers, or symlinks just to preserve obsolete paths. This does not authorize deleting substantive code or runtime data. The remaining source move map lists historical names for discovery, not usable entry points.

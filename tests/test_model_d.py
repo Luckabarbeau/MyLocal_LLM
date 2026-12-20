@@ -9,7 +9,7 @@ from apps.training.presets import model_config_from_name
 from mini_llm.backend import BACKEND_NAME
 from mini_llm.config import ModelConfig
 from mini_llm.inference_model import InferenceModel
-from mini_llm.model.decoder_lm import DecoderLanguageModel
+from mini_llm.model.decoder_lm import DecoderLanguageModel, _model_d_split_replay_count
 from mini_llm.ops.dual_resolution_attention import build_dual_resolution_metadata
 
 pytestmark = pytest.mark.skipif(BACKEND_NAME != "numpy", reason="CPU Model D graph contract")
@@ -85,6 +85,22 @@ def test_pair_replay_gradient_equivalence_and_order(monkeypatch, keep_replayed_c
     for p, want in zip(params, grads):
         assert np.isfinite(p.grad).all() and np.any(p.grad)
         np.testing.assert_allclose(p.grad, want, rtol=2e-5, atol=1e-7)
+
+
+def test_65k_split_replay_budget_tracks_actual_offload(monkeypatch):
+    cfg = ModelConfig.model_d()
+    size = 65536 * cfg.d_model * np.dtype(np.float32).itemsize
+    key = 'MINI_LLM_MODEL_D_OFFLOADED_SPLIT_REPLAY_MIB'
+    monkeypatch.setenv('MINI_LLM_MODEL_D_SPLIT_REPLAY_MIB', '1024')
+    monkeypatch.delenv(key, raising=False)
+    assert _model_d_split_replay_count(16, size, offloaded=True) == 4
+    monkeypatch.setenv(key, '4096')
+    assert _model_d_split_replay_count(16, size, offloaded=True) == 16
+    assert _model_d_split_replay_count(15, size, offloaded=True) == 15
+    assert _model_d_split_replay_count(16, size, offloaded=False) == 4
+    monkeypatch.setenv(key, '0')
+    assert _model_d_split_replay_count(16, size, offloaded=True) == 0
+    assert _model_d_split_replay_count(16, size, offloaded=False) == 4
 
 
 def test_resident_ffn_budget_keeps_only_deepest_pair(monkeypatch):

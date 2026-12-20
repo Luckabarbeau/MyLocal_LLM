@@ -190,6 +190,63 @@ def test_cuda_bf16_context_grad_matches_fp32_storage(monkeypatch):
         np.testing.assert_array_equal(reference, asnumpy(p.grad))
 
 
+@pytest.mark.parametrize('batch,length,chunk', [(1, 4096, 4096), (2, 175, 128)])
+def test_cuda_split_qkv_wgrad(monkeypatch, batch, length, chunk):
+    if BACKEND_NAME != 'cupy' or xp.cuda.runtime.is_hip:
+        pytest.skip('requires CUDA CuPy')
+    from mini_llm.ops import local_sparse_attention as attention
+    from mini_llm.ops import cublas_fp16_gemm as gemm
+    from unittest.mock import patch
+
+    for key in ('MINI_LLM_FUSED_QKV_ROPE_FORWARD', 'MINI_LLM_FUSED_ROPE_BACKWARD',
+                'MINI_LLM_MODEL_D_FUSED_QKV_GRAD', 'MINI_LLM_MODEL_D_SPLIT_QKV_WGRAD'):
+        monkeypatch.setenv(key, '1')
+    attn = LocalSparseAttention(1024, 16, 16, 64, .02, .003, dtype='bfloat16',
+                                rng=RandomStream(86), sparse_phases=(4, 9, 15))
+    assert attn.split_qkv_wgrad
+    attn.projection_chunk_tokens = chunk
+    rng = np.random.default_rng(79)
+    x, dy = [xp.asarray(rng.standard_normal((batch, length, 1024), dtype=np.float32)) for _ in range(2)]
+    x = x.astype('bfloat16')
+    pos = xp.arange(length, dtype=xp.int32)[None, :] + 37 * xp.arange(batch, dtype=xp.int32)[:, None]
+    _, tape = attn.forward(x, dual_resolution_metadata={'document_ids': pos // 179, 'position_ids': pos % 179})
+    original_pack = attention._prepare_inverse_rope_pack_tiles
+    tiles = []
+
+    def capture(*args, **kw):
+        pack = original_pack(*args, **kw)
+        def save(start, stop):
+            grad, compute = pack(start, stop)
+            tiles.append(grad.copy())
+            return grad, compute
+        return save
+
+    attn.split_qkv_wgrad = False
+    with patch.object(attention, '_prepare_inverse_rope_pack_tiles', capture):
+        dx = attn.backward(dy, tape)
+    reference = attn.Wqkv.grad.copy()
+    # Reproduce the FP32 tile-add order rather than doubling an already rounded sum.
+    wo = [attn.Wo.grad.copy()]
+    attn.backward(dy, tape)
+    wo.append(attn.Wo.grad.copy())
+    # Sample all three branches with a separate FP64 reduction over every token.
+    fp64 = x.reshape(-1, 1024)[:, ::8].astype(xp.float64).T @ xp.concatenate(tiles)[:, ::8].astype(xp.float64)
+    attn.zero_grad()
+    attn.split_qkv_wgrad = True
+    with patch.object(gemm, 'bf16_wgrad_accumulate', wraps=gemm.bf16_wgrad_accumulate) as accumulate:
+        for step in (1, 2):
+            xp.testing.assert_array_equal(attn.backward(dy, tape), dx)
+            actual = attn.Wqkv.grad / step
+            assert float(xp.linalg.norm(actual - reference) / xp.linalg.norm(reference)) < 1e-5
+            assert float(xp.linalg.norm(actual[::8, ::8] - fp64) / xp.linalg.norm(fp64)) < 1e-5
+            xp.testing.assert_array_equal(attn.Wo.grad, wo[step - 1])
+        assert accumulate.call_count == 4 * len(tiles)
+        saved = attn.Wqkv.grad.copy()
+        attn.backward(dy, tape, accumulate_parameter_grads=False)
+        xp.testing.assert_array_equal(attn.Wqkv.grad, saved)
+        assert accumulate.call_count == 4 * len(tiles)
+
+
 def test_cuda_fused_qkv_gradient_tiles_preserve_fp32_weight_operand(monkeypatch):
     if BACKEND_NAME != 'cupy' or xp.cuda.runtime.is_hip:
         pytest.skip('requires CUDA CuPy')
@@ -220,9 +277,13 @@ def test_cuda_fused_qkv_gradient_tiles_preserve_fp32_weight_operand(monkeypatch)
 
     monkeypatch.setattr(attention, '_prepare_inverse_rope_pack_tiles', assert_packed)
     attn.fused_qkv_grad = True
-    np.testing.assert_array_equal(asnumpy(attn.backward(dy, tape)), want)
-    for p, reference in zip(attn.parameters(), grads):
-        np.testing.assert_array_equal(asnumpy(p.grad), reference)
+    for compact in (False, True):
+        attn.zero_grad()
+        dx = attn.backward(dy, tape, bf16_input_grad=compact)
+        assert str(dx.dtype) == ('bfloat16' if compact else 'float32')
+        np.testing.assert_array_equal(asnumpy(dx.astype('float32')), want)
+        for p, reference in zip(attn.parameters(), grads):
+            np.testing.assert_array_equal(asnumpy(p.grad), reference)
 
 
 @pytest.mark.parametrize('length,phases', [(16, (0, 1, 15)), (1373, (4, 9, 15)),
@@ -242,6 +303,7 @@ def test_cuda_grouped_attention_matches_separate_grids(length, phases):
     docs[:, -3:] = -t[:, -3:]
     def run(grouped):
         attn.group_sparse_heads = attn.group_local_heads = attn.local_tile_max = grouped
+        attn.shallow_local_dq = grouped
         out, tape = attn._cuda_forward(q, k, v, docs)
         assert len(tape[1]) == (1 if grouped and not length % 16 else 3)
         return out, tape[0], *attn._cuda_backward(dout, q, k, v, docs, out, tape)
@@ -280,7 +342,8 @@ def test_cuda_model_d_offloaded_pair_inputs_with_resident_attention_splits(resid
     from mini_llm.model.block_replay_offload import HostBlockInput
     from mini_llm.model.decoder_lm import DecoderLanguageModel
 
-    monkeypatch.setenv('MINI_LLM_MODEL_D_SPLIT_REPLAY_MIB', '8')
+    monkeypatch.setenv('MINI_LLM_MODEL_D_SPLIT_REPLAY_MIB', '0')
+    monkeypatch.setenv('MINI_LLM_MODEL_D_OFFLOADED_SPLIT_REPLAY_MIB', '8')
     monkeypatch.setenv('MINI_LLM_BLOCK_REPLAY_OFFLOAD_THRESHOLD', '0')
     monkeypatch.setenv('MINI_LLM_BLOCK_REPLAY_OFFLOAD_KEEP_LAYERS', '2')
     cfg = replace(ModelConfig.model_d(), dtype='bfloat16', d_ff=128, n_layers=4, context_length=512)
@@ -288,6 +351,7 @@ def test_cuda_model_d_offloaded_pair_inputs_with_resident_attention_splits(resid
     tokens = xp.arange(139, dtype=xp.int32)[None, :]
     dy = xp.asarray(np.random.default_rng(23).normal(size=(1, 139, 1024)).astype(np.float32))
     want, tape = model.forward_body(tokens, activation_checkpoint=True)
+    assert 'model_d_attention_inputs' not in tape
     model.backward_body(dy, tape)
     grads = [asnumpy(p.grad) for p in model.parameters()]
     model.zero_grad()

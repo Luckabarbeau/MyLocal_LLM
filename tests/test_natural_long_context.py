@@ -1,7 +1,7 @@
 import hashlib
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -162,6 +162,58 @@ def test_loss_rows_is_stable_and_ranks_ties_optimistically():
     assert loss_rows(logits, targets)[1] is None
     with pytest.raises(ValueError, match='one logits row per target'):
         loss_rows(logits, targets[:1])
+
+
+def test_model_d_native_capacity_is_not_training_window(model):
+    from mini_llm.config import ModelConfig
+
+    cfg = replace(ModelConfig.model_d(), context_length=8192)
+    model.config = cfg
+    with pytest.raises(ValueError, match='working window 8192'):
+        NativeScorer(model, 65536)
+    NativeScorer(model, 65536, allow_extension=True)
+    with pytest.raises(ValueError, match='native capacity is 65536'):
+        NativeScorer(model, 65537, allow_extension=True)
+    model.config = replace(cfg, dual_resolution=replace(cfg.dual_resolution, max_blocks=128))
+    with pytest.raises(ValueError, match='native capacity is 16384'):
+        NativeScorer(model, 32768, allow_extension=True)
+    model.config = _CPUConfig(context_length=8192)
+    with pytest.raises(ValueError, match='unsupported'):
+        NativeScorer(model, 65536, allow_extension=True)
+
+
+def test_model_d_pending_natural_smoke_resumes_at_8k(model, tiny_corpus, tmp_path, monkeypatch):
+    from benchmarks import natural_long_context
+    from benchmarks.live_suite import LiveBenchmarkScheduler
+    from mini_llm.config import ModelConfig
+
+    model.config = replace(ModelConfig.model_d(), context_length=8192)
+    model.parameters = lambda: [SimpleNamespace(data=np.ones(1), grad=None)]
+    manifest, tokenizer, _ = tiny_corpus
+    path = (Path(__file__).resolve().parents[1] / 'benchmarks/configs'
+            / 'foundation_capabilities_0097_model_d_8k.json')
+    suite = json.loads(path.read_text())
+    smoke = next(b for b in suite['benchmarks'] if b['id'] == 'natural_smoke')
+    smoke['parameters'].update(manifest=str(manifest), bootstrap_samples=0)
+    suite.update(benchmarks=[smoke], output_root=str(tmp_path))
+    trainer = SimpleNamespace(model=model, step=11063, supervised_tokens_total=10_501_051_529,
+                              supervised_tokens_provenance='measured')
+    scheduler = LiveBenchmarkScheduler(suite, tokenizer, 10_499_000_000, suite_path=path)
+
+    def interrupt(*args, **kwargs):
+        raise RuntimeError('interrupted before scoring')
+
+    with monkeypatch.context() as patch:
+        patch.setattr(natural_long_context, 'NativeScorer', interrupt)
+        with pytest.raises(RuntimeError, match='interrupted before scoring'):
+            scheduler.maybe_run(trainer)
+    resumed = LiveBenchmarkScheduler(suite, tokenizer, trainer.supervised_tokens_total, suite_path=path)
+    assert resumed.pending['natural_smoke']['status'] == 'error'
+    resumed.resume_before_training(trainer)
+    assert not resumed.pending and resumed.next_due['natural_smoke']['value'] == 11_000_000_000
+    assert model.config.context_length == 8192
+    assert [len(ids) for ids in model.inputs] == [4096, 8192, 65536] * 2
+    assert model.head_rows == [128] * 6
 
 
 def test_scored_blocks_match_independent_exact_prefixes(model, tiny_corpus, tmp_path):

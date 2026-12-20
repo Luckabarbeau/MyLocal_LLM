@@ -1,4 +1,4 @@
-"""Optional SM120 4K packed FFN backward plans, using the CUDA 13 cuBLASLt ABI."""
+"""SM120 packed FFN backward plans for measured 2K–4K training buckets."""
 
 import ctypes as ct
 from contextlib import ExitStack
@@ -28,7 +28,7 @@ def _matches(lib, result):
     return True
 
 
-def _plan(lib, resources, handle, preference, wgrad):
+def _plan(lib, resources, handle, preference, wgrad, tokens):
     # Column-major views: dH.T = Wdown @ dy.T; dWgu.T += dGU.T @ x.
     desc = ct.c_void_p()
     if lib.cublasLtMatmulDescCreate(ct.byref(desc), _CUBLAS_COMPUTE_32F, 0):
@@ -37,8 +37,8 @@ def _plan(lib, resources, handle, preference, wgrad):
     trans = ct.c_int(1)
     if lib.cublasLtMatmulDescSetAttribute(desc, 4 if wgrad else 3, ct.byref(trans), ct.c_size_t(4)):
         return None
-    shapes = ((12288, 4096), (1024, 4096), (12288, 1024)) if wgrad else (
-        (1024, 6144), (1024, 4096), (6144, 4096))
+    shapes = ((12288, tokens), (1024, tokens), (12288, 1024)) if wgrad else (
+        (1024, 6144), (1024, tokens), (6144, tokens))
     layouts = []
     for i, (rows, columns) in enumerate(shapes):
         layout = ct.c_void_p()
@@ -73,7 +73,7 @@ def _plan(lib, resources, handle, preference, wgrad):
 
 
 @lru_cache(maxsize=None)
-def _plans(device_id):
+def _plans(device_id, tokens):
     if xp.cuda.Device(device_id).compute_capability != '120':
         return None
     try:
@@ -91,19 +91,22 @@ def _plans(device_id):
         if lib.cublasLtMatmulPreferenceCreate(ct.byref(pref)):
             return None
         resources.callback(lib.cublasLtMatmulPreferenceDestroy, pref)
-        dh = _plan(lib, resources, handle, pref, False)
-        dw = _plan(lib, resources, handle, pref, True)
+        dh = _plan(lib, resources, handle, pref, False, tokens)
+        dw = _plan(lib, resources, handle, pref, True, tokens)
         if dh is None or dw is None:
             return None
-        # One pair of host descriptors per CUDA device; no cached array pointers.
+        # At most 17 descriptor pairs per device; no cached array pointers.
         import atexit
         atexit.register(resources.pop_all().close)
         return dh, dw
 
 
-def backward_plans(x, dy, packed, down, grad):
-    if (BACKEND_NAME != 'cupy' or xp.cuda.runtime.is_hip or x.shape != (4096, 1024)
-            or dy.shape != x.shape or packed.shape != (4096, 12288)
+def backward_tile_device(x, dy, packed, down, grad):
+    if BACKEND_NAME != 'cupy' or xp.cuda.runtime.is_hip or x.ndim != 2:
+        return None
+    tokens, width = x.shape
+    if (width != 1024 or not 2048 <= tokens <= 4096
+            or dy.shape != x.shape or packed.shape != (tokens, 12288)
             or down.shape != (6144, 1024) or grad.shape != (1024, 12288)
             or grad.dtype != xp.float32 or not is_bfloat16_dtype(x.dtype)
             or not x.dtype == dy.dtype == packed.dtype == down.dtype):
@@ -112,4 +115,11 @@ def backward_plans(x, dy, packed, down, grad):
     if any(not a.flags.c_contiguous or a.data.ptr % 256 or a.device.id != device
            for a in (x, dy, packed, down, grad)):
         return None
-    return _plans(device)
+    return device
+
+
+def backward_plans(x, dy, packed, down, grad):
+    if x.ndim != 2 or x.shape[0] % 128:
+        return None
+    device = backward_tile_device(x, dy, packed, down, grad)
+    return None if device is None else _plans(device, x.shape[0])

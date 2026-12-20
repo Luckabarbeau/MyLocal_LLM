@@ -1,6 +1,7 @@
 """0097 regression / oracle / fake-inference tests; no model weights required."""
 from __future__ import annotations
 import contextlib
+import csv
 import json
 import re
 from collections import Counter
@@ -190,6 +191,7 @@ def test_bounded_context_runs_supported_retrieval_distances(monkeypatch):
     assert out['by_distance']['1000']['supported'] is True
     assert out['by_distance']['16000']['supported'] is False
     assert out['by_distance']['16000']['accuracy'] is None
+    assert out['by_distance']['16000']['cross_entropy'] is None
     assert out['unsupported_cases']==[{
         'id':'archive_00',
         'base_case_id':'archive_00',
@@ -245,6 +247,103 @@ def test_matrix_pool_bounded_retrieval_uses_last_token_only_logits(monkeypatch):
     assert out['by_distance']['32000']['mean_full_vocab_rank'] == 1
     assert out['by_distance']['32000']['full_vocab_top128_rate'] == 1
     assert {r['source_answer_phase_mod16'] for r in out['cases']} == {0,1}
+
+
+def test_model_d_8k_live_retrieval_metrics(tmp_path):
+    from dataclasses import replace
+    from mini_llm.config import ModelConfig
+
+    base = json.loads((CONFIG/'foundation_capabilities_0097_model_d_4k.json').read_text())
+    path = CONFIG/'foundation_capabilities_0097_model_d_8k.json'
+    suite = json.loads(path.read_text())
+    assert suite['output_root'] != base['output_root']
+    assert suite['benchmarks'][:-2] == [b for b in base['benchmarks'] if b['enabled']]
+    probe, natural = suite['benchmarks'][-2:]
+    original = next(b for b in base['benchmarks'] if b['id'] == 'long_retrieval_0097')
+    assert probe == dict(original, enabled=True)
+    assert natural['id'] == 'natural_smoke' and natural['enabled']
+    assert natural['every_supervised_tokens'] == probe['every_supervised_tokens'] == 500_000_000
+    standalone = json.loads((CONFIG/'natural_long_context_utilization.json').read_text())
+    smoke = next(b for b in standalone['benchmarks'] if b['id'] == 'natural_smoke')
+    assert natural['type'] == smoke['type']
+    assert natural['parameters'] == dict(smoke['parameters'],
+        manifest='benchmarks/datasets/natural_long_context/v1/manifest.json')
+    tok = FakeTokenizer()
+    red, = tok.encode(' red')
+    unrelated, = tok.encode(' unrelated')
+
+    class Model:
+        config = replace(ModelConfig.model_d(), context_length=8192)
+
+        def forward_body(self, ids, *, return_cache):
+            assert not return_cache and ids.shape[1] <= 65536
+            return np.zeros((1, ids.shape[1], 1))
+
+        class Projection:
+            @staticmethod
+            def forward(x):
+                assert x.shape == (1, 1, 1)
+                logits = np.zeros((1, 1, 256))
+                logits[0, 0, red] = 2
+                logits[0, 0, unrelated] = 3
+                return logits, None
+        output_proj = Projection()
+
+    # Exercise the live dispatcher without running unrelated corpus benchmarks.
+    suite.update(benchmarks=[probe], output_root=str(tmp_path))
+    probe['parameters']['tasks'] = str(BASE/probe['parameters']['tasks'])
+    scheduler = LiveBenchmarkScheduler(suite, tok, 9_900_000_000, suite_path=path)
+    trainer = SimpleNamespace(model=Model(), step=42, supervised_tokens_total=10_000_000_001,
+                              supervised_tokens_provenance='measured')
+    scheduler.maybe_run(trainer)
+    event_path, = tmp_path.glob('step_*/**/result.json')
+    event = json.loads(event_path.read_text())
+    result = event['results']
+    assert result['training_context_length'] == trainer.model.config.context_length == 8192
+    assert result['evaluation_horizon'] == 65536
+    assert result['count'] == 96 and not result['unsupported_cases']
+    # Red wins among the four choices twice per distance. An unrelated token
+    # always wins over the whole vocabulary, whose normalizer includes all 256.
+    expected = np.log(254 + np.exp(2) + np.exp(3)) - 2 / 8
+    assert event['summary_metrics']['long_retrieval_ce'] == pytest.approx(expected)
+    assert event['summary_metrics']['long_retrieval_accuracy'] == 1 / 8
+    with (tmp_path/'metrics.csv').open() as stream:
+        row, = csv.DictReader(stream)
+    for d in ('1000', '4000', '8000', '16000', '24000', '32000'):
+        metrics = result['by_distance'][d]
+        assert metrics['count'] == 16 and len(metrics['by_source_phase_mod16']) == 16
+        assert metrics['cross_entropy'] == pytest.approx(expected)
+        assert float(row['retrieval_ce_'+d]) == pytest.approx(expected)
+        assert float(row['retrieval_accuracy_'+d]) == 1 / 8
+        assert float(row['retrieval_vocab_top1_'+d]) == 0
+    assert 'Answer CE (nats)' in (event_path.parent/'report.html').read_text()
+    with (event_path.parent/'retrieval_by_case.csv').open() as stream:
+        cases = list(csv.DictReader(stream))
+    assert len(cases) == 96
+    assert all(float(r['cross_entropy']) == -float(r['correct_logprob']) for r in cases)
+
+
+@pytest.mark.skipif(BACKEND_NAME != 'numpy', reason='tiny native Model D CPU check')
+def test_model_d_retrieval_matches_full_forward():
+    from dataclasses import replace
+    from mini_llm.model.decoder_lm import DecoderLanguageModel
+    from test_model_d import _tiny
+
+    model = DecoderLanguageModel(replace(_tiny(), tokenizer_vocab_size=256), rng_seed=7)
+    tok = FakeTokenizer()
+    result = run_long_retrieval(model, tok, tasks=TASK/'long_retrieval_0097.json',
+                                task_ids=['archive_00'], distances=[80])
+    case, = result['cases']
+    assert not case['model_b_full_sequence'] and case['sparse_phase'] == 0
+    assert model.config.context_length == 32 < case['prompt_tokens']
+    assert result['evaluation_horizon'] == 2 * 512
+    fact = json.loads((TASK/'long_retrieval_0097.json').read_text())['tasks'][0]
+    ids, *_ = _build_prefix(tok, fact, 80)
+    pad = case['prompt_tokens'] - len(ids)
+    ids, *_ = _build_prefix(tok, fact, 80, lead_tokens=pad)
+    logits = model.forward(np.asarray([ids], dtype=np.int32), return_cache=False)[0, -1].astype(np.float64)
+    target, = tok.encode(' '+case['answer'])
+    assert case['cross_entropy'] == pytest.approx(np.logaddexp.reduce(logits) - logits[target], abs=1e-6)
 
 
 def test_full_phase_coverage_and_rank_export(monkeypatch, tmp_path):

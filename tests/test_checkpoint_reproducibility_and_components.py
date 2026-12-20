@@ -312,14 +312,90 @@ def test_model_d_training_tape_overrides_resume(monkeypatch):
     assert {key: os.environ[key] for key in expected} == expected
 
 
+@pytest.mark.parametrize('argv,saved,expected', [
+    ([], None, None),
+    (['--model-d-retain-replayed-conv', '--model-d-split-replay-mib', '1024'], ('0', '0'), ('1', '1024')),
+    ([], ('1', '1024'), ('1', '1024')),
+    (['--no-model-d-retain-replayed-conv', '--model-d-split-replay-mib', '0'], ('1', '1024'), ('0', '0')),
+])
+def test_model_d_replay_resume(monkeypatch, argv, saved, expected):
+    monkeypatch.setattr(os, 'environ', {})
+    keys = ('MINI_LLM_MODEL_D_RETAIN_REPLAYED_CONV', 'MINI_LLM_MODEL_D_SPLIT_REPLAY_MIB')
+    state = {'training_resume_contract': {'runtime_environment': dict(zip(keys, saved or ()))}}
+    args, sources, _ = _resolve_options(['--resume-from', 'checkpoint', '--auto-context-runtime', *argv], state)
+    cfg = train_model.model_config_from_name('model-d')
+    _, origins, _ = train_model.resolve_training_runtime(args, sources, state, cfg, 65536, 'cupy')
+    assert tuple(os.environ.get(key) for key in keys) == (expected or (None, None))
+    if expected:
+        assert all(origins[key] == ('explicit argument' if argv else 'checkpoint') for key in keys)
+
+
+@pytest.mark.parametrize('override,expected', [(None, '2048'), ('4096', '4096'), ('0', '0')])
+def test_model_d_offloaded_replay_resume(monkeypatch, override, expected):
+    monkeypatch.setattr(os, 'environ', {})
+    base = 'MINI_LLM_MODEL_D_SPLIT_REPLAY_MIB'
+    offload = 'MINI_LLM_MODEL_D_OFFLOADED_SPLIT_REPLAY_MIB'
+    state = {'training_resume_contract': {'runtime_environment': {base: '1024', offload: '2048'}}}
+    argv = ['--resume-from', 'checkpoint', '--auto-context-runtime']
+    if override is not None:
+        argv.extend(['--model-d-offloaded-split-replay-mib', override])
+    args, sources, _ = _resolve_options(argv, state)
+    cfg = train_model.model_config_from_name('model-d')
+    _, origins, _ = train_model.resolve_training_runtime(args, sources, state, cfg, 65536, 'cupy')
+    assert (os.environ[base], os.environ[offload]) == ('1024', expected)
+    assert origins[offload] == ('checkpoint' if override is None else 'explicit argument')
+
+
+@pytest.mark.parametrize('flag', ['--model-d-split-replay-mib', '--model-d-offloaded-split-replay-mib',
+                                  '--model-d-resident-ffn-mib'])
+@pytest.mark.parametrize('model,budget,error', [('model-d', '-1', 'nonnegative'), ('model-b', '1024', 'requires Model D')])
+def test_model_d_split_replay_budget_validation(monkeypatch, flag, model, budget, error):
+    monkeypatch.setattr(os, 'environ', {})
+    args, sources, _ = _resolve_options([flag, budget], {})
+    cfg = train_model.model_config_from_name(model)
+    with pytest.raises(ValueError, match=error):
+        train_model.resolve_training_runtime(args, sources, {}, cfg, 65536, 'cupy')
+
+
+def test_model_d_fresh_speed_defaults_and_checkpoint_overrides(monkeypatch):
+    cfg = train_model.model_config_from_name('model-d')
+    base = ['--runtime-profile', 'consumer-gpu', '--precision', 'bf16-mixed']
+    def resolve(argv, saved=None):
+        monkeypatch.setattr(os, 'environ', {})
+        state = {} if saved is None else {'training_resume_contract': {'runtime_environment': saved}}
+        args, sources, _ = _resolve_options(base + argv, state)
+        train_model.resolve_training_runtime(args, sources, state, cfg, 65536, 'cupy')
+        return dict(os.environ)
+
+    fresh = resolve([])
+    direct = 'MINI_LLM_MODEL_D_DIRECT_FFN_WGRAD'
+    fused = 'MINI_LLM_MODEL_D_FUSED_GATE_UP_NO_TAPE'
+    resident = 'MINI_LLM_MODEL_D_RESIDENT_FFN_MIB'
+    assert fresh[direct] == fresh[fused] == fresh['MINI_LLM_MODEL_D_PIPELINE_ADAMW'] == '1'
+    assert fresh['MINI_LLM_DUAL_RESOLUTION_SHAPE_BUCKET'] == 'fine'
+    assert resident not in fresh and 'MINI_LLM_MODEL_D_OFFLOADED_SPLIT_REPLAY_MIB' not in fresh
+    resume = ['--resume-from', 'checkpoint']
+    saved = {direct: '0', resident: '3072'}
+    inherited = resolve(resume, saved)
+    assert inherited[direct] == '0' and inherited[resident] == '3072' and fused not in inherited
+    changed = resolve(resume + ['--model-d-direct-ffn-wgrad', '--no-model-d-fused-gate-up-no-tape',
+                                '--model-d-resident-ffn-mib', '1024'], fresh)
+    assert changed[direct] == '1' and changed[fused] == '0' and changed[resident] == '1024'
+
+
 _MODEL_D_BACKWARD_KEYS = (
     'MINI_LLM_MODEL_D_SHORT_NORM_TILES', 'MINI_LLM_MODEL_D_TILED_CONV_BIAS',
     'MINI_LLM_MODEL_D_TUNED_FFN_BACKWARD', 'MINI_LLM_MODEL_D_CONTIGUOUS_HEAD_WGRAD',
+    'MINI_LLM_MODEL_D_FUSED_GATE_UP', 'MINI_LLM_MODEL_D_FUSED_DOWN_SWIGLU',
+    'MINI_LLM_MODEL_D_FUSED_TEMPORAL_GRAD', 'MINI_LLM_MODEL_D_WIDE_DOWN_BACKWARD',
+    'MINI_LLM_MODEL_D_SHALLOW_LOCAL_DQ', 'MINI_LLM_MODEL_D_COMPACT_QKV_DX',
+    'MINI_LLM_MODEL_D_DIRECT_CONV_DX',
 )
 
 
 @pytest.mark.parametrize('profile', ['auto', 'consumer-gpu', 'gpu-fast'])
-@pytest.mark.parametrize('saved', [None, {}, dict.fromkeys(_MODEL_D_BACKWARD_KEYS, '0')])
+@pytest.mark.parametrize('saved', [None, {}, {'MINI_LLM_MODEL_D_FUSED_GATE_UP': '0'},
+                                   dict.fromkeys(_MODEL_D_BACKWARD_KEYS, '0')])
 def test_model_d_backward_defaults_and_resume(monkeypatch, profile, saved):
     from types import SimpleNamespace
     from mini_llm import backend
@@ -331,9 +407,11 @@ def test_model_d_backward_defaults_and_resume(monkeypatch, profile, saved):
     cfg = train_model.model_config_from_name('model-d')
     _, origins, _ = train_model.resolve_training_runtime(args, sources, state, cfg, 4096, 'cupy')
     for key in _MODEL_D_BACKWARD_KEYS:
-        assert os.environ[key] == ('0' if saved else '1')
-        assert origins[key] == ('checkpoint' if saved else 'profile')
+        assert os.environ[key] == (saved or {}).get(key, '1')
+        assert origins[key] == ('checkpoint' if key in (saved or {}) else 'profile')
     assert 'MINI_LLM_MODEL_D_DIRECT_HEAD_WGRAD' not in os.environ
+    assert 'MINI_LLM_MODEL_D_SPLIT_QKV_WGRAD' not in os.environ
+    assert 'MINI_LLM_MODEL_D_FUSED_FFN_TAIL' not in os.environ
 
 
 @pytest.mark.parametrize('model,profile,backend_name,training,precision,hip', [
@@ -355,14 +433,18 @@ def test_model_d_backward_defaults_are_scoped(monkeypatch, model, profile, backe
     apply_runtime_defaults(profile, backend_name=backend_name, config=train_model.model_config_from_name(model),
                            training=training, precision=precision)
     assert not set(_MODEL_D_BACKWARD_KEYS).intersection(os.environ)
+    assert 'MINI_LLM_MODEL_D_DIRECT_FFN_WGRAD' not in os.environ
+    assert 'MINI_LLM_MODEL_D_FUSED_GATE_UP_NO_TAPE' not in os.environ
 
 
 @pytest.mark.parametrize('enable', [False, True])
 def test_model_d_trials_override_saved_runtime(monkeypatch, enable):
     monkeypatch.setattr(os, 'environ', {})
     flags = ['pipeline-adamw', 'direct-head-wgrad', 'fused-peer-reduce', 'cost-aware-grouping',
-             'group-sparse-heads', 'group-local-heads', 'local-tile-max',
-             'short-norm-tiles', 'tiled-conv-bias', 'tuned-ffn-backward', 'contiguous-head-wgrad']
+             'group-sparse-heads', 'group-local-heads', 'local-tile-max', 'split-qkv-wgrad',
+             'short-norm-tiles', 'tiled-conv-bias', 'tuned-ffn-backward', 'contiguous-head-wgrad',
+             'fused-gate-up', 'fused-gate-up-no-tape', 'fused-down-swiglu', 'fused-temporal-grad', 'fused-ffn-tail',
+             'wide-down-backward', 'direct-conv-dx', 'compact-qkv-dx', 'shallow-local-dq']
     keys = ['MINI_LLM_MODEL_D_' + flag.upper().replace('-', '_') for flag in flags]
     saved = dict.fromkeys(keys, str(int(not enable)))
     state = {'training_resume_contract': {'runtime_environment': saved}}

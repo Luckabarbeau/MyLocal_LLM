@@ -26,6 +26,7 @@ import warnings
 import numpy as np
 
 from .gpu_events import _safe
+from .gpu_progress import GPUProgress, current_progress
 
 __all__ = ["FailureCapture", "get_failure_capture", "capture_batch",
            "capture_training_failures", "load_failure_capture"]
@@ -238,6 +239,17 @@ def _exception_details(exc):
             "notes": notes, "issues": issues}
 
 
+def _model_d_progress(trainer, max_bytes):
+    config = getattr(getattr(trainer, 'model', None), 'config', None)
+    if not getattr(config, 'is_model_d', False) or max_bytes < 16384:
+        return None
+    backend = sys.modules.get('mini_llm.backend')
+    cuda = getattr(getattr(backend, 'xp', None), 'cuda', None)
+    if cuda is None or cuda.runtime.is_hip:
+        return None
+    return GPUProgress(cuda.get_current_stream, min(max_bytes // 16, 512 * 1024))
+
+
 class FailureCapture:
     """Copied host payloads only. Construction/begin/batch/event do no file I/O.
 
@@ -259,6 +271,8 @@ class FailureCapture:
         self.directory = Path(directory)
         self.role, self.run_id = role, run_id
         self.max_bytes, self.max_batches = max_bytes, max_batches
+        self.progress = _model_d_progress(trainer, max_bytes)
+        self._payload_limit = max_bytes - (self.progress.budget if self.progress else 0)
         self._records = deque()
         self._bytes = 0
         self._sequence = 0
@@ -277,7 +291,7 @@ class FailureCapture:
         self.counters["evicted_batches" if kind == "batch" else "evicted_events"] += 1
 
     def _append(self, kind, record):
-        while self._records and self._bytes + self._sampler_bytes + record["bytes"] > self.max_bytes:
+        while self._records and self._bytes + self._sampler_bytes + record["bytes"] > self._payload_limit:
             self._evict()
         while sum(k == kind for k, _, _ in self._records) >= (
                 self.max_batches if kind == "batch" else 256):
@@ -291,6 +305,8 @@ class FailureCapture:
     def begin_update(self, trainer):
         self._current = None
         self._update = _safe(getattr(trainer, "step", None))
+        if self.progress is not None:
+            self.progress.begin_update(self._update)
         self._sampler_error = None
         self._sampler = None
         self._sampler_bytes = 0
@@ -302,7 +318,7 @@ class FailureCapture:
         except Exception as exc:
             self.counters["sampler_omissions"] += 1
             self._sampler_error = _type(exc)
-        while self._records and self._bytes + self._sampler_bytes > self.max_bytes:
+        while self._records and self._bytes + self._sampler_bytes > self._payload_limit:
             self._evict()
         self.event("update_begin", trainer_step=self._update,
                    phase=getattr(trainer, "failure_capture_phase", "training"), memory=_memory(trainer))
@@ -312,6 +328,8 @@ class FailureCapture:
         self._batch_index += 1
         index = self._batch_index
         self._current = {"batch_index": index, "retained": False}
+        if self.progress is not None:
+            self.progress.begin_batch(execution_batch if type(execution_batch) is int else None)
         payload = dict(batch_index=index, trainer_step=self._update,
                                phase=getattr(trainer, "failure_capture_phase", "training"),
                        inputs=inputs, targets=targets, metadata=metadata, loss_mask=loss_mask,
@@ -319,7 +337,7 @@ class FailureCapture:
                        microbatch_weight=microbatch_weight,
                        activation_checkpoint=activation_checkpoint, memory=_memory(trainer))
         try:
-            record = _pack(payload, self.max_bytes - self._sampler_bytes)
+            record = _pack(payload, self._payload_limit - self._sampler_bytes)
         except _Oversize:
             self.counters["omitted_batches"] += 1
             self._current["reason"] = "oversize_batch"
@@ -333,7 +351,7 @@ class FailureCapture:
         try:
             record = _pack(dict(name=name, fields=fields, time_ns=time.time_ns(),
                                 batch_index=self._batch_index),
-                           min(self.max_bytes - self._sampler_bytes, 16 * 1024), arrays=False)
+                           min(self._payload_limit - self._sampler_bytes, 16 * 1024), arrays=False)
         except _Oversize:
             self.counters["omitted_events"] += 1
             return
@@ -343,6 +361,16 @@ class FailureCapture:
         """Return the published bundle Path, or None on writer/diagnostic failure."""
         if not isinstance(exc, Exception):
             return None
+        progress = None
+        if self.progress is not None:
+            try:
+                snapshot = self.progress.snapshot()
+                size = len(_json(snapshot))
+                if size > self.progress.budget:
+                    raise _Oversize
+                progress = snapshot
+            except Exception as error:
+                _recording_error(self, 'GPU progress', error)
         pending = None
         try:
             self.directory.mkdir(parents=True, exist_ok=True)
@@ -406,6 +434,9 @@ class FailureCapture:
                             counters=dict(self.counters), runtime=runtime, memory=_memory(trainer),
                             sampler_start=export(self._sampler) if self._sampler else None,
                             sampler_error=getattr(self, "_sampler_error", None), records=records)
+            if progress is not None:
+                manifest['gpu_progress'] = progress
+                manifest['limits']['retained_bytes'] += size
             np.savez(pending / "arrays.npz", **arrays)
             (pending / "manifest.json").write_bytes(_json(manifest))
             checksums = {name: _checksum(pending / name) for name in ("arrays.npz", "manifest.json")}
@@ -490,6 +521,7 @@ def capture_training_failures(function):
                 recorder.begin_update(trainer)
         except Exception as error:
             _recording_error(recorder, "begin", error)
+        token = current_progress.set(recorder.progress if recorder is not None else None)
         try:
             result = function(trainer, *args, **kwargs)
         except Exception as exc:
@@ -501,6 +533,8 @@ def capture_training_failures(function):
                 except Exception as error:
                     _notice(exc, "Failure capture failed (" + _type(error) + ")")
             raise
+        finally:
+            current_progress.reset(token)
         if recorder is not None:
             try:
                 recorder.event("update_return", memory=_memory(trainer))
@@ -539,12 +573,34 @@ def load_failure_capture(path, *, require_numerical=False):
 def main(argv=None):
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
+    from datetime import datetime, timezone
     parser.add_argument("bundle", type=Path)
+    parser.add_argument('--watchdog-time', type=datetime.fromisoformat,
+                        help='ISO timestamp with UTC offset from the matching kernel watchdog line')
     args = parser.parse_args(argv)
     manifest, batches = load_failure_capture(args.bundle)
-    print(json.dumps({"role": manifest["role"], "run_id": manifest["run_id"],
-                      "batches": len(batches), "current_failure": manifest["current_failure"],
-                      "numerical_replay_ready": False, "counters": manifest["counters"]}, indent=2))
+    summary = dict(role=manifest['role'], run_id=manifest['run_id'], batches=len(batches),
+                   current_failure=manifest['current_failure'], numerical_replay_ready=False,
+                   counters=manifest['counters'])
+    progress = manifest.get('gpu_progress')
+    if progress:
+        syncs = progress['completed_syncs']
+        attempts = progress['ffn_attempts']
+        summary.update(last_completed_sync=syncs[-1] if syncs else None,
+                       last_ffn_attempt=attempts[-1] if attempts else None,
+                       progress_errors=progress['recording_errors'])
+        if syncs:
+            summary['sync_to_exception_ms'] = (
+                progress['exception_monotonic_ns'] - syncs[-1]['monotonic_ns']) / 1e6
+    if args.watchdog_time is not None:
+        if args.watchdog_time.tzinfo is None:
+            parser.error('--watchdog-time requires a UTC offset')
+        if not summary.get('last_completed_sync'):
+            parser.error('no completed GPU synchronization recorded in this bundle')
+        elapsed = args.watchdog_time - datetime(1970, 1, 1, tzinfo=timezone.utc)
+        watchdog_ns = (elapsed.days * 86400 + elapsed.seconds) * 10**9 + elapsed.microseconds * 1000
+        summary['sync_to_watchdog_ms'] = (watchdog_ns - syncs[-1]['time_ns']) / 1e6
+    print(json.dumps(summary, indent=2))
     return 0
 
 

@@ -3,7 +3,7 @@
   "backend": "cupy",
   "expected_runtime": "cuda",
   "device": 0,
-  "context_length": 4096,
+
   "batch_size": 1,
   "draw_pool": {"initial": 256, "refill": 64},
 

@@ -12,6 +12,10 @@ import math
 from pathlib import Path
 from statistics import median
 
+from .lab_studies import DEFAULTS, STUDIES, validate
+from .lab_samples import example
+from .ram_storage import provenance, published_path
+
 
 def rows(path):
     # Exclude a partially appended last line; never rewrite a trainer's CSV.
@@ -161,42 +165,46 @@ def frozen(path):
 
 
 def dashboard(report):
+    from .lab_visual import render
+
+    return render(report)
+
+
+def detail_tables(report):
+    from .lab_notes import note
+
     def fmt(v):
+        if v is None or (isinstance(v, float) and not math.isfinite(v)):
+            return '—'
         return escape(f'{v:.6g}' if isinstance(v, float) else str(v))
 
-    def table(items):
+    def heading(section, key):
+        hint = note(section, key)
+        title = f' title="{fmt(hint)}"' if hint else ''
+        return f'<th{title}>{fmt(key)}</th>'
+
+    def table(section, items):
         if not items:
             return '<p>No samples</p>'
         keys = list(dict.fromkeys(k for row in items for k in row))
-        header = ''.join(f'<th>{fmt(k)}</th>' for k in keys)
+        header = ''.join(heading(section, k) for k in keys)
         body = ''.join('<tr>' + ''.join(f'<td>{fmt(r.get(k, ""))}</td>' for k in keys) + '</tr>' for r in items)
         return f'<div><table><thead><tr>{header}</tr></thead>{body}</table></div>'
 
-    page = ['''<!doctype html><meta charset=utf-8><title>Model health</title>
-<style>body{font:15px system-ui;color:#183349;margin:3%}div{overflow:auto;max-height:34em}
-table{border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:.45em;text-align:right;white-space:nowrap}
-th{position:sticky;top:0;background:#165963;color:white}tr:nth-child(even){background:#edf5f6}
-li{color:#943813}svg{width:100%;height:130px;background:#f3f8f8}h2{margin-top:1.6em}</style><h1>Model health</h1>''']
-    page.append(table([{k: v for k, v in report.items() if not isinstance(v, (list, dict))}]))
-    page.append('<ul>' + ''.join(f'<li>{fmt(x)}</li>' for x in report['flags']) + '</ul>')
-    if 'history' in report or 'snapshots' in report:
-        data = report.get('history', report.get('snapshots'))
-        fields = (('train_loss', 'grad_norm', 'lr', 'steps_per_sec') if 'history' in report else
-                  ('centroid_norm', 'common_energy', 'centered_pr', 'effective_rank', 'ce', 'entropy'))
-        for key in fields:
-            if any(x.get(key) is None for x in data):
-                continue
-            ys = [x[key] for x in data]
-            lo, hi = min(ys), max(ys)
-            start, end = data[0]['step'], data[-1]['step']
-            points = ' '.join(f'{1000*(row["step"]-start)/max(1,end-start):.2f},{125-120*(row[key]-lo)/(hi-lo or 1):.2f}' for row in data)
-            page.append(f'<h3>{key} · steps {data[0]["step"]}–{data[-1]["step"]} · range {lo:.5g}–{hi:.5g}</h3>'
-                        f'<svg viewBox="0 0 1000 130" preserveAspectRatio="none"><polyline points="{points}" fill="none" stroke="#087871"/></svg>')
+    def group(name, items):
+        description = note(name)
+        intro = f'<p>{fmt(description)}</p>' if description else ''
+        return f'<h3>{fmt(name)}</h3>' + intro + table(name, items)
+
+    metadata = {k: v for k, v in report.items() if not isinstance(v, (list, dict))}
+    page = [group('metadata', [metadata])]
+    if report.get('flags'):
+        page.append('<ul>' + ''.join(f'<li>{fmt(x)}</li>' for x in report['flags']) + '</ul>')
     for name, value in report.items():
         if name in ('history', 'flags'):
             continue
         if isinstance(value, (dict, list)):
-            page.append(f'<h2>{fmt(name)}</h2>' + table([value] if isinstance(value, dict) else value))
+            page.append(group(name, [value] if isinstance(value, dict) else value))
     return '\n'.join(page)
 
 
@@ -224,14 +232,25 @@ def _identity(recipe):
             root = Path(recipe[key])
             files = {name: _file_hash(root / name) for name in
                      ('config.json', 'training_state.json', 'tokenizer.json')}
+            # RAM intentionally retains only the training metadata and auxiliary weights used by the lab.
+            # Use the pinned generation's original digests for disk/GUI replay interoperability.
+            meta = provenance(root)
+            if meta:
+                files['training_state.json'] = meta['state_sha256']
             params = {p.name: _file_hash(p) for p in sorted((root / 'model_params').glob('*.npy'))}
             if not params:
                 raise ValueError('missing checkpoint parameters')
+            if key == 'checkpoint' and recipe.get('study') == 'meaning':
+                archive = root / 'optimizer_state' / 'auxiliary.npz'
+                files['optimizer_state/auxiliary.npz'] = (meta.get('auxiliary_sha256') if meta else
+                                                          _file_hash(archive) if archive.is_file() else None)
             files['model_params'] = params
             identity[key] = files
     for key in ('tokens', 'text', 'patch_source'):
         if recipe[key]:
             identity[key] = _file_hash(Path(recipe[key]))
+    if recipe.get('comparison'):
+        identity['comparison'] = _file_hash(Path(recipe['comparison']))
     return identity
 
 
@@ -241,8 +260,18 @@ def _manifest(args):
     for key in _PATHS:
         path = getattr(args, key)
         recipe[key] = str(path.resolve(strict=True)) if path else None
+    if args.study:
+        recipe.update(study=args.study, options=args.options,
+                      comparison=str(args.comparison.resolve(strict=True)) if args.comparison else None)
+    if args.example:
+        recipe['example'] = args.example
     identity = _identity(recipe)
-    return dict(version=1, recipe=recipe, recipe_sha256=_digest(recipe),
+    if args.example:
+        identity['example'] = args.sample_info['sha256']
+    for key in ('checkpoint', 'baseline'):
+        if recipe[key]:
+            recipe[key] = str(published_path(Path(recipe[key])))
+    return dict(version=2 if args.study else 1, recipe=recipe, recipe_sha256=_digest(recipe),
                 identity=identity, identity_sha256=_digest(identity))
 
 
@@ -251,10 +280,16 @@ def _restore(args):
     if not isinstance(report, dict) or report.get('kind') != 'snapshot' or report.get('schema') != 1:
         raise ValueError('expected a snapshot report')
     manifest = report.get('manifest')
-    if not isinstance(manifest, dict) or type(manifest.get('version')) is not int or manifest['version'] != 1:
+    if not isinstance(manifest, dict) or type(manifest.get('version')) is not int or manifest['version'] not in (1, 2):
         raise ValueError('missing or unsupported snapshot manifest')
     recipe = manifest.get('recipe')
-    if (not isinstance(recipe, dict) or set(recipe) != set(_PATHS + _OPTIONS)
+    extra = ('study', 'options', 'comparison') if manifest['version'] == 2 else ()
+    if isinstance(recipe, dict) and 'example' in recipe:
+        if (not isinstance(recipe['example'], str) or not recipe['example']
+                or recipe.get('text') or recipe.get('tokens')):
+            raise ValueError('invalid benchmark example recipe')
+        extra += ('example',)
+    if (not isinstance(recipe, dict) or set(recipe) != set(_PATHS + _OPTIONS + extra)
             or _digest(recipe) != manifest.get('recipe_sha256')
             or _digest(manifest.get('identity')) != manifest.get('identity_sha256')
             or not recipe['checkpoint'] or recipe['checkpoint'] != report.get('checkpoint')
@@ -271,7 +306,24 @@ def _restore(args):
         setattr(args, key, Path(recipe[key]) if recipe[key] else None)
     for key in _OPTIONS:
         setattr(args, key, recipe[key])
+    args.study = args.comparison = None
+    args.options = {}
+    args.example = recipe.get('example')
+    if manifest['version'] == 2:
+        args.study, args.options = recipe['study'], recipe['options']
+        if not isinstance(args.study, str) or args.study not in STUDIES:
+            raise ValueError('unsupported study')
+        if recipe['comparison'] is not None:
+            if not isinstance(recipe['comparison'], str) or not Path(recipe['comparison']).is_absolute():
+                raise ValueError('invalid study comparison path')
+            args.comparison = Path(recipe['comparison'])
     return manifest
+
+
+def replay_sources(report):
+    args = argparse.Namespace(report=report)
+    _restore(args)
+    return args.checkpoint, args.baseline
 
 
 def main(argv=None):
@@ -287,6 +339,7 @@ def main(argv=None):
     snap.add_argument('checkpoint', type=Path)
     snap.add_argument('--baseline', type=Path)
     inputs = snap.add_mutually_exclusive_group()
+    inputs.add_argument('--example', help='Use an exact generation_prompts_v1 example ID as teacher-forced text')
     inputs.add_argument('--tokens', type=Path, help='Unpadded [batch, length] integer .npy')
     inputs.add_argument('--text', type=Path, help='One UTF-8 document, encoded by the checkpoint tokenizer')
     snap.add_argument('--lens', nargs='+', type=int, default=(), help='1..8 zero-based prediction positions in one sequence')
@@ -295,6 +348,10 @@ def main(argv=None):
                       help='Mute one branch/head or a + combination; repeat for up to eight trials')
     snap.add_argument('--spectra', action='store_true', help='Compute matrix spectra (CPU intensive)')
     snap.add_argument('--gradients', action='store_true')
+    snap.add_argument('--study', choices=STUDIES, help='Run one reproducible research study instead of ordinary probes')
+    snap.add_argument('--comparison', type=Path, help='Aligned donor or held-out family .npy')
+    for key in DEFAULTS:
+        snap.add_argument('--'+key.replace('_', '-'), type=int)
     snap.add_argument('--semantic', action='store_true', help='Run synthetic quantity comparisons')
     snap.add_argument('--circuit', help='Test retained branch subset, e.g. 0.conv+0.ffn')
     snap.add_argument('--manifest', action='store_true', help='Hash frozen inputs and embed a replay recipe')
@@ -303,6 +360,8 @@ def main(argv=None):
     snap.add_argument('--patch-position', type=int)
     replay = sub.add_parser('replay', help='Verify and repeat a manifested snapshot')
     replay.add_argument('report', type=Path)
+    replay.add_argument('--ram-checkpoint', type=Path, help=argparse.SUPPRESS)
+    replay.add_argument('--ram-baseline', type=Path, help=argparse.SUPPRESS)
     replay.add_argument('--frozen', required=True, action='store_true')
     replay.set_defaults(manifest=True)
     snap.add_argument('--frozen', required=True, action='store_true', help='Confirm all inputs are inactive snapshots')
@@ -316,23 +375,52 @@ def main(argv=None):
         report = timeline(args.reports)
     else:
         expected = _restore(args) if args.mode == 'replay' else None
+        if expected and (args.ram_checkpoint or args.ram_baseline):
+            if not args.ram_checkpoint or bool(args.ram_baseline) != bool(args.baseline):
+                parser.error('replay requires all checkpoint inputs in RAM')
+            for key in ('checkpoint', 'baseline'):
+                staged = getattr(args, 'ram_'+key)
+                if staged:
+                    root = staged.resolve(strict=True)
+                    if not provenance(root) or published_path(root) != getattr(args, key):
+                        parser.error('RAM snapshot does not match the recorded source')
+                    setattr(args, key, root)
         patch = {}
+        if args.example:
+            patch['example_text'], args.sample_info = example(args.example)
+        if args.mode == 'snapshot':
+            selected = {key: getattr(args, key) for key in DEFAULTS if getattr(args, key) is not None}
+            fields = STUDIES[args.study][1] if args.study else ()
+            if selected.keys()-set(fields) or (args.comparison and not args.study):
+                parser.error('option not applicable to this study')
+            args.options = {key: selected.get(key, DEFAULTS[key]) for key in fields}
+        if args.study:
+            validate(args.study, args.options, args.comparison)
+            if any(getattr(args, k) not in (False, None, [], ()) for k in _OPTIONS) or args.patch_position is not None:
+                parser.error('run ordinary probes separately from studies')
+            if args.baseline and args.study != 'geometry':
+                parser.error('only geometry accepts a baseline checkpoint')
+            if bool(args.tokens or args.text or args.example) != (args.study != 'meaning'):
+                parser.error('provide --example, --tokens or --text for every study except meaning, which uses built-in cases')
+            args.manifest = True
+            patch.update(study=args.study, options=args.options, comparison=args.comparison)
         if any(v is not None for v in (args.patch_source, args.patch_point, args.patch_position)):
             if args.patch_source and args.patch_source.suffix != '.npy':
                 parser.error('--patch-source must be a .npy file')
-            patch = dict(patch_source=args.patch_source, patch_point=args.patch_point,
+            patch.update(patch_source=args.patch_source, patch_point=args.patch_point,
                          patch_position=args.patch_position)
         if args.semantic:
             patch['semantic'] = True
         if args.circuit is not None:
             patch['circuit'] = args.circuit
-        if (args.gradients or args.details or args.ablate or args.lens or args.patch_source or args.circuit) and not (args.tokens or args.text):
-            parser.error('functional probes require --tokens or --text')
+        if (args.gradients or args.details or args.ablate or args.lens or args.patch_source or args.circuit) and not (args.tokens or args.text or args.example):
+            parser.error('Select a benchmark example, text document or token ID file for this measurement')
         from .model_snapshot import inspect
         with ExitStack() as stack:
             root = stack.enter_context(frozen(args.checkpoint))
             base = stack.enter_context(frozen(args.baseline)) if args.baseline else None
-            if any(p in args.output.resolve().parents for p in (root, base) if p):
+            if any(p in args.output.resolve().parents or published_path(p) in args.output.resolve().parents
+                   for p in (root, base) if p):
                 parser.error('keep reports outside checkpoints')
             args.checkpoint, args.baseline = root, base
             if args.manifest:
@@ -342,6 +430,11 @@ def main(argv=None):
             report = inspect(root, base, args.tokens, args.gradients, text=args.text,
                              details=args.details, ablations=args.ablate, spectra=args.spectra,
                              lens=args.lens, **patch)
+            report['checkpoint'] = str(published_path(root))
+            if base:
+                report['baseline'] = str(published_path(base))
+            if args.example:
+                report['analysis_sample'] = args.sample_info
             if args.manifest:
                 if _manifest(args) != manifest:
                     raise RuntimeError('snapshot inputs changed during inspection')

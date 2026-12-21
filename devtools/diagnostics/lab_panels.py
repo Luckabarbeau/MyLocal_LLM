@@ -6,12 +6,14 @@ from pathlib import Path
 import sys
 
 from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QUrl, Slot
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkProxy, QNetworkRequest
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
     QDoubleSpinBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
-    QPushButton, QSpinBox, QSplitter, QTableView, QVBoxLayout, QWidget)
+    QFrame, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter, QTableView, QVBoxLayout, QWidget)
 
 from .lab_widgets import Records, Trace, label
+from .lab_notes import note
 
 ROOT = Path(__file__).resolve().parents[2]
 RESULTS = ROOT / 'benchmarks/results'
@@ -25,15 +27,53 @@ def action(title, slot, primary=False):
     return btn
 
 
+def caption(text, role='muted', buddy=None):
+    item = QLabel(text)
+    item.setObjectName(role)
+    if buddy is not None:
+        item.setBuddy(buddy)
+        buddy.setAccessibleName(text.replace('&', ''))
+    return item
+
+
+def panel(parent):
+    frame = QFrame()
+    frame.setObjectName('panel')
+    parent.addWidget(frame)
+    box = QVBoxLayout(frame)
+    box.setContentsMargins(12, 10, 12, 10)
+    box.setSpacing(8)
+    return box
+
+
+def flexible(combo):
+    combo.setMinimumContentsLength(6)
+    combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+    combo.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+    combo.currentTextChanged.connect(combo.setToolTip)
+    combo.setToolTip(combo.currentText())
+
+
+def shortcut(scope, key, callback):
+    binding = QShortcut(QKeySequence(key), scope)
+    binding.setContext(Qt.WidgetWithChildrenShortcut)
+    binding.activated.connect(callback)
+
+
 class CheckpointPrompt(QWidget):
     def __init__(self):
         super().__init__()
         self.process = None
         self.path = self.step = None
-        layout = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        layout = panel(outer)
+        layout.addWidget(caption('Native checkpoint', 'section'))
         self.target = QLabel('Open a checkpoint report or choose a model.')
         self.target.setTextFormat(Qt.PlainText)
         self.target.setWordWrap(True)
+        self.target.setObjectName('muted')
+        self.target.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.target.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         layout.addWidget(self.target)
         self.choose_btn = action('Choose checkpoint…', self.choose)
         layout.addWidget(self.choose_btn)
@@ -43,14 +83,17 @@ class CheckpointPrompt(QWidget):
         self.sampling = QComboBox()
         self.sampling.addItems(['Greedy', 'Temperature', 'Top-K', 'Top-P'])
         row = QHBoxLayout()
-        row.addWidget(self.device)
-        row.addWidget(self.sampling)
+        for name, field in (('&Device', self.device), ('&Sampling', self.sampling)):
+            column = QVBoxLayout()
+            column.addWidget(caption(name, buddy=field))
+            column.addWidget(field)
+            row.addLayout(column, 1)
         layout.addLayout(row)
         self.gpu_notice = QLabel('Uses the first visible GPU. Check that it is idle before generating.')
         self.gpu_notice.setWordWrap(True)
         self.gpu_notice.hide()
         layout.addWidget(self.gpu_notice)
-        toggle = QPushButton('Inference settings')
+        toggle = QPushButton('Show inference settings')
         toggle.setCheckable(True)
         layout.addWidget(toggle)
         self.settings = QWidget()
@@ -80,9 +123,15 @@ class CheckpointPrompt(QWidget):
                              ('Top-K', self.top_k), ('Top-P', self.top_p), ('Seed', self.seed)]:
             form.addRow(name, widget)
         form.addRow(self.keep)
-        self.settings.hide()
-        layout.addWidget(self.settings)
-        toggle.toggled.connect(self.settings.setVisible)
+        settings_view = QScrollArea()
+        settings_view.setWidgetResizable(True)
+        settings_view.setFrameShape(QFrame.NoFrame)
+        settings_view.setWidget(self.settings)
+        settings_view.setMaximumHeight(200)
+        settings_view.hide()
+        layout.addWidget(settings_view)
+        toggle.toggled.connect(settings_view.setVisible)
+        toggle.toggled.connect(lambda on: toggle.setText('Hide inference settings' if on else 'Show inference settings'))
         self.sampling.currentIndexChanged.connect(self.update_sampling)
         self.update_sampling()
         self.device.currentIndexChanged.connect(self.stop)
@@ -90,18 +139,24 @@ class CheckpointPrompt(QWidget):
         self.keep.toggled.connect(lambda checked: None if checked else self.stop())
         self.history = QPlainTextEdit()
         self.history.setReadOnly(True)
-        layout.addWidget(self.history, 1)
+        layout = panel(outer)
+        outer.setStretch(1, 1)
+        self.history.setAccessibleName('Checkpoint responses')
+        self.history.setPlaceholderText('Generated text will appear here. Choose a checkpoint, then enter a prompt below.')
         self.clear_btn = action('Clear conversation', self.clear)
         self.turns = []
-        self.conversation = QCheckBox('Conversation')
+        self.conversation = QCheckBox('Include history')
         self.conversation.setToolTip('Include earlier conversation turns using User: and Assistant: labels.')
         actions = QHBoxLayout()
         actions.addWidget(self.conversation)
         actions.addStretch()
         actions.addWidget(self.clear_btn)
         layout.addLayout(actions)
+        layout.addWidget(self.history, 1)
         self.prompt = QPlainTextEdit()
+        self.prompt.setTabChangesFocus(True)
         self.prompt.setMaximumHeight(110)
+        layout.addWidget(caption('&Prompt · Ctrl+Enter to generate', buddy=self.prompt))
         self.conversation.toggled.connect(self.change_mode)
         self.change_mode(False)
         layout.addWidget(self.prompt)
@@ -113,10 +168,14 @@ class CheckpointPrompt(QWidget):
         self.send_btn = action('Generate', self.send, True)
         self.unload = action('Unload', self.stop)
         self.unload.setEnabled(False)
-        for widget in (self.tokens, self.send_btn, self.unload):
+        shortcut(self.prompt, 'Ctrl+Return', self.send_btn.click)
+        shortcut(self.prompt, 'Ctrl+Enter', self.send_btn.click)
+        self.tokens.setAccessibleName('Maximum new tokens')
+        self.tokens.setToolTip('Maximum number of new tokens')
+        for widget in (self.tokens, self.unload, self.send_btn):
             controls.addWidget(widget)
         layout.addLayout(controls)
-        self.status = QLabel('Ready · no server')
+        self.status = caption('Ready · local inference without a server')
         self.status.setTextFormat(Qt.PlainText)
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
@@ -265,27 +324,38 @@ class Chat(QWidget):
         self.network.setProxy(QNetworkProxy(QNetworkProxy.NoProxy))
         self.reply = None
         self.messages = []
-        layout = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        layout = panel(outer)
+        layout.addWidget(caption('Local server', 'section'))
         self.port = QSpinBox()
         self.port.setRange(1, 65535)
         self.port.setValue(8000)
         server = QHBoxLayout()
-        server.addWidget(QLabel('127.0.0.1 :'))
+        server.addWidget(caption('127.0.0.1 · &Port', buddy=self.port))
         server.addWidget(self.port)
         self.connect_btn = action('Connect', self.discover)
         server.addWidget(self.connect_btn)
         layout.addLayout(server)
         self.model = QComboBox()
-        self.model.setMinimumContentsLength(15)
-        self.model.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        flexible(self.model)
+        self.model.setPlaceholderText('Connect to list models')
+        layout.addWidget(caption('&Model', buddy=self.model))
         layout.addWidget(self.model)
+        notice = caption('Server models may use a GPU or forward messages to a provider. No report data is attached.')
+        notice.setWordWrap(True)
+        layout.addWidget(notice)
+        layout = panel(outer)
+        outer.setStretch(1, 1)
+        self.state = caption('Conversation', 'section')
+        layout.addWidget(self.state)
         self.history = QPlainTextEdit()
         self.history.setReadOnly(True)
-        self.history.setPlaceholderText('Connect to an existing local server. Its models may use a GPU or forward messages to a provider. No report data is attached.')
-        layout.addWidget(self.history)
+        self.history.setAccessibleName('Server conversation')
+        layout.addWidget(self.history, 1)
         self.prompt = QLineEdit()
         self.prompt.setPlaceholderText('Message the selected model…')
         self.prompt.returnPressed.connect(self.send)
+        layout.addWidget(caption('M&essage · Enter to send', buddy=self.prompt))
         layout.addWidget(self.prompt)
         row = QHBoxLayout()
         self.clear_btn = action('Clear', self.clear)
@@ -302,6 +372,9 @@ class Chat(QWidget):
         busy = self.reply is not None
         for widget in (self.connect_btn, self.port, self.model, self.clear_btn, self.prompt):
             widget.setEnabled(not busy)
+        self.state.setText(('Waiting for reply…' if self.model.count() else 'Finding models…') if busy else 'Conversation')
+        self.history.setPlaceholderText('Send a message to start a conversation.' if self.model.count() else
+                                        'Enter the port of a running local server and select Connect.')
         self.stop_btn.setVisible(busy)
         self.send_btn.setEnabled(not busy and self.model.count() > 0)
 
@@ -377,33 +450,39 @@ class BenchmarkDialog(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
         self.setWindowTitle('Plan benchmark')
-        self.setMinimumWidth(600)
+
         form = QFormLayout(self)
+        form.setRowWrapPolicy(QFormLayout.WrapLongRows)
+        form.addRow(caption('Benchmark setup', 'section'))
+        form.addRow(caption('Preview inputs before confirming a CPU run.'))
         self.kind = QComboBox()
         self.kind.addItems(['Generation prompts', 'Checkpoint suite'])
-        form.addRow('Evaluation', self.kind)
+        form.addRow('&Evaluation', self.kind)
         self.checkpoint = QLineEdit()
         self.suite = QLineEdit()
-        for caption, edit in [('Checkpoint', self.checkpoint), ('Definition', self.suite)]:
+        for field_name, edit in [('Checkpoint', self.checkpoint), ('Definition', self.suite)]:
             row = QHBoxLayout()
             row.addWidget(edit)
             row.addWidget(action('Browse', lambda checked=False, field=edit: self.browse(field)))
-            form.addRow(caption, row)
+            field_label = QLabel('&' + field_name)
+            field_label.setBuddy(edit)
+            form.addRow(field_label, row)
         self.ids = QLineEdit()
         self.ids.setPlaceholderText('Comma-separated IDs · blank selects all')
         self.tokens = QSpinBox()
         self.tokens.setRange(1, 4096)
         self.tokens.setValue(64)
         self.seeds = QLineEdit('42')
-        form.addRow('Selection', self.ids)
+        form.addRow('Selected &IDs', self.ids)
         form.addRow('Max new tokens', self.tokens)
-        form.addRow('Seeds', self.seeds)
+        form.addRow('&Seeds (comma-separated)', self.seeds)
         self.confirm = QCheckBox('I trust this benchmark definition')
         form.addRow(self.confirm)
         self.suite.textChanged.connect(lambda: self.confirm.setChecked(False))
         if parent.ram_path:
             self.checkpoint.setText(str(parent.ram_path))
         self.error = QLabel()
+        self.error.setWordWrap(True)
         form.addRow(self.error)
         controls = QDialogButtonBox(QDialogButtonBox.Cancel)
         controls.rejected.connect(self.reject)
@@ -411,6 +490,7 @@ class BenchmarkDialog(QDialog):
         form.addRow(controls)
         self.kind.currentIndexChanged.connect(self.defaults)
         self.defaults(0)
+        self.resize(600, self.sizeHint().height())
 
     def browse(self, edit):
         if edit is self.suite:
@@ -475,31 +555,74 @@ class Benchmarks(QWidget):
                 if (path/'metrics.csv').exists() or (path/'results.jsonl').exists():
                     self.runs.addItem(str(path.relative_to(RESULTS)), str(path))
         self.runs.activated.connect(self.open_run)
-        layout.addWidget(self.runs)
-        self.status = QLabel('Open a metrics.csv directory or unified generation run. No model is loaded for analysis.')
+        filters = panel(layout)
+        flexible(self.runs)
+        source = QHBoxLayout()
+        source.addWidget(caption('Saved &run', 'section', self.runs))
+        source.addWidget(self.runs, 1)
+        filters.addLayout(source)
+        self.status = caption('Open a folder with metrics.csv or a generation run. Reviewing results loads no model.')
         self.status.setTextFormat(Qt.PlainText)
         self.status.setWordWrap(True)
-        layout.addWidget(self.status)
+        filters.addWidget(self.status)
         options = QHBoxLayout()
         self.group = QComboBox()
         self.measure = QComboBox()
         self.group.currentIndexChanged.connect(self.select_group)
         self.measure.currentIndexChanged.connect(self.draw)
-        options.addWidget(self.group, 1)
-        options.addWidget(self.measure, 1)
-        layout.addLayout(options)
-        splitter = QSplitter(Qt.Vertical)
+        for name, combo in (('&Group', self.group), ('&Metric', self.measure)):
+            flexible(combo)
+            combo.setEnabled(False)
+            combo.setPlaceholderText('No results')
+            options.addWidget(caption(name, buddy=combo))
+            options.addWidget(combo, 1)
+        filters.addLayout(options)
+        self.measure_note = caption('', 'hint')
+        self.measure_note.setWordWrap(True)
+        filters.addWidget(self.measure_note)
+        self.empty = caption('Choose a saved run, open results or preview a new benchmark.', 'section')
+        self.empty.setAlignment(Qt.AlignCenter)
+        self.empty.setWordWrap(True)
+        layout.addWidget(self.empty, 1)
+        splitter = self.splitter = QSplitter(Qt.Vertical)
+        splitter.setChildrenCollapsible(False)
+        splitter.setHandleWidth(8)
+        splitter.hide()
+        chart = panel(splitter)
         self.trace = Trace()
+        header = QHBoxLayout()
+        self.points = caption('', 'section')
+        header.addWidget(self.points, 1)
+        if hasattr(self.trace, 'rowPicked'):
+            self.trace.rowPicked.connect(self.pick_row)
+            hint = caption('Click a point to inspect its row')
+            hint.setWordWrap(True)
+            header.addWidget(hint)
+        if hasattr(self.trace, 'reset_zoom'):
+            reset = action('Reset zoom', self.trace.reset_zoom)
+            reset.setToolTip('Reset zoom (Ctrl+0)')
+            shortcut(self, 'Ctrl+0', reset.click)
+            header.addWidget(reset)
+        chart.addLayout(header)
+        chart.addWidget(self.trace, 1)
+        results = panel(splitter)
         self.table = QTableView()
+        self.row_count = caption('&Results', 'section', self.table)
+        results.addWidget(self.row_count)
+        results.addWidget(self.table, 1)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setTabKeyNavigation(False)
+        self.table.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
         self.table.setAlternatingRowColors(True)
         self.table.verticalHeader().hide()
         self.detail = QPlainTextEdit()
         self.detail.setReadOnly(True)
         self.detail.setPlaceholderText('Select a row to inspect scores or generated text.')
-        for widget in (self.trace, self.table, self.detail):
-            splitter.addWidget(widget)
-        splitter.setSizes([260, 220, 120])
+        inspector = panel(splitter)
+        self.detail_title = caption('Row &details', 'section', self.detail)
+        inspector.addWidget(self.detail_title)
+        inspector.addWidget(self.detail, 1)
+        splitter.setSizes([300, 230, 150])
         layout.addWidget(splitter, 1)
 
     def open_run(self, index):
@@ -591,14 +714,16 @@ class Benchmarks(QWidget):
             self.groups = self.result['groups']
             self.group.clear()
             self.group.addItems(list(self.groups))
-            if not self.groups:
+            if self.groups:
+                self.group.setCurrentIndex(0)
+            else:
                 self.select_group()
 
     def select_group(self):
         self.rows = self.groups.get(self.group.currentText(), [])
         self.detail.clear()
         old = self.table.model()
-        self.table.setModel(Records(self.rows, self.table))
+        self.table.setModel(Records(self.rows, self.table, section='benchmark'))
         if old is not None:
             old.deleteLater()
         self.table.selectionModel().currentRowChanged.connect(self.selected)
@@ -606,21 +731,48 @@ class Benchmarks(QWidget):
         self.table.resizeColumnsToContents()
         for col in range(self.table.model().columnCount()):
             self.table.setColumnWidth(col, min(280, self.table.columnWidth(col)))
+        self.group.setEnabled(bool(self.groups))
+        self.splitter.setVisible(bool(self.rows))
+        self.empty.setVisible(not self.rows)
+        self.empty.setText('No rows in this group. Choose another group.' if self.groups else
+                           'No results found. Open another run or preview a new benchmark.')
+        self.row_count.setText(f'&Results · {len(self.rows):,} rows')
         self.measure.clear()
         fields = dict.fromkeys(k for row in self.rows for k,v in row.items()
                                if isinstance(v, (int,float)) and k not in ('step','seed','supervised_tokens_total'))
+        self.measure.setEnabled(bool(fields))
+        self.measure.setPlaceholderText('No numeric metrics')
         for key in fields:
             self.measure.addItem(label(key), key)
+        if fields:
+            self.measure.setCurrentIndex(0)
         if not fields:
             self.trace.set_series([], '')
+            self.points.setText('No numeric metrics to plot')
+            self.trace.hide()
         if self.rows:
             self.table.selectRow(0)
 
     def draw(self):
-        self.trace.set_series(self.rows, self.measure.currentData())
+        key = self.measure.currentData()
+        self.measure_note.setText(note('benchmark', key) or note('benchmark'))
+        if key is None:
+            return
+        self.trace.set_series(self.rows, key)
+        count = len(self.trace.ys)
+        self.trace.setVisible(bool(count))
+        self.points.setText(f'{count:,} plotted' if count else 'No finite values to plot')
+
+    def pick_row(self, index):
+        model = self.table.model()
+        if model is not None and 0 <= index < model.rowCount():
+            self.table.selectRow(index)
+            self.table.scrollTo(model.index(index, 0), QAbstractItemView.PositionAtCenter)
+            self.table.setFocus()
 
     def selected(self, current, _):
         if current.isValid():
+            self.detail_title.setText(f'Row &details · {current.row() + 1:,} of {len(self.rows):,}')
             row = self.rows[current.row()]
             self.detail.setPlainText(row.get('text') or json.dumps(row, indent=2))
 

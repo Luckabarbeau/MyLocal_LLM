@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 
 from .model_health import frozen
+from .ram_storage import published_path
 
 
 def read_results(root):
@@ -62,7 +63,7 @@ def execute(request, notify):
     with frozen(Path(request['checkpoint'])) as checkpoint:
         if not (checkpoint/'model_params').is_dir() or not (checkpoint/'tokenizer.json').is_file():
             raise ValueError('Choose a native checkpoint containing model_params and tokenizer.json')
-        if root.exists() or checkpoint in root.resolve().parents:
+        if root.exists() or any(p in root.resolve().parents for p in (checkpoint, published_path(checkpoint))):
             raise ValueError('A fresh output outside the checkpoint is required')
         suite = Path(request['suite'])
         spec = ModelSpec(id=checkpoint.name, path=checkpoint, format='native')

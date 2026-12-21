@@ -1,5 +1,8 @@
 """Optional Linux tmpfs handoff for inference only, never a resume checkpoint."""
+import hashlib
+import io
 import json
+import zipfile
 
 from pathlib import Path
 import shutil
@@ -24,6 +27,11 @@ def inventory(source):
     params = source / 'model_params'
     weights = sorted(params.glob('*.npy'))
     files = weights + [source / 'config.json', source / 'tokenizer.json']
+    auxiliary = source / 'optimizer_state' / 'auxiliary.npz'
+    if auxiliary.parent.is_symlink():
+        raise ValueError('Expected a native optimizer directory, not a symlink')
+    if auxiliary.exists():
+        files.append(auxiliary)
     state_path = source / 'training_state.json'
     if not weights or params.is_symlink() or any(not stat.S_ISREG(p.lstat().st_mode) for p in files + [state_path]):
         raise ValueError('Expected regular native weights, config, tokenizer and state files')
@@ -31,11 +39,31 @@ def inventory(source):
             for p in files + [state_path] for s in [p.lstat()]}
 
 
-def prepare(source, request, name):
+def provenance(root):
+    if not root.is_relative_to(SHM):
+        return {}
+    marker = root / 'ram_snapshot.json'
+    if not marker.is_file():
+        return {}
+    return json.loads(marker.read_text())
+
+
+def published_path(root):
+    return Path(provenance(root).get('source', root))
+
+
+def prepare(source, request, original):
+    name = original.name
     before = inventory(source)
     state_path = source / 'training_state.json'
     files = [p for p in before if p != state_path]
-    state = json.loads(state_path.read_text())
+    state_bytes = state_path.read_bytes()
+    state = json.loads(state_bytes)
+    meta = dict(source=str(original), state_sha256=hashlib.sha256(state_bytes).hexdigest(), inference_only=True)
+    summary = {k: state[k] for k in ('step', 'supervised_tokens_total', 'progressive_active_layers') if k in state}
+    jepa = state.get('jepa') or {}
+    if jepa.get('enabled'):
+        summary['jepa'] = dict(enabled=True, config={'semantic_head': jepa.get('config', {}).get('semantic_head')})
     if not isinstance(state.get('step'), int):
         raise ValueError('Missing checkpoint step')
     size = sum(p.stat().st_size for p in files)
@@ -47,11 +75,25 @@ def prepare(source, request, name):
         (stage / 'model_params').mkdir(parents=True)
         for src in files:
             dst = stage / src.relative_to(source)
-            shutil.copyfile(src, dst)
+            if src.name == 'auxiliary.npz':
+                if not jepa.get('enabled'):
+                    continue
+                # The published archive also contains optimizer tensors. Never expose those to workers.
+                payload = src.read_bytes()
+                meta['auxiliary_sha256'] = hashlib.sha256(payload).hexdigest()
+                dst.parent.mkdir()
+                with zipfile.ZipFile(io.BytesIO(payload)) as origin, zipfile.ZipFile(dst, 'w') as target:
+                    for entry in origin.infolist():
+                        if entry.filename.startswith('weight.') and entry.filename.endswith('.npy'):
+                            with origin.open(entry) as input_file, target.open(entry, 'w') as output_file:
+                                shutil.copyfileobj(input_file, output_file)
+                del payload
+                dst.parent.chmod(0o500)
+            else:
+                shutil.copyfile(src, dst)
             dst.chmod(0o400)
-        for filename, data in [('training_state.json', {k: state[k] for k in (
-                'step', 'supervised_tokens_total', 'progressive_active_layers') if k in state}),
-                ('ram_snapshot.json', dict(bytes=size, created=time.time(), inference_only=True))]:
+        meta.update(bytes=sum(p.stat().st_size for p in stage.rglob('*') if p.is_file()), created=time.time())
+        for filename, data in [('training_state.json', summary), ('ram_snapshot.json', meta)]:
             target = stage / filename
             target.write_text(json.dumps(data))
             target.chmod(0o400)

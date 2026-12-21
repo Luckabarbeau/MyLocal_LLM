@@ -12,17 +12,52 @@ From the checkout, install the optional binding once (`.venv/bin/python -m pip i
 
 The library opens the newest `devtools/diagnostics/artifacts/*/report.json`. Pass a report path on launch or use **Open report** (`Ctrl+O`) for other locations. **New analysis** (`Ctrl+N`) runs a log, frozen snapshot or timeline job in a separate CPU process. Results are timestamped under `artifacts/`. Cancel stops only the child diagnostic, never training. Log reports are snapshots: run a new scan to update. For a timeline, drag reports into ascending step order. For snapshots, enter ablation requests separated by commas; `+` combines components within one trial.
 
-Select a chart metric, hover to inspect samples, and choose a table to sort or filter. Chart order follows the report, not the filtered table. The UI uses the CLI's limits and safety checks described below. Headless validation: `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q tests/test_model_gui.py`.
+Use **Research** (`Ctrl+R`) or **Capture** directly, and `Alt+1` / `Alt+2` / `Alt+3` for training, checkpoints and benchmarks. `Ctrl+B` toggles the searchable library. `Ctrl+F` focuses the data filter (or library when no report is displayed). In chat, `Ctrl+Enter` submits the prompt.
+
+Select **Visual report** in the library to render the displayed data as a new offline `artifacts/visual-*.html` file and open it in your browser. This also works for older JSON reports and capture manifests. No weights are loaded. **Show report folder** opens the original result location. Read chart and section captions and hover table headers for measurement definitions where available.
+
+- Select a metric, hover to inspect a sample, scroll over the chart to zoom, and double-click or choose **Reset** to restore the selected range. **Expand** gives the chart the full results area. With the plot focused use ← / → to inspect neighboring observations and Escape to reset.
+- Click a point to open its source table and select the matching record. Chart order follows the report, not the filtered table. A filter hiding the selected row is cleared. Lines represent ordered samples; separate markers compare categories. Causal whiskers represent the reported pointwise paired 95% interval, not a multiple-comparison correction.
+- Compact maps show CKA on a fixed 0–1 scale, or RMS/energy from zero to the reported maximum. The CKA view mirrors the saved upper triangle; layer 0 is the first block input. Hover for full values. An unavailable cell is not zero. Select **Values** to switch to a sortable, filterable numeric table.
+
+The UI uses the CLI's limits and safety checks described below. Headless validation: `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q tests/test_model_gui.py`.
 
 **Chat → Checkpoint**: choose a native checkpoint folder, enter a prompt and select Generate. The Lab automatically loads a private copy before CPU or GPU inference. Raw prompts are independent by default. Check **Conversation** to replay completed conversation turns as `User:` / `Assistant:` text before each new message. Raw prompts are not added to that history. The worker rebuilds context each turn and stops at a generated newline followed by `User:`. It omits oldest whole turns to reserve output space. **Clear conversation** or changing checkpoints resets history; unloading the worker does not. This is prompt formatting, not instruction tuning. CPU (NumPy) and Greedy are defaults. GPU (CuPy) uses the first visible GPU; check it is idle before generating. Inference settings control CPU thread limits, temperature, Top-K or Top-P cutoff, seed (−1 for Random) and weight retention. Device/thread changes unload the worker; sampling changes reuse weights. Uncheck Keep model loaded to release weights after each prompt. First-token latency runs from the start of generation through sampling the first output token. Tokens/s includes prompt processing and streaming, excluding checkpoint loading. An immediate EOS has no first output token. A report step mismatch blocks loading. **Local server** is a separate, optional conversation and receives no checkpoint prompts automatically.
 
+## Research studies and long-context capture
+
+In the checkpoint workspace choose **+ Checkpoint analysis → Research study**. Choose the published native checkpoint directory, even during training. The GUI reads the selected RAM generation; it never runs a study against the live directory. Each study runs separately in a worker process. The results table selector opens raw measurements and summaries; hover over curves for values. Changes to model internals are scoped to a private process. No training flags or optimizer steps are used.
+
+| `--study` | Input and controls | Result and interpretation |
+| --- | --- | --- |
+| [convolution](lab_convolution.md) | D only, one sequence, `--layer 0 --position 5 --lag 2 --group 0` | Token/group × lag energy (linear scale; dash = unavailable), frozen local response, ablations, input occlusion. |
+| [geometry](lab_geometry.md) | 3–512 prediction positions; optional `--baseline` with matching config and tokenizer | Cross-layer linear CKA, sample-space principal angles and high-energy channels. Checkpoint comparisons load two decoders. |
+| [causal](lab_causal.md) | `--layer 0 --position 3 --seed 42`, optional aligned `--comparison donor.npy` | Single/pair patches, matched controls, paired row bootstrap. Use independent rows. One row gives no CI. |
+| [sensitivity](lab_sensitivity.md) | One short sequence, `--position 2 --seed 42` | Directional derivatives, step-size sweep, iterative Jacobian estimate, token-wise logit response. Allow RAM for scratch gradients. |
+| [meaning](lab_meaning.md) | Built-in cases. Uses checkpoint tokenizer and optional JEPA auxiliary archive. | Layer-wise quantity, binding and logic contrasts; saved semantic head only when compatible. |
+| [mechanisms](lab_mechanisms.md) | `--layer 0 --seed 42 --top-k 1 --comparison heldout.npy` | Discovery-only SAE and branch ranking, held-out reconstruction and exact component tests. Split by prompt family before encoding. |
+
+Except for `meaning`, supply `--example math_general_medium`, `--tokens` with unpadded `[batch,T+1]` integer IDs or `--text` for one document. Short studies are limited to 513 IDs per row, 2048 total, often less (see individual pages). The second dataset must match shape and tokenization. For causal patches it must be aligned; for mechanisms it must be independent. Passing different IDs is not enough to establish independence. The API entry points are `devtools.diagnostics.lab_<study>.analyze`. Option names use underscores in Python.
+
+```sh
+MINI_LLM_BACKEND=numpy OPENBLAS_NUM_THREADS=1 .venv/bin/python -m devtools.diagnostics.model_health \
+  --output devtools/diagnostics/artifacts/conv_study snapshot "$SNAP" --frozen \
+  --study convolution --tokens probe.npy --layer 0 --position 5 --lag 2 --group 0
+MINI_LLM_BACKEND=numpy OPENBLAS_NUM_THREADS=1 .venv/bin/python -m devtools.diagnostics.model_health \
+  --output devtools/diagnostics/artifacts/conv_repeat replay devtools/diagnostics/artifacts/conv_study/report.json --frozen
+```
+
+Study snapshots always include a version 2 replay recipe (including resolved controls, second dataset identity, and presence/hash of the JEPA archive for meaning). Ordinary version 1 reports remain replayable. Do not combine studies with ordinary checkpoint probe flags. The recipe checks files and settings, not source-code provenance, environment equivalence, dataset independence or scientific validity.
+
+**Long-context capture** is a separate [incremental worker](lab_stream.md), not a way to run the above full-forward studies on 65K inputs. Start on CPU. CUDA requires a positive pool budget, verified idle device and explicit approval. Select one continuous token sequence, configure budgets, and monitor chunk progress. Open the result folder to access the numbered NPY files. The library reads final statistics from `manifest.json` without loading activations. This format is not a replayable short-study report. Treat saved hidden states and input paths as private.
+
 ## Shared RAM snapshot (Linux)
 
-Open a checkpoint from the sidebar or use Chat, Checkpoint Analysis or a benchmark plan directly. All GUI paths automatically snapshot native weights and reuse the selected generation until **Refresh checkpoint**, **Close checkpoint** or a model switch. Comparison baselines are captured separately for the analysis. Only use this for native checkpoints published by atomic directory replacement, not in-place writers. No trainer integration, restart or extra save is needed.
+Open a checkpoint from the sidebar or start Chat, Checkpoint Analysis, Research, Capture, Replay or a benchmark plan directly. All GUI paths automatically snapshot native weights and reuse the selected generation until **Refresh checkpoint**, **Close checkpoint** or a model switch. Comparison baselines are captured separately for the analysis. Only use this for native checkpoints published by atomic directory replacement, not in-place writers. No trainer integration, restart or extra save is needed.
 
-The Lab pins the directory open at capture time and reads its `.npy` weights, native config, tokenizer and minimal step/depth/token metadata through that handle. A concurrent save may leave the snapshot one generation behind. If the directory is being switched, files change or old weights disappear during copying, retry. Copying uses host I/O and memory bandwidth. Files are private, read-only and **not resumable**. Check available memory before loading large models. Each copy needs its payload plus 1 GiB reserve in host memory and tmpfs, checked before copying; refresh temporarily needs both versions. This is not a reservation. Budget separately for each consumer, optimizer-free loader temporaries, GPU memory and any cgroup limits. tmpfs can swap.
+The Lab pins the published directory at capture time and reads its `.npy` weights, native config, tokenizer and minimal step/depth/token metadata through that handle. For paired JEPA snapshots it keeps only the semantic-head configuration and `weight.*` entries in the auxiliary archive, not optimizer moments or training cursors. A concurrent save may leave the snapshot one generation behind. The Lab waits briefly for publication and retries once if the old generation disappears during copying. In-place changes are rejected; a failed refresh leaves the current RAM snapshot intact. Copying uses host I/O and memory bandwidth. Files are private, read-only and **not resumable**. Check available memory before loading large models. Each copy needs its payload plus 1 GiB reserve in host memory and tmpfs, checked before copying; refresh temporarily needs both versions. This is not a reservation. Budget separately for each consumer, optimizer-free loader temporaries, GPU memory and any cgroup limits. tmpfs can swap.
 
-The snapshot preselects Chat, new checkpoint analyses and benchmark plans without inactivity prompts. Benchmark definitions still require trust confirmation. Refresh when idle; failed requests preserve the old snapshot. Cancel stops a pending request, not training. Release or normal exit removes the temporary snapshot. Saved reports remain readable, but ephemeral weight paths expire. A crash may leave private tmpfs directories until cleanup or reboot.
+The snapshot preselects Chat, checkpoint analyses, research studies, long-context captures and benchmark plans without inactivity prompts. Benchmark definitions still require trust confirmation. Refresh when idle; failed requests preserve the old snapshot. Cancel stops a pending request, not training. Release or normal exit removes the temporary snapshot. Checkpoint reports and capture manifests identify the original published source, not the disposable RAM path. Replaying requires the matching generation, not just a directory with the same name. A crash may leave private tmpfs directories until cleanup or reboot.
 
 ## Main Model D history
 
@@ -42,7 +77,7 @@ For Model B's consolidated history use `logs/model_b/current_model_b_training_hi
 
 Compare consecutive windows of updates. CE is weighted by supervised tokens. Throughput is total supervised tokens divided by the sum of reciprocal logged step rates, not wall-clock throughput including all interruptions. Read the flags before interpreting a graph: unfinished lines are ignored, invalid rows are flagged, last valid duplicate wins, and a gap or counter reset truncates the history to the contiguous suffix. The simple CE increase, 3× gradient spike and 20% rate drop flags are prompts to investigate, not automatic stop rules. Check held-out validation and source composition first. If present, sibling `.sources.csv` and `.gpu_memory.csv` provide interval source weights/losses and sampled phase extrema; these sidecars may lag the CSV. Memory samples are not allocator peaks.
 
-## 2. Examine an inactive native snapshot
+## 2. Standalone CLI: examine an inactive native snapshot
 
 **Do not use the current trainer directory, its rotating `.previous`, or a path used by another writer.** Use separately published immutable snapshots or a completed inactive run. `--frozen` is your explicit confirmation, not a command to pause training. Lock and process checks are additional best-effort safeguards. No snapshots are copied, no optimizer is loaded and no GPU is needed. Set `SNAP` and optionally `BASE` to your own immutable paths. Examples use shell variables, not literal directory names.
 
@@ -57,7 +92,15 @@ Omit `--baseline` for a single checkpoint. Baseline config, tokenizer bytes, ten
 
 For baseline W and displacement D, `relative_change` is ||D||/||W||, `radial` is <D,W>/||W||² and `orthogonal` is ||D − radial W||/||W||. These are endpoint changes. Even for consecutive steps they include rounding; they do not recover momentum, decay or Newton–Schulz contributions.
 
-## 3. Attribute behavior on a fixed probe
+## 3. Select an analysis sample
+
+An **analysis sample** (previously called a probe) is representative text, not an instruction, generated completion, or auxiliary classifier. The checkpoint tokenizer converts it to IDs. The model reads each prefix; prediction measurements use the next supplied token as the target. No training occurs. For example, in `A B C`, the inputs are A and B and the targets are B and C. Positions refer to tokens, not characters.
+
+**Checkpoint** defaults to a stellar science passage; choose **Weights only** to skip the forward pass. Convolution starts with Python syntax, geometry with longer fantasy prose, causal patching with a mystery passage, sensitivity with a short primes prompt and mechanisms with fluid dynamics. Built-in patch and mechanisms examples can use a second, cross-domain passage aligned by token index, not semantic role. This is a smoke test, not evidence of generalization. **Research** defaults to a ready-to-use benchmark example, except for the built-in meaning study. Preview any of the 24 short, medium or long examples from [generation benchmark v1](../benchmarks/generation_prompts_v1.json). Medium examples appear first: general math and primes, fluid dynamics and stars, Python and C++, fantasy and mystery. They are convenient qualitative checks, not a representative test set or an independent validation family. Use your own matched datasets for causal studies and separate families for circuit validation.
+
+The standalone equivalent is `--example math_general_medium` in place of `--text` or `--tokens`. Reports identify the published sample and its UTF-8 SHA-256. With replay enabled a changed sample fails verification. The checkpoint tokenizer determines the prefix length. Built-in examples can be cropped to fit the study or align paired inputs; check the reported lengths. Supply explicit files for fixed experimental inputs.
+
+### Custom files
 
 Prepare `probe.txt` as **one** short held-out UTF-8 document. Alternatively pass `--tokens probe.npy` with unpadded integer IDs of shape `[batch, length]`, one document per row, no implicit BOS/EOS. Use 2–513 IDs per row (within context plus one) and at most 2,048 total IDs. All adjacent pairs are supervised. The tokenizer and exact ID hashes are recorded. No text is included in the report.
 
@@ -110,7 +153,7 @@ MINI_LLM_BACKEND=numpy OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
 
 ## Workbench experiments: frozen CPU snapshots
 
-In **New analysis → Checkpoint**, use an inactive disk checkpoint for replayable experiments. Select **Replayable** to bypass temporary RAM staging (also for the baseline). Reopen a trusted `report.json` with **Replay frozen report**. A manifest contains absolute paths and SHA-256 identities for the input files, not copies or authenticated signatures. Keep all inputs at the same locations. Hashing scans the checkpoint twice. Do not share manifests without reviewing paths. The manifest verifies input identity, not software or hardware equivalence, peak memory or numeric agreement. Ordinary RAM reports are not durable replay recipes.
+In **New analysis → Checkpoint**, select **Save replay recipe** to record the identity of the RAM generation and inputs. Research studies always save recipes. **Replay frozen report** verifies the selected RAM snapshot, or loads the recorded source into RAM if needed. If training has advanced, a pinned matching generation still works; after release a different generation is rejected. Comparison checkpoints are staged separately. There is no fallback to analyzing the live directory. Reports contain absolute source paths and hashes, not model copies or authenticated signatures. Review paths before sharing. Standalone CLI commands with `--frozen` still require inactive inputs.
 
 Example with a single row of recipient IDs and an aligned donor of exactly the same shape, both with at least five IDs:
 

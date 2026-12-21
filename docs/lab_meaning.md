@@ -1,0 +1,11 @@
+# Frozen meaning contrasts
+
+Set `MINI_LLM_BACKEND=numpy` before imports. Call `devtools.diagnostics.lab_meaning.analyze(model, None, tokenizer=tokenizer, root=root)` with a private native FP32 decoder, matching raw tokenizer (no added special tokens or truncation), and its frozen checkpoint `Path`. Prompt IDs and extra options are ignored. Do not share the decoder concurrently: temporary block taps are restored on exit. No training, optimizer restore, or downloads.
+
+`meaning_cases` lists query, positive and negative texts and exact labels (`label` applies to query and positive). Quantity uses integer identities across operators with adjacent foils. Binding reverses assignment order and swaps values for the foil. Logic uses Boolean truth vectors in `(p,q)=00,01,10,11` order; `!`, `&`, `|`, `->` denote negation, conjunction, disjunction and implication. Each pair exchanges candidate roles.
+
+`meaning_scores` reports each task at zero-based active block outputs, final RMSNorm and, when supported, the actual final JEPA projection (non-block layers are null). Mean margin is cosine(query, positive) minus cosine(query, negative), averaged over cases. Accuracy awards one for a positive margin and half for an exact tie; chance is 0.5. These are small correlated representation contrasts, not generation accuracy or proof of reasoning. Surface cues can matter. Invalid or colliding tokenizations and undefined cosine scores fail rather than silently change the sample.
+
+`meaning_jepa` records status, reason, decoder pooling and EOS policy. For the frozen manifest include **`training_state.json` and `optimizer_state/auxiliary.npz`** alongside normal native config, tokenizer and decoder weights. Capture both from the same published snapshot, not a live run. Only `jepa.enabled`, saved semantic configuration and the complete `weight.*` compute tensors are needed, not optimizer moments. Model D uses the native head on post-norm states with all positions valid, adding EOS if configured. Decoder comparisons use the same inputs and mean or last pooling as the head. Without usable JEPA assets the status is `unsupported`, no head scores are produced, and decoder probes use last-token pooling without EOS. Compare runs only with matching policies.
+
+CPU check: `MINI_LLM_BACKEND=numpy .venv/bin/python -m pytest -q tests/test_lab_meaning.py`.

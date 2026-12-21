@@ -78,3 +78,47 @@ def test_reject_private_save_paths(folders, name):
     source, folder = folders
     with pytest.raises(ValueError, match='main checkpoint'):
         lab_ram.capture(source.with_name(name), folder)
+
+
+def test_jepa_snapshot_keeps_only_analysis_weights(folders):
+    source, folder = folders
+    state = {'step': 2, 'train_rng_state': {}, 'jepa': {'enabled': True, 'cursor': 123,
+             'config': {'semantic_head': {'state_dim': 4}, 'runtime': {'policy': 'training'}}}}
+    (source/'training_state.json').write_text(json.dumps(state))
+    archive = source/'optimizer_state/auxiliary.npz'
+    archive.parent.mkdir(exist_ok=True)
+    np.savez(archive, **{'weight.head': np.arange(4), 'm.head': np.ones(4)})
+    original = archive.read_bytes()
+    lab_ram.capture(source, folder)
+    root = folder/source.name
+    head_file = root/'optimizer_state/auxiliary.npz'
+    with np.load(head_file, allow_pickle=False) as data:
+        assert data.files == ['weight.head']
+        np.testing.assert_array_equal(data['weight.head'], np.arange(4))
+    assert not head_file.stat().st_mode & 0o222
+    assert json.loads((root/'training_state.json').read_text()) == {
+        'step': 2, 'jepa': {'enabled': True, 'config': {'semantic_head': {'state_dim': 4}}}}
+    assert archive.read_bytes() == original
+
+
+def test_retry_retired_generation(folders, monkeypatch):
+    source, folder = folders
+    replacement = checkpoint(source.with_name('next'), 9)
+    copy = shutil.copyfile
+    copies = []
+
+    def retire(src, dst):
+        copy(src, dst)
+        copies.append(src.name)
+        if len(copies) == 1:
+            old = source.rename(source.with_name('retired'))
+            replacement.rename(source)
+            shutil.rmtree(old)
+
+    monkeypatch.setattr(shutil, 'copyfile', retire)
+    lab_ram.capture(source, folder)
+    root = folder/source.name
+    assert copies.count('a.npy') == 2 and list(folder.iterdir()) == [root]
+    assert json.loads((root/'training_state.json').read_text())['step'] == 9
+    for name in ('a', 'b'):
+        assert np.load(root/'model_params'/f'{name}.npy').item() == 9

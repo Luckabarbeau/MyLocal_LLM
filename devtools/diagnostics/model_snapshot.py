@@ -187,7 +187,7 @@ def cross(x, y):
 
 def inspect(root, baseline=None, tokens=None, gradients=False, *, text=None, details=False,
             ablations=(), spectra=False, lens=(), patch_source=None, patch_point=None,
-            patch_position=None, semantic=False, circuit=None):
+            patch_position=None, semantic=False, circuit=None, study=None, options=None, comparison=None, example_text=None):
     if os.environ.get('MINI_LLM_BACKEND') != 'numpy':
         raise ValueError('set MINI_LLM_BACKEND=numpy before snapshot inspection')
     from mini_llm.backend import BACKEND_NAME
@@ -249,31 +249,63 @@ def inspect(root, baseline=None, tokens=None, gradients=False, *, text=None, det
     report.update(tensors=tensors, elements=sum(r['elements'] for r in tensors))
     if report['elements'] != config.estimated_parameter_count():
         flags.append('parameter count differs from config estimate; verify tensor inventory')
-    if any(v is not None for v in (patch_source, patch_point, patch_position, circuit)) and not (tokens or text):
+    has_input = bool(tokens or text or example_text is not None)
+    if any(v is not None for v in (patch_source, patch_point, patch_position, circuit)) and not has_input:
         raise ValueError('patching requires recipient IDs or text')
-    if (tokens or text or semantic) and flags:
+    if study and flags:
+        raise ValueError('cannot run research study with weight warnings')
+    if (has_input or semantic) and flags:
         flags.append('probe skipped due to weight warnings')
-    elif tokens or text or semantic:
-        ids = None
-        if text or semantic:
+    elif has_input or semantic or study:
+        ids = encoder = None
+        if text or example_text is not None or semantic or study == 'meaning':
             from mini_llm.model_loading import _load_native_tokenizer
             encoder, _ = _load_native_tokenizer(root)
-        if text:
-            ids = np.asarray([encoder.encode(text.read_text(encoding='utf-8'))], dtype=np.int64)
+        if text or example_text is not None:
+            content = text.read_text(encoding='utf-8') if text else example_text
+            ids = np.asarray([encoder.encode(content)], dtype=np.int64)
         elif tokens:
             ids = np.load(tokens, allow_pickle=False, mmap_mode='r')
+        automatic = None
+        if example_text is not None:
+            paired = study in ('causal', 'mechanisms') and not comparison
+            patch = not study and patch_point is not None and patch_source is None
+            limit = min(config.context_length, 128 if study == 'mechanisms' else 512)
+            if paired or patch:
+                from .lab_samples import aligned_example
+                ids, automatic, info = aligned_example(example_text, encoder, ids, limit)
+                info['role'] = 'validation' if study == 'mechanisms' else 'patch donor'
+                report['comparison_sample'] = info
+            elif not comparison and not patch_source and ids.shape[1] > limit + 1:
+                report['sample_prefix'] = dict(tokens=limit + 1, original_tokens=ids.shape[1])
+                ids = ids[:, :limit+1]
         if ids is not None and (ids.ndim != 2 or not 2 <= ids.shape[1] <= 513 or ids.size > 2048):
-            raise ValueError('use a shorter probe: 2..513 IDs per row and at most 2048 total')
-        with nullcontext() if gradients else no_parameter_grad_allocation():
-            model = DecoderLanguageModel(replace(config, dtype='float32'), rng_seed=42, dtype='float32')
-        if set(paths) != {p.name+'.npy' for p in model.parameters()}:
-            raise ValueError('unexpected parameter inventory')
-        _, missing, _ = initialize_matching_parameters(root, model.parameters())
-        if missing:
-            raise ValueError(f'missing parameters: {missing}')
-        model.refresh_compute_buffers()
-        if ids is not None:
-            donor = np.load(patch_source, allow_pickle=False, mmap_mode='r') if patch_source else None
+            raise ValueError('Use a shorter analysis sample: 2–513 token IDs per row and at most 2048 total')
+        def load_private(source, with_gradients=False):
+            with nullcontext() if with_gradients else no_parameter_grad_allocation():
+                decoder = DecoderLanguageModel(replace(config, dtype='float32'), rng_seed=42, dtype='float32')
+            if set(paths) != {p.name+'.npy' for p in decoder.parameters()}:
+                raise ValueError('unexpected parameter inventory')
+            _, missing, _ = initialize_matching_parameters(source, decoder.parameters())
+            if missing:
+                raise ValueError(f'missing parameters: {missing}')
+            decoder.refresh_compute_buffers()
+            return decoder
+
+        model = load_private(root, gradients)
+        if study:
+            from .lab_studies import run
+            if ids is not None:
+                if (not np.issubdtype(ids.dtype, np.integer) or not ids.size or ids.min() < 0
+                        or ids.max() >= config.tokenizer_vocab_size or ids.shape[1]-1 > config.context_length):
+                    raise ValueError('invalid study token IDs or context length')
+                ids = np.ascontiguousarray(ids, dtype=np.int64)
+            base = load_private(baseline) if study == 'geometry' and baseline else None
+            report.update(study=study, study_options=options)
+            report.update(run(study, options, model, ids, comparison=comparison, baseline_model=base,
+                              root=root, tokenizer=encoder, automatic=automatic))
+        elif ids is not None:
+            donor = np.load(patch_source, allow_pickle=False, mmap_mode='r') if patch_source else automatic
             report.update(probe(model, ids, gradients, details=details, ablations=ablations, lens=lens,
                                 patch_ids=donor, patch_point=patch_point, patch_position=patch_position, circuit=circuit))
         if semantic:

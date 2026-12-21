@@ -17,7 +17,9 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComb
     QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter, QStackedWidget, QTableView, QVBoxLayout, QWidget)
 
 from .lab_notes import note
-from .lab_studies import STUDIES
+from .lab_studies import STUDIES, validate
+from .lab_samples import examples
+from .ram_storage import inventory
 from .lab_study_forms import AnalysisInput, StudyForm, StreamForm
 from .lab_widgets import Records, Trace, display, label
 from .lab_panels import Benchmarks, Chat, CheckpointPrompt
@@ -574,7 +576,8 @@ class Lab(QMainWindow):
         self.capture_button.setToolTip('Stream long-context activations')
         nav.addWidget(self.study_button)
         nav.addWidget(self.capture_button)
-        self.chat = Chat()
+        from .lab_agent import LabAgent
+        self.chat = Chat(LabAgent(self))
         self.dock = QDockWidget('Model chat', self)
         self.prompt_panel = CheckpointPrompt()
         self.prompt_panel.prepare_checkpoint = self.prepare_checkpoint
@@ -1172,7 +1175,7 @@ class Lab(QMainWindow):
             self.bench.ram_path = self.ram_path = self.ram_dir = None
         self.describe_ram()
 
-    def new(self, checked=False, *, mode=None):
+    def new(self, checked=False, *, mode=None, study=None):
         if not self.run_button.isEnabled():
             return
         if mode is None and self.tabs.currentIndex() == 2:
@@ -1181,6 +1184,8 @@ class Lab(QMainWindow):
             return
         dialog = NewAnalysis(self)
         dialog.mode.setCurrentIndex(mode if mode is not None else self.tabs.currentIndex())
+        if study is not None:
+            dialog.study.kind.setCurrentIndex(dialog.study.kind.findData(study))
         if dialog.exec():
             self.run_analysis(dialog.args)
         dialog.deleteLater()
@@ -1226,7 +1231,85 @@ class Lab(QMainWindow):
 
         self.prepare_checkpoint(source, analyze)
 
-    def start_analysis(self, args):
+    def _study_snapshot(self):
+        if (self.process or self.ram_worker or self.bench.process or not self.run_button.isEnabled()
+                or not self.prompt_panel.send_btn.isEnabled()):
+            raise ValueError('Wait for the current task to finish before reviewing a study.')
+        path = self.ram_path
+        if not path:
+            raise ValueError('Load a RAM snapshot before reviewing a study.')
+        meta = json.loads((path / 'ram_snapshot.json').read_text())
+        state = json.loads((path / 'training_state.json').read_text())
+        if meta != self.ram_meta or state != self.ram_state or meta['source'] != self.ram_source:
+            raise ValueError('RAM snapshot changed. Reload and review again.')
+        return path, meta, state, inventory(path)
+
+    def review_study(self, plan):
+        """Review one agent proposal; return True only when a launch was requested."""
+        try:
+            if (type(plan) is not dict or set(plan) != {'study', 'options', 'sample', 'hypothesis', 'controls'}
+                    or type(plan['options']) is not dict or type(plan['study']) is not str
+                    or any(type(plan[k]) is not str or not plan[k].strip() for k in ('hypothesis', 'controls'))):
+                raise ValueError('Invalid study plan.')
+            name, options, sample = plan['study'], plan['options'].copy(), plan['sample']
+            validate(name, options, None)
+            if name == 'meaning':
+                if sample is not None:
+                    raise ValueError('Meaning uses built-in cases only.')
+            elif type(sample) is not str or sample not in examples():
+                raise ValueError('Choose a benchmark example ID.')
+            snapshot = self._study_snapshot()
+            path, meta, state, _ = snapshot
+            args = ['snapshot', str(path), '--frozen', '--manifest', '--study', name]
+            if sample is not None:
+                args.extend(['--example', sample])
+            for key in STUDIES[name][1]:
+                args.extend(['--'+key.replace('_', '-'), str(options[key])])
+
+            from PySide6.QtWidgets import QPlainTextEdit
+            dialog = QDialog(self)
+            dialog.setWindowTitle('Review CPU study')
+            form = QFormLayout(dialog)
+            details = QPlainTextEdit()
+            details.setReadOnly(True)
+            details.setPlainText(json.dumps(dict(plan=plan, ram=str(path), source=meta['source'],
+                                                 step=state['step'], snapshot_bytes=meta['bytes'],
+                                                 captured=meta['created'], arguments=args), indent=2))
+            form.addRow(details)
+            available = next(int(s.split()[1]) // 1024 for s in Path('/proc/meminfo').read_text().splitlines()
+                             if s.startswith('MemAvailable:'))
+            form.addRow(QLabel(f'CPU only · {available:,} MiB available · snapshot already resident.\n'
+                                'Child RAM limit includes virtual mappings. Exceeding either limit aborts the run.'))
+            seconds, mib = QSpinBox(), QSpinBox()
+            seconds.setRange(1, 86400)
+            seconds.setValue(600)
+            mib.setRange(1, min(available, 2147483647))
+            mib.setValue(min(available // 2, max(2048, 1024 + 3 * meta['bytes'] // 2**20)))
+            form.addRow('Wall time (seconds)', seconds)
+            form.addRow('Child address space (MiB)', mib)
+            buttons = QDialogButtonBox(QDialogButtonBox.Cancel)
+            approve = buttons.addButton('Approve and run', QDialogButtonBox.AcceptRole)
+            approve.setAutoDefault(False)
+            buttons.button(QDialogButtonBox.Cancel).setDefault(True)
+            buttons.rejected.connect(dialog.reject)
+            approve.clicked.connect(dialog.accept)
+            form.addRow(buttons)
+            dialog.resize(640, 600)
+            accepted = dialog.exec() == QDialog.Accepted
+            limits = seconds.value(), mib.value()
+            dialog.deleteLater()
+            if not accepted:
+                return False
+            if self._study_snapshot() != snapshot:
+                raise ValueError('RAM snapshot changed. Review again.')
+        except (ValueError, OSError, KeyError) as exc:
+            QMessageBox.warning(self, 'Study unavailable', str(exc))
+            return False
+        self.follow.setChecked(False)
+        self.start_analysis(args, limits=limits)
+        return True
+
+    def start_analysis(self, args, *, limits=None):
         self.destination = LIBRARY / datetime.now().strftime('%Y%m%d_%H%M%S_%f_'+args[0])
         proc = self.process = QProcess(self)
         env = QProcessEnvironment.systemEnvironment()
@@ -1250,7 +1333,11 @@ class Lab(QMainWindow):
                                         '--output', str(self.destination)])
             return
         self.busy('Running CPU analysis…  You can still explore the current report.')
-        proc.start(sys.executable, ['-B', '-m', 'devtools.diagnostics.model_health', '--output', str(self.destination), *args])
+        command = ['devtools.diagnostics.model_health']
+        if limits is not None:
+            command = ['devtools.diagnostics.lab_agent_run', *map(str, limits)]
+            self.status.setText(f'CPU study · {limits[0]} s · {limits[1]} MiB address-space limit')
+        proc.start(sys.executable, ['-B', '-m', *command, '--output', str(self.destination), *args])
 
     def stream_progress(self):
         proc = self.sender()
@@ -1283,7 +1370,10 @@ class Lab(QMainWindow):
             self.status.setText('Analysis cancelled')
         elif code:
             output = proc.readAllStandardError() if self.streaming else proc.readAllStandardOutput()
-            self.failure(bytes(output).decode(errors='replace')[-4000:] or proc.errorString())
+            reason = bytes(output).decode(errors='replace')[-4000:] or proc.errorString()
+            if 'devtools.diagnostics.lab_agent_run' in proc.arguments():
+                reason = 'CPU study failed (check time and memory limits).\n' + reason
+            self.failure(reason)
         else:
             self.load(self.destination / ('manifest.json' if self.streaming else 'report.json'))
 
@@ -1309,6 +1399,8 @@ class Lab(QMainWindow):
         if self.ram_path:
             self.release_ram()
         self.chat.stop()
+        if self.chat.query_worker is not None:
+            self.chat.query_worker.wait()
         for thread in self.findChildren(VisualReport):
             thread.wait()
         for thread in self.findChildren(Reader):

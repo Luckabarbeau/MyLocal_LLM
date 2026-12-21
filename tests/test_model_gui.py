@@ -77,6 +77,75 @@ def test_stream_visual_report(app, tmp_path, monkeypatch):
     w.close()
 
 
+def test_agent_review(app, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QPlainTextEdit
+    monkeypatch.setattr(gui, 'LIBRARY', tmp_path/'reports')
+    w = gui.Lab()
+    warnings, runs = [], []
+    monkeypatch.setattr(gui.QMessageBox, 'warning', lambda *args: warnings.append(args[-1]))
+    monkeypatch.setattr(w, 'start_analysis', lambda args, *, limits: runs.append((args, limits)))
+    plan = dict(study='mechanisms', options=dict(layer=0, seed=7, top_k=2),
+                hypothesis='<b>test</b>', controls='matched', sample='math_general_medium')
+    assert not w.review_study(plan) and 'Load' in warnings[-1]
+    root = tmp_path/'ram'
+    (root/'model_params').mkdir(parents=True)
+    for file in ('model_params/a.npy', 'config.json', 'tokenizer.json'):
+        (root/file).write_bytes(b'{}')
+    w.ram_path, w.ram_source = root, 'synthetic'
+    w.ram_meta = dict(bytes=6, created=123, source=w.ram_source)
+    w.ram_state = dict(step=9)
+    (root/'ram_snapshot.json').write_text(json.dumps(w.ram_meta))
+    (root/'training_state.json').write_text(json.dumps(w.ram_state))
+    for patch in [dict(path='/tmp'), dict(sample='/tmp'), dict(options=dict(plan['options'], seed=True)),
+                  dict(study='meaning', options={}), dict(controls=[]), dict(study='unknown')]:
+        assert not w.review_study(dict(plan, **patch))
+
+    def review(dialog):
+        shown = json.loads(dialog.findChild(QPlainTextEdit).toPlainText())
+        assert shown['plan'] == plan and shown['step'] == 9 and shown['ram'] == str(root)
+        seconds, mib = dialog.findChildren(gui.QSpinBox)
+        seconds.setValue(17)
+        mib.setValue(128)
+        if action == 'stale':
+            (root/'model_params/a.npy').write_bytes(b'changed')
+        return gui.QDialog.Rejected if action == 'cancel' else gui.QDialog.Accepted
+
+    monkeypatch.setattr(gui.QDialog, 'exec', review)
+    for action in ('cancel', 'stale'):
+        assert not w.review_study(plan) and not runs
+    assert 'changed' in warnings[-1]
+    action = 'approve'
+    assert w.review_study(plan)
+    assert runs == [(['snapshot', str(root), '--frozen', '--manifest', '--study', 'mechanisms',
+                      '--example', plan['sample'], '--layer', '0', '--seed', '7', '--top-k', '2'], (17, 128))]
+    plan.update(study='meaning', options={}, sample=None)
+    assert w.review_study(plan) and '--example' not in runs[-1][0]
+    w.ram_path = None
+    w.close()
+
+
+def test_agent_cpu_limits():
+    import signal
+    import subprocess
+    import sys
+    code = '''
+import os, sys, time, types
+from devtools.diagnostics.lab_agent_run import main
+def analyze(args):
+    assert args == ['snapshot'] and os.environ['MINI_LLM_BACKEND'] == 'numpy'
+    assert not os.environ['CUDA_VISIBLE_DEVICES']
+    try:
+        bytearray(256 * 2**20)
+    except MemoryError:
+        print('capped', flush=True)
+    time.sleep(5)
+sys.modules['devtools.diagnostics.model_health'] = types.SimpleNamespace(main=analyze)
+main(1, 128, ['snapshot'])
+'''
+    child = subprocess.run([sys.executable, '-c', code], capture_output=True, timeout=8)
+    assert child.stdout == b'capped\n' and child.returncode == -signal.SIGALRM, child.stderr
+
+
 def test_gui_arguments(app):
     dialog = gui.NewAnalysis()
     dialog.mode.setCurrentIndex(1)

@@ -207,6 +207,121 @@ def test_shared_ram(app, tmp_path, monkeypatch):
         w.close()
 
 
+def test_local_agent(app, tmp_path, monkeypatch):
+    from devtools.diagnostics.lab_agent import proposal
+    monkeypatch.setattr(gui, 'LIBRARY', tmp_path/'reports')
+    path = tmp_path/'saved.json'
+    path.write_text(json.dumps(dict(schema=1, kind='snapshot', elements=17, step=12,
+                                    branches=[dict(component='0.conv', input_rms=2.0)],
+                                    tensors=[dict(name='private-weight', rms=1.0)])))
+    lab = gui.Lab(path)
+    wait(app, lambda: lab.path == path)
+    chat = lab.chat
+    seen = []
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            seen.append(json.loads(self.rfile.read(int(self.headers['Content-Length']))))
+            self.send_response(200)
+            self.end_headers()
+            moves = ['table tensors', 'open R1', 'table branches', 'chart tensors rms',
+                     'compare R1 R2 branches input_rms component', 'stats R1 branches input_rms', '',
+                     'plot R1 branches row input_rms', 'design causal 0,3,42', '']
+            answer = json.dumps(dict(answer='Check tensor scales.', action=moves[len(seen)-1]))
+            self.wfile.write(json.dumps(dict(choices=[dict(message=dict(content=answer))])).encode())
+    with HTTPServer(('127.0.0.1', 0), Handler) as server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            chat.port.setValue(server.server_port)
+            chat.model.addItem('local-assistant')
+            chat.assist.setChecked(True)
+            chat.prompt.setText('Show tensors')
+            chat.send()
+            wait(app, lambda: chat.reply is None)
+            assert seen[0]['model'] == 'local-assistant'
+            assert str(tmp_path) not in json.dumps(seen)
+            context = json.loads(seen[0]['messages'][-1]['content'])['observation']
+            assert context['sample'][0][1]['input_rms'] == 2.0
+            assert lab.section.currentData() == 'branches' and chat.pending_action == 'table tensors'
+            chat.apply_btn.click()
+            assert lab.section.currentData() == 'tensors' and not chat.pending_action
+            assert proposal('{"answer":"x","action":"shell"}', chat.observation[1])[1] is None
+            assert 'changed' in chat.agent.apply('table branches', chat.observation)
+            exports = []
+            monkeypatch.setattr(lab, 'open_visual', lambda: exports.append(True))
+            chat.agent.apply('export visual report', chat.agent.observe())
+            assert exports == [True]
+            chat.background.setChecked(True)
+            assert chat.pin_report()
+            other = tmp_path/'other.json'
+            other.write_text(json.dumps(dict(schema=1, kind='snapshot', elements=17, step=13,
+                                             branches=[dict(component='0.conv', input_rms=5.)])))
+            lab.load(other)
+            wait(app, lambda: lab.path == other)
+            assert chat.pin_report()
+            chat.prompt.setText('Compare my reports')
+            chat.send()
+            wait(app, lambda: chat.reply is None and chat.query_worker is None)
+            assert len(seen) == 7
+            last = json.loads(seen[-1]['messages'][-1]['content'])
+            assert last['previous_views'][-2]['result']['delta']['mean'] == 3.
+            assert last['previous_views'][-1]['result']['mean'] == 2.
+            assert last['observation']['remaining_requests'] == 0
+            assert 'Lab result' in chat.history.toPlainText()
+            assert last['observation']['current'] == 'R1'
+            assert last['observation']['chart_sample'] == [[0, 1.0]]
+            assert last['previous_views'][0]['sample'][0][1]['input_rms'] == 5.
+            assert lab.path == other and lab.metric_picker.currentData() == ('branches', 'input_rms')
+            assert not chat.pending_action and chat.apply_btn.isHidden()
+            assert str(tmp_path) not in json.dumps(seen)
+            from devtools.diagnostics.lab_agent_notebook import Notebook
+            reviewed = []
+            monkeypatch.setattr(lab, 'review_study', lambda plan: reviewed.append(plan))
+            chat.prompt.setText('Plot and propose a study')
+            chat.send()
+            wait(app, lambda: chat.reply is None and chat.query_worker is None)
+            assert not reviewed and chat.plan['study'] == 'causal'
+            assert chat.draft['steps'][0]['result']['plot']['points'] == [[0, 2.0]]
+            chat.review_btn.click()
+            assert reviewed == [chat.plan]
+            root = tmp_path/'notebook'
+            notebook = Notebook(chat, root)
+            assert not root.exists()
+            notebook.fields['unresolved'].setPlainText('Need independent cases')
+            notebook.save()
+            reopened = Notebook(chat, root)
+            assert len(reopened.saved) == 1
+            reopened.picker.setCurrentIndex(1)
+            assert reopened.fields['unresolved'].toPlainText() == 'Need independent cases'
+            monkeypatch.setattr(gui.QDesktopServices, 'openUrl', lambda url: True)
+            reopened.export()
+            assert '<svg' in next(root.glob('*.html')).read_text()
+            reopened.attach()
+            assert chat.attachment['unresolved'] == 'Need independent cases'
+            chat.assist.setChecked(False)
+            assert chat.private is None and not chat.background.isChecked()
+            assert not chat.messages and chat.observation is None
+        finally:
+            server.shutdown()
+            thread.join()
+            lab.close()
+
+
+def test_private_navigation_budget():
+    from devtools.diagnostics.lab_agent import PrivateWorkspace
+    space = PrivateWorkspace()
+    sections = {f's{i}': [dict(value=i)] for i in range(10)}
+    space.pin({'kind': 'snapshot'}, sections, [], 's0', None)
+    for i in range(1, space.limit):
+        state = space.observe()
+        assert 'export visual report' not in state[1]
+        space.navigate(state, f'table s{i}')
+    assert space.observe()[1] == {}
+    space.begin()
+    assert space.observe()[0]['table'] == 's5'
+    assert 'table s1' in space.observe()[1]
+
+
 def test_local_chat(app):
     seen = []
     class Handler(BaseHTTPRequestHandler):

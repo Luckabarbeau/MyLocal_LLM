@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import sys
 
-from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QUrl, Slot
+from PySide6.QtCore import QProcess, QProcessEnvironment, QThread, Qt, QUrl, Slot
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkProxy, QNetworkRequest
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
@@ -317,9 +317,34 @@ class CheckpointPrompt(QWidget):
         self.status.setText('Ready · no server')
 
 
+class ReportQuery(QThread):
+    def __init__(self, parent, command, question):
+        super().__init__(parent)
+        self.command, self.question = command, question
+        self.reports = parent.private.reports
+        self.result = None
+
+    def run(self):
+        from .lab_agent_tools import query
+        try:
+            result = query(self.reports, self.command, self.isInterruptionRequested)
+            json.dumps(result, allow_nan=False)
+            self.result = result
+        except InterruptedError:
+            return
+        except KeyError:
+            self.result = {'error': 'Unknown pin or table. Use find to check names.'}
+        except (ValueError, ArithmeticError, TypeError, AttributeError) as exc:
+            self.result = {'error': str(exc)[:180]}
+
+
 class Chat(QWidget):
-    def __init__(self):
+    def __init__(self, agent=None):
         super().__init__()
+        self.agent = agent
+        self.query_worker = None
+        self.draft = self.attachment = self.plan = None
+        self.pending_action = self.observation = None
         self.network = QNetworkAccessManager(self)
         self.network.setProxy(QNetworkProxy(QNetworkProxy.NoProxy))
         self.reply = None
@@ -339,9 +364,35 @@ class Chat(QWidget):
         self.model = QComboBox()
         flexible(self.model)
         self.model.setPlaceholderText('Connect to list models')
+        self.model.model().rowsInserted.connect(self.select_first_model)
         layout.addWidget(caption('&Model', buddy=self.model))
         layout.addWidget(self.model)
-        notice = caption('Server models may use a GPU or forward messages to a provider. No report data is attached.')
+        self.assist = QCheckBox('Lab agent · share sampled results')
+        self.assist.setVisible(agent is not None)
+        self.assist.toggled.connect(self.clear)
+        layout.addWidget(self.assist)
+        self.background = QCheckBox('Private exploration · up to 6 requests')
+        self.background.setToolTip('Explore pinned samples and request full-table statistics, rankings, correlations and matched comparisons. Clear releases pins.')
+        self.background.hide()
+        self.background.toggled.connect(self.clear)
+        self.assist.toggled.connect(self.background.setVisible)
+        self.assist.toggled.connect(self.reset_background)
+        layout.addWidget(self.background)
+        self.private = None
+        self.pin_btn = action('Pin current report', self.pin_report)
+        self.pin_btn.hide()
+        self.background.toggled.connect(self.pin_btn.setVisible)
+        private_tools = QHBoxLayout()
+        private_tools.addWidget(self.pin_btn)
+        self.notebook_btn = action('Notebook', self.open_notebook)
+        self.notebook_btn.hide()
+        self.background.toggled.connect(self.notebook_btn.setVisible)
+        private_tools.addWidget(self.notebook_btn)
+        layout.addLayout(private_tools)
+        self.review_btn = action('Review proposed CPU study…', self.review_plan)
+        self.review_btn.hide()
+        layout.addWidget(self.review_btn)
+        notice = caption('Servers may forward messages. Agent mode shares labels and samples. Private exploration also shares query results. Switching modes clears chat.')
         notice.setWordWrap(True)
         layout.addWidget(notice)
         layout = panel(outer)
@@ -352,6 +403,9 @@ class Chat(QWidget):
         self.history.setReadOnly(True)
         self.history.setAccessibleName('Server conversation')
         layout.addWidget(self.history, 1)
+        self.apply_btn = action('Apply', self.apply_action)
+        self.apply_btn.hide()
+        layout.addWidget(self.apply_btn)
         self.prompt = QLineEdit()
         self.prompt.setPlaceholderText('Message the selected model…')
         self.prompt.returnPressed.connect(self.send)
@@ -368,8 +422,49 @@ class Chat(QWidget):
         self.model.currentIndexChanged.connect(self.clear)
         self.controls()
 
+    def open_notebook(self):
+        from .lab_agent_notebook import Notebook
+        from .model_gui import LIBRARY
+        dialog = Notebook(self, LIBRARY / 'agent_notebook')
+        dialog.exec()
+        dialog.deleteLater()
+
+    def review_plan(self):
+        if self.plan and self.private and self.agent.lab.review_study(self.plan):
+            self.history.appendPlainText('CPU study approved · monitor progress in the main window.')
+            self.review_btn.hide()
+            self.plan = None
+
+    def reset_background(self, enabled):
+        if not enabled:
+            self.background.setChecked(False)
+
+    def pin_report(self):
+        from .lab_agent import PrivateWorkspace
+        if self.private is None:
+            self.private = PrivateWorkspace()
+        try:
+            key = self.agent.pin(self.private)
+        except ValueError as exc:
+            self.history.appendPlainText(str(exc))
+            return False
+        report = self.private.reports[key]['report']
+        self.history.appendPlainText(f"Pinned {key} · {report['kind']} · step {report.get('step', '—')}")
+        self.pin_btn.setText(f'Pin current report · {len(self.private.reports)}/4 pinned')
+        return True
+
+    def select_first_model(self):
+        if self.model.currentIndex() < 0 and self.model.count():
+            self.model.setCurrentIndex(0)
+
     def controls(self):
-        busy = self.reply is not None
+        busy = self.reply is not None or self.query_worker is not None
+        self.assist.setEnabled(not busy)
+        self.background.setEnabled(not busy)
+        self.pin_btn.setEnabled(not busy)
+        self.notebook_btn.setEnabled(not busy)
+        self.review_btn.setEnabled(not busy)
+        self.prompt.setPlaceholderText('Explain this plot or suggest a study…' if self.assist.isChecked() else 'Message the selected model…')
         for widget in (self.connect_btn, self.port, self.model, self.clear_btn, self.prompt):
             widget.setEnabled(not busy)
         self.state.setText(('Waiting for reply…' if self.model.count() else 'Finding models…') if busy else 'Conversation')
@@ -378,7 +473,19 @@ class Chat(QWidget):
         self.stop_btn.setVisible(busy)
         self.send_btn.setEnabled(not busy and self.model.count() > 0)
 
+    def apply_action(self):
+        if self.pending_action and self.assist.isChecked():
+            action, self.pending_action = self.pending_action, None
+            self.apply_btn.hide()
+            self.history.appendPlainText('Lab · ' + self.agent.apply(action, self.observation))
+
     def clear(self):
+        self.private = None
+        self.draft = self.attachment = self.plan = None
+        self.review_btn.hide()
+        self.pin_btn.setText('Pin current report')
+        self.pending_action = self.observation = None
+        self.apply_btn.hide()
         self.messages.clear()
         self.history.clear()
         self.prompt.clear()
@@ -392,6 +499,15 @@ class Chat(QWidget):
         value = self.prompt.text().strip()
         if not value or not self.send_btn.isEnabled():
             return
+        if self.background.isChecked():
+            if not (self.private and self.private.current) and not self.pin_report():
+                return
+            self.private.begin()
+            self.plan = None
+            self.review_btn.hide()
+        self.cancelled = False
+        self.pending_action = None
+        self.apply_btn.hide()
         self.history.appendPlainText(f'You\n{value}\n')
         self.prompt.clear()
         self.start('chat/completions', value)
@@ -409,8 +525,22 @@ class Chat(QWidget):
             request.setHeader(QNetworkRequest.ContentTypeHeader, 'application/json')
             payload = dict(model=self.model.currentText(), max_tokens=192, stream=False,
                            messages=self.messages[-16:]+[dict(role='user', content=value)])
+            if self.assist.isChecked():
+                from .lab_agent import INSTRUCTIONS, PRIVATE_INSTRUCTIONS
+                private = self.private if self.background.isChecked() else None
+                self.observation = (private or self.agent).observe()
+                content = dict(question=value, observation=self.observation[0])
+                if private:
+                    content['previous_views'] = private.steps
+                    if self.attachment:
+                        content['prior_notebook_text_not_verified_evidence'] = self.attachment
+                payload['messages'].insert(0, dict(role='system', content=PRIVATE_INSTRUCTIONS if private else INSTRUCTIONS))
+                payload['messages'][-1]['content'] = json.dumps(content)
+                payload['max_tokens'] = 768
             self.reply = self.network.post(request, json.dumps(payload).encode())
         self.controls()
+        if value and self.private:
+            self.state.setText(f'Exploring {self.private.current} · request {len(self.private.steps)+1}/{self.private.limit}')
         # A closure capturing self can destroy the manager during reply deletion.
         self.pending_message = value
         self.reply.finished.connect(self.finished)
@@ -420,6 +550,10 @@ class Chat(QWidget):
         value, self.pending_message = self.pending_message, None
         reply, self.reply = self.reply, None
         reply.deleteLater()
+        if value and self.cancelled:
+            self.history.appendPlainText('Stopped.')
+            self.controls()
+            return
         try:
             if reply.attribute(QNetworkRequest.HttpStatusCodeAttribute) != 200:
                 raise ValueError(reply.errorString())
@@ -433,16 +567,69 @@ class Chat(QWidget):
                 answer = body['choices'][0]['message']['content']
                 if not isinstance(answer, str):
                     raise ValueError('Expected a text response')
+                if self.assist.isChecked():
+                    from .lab_agent import proposal
+                    from .lab_agent_tools import valid
+                    tools = bool(self.private and self.observation[0]['remaining_requests'])
+                    raw = answer
+                    answer, self.pending_action = proposal(raw, self.observation[1], tools=tools)
+                    if self.private and self.pending_action:
+                        move, self.pending_action = self.pending_action, None
+                        self.history.appendPlainText(f'Exploring · {self.private.current} → {move}')
+                        if valid(move):
+                            self.query_worker = ReportQuery(self, move, value)
+                            self.query_worker.finished.connect(self.query_finished)
+                            self.controls()
+                            self.state.setText('Computing from pinned results…')
+                            self.query_worker.start()
+                            return
+                        self.private.navigate(self.observation, move)
+                        self.start('chat/completions', value)
+                        return
+                    if self.pending_action:
+                        self.history.appendPlainText('Proposed · ' + self.pending_action)
+                        self.apply_btn.setText('Apply · ' + self.pending_action[:34])
+                        self.apply_btn.setToolTip(self.pending_action)
+                        self.apply_btn.show()
+                if self.private:
+                    from .lab_agent_notebook import draft
+                    self.draft = draft(value, answer, raw, self.observation[0]['reports'], self.private.steps, self.model.currentText())
+                    self.attachment = None
+                    self.history.appendPlainText('Draft ready · Notebook → Save copy or Publish HTML')
                 self.messages.extend([dict(role='user', content=value), dict(role='assistant', content=answer)])
                 self.history.appendPlainText(f'{self.model.currentText()}\n{answer}\n')
         except (KeyError, IndexError, TypeError, ValueError) as error:
             self.history.appendPlainText(f'Request failed: {error}')
             self.prompt.setText(value or '')
         self.controls()
-        self.prompt.setFocus()
+        if not self.private:
+            self.prompt.setFocus()
+
+    @Slot()
+    def query_finished(self):
+        worker, self.query_worker = self.query_worker, None
+        worker.deleteLater()
+        if self.cancelled or worker.result is None:
+            self.history.appendPlainText('Stopped.')
+            self.controls()
+            return
+        self.private.record_result(worker.command, worker.result)
+        if 'plan' in worker.result:
+            self.plan = worker.result['plan']
+            self.review_btn.show()
+        if 'plot' in worker.result:
+            plot = worker.result['plot']
+            self.history.appendPlainText(f"Plot ready · {plot['y']} vs {plot['x']} · {len(plot['points'])}/{plot['total']} points · Publish HTML to view")
+        else:
+            self.history.appendPlainText('Lab result · ' + json.dumps(worker.result, ensure_ascii=False))
+        self.start('chat/completions', worker.question)
 
     def stop(self):
+        if self.query_worker is not None:
+            self.cancelled = True
+            self.query_worker.requestInterruption()
         if self.reply is not None:
+            self.cancelled = True
             self.reply.abort()
 
 

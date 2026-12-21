@@ -3,6 +3,10 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sys
+import os
+import tempfile
+import time
+import shutil
 
 from PySide6.QtCore import (QProcess, QProcessEnvironment, QSortFilterProxyModel,
                             Qt, QThread, QTimer, QUrl, Signal)
@@ -91,7 +95,7 @@ class NewAnalysis(QDialog):
         layout.setSpacing(14)
         layout.addWidget(text('New analysis', 'title'))
         self.mode = QComboBox()
-        self.mode.addItems(['Training log', 'Frozen checkpoint', 'Report timeline'])
+        self.mode.addItems(['Training log', 'Checkpoint', 'Report timeline', 'Replay frozen report'])
         layout.addWidget(self.mode)
         stack = QStackedWidget()
         self.mode.currentIndexChanged.connect(stack.setCurrentIndex)
@@ -134,7 +138,7 @@ class NewAnalysis(QDialog):
         self.window.setValue(50)
         self.window.setSuffix(' updates')
         form.addRow('Window', self.window)
-        form = page('CPU only. Use an inactive, immutable native checkpoint. Probes load the full model into host memory; gradients require additional RAM.')
+        form = page('CPU only. Probes load the full model into host memory; gradients require additional RAM.')
         self.root = field(form, 'Checkpoint', None)
         self.base = field(form, 'Baseline', None, 'Optional comparison checkpoint')
         self.probe = field(form, 'Probe', 'Probe (*.txt *.npy)', 'Optional short text or token IDs')
@@ -142,11 +146,25 @@ class NewAnalysis(QDialog):
         for key, title in [('details', 'Heads, FFNs and convolution'), ('gradients', 'CE backward pass'), ('spectra', 'Matrix spectra · CPU intensive')]:
             self.switches[key] = QCheckBox(title)
             form.addRow(self.switches[key])
+        self.lens = QLineEdit()
+        self.lens.setPlaceholderText('Optional: 0,3 · one sequence, up to 8 next-token positions')
+        form.addRow('Lens positions', self.lens)
+        for key, title in [('semantic', 'Arithmetic equivalence · 32 synthetic expressions'),
+                           ('manifest', 'Replayable · inactive disk checkpoints only, bypass RAM copy')]:
+            self.switches[key] = QCheckBox(title)
+            form.addRow(self.switches[key])
+        self.donor = field(form, 'Donor IDs', 'Aligned IDs (*.npy)', 'Optional aligned sequence')
+        self.patch_spec = QLineEdit()
+        self.patch_spec.setPlaceholderText('Branch @ position, e.g. 0.ffn@3')
+        form.addRow('Patch', self.patch_spec)
+        self.circuit = QLineEdit()
+        self.circuit.setPlaceholderText('Optional retained branches, e.g. 0.conv+0.ffn')
+        form.addRow('Circuit test', self.circuit)
         self.mute = QLineEdit()
         self.mute.setPlaceholderText('0.attention, 0.ffn, 0.attention+0.ffn')
         form.addRow('Ablations', self.mute)
-        self.confirm = QCheckBox('All selected checkpoints are frozen and not in use')
-        form.addRow(self.confirm)
+        if getattr(parent, 'ram_path', None):
+            self.root.setText(parent.ram_source)
         form = page('Add snapshot report.json files from one lineage. Drag into increasing step order. The tool checks compatibility without loading weights.')
         self.files = QListWidget()
         self.files.setDragDropMode(QAbstractItemView.InternalMove)
@@ -155,6 +173,8 @@ class NewAnalysis(QDialog):
             paths, _ = QFileDialog.getOpenFileNames(self, 'Snapshot reports', str(LIBRARY), 'Reports (*.json)')
             self.files.addItems(paths)
         form.addRow(button('Add reports', add), button('Remove selected', lambda: self.files.takeItem(self.files.currentRow())))
+        form = page('Replay a trusted local manifest. Original inactive files must remain at their recorded paths.')
+        self.replay = field(form, 'Saved report', 'Reports (*.json)')
         self.error = text('')
         self.error.setStyleSheet('color:#ae441b')
         layout.addWidget(self.error)
@@ -172,8 +192,12 @@ class NewAnalysis(QDialog):
             if self.files.count() < 2:
                 raise ValueError('Select at least two snapshot reports.')
             return ['timeline', *(self.files.item(i).text() for i in range(self.files.count()))]
-        if not self.root.text() or not self.confirm.isChecked():
-            raise ValueError('Choose a checkpoint and confirm that it is inactive.')
+        if self.mode.currentIndex() == 3:
+            if not Path(self.replay.text()).is_file():
+                raise ValueError('Choose a saved report.')
+            return ['replay', self.replay.text(), '--frozen']
+        if not self.root.text():
+            raise ValueError('Choose a checkpoint.')
         args = ['snapshot', self.root.text(), '--frozen']
         if self.base.text():
             args.extend(['--baseline', self.base.text()])
@@ -182,10 +206,22 @@ class NewAnalysis(QDialog):
         for name, toggle in self.switches.items():
             if toggle.isChecked():
                 args.append('--'+name)
+        if self.lens.text().strip():
+            positions = [v.strip() for v in self.lens.text().split(',')]
+            if len(positions) > 8 or not all(v.isdecimal() for v in positions):
+                raise ValueError('Enter up to eight comma-separated zero-based positions.')
+            args.extend(['--lens', *positions])
+        if self.donor.text() or self.patch_spec.text():
+            branch, _, pos = self.patch_spec.text().strip().partition('@')
+            if not self.donor.text() or not branch or not pos.isdecimal():
+                raise ValueError('Choose donor IDs and enter branch@position.')
+            args.extend(['--patch-source', self.donor.text(), '--patch-point', branch, '--patch-position', pos])
+        if self.circuit.text().strip():
+            args.extend(['--circuit', self.circuit.text().strip()])
         for key in self.mute.text().split(','):
             if key.strip():
                 args.extend(['--ablate', key.strip()])
-        if not self.probe.text() and set(args).intersection({'--ablate', '--details', '--gradients'}):
+        if not self.probe.text() and set(args).intersection({'--ablate', '--details', '--gradients', '--lens', '--patch-source', '--circuit'}):
             raise ValueError('Select a short .txt or .npy probe for functional diagnostics.')
         return args
 
@@ -225,8 +261,8 @@ def prepare(path, live=None):
         vocab = data.get('vocabulary', {})
         cards = [('Step', data.get('step')), ('Parameters', data['elements']), ('Common energy', vocab.get('common_energy')),
                  ('Probe CE', data.get('prediction', {}).get('ce'))]
-        order = ['branches', 'heads', 'feed_forward', 'ablations', 'gradients', 'tensors']
-        charts = ['branches', 'heads', 'feed_forward', 'tensors']
+        order = ['branches', 'lens', 'heads', 'feed_forward', 'ablations', 'gradients', 'tensors']
+        charts = ['branches', 'features', 'convolution_outputs', 'heads', 'feed_forward', 'tensors']
     sections = {}
     for key in dict.fromkeys(order + list(data)):
         value = data.get(key)
@@ -237,12 +273,23 @@ def prepare(path, live=None):
                 raise ValueError(f'Invalid rows in {key}')
             sections[key] = value
     sections['metadata'] = [{'metric': label(k), 'value': v} for k,v in data.items() if not isinstance(v, (list, dict))]
+    heat = {}
+    for row in sections.get('lens', []):
+        component = row['component']
+        heat.setdefault(component, {'component': component})[f"token_{row['position']}"] = row['residual_rms']
+        group = 'lens_position_' + str(row['position'])
+        if group not in sections:
+            sections[group] = []
+            charts.append(group)
+        sections[group].append(row)
+    if heat:
+        sections = {'residual_rms_heatmap': list(heat.values()), **sections}
     metrics = []
     for group in charts:
         if group not in sections:
             continue
         names = dict.fromkeys(k for row in sections[group] for k,v in row.items()
-                              if type(v) in (int, float) and k not in ('step', 'elements'))
+                              if type(v) in (int, float) and k not in ('step', 'elements', 'position', 'input_id', 'target_id', 'top_id'))
         metrics.extend((group, k) for k in names)
     return data, cards, sections, metrics
 
@@ -287,6 +334,19 @@ class Lab(QMainWindow):
         side.addSpacing(18)
         self.open_button = button('Open report…', self.browse)
         side.addWidget(self.open_button)
+        self.ram_path = self.ram_dir = self.ram_worker = None
+        self.ram_info = text('No checkpoint loaded')
+        self.ram_info.setWordWrap(True)
+        self.ram_add = button('Open checkpoint…', self.choose_ram)
+        self.ram_refresh = button('Refresh checkpoint', self.refresh_ram)
+        self.ram_release = button('Close checkpoint', self.release_ram)
+        self.ram_refresh.hide()
+        self.ram_release.hide()
+        for item in (self.ram_add, self.ram_info, self.ram_refresh, self.ram_release):
+            side.addWidget(item)
+        self.ram_timer = QTimer(self)
+        self.ram_timer.timeout.connect(self.describe_ram)
+        self.ram_timer.start(10000)
         side.addSpacing(16)
         side.addWidget(text('REPORT LIBRARY', 'eyebrow'))
         self.library = QListWidget()
@@ -317,6 +377,7 @@ class Lab(QMainWindow):
         self.chat = Chat()
         self.dock = QDockWidget('Model chat', self)
         self.prompt_panel = CheckpointPrompt()
+        self.prompt_panel.prepare_checkpoint = self.prepare_checkpoint
         modes = QTabWidget()
         modes.setObjectName('chatModes')
         modes.addTab(self.prompt_panel, 'Checkpoint')
@@ -332,6 +393,8 @@ class Lab(QMainWindow):
         analysis = QWidget()
         self.workspace.addWidget(analysis)
         self.bench = Benchmarks()
+        self.bench.prepare_checkpoint = self.prepare_checkpoint
+        self.baseline_dir = None
         self.workspace.addWidget(self.bench)
         main = QVBoxLayout(analysis)
         main.setContentsMargins(0, 0, 0, 0)
@@ -359,7 +422,7 @@ class Lab(QMainWindow):
         empty, intro = panel()
         intro.addStretch()
         for title, hint in [('Training log', 'Review convergence, validation, throughput and GPU samples.'),
-                            ('Frozen checkpoint', 'Inspect a decoder, probe its components or mute selected branches.'),
+                            ('Checkpoint', 'Inspect a decoder, probe its components or mute selected branches.'),
                             ('Timeline', 'Compare compatible snapshots from the same training lineage.')]:
             intro.addWidget(text(title, 'section'))
             intro.addWidget(text(hint, 'muted'))
@@ -454,7 +517,7 @@ class Lab(QMainWindow):
         else:
             self.pages.setCurrentIndex(0)
             self.title.setText('Training overview' if tab == 0 else 'Checkpoint analysis')
-            self.subtitle.setText('Choose a training CSV.' if tab == 0 else 'Inspect a frozen decoder or compare saved snapshots.')
+            self.subtitle.setText('Choose a training CSV.' if tab == 0 else 'Inspect a decoder or compare saved snapshots.')
             self.library.clearSelection()
             self.folder.setEnabled(False)
             self.flags.hide()
@@ -507,7 +570,7 @@ class Lab(QMainWindow):
         self.path = self.sender().path
         data, cards, self.sections, metrics = result
         tab = 0 if data['kind'] == 'training' else 1
-        if data['kind'] == 'snapshot' and data.get('checkpoint'):
+        if not self.ram_path and data['kind'] == 'snapshot' and data.get('checkpoint'):
             self.prompt_panel.select(data['checkpoint'], data.get('step'))
         self.saved[tab] = self.path
         self.tabs.blockSignals(True)
@@ -562,7 +625,7 @@ class Lab(QMainWindow):
         self.search.clear()
         old = self.proxy.sourceModel()
         self.table.sortByColumn(-1, Qt.AscendingOrder)
-        self.proxy.setSourceModel(Records(self.sections[name], self.proxy))
+        self.proxy.setSourceModel(Records(self.sections[name], self.proxy, heatmap=name == 'residual_rms_heatmap'))
         if old is not None:
             old.deleteLater()
         self.table.horizontalHeader().setResizeContentsPrecision(50)
@@ -585,6 +648,134 @@ class Lab(QMainWindow):
         box.setInformativeText(reason.strip().splitlines()[-1][:220] if reason.strip() else 'No details available')
         box.exec()
 
+    def prepare_checkpoint(self, source, ready, expected=None):
+        if self.ram_worker:
+            self.ram_info.setText('Loading checkpoint…')
+            return
+        if self.ram_path and Path(source).resolve() in (self.ram_path, Path(self.ram_source)):
+            if expected is not None and expected != self.ram_state['step']:
+                self.prompt_panel.status.setText('Report step differs from loaded checkpoint')
+                return
+            ready(self.ram_path)
+        else:
+            self.capture_ram(source, ready, expected)
+
+    def choose_ram(self, source=None):
+        source = source or QFileDialog.getExistingDirectory(self, 'Native checkpoint folder', str(ROOT))
+        if not source:
+            return
+        self.capture_ram(source)
+
+    def refresh_ram(self):
+        self.capture_ram(self.ram_source)
+
+    def capture_ram(self, source, ready=None, expected=None, *, baseline=False):
+        if self.ram_worker:
+            return
+        try:
+            self.pending_dir = tempfile.TemporaryDirectory(dir='/dev/shm', prefix=f'mini-llm-{os.getuid()}-request-')
+        except (AttributeError, OSError) as exc:
+            QMessageBox.warning(self, 'RAM snapshot unavailable', str(exc))
+            return
+        self.pending_source = str(Path(source).resolve())
+        self.pending_ready, self.pending_step, self.pending_base = ready, expected, baseline
+        self.ram_add.setEnabled(False)
+        self.ram_refresh.setEnabled(False)
+        self.ram_release.setText('Cancel request')
+        self.ram_release.show()
+        self.ram_info.setText('Loading checkpoint…')
+        proc = self.ram_worker = QProcess(self)
+        proc.setWorkingDirectory(str(ROOT))
+        env = QProcessEnvironment.systemEnvironment()
+        env.insert('MINI_LLM_BACKEND', 'numpy')
+        env.insert('OPENBLAS_NUM_THREADS', '1')
+        proc.setProcessEnvironment(env)
+        proc.finished.connect(self.ram_finished)
+        proc.errorOccurred.connect(self.ram_error)
+        proc.start(sys.executable, ['-B', '-m', 'devtools.diagnostics.lab_ram', self.pending_source,
+                                    self.pending_dir.name])
+
+    def ram_error(self, error):
+        if error == QProcess.FailedToStart:
+            self.ram_finished(1)
+
+    def ram_finished(self, code, *_):
+        proc = self.sender()
+        proc.deleteLater()
+        if proc is not self.ram_worker:
+            return
+        self.ram_worker = None
+        ready, self.pending_ready = self.pending_ready, None
+        error = ''
+        try:
+            if code:
+                raise ValueError(bytes(proc.readAllStandardError()).decode(errors='replace').strip() or proc.errorString())
+            if self.process or self.bench.process or not self.prompt_panel.send_btn.isEnabled() or QApplication.activeModalWidget():
+                raise ValueError('Lab is busy. Previous snapshot retained; request again when idle.')
+            path = Path(self.pending_dir.name) / Path(self.pending_source).name
+            state = json.loads((path / 'training_state.json').read_text())
+            meta = json.loads((path / 'ram_snapshot.json').read_text())
+            if self.pending_step is not None and state['step'] != self.pending_step:
+                raise ValueError('Report step differs from published checkpoint')
+            if self.pending_base:
+                self.baseline_dir, self.pending_dir = self.pending_dir, None
+            else:
+                self.prompt_panel.select(str(path), state['step'])
+                self.prompt_panel.status.setText('Checkpoint ready')
+                if self.ram_dir:
+                    self.ram_dir.cleanup()
+                self.ram_dir, self.pending_dir = self.pending_dir, None
+                self.ram_source = self.pending_source
+                self.ram_path, self.ram_state, self.ram_meta = path, state, meta
+                self.bench.ram_path = Path(self.ram_source)
+        except (ValueError, KeyError, OSError) as exc:
+            error = str(exc).splitlines()[-1]
+            self.pending_dir.cleanup()
+        self.describe_ram()
+        if error:
+            self.prompt_panel.status.setText('RAM capture failed · previous selection retained')
+            QMessageBox.warning(self, 'Checkpoint unavailable', error)
+        elif ready:
+            ready(path)
+
+    def describe_ram(self):
+        if self.ram_worker:
+            return
+        self.ram_add.setEnabled(True)
+        self.ram_refresh.setEnabled(True)
+        self.ram_refresh.setVisible(bool(self.ram_path))
+        self.ram_release.setText('Close checkpoint')
+        self.ram_release.setVisible(bool(self.ram_path))
+        if not self.ram_path:
+            self.ram_info.setText('No checkpoint loaded')
+            return
+        available = next((int(s.split()[1]) * 1024 for s in Path('/proc/meminfo').read_text().splitlines()
+                          if s.startswith('MemAvailable:')), 0)
+        age = max(0, int(time.time() - self.ram_meta['created']))
+        self.ram_info.setText(f"{self.ram_path.name} · step {self.ram_state['step']}\n"
+                              f"{self.ram_state.get('supervised_tokens_total', '—')} targets · {age}s old\n"
+                              f"{self.ram_meta['bytes']/2**30:.2f} GiB · {available/2**30:.1f} GiB RAM free\n"
+                              f"{shutil.disk_usage('/dev/shm').free/2**30:.1f} GiB tmpfs free")
+        self.ram_info.setToolTip(self.ram_source)
+
+    def release_ram(self):
+        if self.ram_worker:
+            self.pending_ready = None
+            proc, self.ram_worker = self.ram_worker, None
+            proc.kill()
+            proc.waitForFinished(3000)
+            self.pending_dir.cleanup()
+            self.prompt_panel.status.setText('RAM capture cancelled')
+        elif self.ram_path:
+            if self.process or self.bench.process:
+                QMessageBox.information(self, 'RAM snapshot', 'Finish analysis and benchmarking before release.')
+                return
+            if self.prompt_panel.path == str(self.ram_path):
+                self.prompt_panel.select(None, None)
+            self.ram_dir.cleanup()
+            self.bench.ram_path = self.ram_path = self.ram_dir = None
+        self.describe_ram()
+
     def new(self):
         if not self.run_button.isEnabled():
             return
@@ -603,6 +794,28 @@ class Lab(QMainWindow):
         dialog.deleteLater()
 
     def run_analysis(self, args):
+        if args[0] != 'snapshot' or '--manifest' in args:
+            self.start_analysis(args)
+            return
+
+        def analyze(path):
+            resolved = list(args)
+            resolved[1] = str(path)
+            if '--baseline' not in args:
+                self.start_analysis(resolved)
+                return
+            index = args.index('--baseline') + 1
+            def compare(base):
+                resolved[index] = str(base)
+                self.start_analysis(resolved)
+            if Path(args[index]).resolve() in (path, Path(self.ram_source)):
+                compare(path)
+            else:
+                self.capture_ram(args[index], compare, baseline=True)
+
+        self.prepare_checkpoint(args[1], analyze)
+
+    def start_analysis(self, args):
         self.destination = LIBRARY / datetime.now().strftime('%Y%m%d_%H%M%S_%f_'+args[0])
         proc = self.process = QProcess(self)
         env = QProcessEnvironment.systemEnvironment()
@@ -629,6 +842,9 @@ class Lab(QMainWindow):
 
     def done(self, code, *_):
         proc, self.process = self.process, None
+        if self.baseline_dir:
+            self.baseline_dir.cleanup()
+            self.baseline_dir = None
         self.cancel.hide()
         proc.deleteLater()
         if self.cancelled:
@@ -654,6 +870,10 @@ class Lab(QMainWindow):
             self.stop()
             self.process.waitForFinished(3000)
         self.prompt_panel.stop()
+        if self.ram_worker:
+            self.release_ram()
+        if self.ram_path:
+            self.release_ram()
         self.chat.stop()
         for thread in self.findChildren(Reader):
             thread.wait()

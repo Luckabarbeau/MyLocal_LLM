@@ -82,7 +82,7 @@ def test_snapshot_and_probe(tmp_path, family, monkeypatch):
     np.save(tmp_path/'ids.npy', ids)
     dest = tmp_path/'report'
     main(['--output', str(dest), 'snapshot', str(root), '--frozen', '--tokens', str(tmp_path/'ids.npy'),
-          '--gradients', '--baseline', str(root), '--details', '--spectra',
+          '--lens', '0', '11', '--gradients', '--baseline', str(root), '--details', '--spectra',
           '--ablate', '0.attention', '--ablate', '0.ffn', '--ablate', '0.attention+0.ffn',
           '--ablate', '0.attention.0', '--ablate', '0.conv' if family == 'D' else '0.attention.global.0'])
     r = json.loads((dest/'report.json').read_text())
@@ -97,12 +97,50 @@ def test_snapshot_and_probe(tmp_path, family, monkeypatch):
     assert len(r['feed_forward']) == (4 if family == 'D' else 2)
     assert bool(r['convolution']) == (family == 'D')
     assert any('stable_rank' in row for row in r['tensors'])
+    assert r['reference_verified'] and all(row['restored'] for row in r['ablations'])
+    assert len(r['lens']) == 2*(len(r['branches'])+1)
+    for row, t in zip(r['lens'][-2:], (0, 11)):
+        assert row['component'] == 'final_norm' and row['target_id'] == t+1
+        z = logits[0, t].astype(float)
+        assert row['top_id'] == z.argmax()
+        assert row['target_rank'] == 1 + (z > z[t+1]).sum()
+        assert row['ce_nats'] == pytest.approx(np.logaddexp.reduce(z)-z[t+1], abs=2e-6)
+        assert abs(row['kl_final_to_lens_nats']) < 1e-10
+    for bad in ((12,), (-1,), (1, 1), tuple(range(9))):
+        with pytest.raises(ValueError, match='lens'):
+            probe(model, ids, lens=bad)
     a, b, pair, head, extra = r['ablations']
     assert pair['interaction_ce'] == pytest.approx(pair['delta_ce'] - a['delta_ce'] - b['delta_ce'])
     assert head['top1_changed'] >= 0 and extra['component']
+    assert len(r['instrumentation']) == 2*len(r['branches'])+1
+    assert r['instrumentation'][0]['full_bytes'] == 12*cfg.d_model*4
+    assert r['instrumentation'][-1]['identifier'] == 'final_norm.residual_in'
+    assert r['features'][0]['participation_ratio'] == pytest.approx(1)
+    identity = probe(model, ids, patch_ids=ids, patch_point='0.ffn', patch_position=2)['patching'][0]
+    assert identity['delta_ce'] == 0 and identity['near_zero_gap'] and identity['restoration'] is None
+    donor = ids.copy()
+    donor[0, 2] = 17
+    trial = probe(model, ids, patch_ids=donor, patch_point='0.ffn', patch_position=2)['patching'][0]
+    assert trial['restored'] and trial['delta_ce'] != 0 and trial['target_id'] == 3
+    with pytest.raises(ValueError, match='patch requires'):
+        probe(model, ids, patch_ids=donor, patch_point='0.ffn', patch_position=12)
     direct = probe(model, ids, ablations=['0.ffn'])
     assert direct['prediction']['ce'] == pytest.approx(float(ce))
     assert direct['ablations'][0]['ce'] == pytest.approx(b['ce'])
+    np.save(tmp_path/'donor.npy', donor)
+    main(['--output', str(tmp_path/'original'), 'snapshot', str(root), '--frozen', '--manifest',
+          '--tokens', str(tmp_path/'ids.npy'), '--circuit', '0.ffn', '--patch-source', str(tmp_path/'donor.npy'),
+          '--patch-position', '2', '--patch-point', '0.ffn', '--lens', '0', '2'])
+    original = tmp_path/'original/report.json'
+    main(['--output', str(tmp_path/'replayed'), 'replay', str(original), '--frozen'])
+    saved = json.loads(original.read_text())
+    replay = json.loads((tmp_path/'replayed/report.json').read_text())
+    for key in ('manifest', 'lens', 'features', 'circuit', 'patching'):
+        assert saved[key] == replay[key]
+    disruption, retained, muted = saved['circuit']
+    assert disruption['ce'] == pytest.approx(b['ce'])
+    assert retained['muted']+1 == muted['muted'] == len(r['branches'])
+    assert saved['patching'] == [trial]
     with pytest.raises(ValueError, match='unknown or inactive'):
         probe(model, ids, ablations=['99.attention'])
     np.testing.assert_array_equal(model.forward(ids[:, :-1].copy(), return_cache=False), logits)
@@ -137,3 +175,9 @@ def test_spectrum_and_movement():
     assert spectrum(np.zeros((2, 4)))['stable_rank'] == 0
     d = movement(np.array([2., 3.]), np.array([1., 0.]))
     assert d['radial'] == 1 and d['orthogonal'] == 3
+
+
+def test_constant_features():
+    from devtools.diagnostics.lab_points import feature_spectrum
+    row, = feature_spectrum([('constant', np.ones((1, 3, 4)))])
+    assert row['pc1_fraction'] is None and row['participation_ratio'] is None

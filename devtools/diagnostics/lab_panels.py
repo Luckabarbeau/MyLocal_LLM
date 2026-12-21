@@ -31,13 +31,12 @@ class CheckpointPrompt(QWidget):
         self.process = None
         self.path = self.step = None
         layout = QVBoxLayout(self)
-        self.target = QLabel('Open a checkpoint report or choose a frozen model.')
+        self.target = QLabel('Open a checkpoint report or choose a model.')
         self.target.setTextFormat(Qt.PlainText)
         self.target.setWordWrap(True)
         layout.addWidget(self.target)
-        layout.addWidget(action('Choose checkpoint…', self.choose))
-        self.confirm = QCheckBox('This checkpoint is inactive and frozen')
-        layout.addWidget(self.confirm)
+        self.choose_btn = action('Choose checkpoint…', self.choose)
+        layout.addWidget(self.choose_btn)
         self.device = QComboBox()
         self.device.addItem('CPU · NumPy', 'numpy')
         self.device.addItem('GPU · CuPy', 'cupy')
@@ -92,9 +91,19 @@ class CheckpointPrompt(QWidget):
         self.history = QPlainTextEdit()
         self.history.setReadOnly(True)
         layout.addWidget(self.history, 1)
+        self.clear_btn = action('Clear conversation', self.clear)
+        self.turns = []
+        self.conversation = QCheckBox('Conversation')
+        self.conversation.setToolTip('Include earlier conversation turns using User: and Assistant: labels.')
+        actions = QHBoxLayout()
+        actions.addWidget(self.conversation)
+        actions.addStretch()
+        actions.addWidget(self.clear_btn)
+        layout.addLayout(actions)
         self.prompt = QPlainTextEdit()
         self.prompt.setMaximumHeight(110)
-        self.prompt.setPlaceholderText('Raw prompt · each completion starts fresh')
+        self.conversation.toggled.connect(self.change_mode)
+        self.change_mode(False)
         layout.addWidget(self.prompt)
         controls = QHBoxLayout()
         self.tokens = QSpinBox()
@@ -120,8 +129,18 @@ class CheckpointPrompt(QWidget):
         form.setRowVisible(self.top_k, mode == 'Top-K')
         form.setRowVisible(self.top_p, mode == 'Top-P')
 
+    def change_mode(self, enabled):
+        self.prompt.setPlaceholderText('Message · includes earlier conversation turns' if enabled else
+                                       'Raw prompt · each completion starts fresh')
+
+    def clear(self):
+        self.turns.clear()
+        self.history.clear()
+        self.prompt.clear()
+        self.prompt.setFocus()
+
     def set_busy(self, busy):
-        for widget in (self.device, self.settings, self.sampling, self.tokens, self.send_btn):
+        for widget in (self.device, self.settings, self.sampling, self.tokens, self.send_btn, self.choose_btn, self.clear_btn, self.conversation):
             widget.setEnabled(not busy)
         self.unload.setEnabled(self.process is not None)
         self.unload.setText('Stop' if busy else 'Unload')
@@ -134,30 +153,37 @@ class CheckpointPrompt(QWidget):
         return env
 
     def choose(self):
-        path = QFileDialog.getExistingDirectory(self, 'Frozen native checkpoint', str(ROOT))
+        path = QFileDialog.getExistingDirectory(self, 'Native checkpoint', str(ROOT))
         if path:
             self.select(path, None)
 
     def select(self, path, step):
         self.stop()
         self.path, self.step = path, step
-        self.target.setText(f'{path} · step {step}' if step is not None else str(path))
-        self.confirm.setChecked(False)
+        self.target.setText(f'{path} · step {step}' if step is not None else str(path or 'Choose a checkpoint.'))
+        self.turns.clear()
         self.history.clear()
 
     def send(self):
         prompt = self.prompt.toPlainText()
-        if not self.path or not self.confirm.isChecked() or not prompt.strip():
-            self.status.setText('Choose a frozen checkpoint, confirm and enter a prompt.')
+        if not self.path or not prompt.strip():
+            self.status.setText('Choose a checkpoint and enter a prompt.')
             return
         if not self.send_btn.isEnabled():
             return
+        self.prepare_checkpoint(self.path, lambda path: self.generate(path, prompt), self.step)
+
+    def generate(self, path, prompt):
         mode = self.sampling.currentText()
         options = dict(temperature=0. if mode == 'Greedy' else self.temperature.value(),
                        top_k=self.top_k.value() if mode == 'Top-K' else None,
                        top_p=self.top_p.value() if mode == 'Top-P' else 1.,
                        seed=self.seed.value() if mode != 'Greedy' and self.seed.value() >= 0 else None)
-        self.history.appendPlainText(f'Prompt · {mode}\n' + prompt)
+        chat = self.conversation.isChecked()
+        self.pending_prompt = prompt
+        self.reply_parts = []
+        label = 'You' if chat else 'Prompt'
+        self.history.appendPlainText(f'{label} · {mode}\n' + prompt)
         if self.process is None:
             self.status.setText(f'Loading checkpoint · {self.device.currentText()}…')
             proc = self.process = QProcess(self)
@@ -168,7 +194,9 @@ class CheckpointPrompt(QWidget):
             proc.errorOccurred.connect(self.failed)
             proc.start(sys.executable, ['-B', '-u', '-m', 'devtools.diagnostics.lab_prompt'])
         self.set_busy(True)
-        request = dict(path=self.path, step=self.step, prompt=prompt, tokens=self.tokens.value(), sampling=options)
+        request = dict(path=str(path), step=self.step, prompt=prompt, tokens=self.tokens.value(), sampling=options)
+        if chat:
+            request['turns'] = self.turns
         self.process.write((json.dumps(request) + '\n').encode())
 
     def receive(self):
@@ -181,11 +209,22 @@ class CheckpointPrompt(QWidget):
             elif 'text' in event:
                 from PySide6.QtGui import QTextCursor
                 self.history.moveCursor(QTextCursor.End)
+                self.reply_parts.append(event['text'])
                 self.history.insertPlainText(event['text'])
             elif 'done' in event:
                 latency = '—' if event['first_ms'] is None else f"{event['first_ms']:.0f} ms"
                 summary = (f"{event['tokens']} tokens · {event['done']} · first token {latency}"
                            f" · {event['rate']:.2f} tok/s")
+                if self.conversation.isChecked():
+                    dropped = event['dropped']
+                    del self.turns[:dropped]
+                    self.turns.append((self.pending_prompt, ''.join(self.reply_parts)))
+                    if self.prompt.toPlainText() == self.pending_prompt:
+                        self.prompt.clear()
+                    if dropped:
+                        summary += f' · {dropped} older turns omitted'
+                self.reply_parts.clear()
+                self.pending_prompt = None
                 if self.keep.isChecked():
                     self.set_busy(False)
                     summary += f' · model resident on {self.device.currentText()}'
@@ -345,7 +384,7 @@ class BenchmarkDialog(QDialog):
         form.addRow('Evaluation', self.kind)
         self.checkpoint = QLineEdit()
         self.suite = QLineEdit()
-        for caption, edit in [('Frozen checkpoint', self.checkpoint), ('Definition', self.suite)]:
+        for caption, edit in [('Checkpoint', self.checkpoint), ('Definition', self.suite)]:
             row = QHBoxLayout()
             row.addWidget(edit)
             row.addWidget(action('Browse', lambda checked=False, field=edit: self.browse(field)))
@@ -359,8 +398,11 @@ class BenchmarkDialog(QDialog):
         form.addRow('Selection', self.ids)
         form.addRow('Max new tokens', self.tokens)
         form.addRow('Seeds', self.seeds)
-        self.confirm = QCheckBox('This is an inactive checkpoint and a trusted benchmark definition')
+        self.confirm = QCheckBox('I trust this benchmark definition')
         form.addRow(self.confirm)
+        self.suite.textChanged.connect(lambda: self.confirm.setChecked(False))
+        if parent.ram_path:
+            self.checkpoint.setText(str(parent.ram_path))
         self.error = QLabel()
         form.addRow(self.error)
         controls = QDialogButtonBox(QDialogButtonBox.Cancel)
@@ -374,7 +416,7 @@ class BenchmarkDialog(QDialog):
         if edit is self.suite:
             path = QFileDialog.getOpenFileName(self, 'Definition', str(ROOT/'benchmarks'), 'JSON (*.json)')[0]
         else:
-            path = QFileDialog.getExistingDirectory(self, 'Frozen checkpoint', str(ROOT))
+            path = QFileDialog.getExistingDirectory(self, 'Checkpoint', str(ROOT))
         if path:
             edit.setText(path)
 
@@ -386,7 +428,7 @@ class BenchmarkDialog(QDialog):
 
     def submit(self):
         if not self.confirm.isChecked() or not self.checkpoint.text() or not self.suite.text():
-            self.error.setText('Choose both paths and confirm they are safe to use.')
+            self.error.setText('Choose both paths and confirm you trust the benchmark definition.')
             return
         legacy = bool(self.kind.currentIndex())
         try:
@@ -405,6 +447,7 @@ class Benchmarks(QWidget):
     def __init__(self):
         super().__init__()
         self.process = None
+        self.ram_path = None
         self.groups = {}
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -477,6 +520,12 @@ class Benchmarks(QWidget):
     def start(self, options):
         if self.process:
             return
+        if options['action'] == 'plan':
+            self.prepare_checkpoint(options['checkpoint'], lambda path: self.start_worker(dict(options, checkpoint=str(path))))
+            return
+        self.start_worker(options)
+
+    def start_worker(self, options):
         self.request = options
         self.result = None
         self.cancelled = False

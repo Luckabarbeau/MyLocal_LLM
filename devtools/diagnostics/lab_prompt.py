@@ -22,6 +22,21 @@ def load(path, expected):
     return GenerationSession(NativeGeneratorAdapter(generator)), step
 
 
+def conversation_prompt(model, turns, message, tokens):
+    current = f'User: {message}\nAssistant:'
+    budget = model.context_length - tokens
+    kept = []
+    for user, reply in reversed(turns):
+        prefix = f'User: {user}\nAssistant:{reply}\n'
+        candidate = prefix + current
+        if len(model.encode(candidate)) > budget:
+            break
+        current = candidate
+        kept.append(prefix)
+    # GenerationSession caps output if the current message alone uses the reserve.
+    return current, len(turns) - len(kept)
+
+
 def main():
     output = sys.stdout
     def emit(**event):
@@ -47,14 +62,18 @@ def main():
             session.sampler = timed_sample
             start = perf_counter()
             try:
-                for event in session.stream(request['prompt'], max_tokens=request['tokens'], **request['sampling']):
+                prompt, dropped, stops = request['prompt'], 0, ()
+                if 'turns' in request:
+                    prompt, dropped = conversation_prompt(session.model, request['turns'], prompt, request['tokens'])
+                    stops = ('\nUser:',)
+                for event in session.stream(prompt, max_tokens=request['tokens'], stop=stops, **request['sampling']):
                     if event['kind'] == 'content':
                         emit(text=event['text'])
             finally:
                 session.sampler = sampler
             elapsed = perf_counter() - start
             count = len(session.generated_ids)
-            emit(done=session.reason, tokens=count, rate=count / elapsed,
+            emit(done=session.reason, tokens=count, rate=count / elapsed, dropped=dropped,
                  first_ms=(first - start) * 1000 if count else None)
 
 

@@ -1,6 +1,7 @@
 """Read-only Model B/D diagnostics. See docs/model_health.md."""
 import argparse
 import csv
+import hashlib
 from collections import Counter
 from contextlib import ExitStack, contextmanager
 from datetime import datetime, timezone
@@ -135,7 +136,10 @@ def frozen(path):
     with ExitStack() as stack:
         if lock.exists():
             handle = stack.enter_context(lock.open('rb'))
-            fcntl.flock(handle, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            try:
+                fcntl.flock(handle, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise BlockingIOError(exc.errno, 'Checkpoint locked by trainer. Use RAM snapshot…, then retry.') from exc
         for proc in Path('/proc').glob('[0-9]*'):
             try:
                 args = (proc / 'cmdline').read_bytes().decode(errors='replace').split('\0')
@@ -147,7 +151,7 @@ def frozen(path):
             for i, arg in enumerate(args[:-1]):
                 key, eq, value = arg.partition('=')
                 if key in ('--checkpoint-dir', '--resume-from') and (cwd / (value if eq else args[i+1])).resolve() in (root, base):
-                    raise ValueError('refusing active checkpoint')
+                    raise ValueError('refusing active checkpoint. Use RAM snapshot…, then retry.')
         state = root / 'training_state.json'
         stamp = state.stat()
         yield root
@@ -196,6 +200,80 @@ li{color:#943813}svg{width:100%;height:130px;background:#f3f8f8}h2{margin-top:1.
     return '\n'.join(page)
 
 
+_PATHS = ('checkpoint', 'baseline', 'tokens', 'text', 'patch_source')
+_OPTIONS = ('gradients', 'details', 'spectra', 'lens', 'ablate', 'patch_point', 'patch_position', 'semantic', 'circuit')
+
+
+def _digest(data):
+    encoded = json.dumps(data, sort_keys=True, separators=(',', ':'), allow_nan=False)
+    return hashlib.sha256(encoded.encode()).hexdigest()
+
+
+def _file_hash(path):
+    digest = hashlib.sha256()
+    with path.open('rb') as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b''):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _identity(recipe):
+    identity = {}
+    for key in ('checkpoint', 'baseline'):
+        if recipe[key]:
+            root = Path(recipe[key])
+            files = {name: _file_hash(root / name) for name in
+                     ('config.json', 'training_state.json', 'tokenizer.json')}
+            params = {p.name: _file_hash(p) for p in sorted((root / 'model_params').glob('*.npy'))}
+            if not params:
+                raise ValueError('missing checkpoint parameters')
+            files['model_params'] = params
+            identity[key] = files
+    for key in ('tokens', 'text', 'patch_source'):
+        if recipe[key]:
+            identity[key] = _file_hash(Path(recipe[key]))
+    return identity
+
+
+def _manifest(args):
+    recipe = {key: getattr(args, key) for key in _OPTIONS}
+    recipe['lens'] = list(args.lens)
+    for key in _PATHS:
+        path = getattr(args, key)
+        recipe[key] = str(path.resolve(strict=True)) if path else None
+    identity = _identity(recipe)
+    return dict(version=1, recipe=recipe, recipe_sha256=_digest(recipe),
+                identity=identity, identity_sha256=_digest(identity))
+
+
+def _restore(args):
+    report = json.loads(args.report.read_text(encoding='utf-8'))
+    if not isinstance(report, dict) or report.get('kind') != 'snapshot' or report.get('schema') != 1:
+        raise ValueError('expected a snapshot report')
+    manifest = report.get('manifest')
+    if not isinstance(manifest, dict) or type(manifest.get('version')) is not int or manifest['version'] != 1:
+        raise ValueError('missing or unsupported snapshot manifest')
+    recipe = manifest.get('recipe')
+    if (not isinstance(recipe, dict) or set(recipe) != set(_PATHS + _OPTIONS)
+            or _digest(recipe) != manifest.get('recipe_sha256')
+            or _digest(manifest.get('identity')) != manifest.get('identity_sha256')
+            or not recipe['checkpoint'] or recipe['checkpoint'] != report.get('checkpoint')
+            or recipe['baseline'] != report.get('baseline') or (recipe['tokens'] and recipe['text'])
+            or any(v is not None and (not isinstance(v, str) or not Path(v).is_absolute())
+                   for v in (recipe[k] for k in _PATHS))
+            or any(type(recipe[k]) is not bool for k in ('gradients', 'details', 'spectra', 'semantic'))
+            or any(not isinstance(recipe[k], list) or any(type(x) is not t for x in recipe[k])
+                   for k, t in (('lens', int), ('ablate', str)))
+            or any(recipe[k] is not None and type(recipe[k]) is not t
+                   for k, t in (('patch_point', str), ('patch_position', int), ('circuit', str)))):
+        raise ValueError('snapshot manifest mismatch or invalid recipe')
+    for key in _PATHS:
+        setattr(args, key, Path(recipe[key]) if recipe[key] else None)
+    for key in _OPTIONS:
+        setattr(args, key, recipe[key])
+    return manifest
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', required=True, type=Path, help='New directory; never overwritten')
@@ -211,11 +289,22 @@ def main(argv=None):
     inputs = snap.add_mutually_exclusive_group()
     inputs.add_argument('--tokens', type=Path, help='Unpadded [batch, length] integer .npy')
     inputs.add_argument('--text', type=Path, help='One UTF-8 document, encoded by the checkpoint tokenizer')
+    snap.add_argument('--lens', nargs='+', type=int, default=(), help='1..8 zero-based prediction positions in one sequence')
     snap.add_argument('--details', action='store_true', help='Inspect heads, SwiGLU channels and convolution gates')
     snap.add_argument('--ablate', action='append', default=[], metavar='COMPONENT',
                       help='Mute one branch/head or a + combination; repeat for up to eight trials')
     snap.add_argument('--spectra', action='store_true', help='Compute matrix spectra (CPU intensive)')
     snap.add_argument('--gradients', action='store_true')
+    snap.add_argument('--semantic', action='store_true', help='Run synthetic quantity comparisons')
+    snap.add_argument('--circuit', help='Test retained branch subset, e.g. 0.conv+0.ffn')
+    snap.add_argument('--manifest', action='store_true', help='Hash frozen inputs and embed a replay recipe')
+    snap.add_argument('--patch-source', type=Path, metavar='FILE.npy')
+    snap.add_argument('--patch-point')
+    snap.add_argument('--patch-position', type=int)
+    replay = sub.add_parser('replay', help='Verify and repeat a manifested snapshot')
+    replay.add_argument('report', type=Path)
+    replay.add_argument('--frozen', required=True, action='store_true')
+    replay.set_defaults(manifest=True)
     snap.add_argument('--frozen', required=True, action='store_true', help='Confirm all inputs are inactive snapshots')
     args = parser.parse_args(argv)
     if args.output.exists():
@@ -226,7 +315,18 @@ def main(argv=None):
         from .model_timeline import timeline
         report = timeline(args.reports)
     else:
-        if (args.gradients or args.details or args.ablate) and not (args.tokens or args.text):
+        expected = _restore(args) if args.mode == 'replay' else None
+        patch = {}
+        if any(v is not None for v in (args.patch_source, args.patch_point, args.patch_position)):
+            if args.patch_source and args.patch_source.suffix != '.npy':
+                parser.error('--patch-source must be a .npy file')
+            patch = dict(patch_source=args.patch_source, patch_point=args.patch_point,
+                         patch_position=args.patch_position)
+        if args.semantic:
+            patch['semantic'] = True
+        if args.circuit is not None:
+            patch['circuit'] = args.circuit
+        if (args.gradients or args.details or args.ablate or args.lens or args.patch_source or args.circuit) and not (args.tokens or args.text):
             parser.error('functional probes require --tokens or --text')
         from .model_snapshot import inspect
         with ExitStack() as stack:
@@ -234,8 +334,18 @@ def main(argv=None):
             base = stack.enter_context(frozen(args.baseline)) if args.baseline else None
             if any(p in args.output.resolve().parents for p in (root, base) if p):
                 parser.error('keep reports outside checkpoints')
+            args.checkpoint, args.baseline = root, base
+            if args.manifest:
+                manifest = _manifest(args)
+                if expected is not None and manifest != expected:
+                    raise ValueError('snapshot identity or recipe mismatch')
             report = inspect(root, base, args.tokens, args.gradients, text=args.text,
-                             details=args.details, ablations=args.ablate, spectra=args.spectra)
+                             details=args.details, ablations=args.ablate, spectra=args.spectra,
+                             lens=args.lens, **patch)
+            if args.manifest:
+                if _manifest(args) != manifest:
+                    raise RuntimeError('snapshot inputs changed during inspection')
+                report['manifest'] = manifest
     report.update(schema=1, created_utc=datetime.now(timezone.utc).isoformat())
     payload = json.dumps(report, allow_nan=False, indent=2)
     html = dashboard(report)

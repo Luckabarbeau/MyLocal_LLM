@@ -9,6 +9,7 @@ from unittest.mock import patch
 import numpy as np
 
 from .model_lab import ablate, instrument, spectrum
+from .lab_points import native_points, patch_trial, feature_spectrum, circuit_trial
 
 
 def ratio(x, y):
@@ -59,13 +60,48 @@ def movement(x, old):
                 cosine=ratio(a+b-diff, 2*(a*b)**.5), radial=radial, orthogonal=orthogonal)
 
 
-def probe(model, ids, gradients=False, *, details=False, ablations=()):
-    """Observe actual residual boundaries on a private FP32 model, without replay."""
+def lens_rows(model, ids, positions, states, logits):
+    def log_probs(values):
+        shifted = values.astype(np.float64) - values.max()
+        return shifted - np.log(np.exp(shifted).sum())
+
+    for component, state in states:
+        normalized, _ = model.final_norm.forward(state)
+        projected, _ = model.output_proj.forward(normalized)
+        if not np.isfinite(projected).all():
+            raise FloatingPointError(f'nonfinite lens logits at {component}')
+        for j, pos in enumerate(positions):
+            target = int(ids[0, pos+1])
+            lp = log_probs(projected[0, j])
+            final = log_probs(logits[0, pos])
+            yield dict(component=component, position=int(pos), input_id=int(ids[0, pos]),
+                       target_id=target, top_id=int(lp.argmax()),
+                       residual_rms=float(np.sqrt(np.mean(state[0, j].astype(float)**2))),
+                       target_probability=float(np.exp(lp[target])),
+                       target_rank=1 + int(np.count_nonzero(lp > lp[target])),
+                       ce_nats=float(-lp[target]), entropy_nats=float(-np.exp(lp) @ lp),
+                       kl_final_to_lens_nats=float(np.exp(final) @ (final-lp)))
+
+
+def probe(model, ids, gradients=False, *, details=False, ablations=(), lens=(),
+          patch_ids=None, patch_point=None, patch_position=None, circuit=None):
+    """Observe actual residual boundaries on a private FP32 model, with optional reference verification."""
     if (ids.ndim != 2 or not np.issubdtype(ids.dtype, np.integer) or not ids.size
             or not 2 <= ids.shape[1] <= min(model.config.context_length+1, 513)
             or ids.size > 2048 or ids.min() < 0 or ids.max() >= model.config.tokenizer_vocab_size):
         raise ValueError('expected valid unpadded integer token IDs [B, 2..513], at most 2048 IDs')
     ids = np.ascontiguousarray(ids, dtype=np.int64)
+    lens = tuple(lens)
+    if lens and (len(ids) != 1 or len(lens) > 8 or any(
+            isinstance(t, bool) or not isinstance(t, (int, np.integer)) or not 0 <= t < ids.shape[1]-1
+            for t in lens) or len(set(lens)) != len(lens)):
+        raise ValueError('lens requires one sequence and 1..8 distinct positions with a next token')
+    points = native_points(model, ids.shape[0], ids.shape[1]-1, lens)
+    taps = [(p.component, p.module) for p in points if p.tensor == 'residual_in']
+    patching = any(v is not None for v in (patch_ids, patch_point, patch_position))
+    states = []
+    if lens or ablations or patching or circuit is not None:
+        reference = model.forward(ids[:, :-1].copy(), return_cache=False)
     branches = []
     previous = None
     last_delta = None
@@ -75,6 +111,8 @@ def probe(model, ids, gradients=False, *, details=False, ablations=()):
             nonlocal previous, last_delta
             if not np.isfinite(x).all():
                 raise FloatingPointError(f'nonfinite residual entering {name}')
+            if lens:
+                states.append((name, np.take(x, lens, axis=1)))
             output = forward(x, *args, **kwargs)
             if previous is not None:
                 label, before, norm_rms = previous
@@ -92,16 +130,10 @@ def probe(model, ids, gradients=False, *, details=False, ablations=()):
             return output
         return capture
 
-    report = {}
+    report = dict(instrumentation=[p.metadata() for p in points])
     with ExitStack() as stack:
         if details or ablations:
             instrument(stack, model, report)
-        taps = []
-        for i, block in enumerate(model.blocks):
-            if model.config.is_model_d:
-                taps.extend([(f'{i}.conv', block.conv_norm), (f'{i}.ffn_a', block.conv_ffn_norm)])
-            taps.extend([(f'{i}.attention', block.norm1), (f'{i}.ffn', block.norm2)])
-        taps.append(('final_norm', model.final_norm))
         for name, norm in taps:
             stack.enter_context(patch.object(norm, 'forward', observe(name, norm.forward)))
         result = model.forward(ids[:, :-1].copy(), return_cache=gradients)
@@ -110,6 +142,16 @@ def probe(model, ids, gradients=False, *, details=False, ablations=()):
     logits, cache = result if gradients else (result, None)
     if not np.isfinite(logits).all():
         raise FloatingPointError('nonfinite logits')
+    if lens or ablations or patching or circuit is not None:
+        if not np.array_equal(reference, logits):
+            raise RuntimeError('instrumentation changed reference logits')
+        del reference
+        report['reference_verified'] = True
+    if lens:
+        report['lens'] = list(lens_rows(model, ids, lens, states, logits))
+        if len(lens) >= 2:
+            report['features'] = feature_spectrum(states)
+        states.clear()
     targets = ids[:, 1:].copy()
     ce, loss_cache = model.compute_loss(logits, targets)
     shifted = logits - logits.max(-1, keepdims=True)
@@ -130,6 +172,10 @@ def probe(model, ids, gradients=False, *, details=False, ablations=()):
                 row.update(grad_weight_ratio=ratio(g**.5, w**.5), grad_weight_cosine=ratio(cross(p.grad,p.data), (g*w)**.5))
             records.append(row)
         report['gradients'] = records
+    if circuit is not None:
+        report['circuit'] = circuit_trial(model, points, ids, logits, circuit)
+    if patching:
+        report['patching'] = [patch_trial(model, points, ids, logits, patch_ids, patch_point, patch_position)]
     if ablations:
         report['ablations'] = ablate(model, ids, logits, ablations, report['heads'])
     return report
@@ -140,7 +186,8 @@ def cross(x, y):
 
 
 def inspect(root, baseline=None, tokens=None, gradients=False, *, text=None, details=False,
-            ablations=(), spectra=False):
+            ablations=(), spectra=False, lens=(), patch_source=None, patch_point=None,
+            patch_position=None, semantic=False, circuit=None):
     if os.environ.get('MINI_LLM_BACKEND') != 'numpy':
         raise ValueError('set MINI_LLM_BACKEND=numpy before snapshot inspection')
     from mini_llm.backend import BACKEND_NAME
@@ -202,16 +249,20 @@ def inspect(root, baseline=None, tokens=None, gradients=False, *, text=None, det
     report.update(tensors=tensors, elements=sum(r['elements'] for r in tensors))
     if report['elements'] != config.estimated_parameter_count():
         flags.append('parameter count differs from config estimate; verify tensor inventory')
-    if (tokens or text) and flags:
+    if any(v is not None for v in (patch_source, patch_point, patch_position, circuit)) and not (tokens or text):
+        raise ValueError('patching requires recipient IDs or text')
+    if (tokens or text or semantic) and flags:
         flags.append('probe skipped due to weight warnings')
-    elif tokens or text:
-        if text:
+    elif tokens or text or semantic:
+        ids = None
+        if text or semantic:
             from mini_llm.model_loading import _load_native_tokenizer
             encoder, _ = _load_native_tokenizer(root)
+        if text:
             ids = np.asarray([encoder.encode(text.read_text(encoding='utf-8'))], dtype=np.int64)
-        else:
+        elif tokens:
             ids = np.load(tokens, allow_pickle=False, mmap_mode='r')
-        if ids.ndim != 2 or not 2 <= ids.shape[1] <= 513 or ids.size > 2048:
+        if ids is not None and (ids.ndim != 2 or not 2 <= ids.shape[1] <= 513 or ids.size > 2048):
             raise ValueError('use a shorter probe: 2..513 IDs per row and at most 2048 total')
         with nullcontext() if gradients else no_parameter_grad_allocation():
             model = DecoderLanguageModel(replace(config, dtype='float32'), rng_seed=42, dtype='float32')
@@ -221,6 +272,13 @@ def inspect(root, baseline=None, tokens=None, gradients=False, *, text=None, det
         if missing:
             raise ValueError(f'missing parameters: {missing}')
         model.refresh_compute_buffers()
-        report.update(probe(model, ids, gradients, details=details, ablations=ablations))
+        if ids is not None:
+            donor = np.load(patch_source, allow_pickle=False, mmap_mode='r') if patch_source else None
+            report.update(probe(model, ids, gradients, details=details, ablations=ablations, lens=lens,
+                                patch_ids=donor, patch_point=patch_point, patch_position=patch_position, circuit=circuit))
+        if semantic:
+            from types import SimpleNamespace
+            from .lab_semantic import semantic_probe
+            report['arithmetic'] = semantic_probe(SimpleNamespace(model=model, tokenizer=encoder))
         flags.extend(f'{r["name"]}: nonfinite gradient' for r in report.get('gradients', []) if r['nonfinite'])
     return report

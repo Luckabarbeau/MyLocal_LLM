@@ -73,29 +73,56 @@ def test_generation_plan_and_run(tmp_path, monkeypatch):
     assert execute(dict(action='read', output=str(root)), None) == result
 
 
-def test_checkpoint_prompt(app, tmp_path):
+def test_conversation_context():
+    from types import SimpleNamespace
+    from devtools.diagnostics.lab_prompt import conversation_prompt
+    model = SimpleNamespace(context_length=512, encode=list)
+    turns = [('first', ' one'), ('second', ' two')]
+    tail = 'User: second\nAssistant: two\nUser: third\nAssistant:'
+    assert conversation_prompt(model, turns, 'third', 4) == ('User: first\nAssistant: one\n' + tail, 0)
+    model.context_length = len(tail) + 4
+    assert conversation_prompt(model, turns, 'third', 4) == (tail, 1)
+
+
+def test_checkpoint_prompt(app, tmp_path, monkeypatch):
     from test_canonical_model_loading_0103c import _tiny_checkpoint
     path = tmp_path / 'native'
     _tiny_checkpoint(path)
-    panel = gui.CheckpointPrompt()
+    from devtools.diagnostics import ram_storage
+    if ram_storage.capacity() < 2**30 + 1000000:
+        pytest.skip('insufficient tmpfs')
+    monkeypatch.setattr(gui, 'LIBRARY', tmp_path/'reports')
+    w = gui.Lab()
+    panel = w.prompt_panel
     try:
         panel.select(str(path), 7)
         panel.prompt.setPlainText('hello')
         panel.tokens.setValue(2)
-        panel.send()
-        assert panel.process is None
-        panel.confirm.setChecked(True)
         for _ in range(2):
             panel.send()
-            wait(app, panel.send_btn.isEnabled)
+            wait(app, lambda: w.ram_worker is None and panel.send_btn.isEnabled())
             assert 'resident' in panel.status.text(), panel.status.text()
         assert panel.history.toPlainText().count('Model · step 7') == 2
         assert 'first token' in panel.status.text() and 'tok/s' in panel.status.text()
         worker = panel.process
+        assert not panel.turns
+        panel.conversation.setChecked(True)
+        for message in ('hello', 'world'):
+            panel.prompt.setPlainText(message)
+            panel.send()
+            wait(app, panel.send_btn.isEnabled)
+            assert not panel.prompt.toPlainText(), panel.status.text()
+        assert [message for message, reply in panel.turns] == ['hello', 'world']
+        panel.clear_btn.click()
+        assert not panel.turns
+        panel.conversation.setChecked(False)
+        assert not panel.history.toPlainText() and not panel.prompt.toPlainText()
+        assert panel.process is worker and panel.tokens.value() == 2
+        panel.prompt.setPlainText('hello')
         for mode in ('Temperature', 'Top-K', 'Top-P'):
             panel.sampling.setCurrentText(mode)
             panel.send()
-            wait(app, panel.send_btn.isEnabled)
+            wait(app, lambda: w.ram_worker is None and panel.send_btn.isEnabled())
             assert panel.process is worker, panel.status.text()
         panel.device.setCurrentIndex(1)
         assert panel.process is None and panel.environment().value('MINI_LLM_BACKEND') == 'cupy'
@@ -108,12 +135,76 @@ def test_checkpoint_prompt(app, tmp_path):
         assert panel.process is None and 'unloaded' in panel.status.text()
         panel.select(str(path), 8)
         assert not panel.history.toPlainText() and panel.process is None
-        panel.confirm.setChecked(True)
         panel.send()
         wait(app, panel.send_btn.isEnabled)
         assert 'differs' in panel.status.text()
     finally:
-        panel.stop()
+        w.close()
+
+
+@pytest.mark.skipif(not os.path.isdir('/dev/shm'), reason='Linux tmpfs required')
+def test_shared_ram(app, tmp_path, monkeypatch):
+    from pathlib import Path
+    from test_canonical_model_loading_0103c import _tiny_checkpoint
+    from mini_llm.checkpoint import save_checkpoint
+    from devtools.diagnostics import ram_storage
+    if ram_storage.capacity() < 2**30 + 1000000:
+        pytest.skip('insufficient tmpfs')
+    monkeypatch.setattr(gui, 'LIBRARY', tmp_path/'reports')
+
+    source = tmp_path/'native'
+    model = _tiny_checkpoint(source)
+    errors = []
+    monkeypatch.setattr(gui.QMessageBox, 'warning', lambda *args: errors.append(args[-1]))
+    w = gui.Lab()
+    try:
+        w.choose_ram(str(source))
+        wait(app, lambda: w.ram_worker is None)
+        assert not errors, errors
+        original = w.ram_path
+        assert w.bench.ram_path == source and original == Path(w.prompt_panel.path)
+        assert not hasattr(w.prompt_panel, 'confirm')
+        dialog = gui.NewAnalysis(w)
+        dialog.mode.setCurrentIndex(1)
+        assert not hasattr(dialog, 'confirm')
+        assert dialog.arguments()[:3] == ['snapshot', str(source), '--frozen']
+        dialog.base.setText('other')
+        assert '--baseline' in dialog.arguments()
+        from devtools.diagnostics.lab_panels import BenchmarkDialog
+        plan = BenchmarkDialog(w.bench)
+        assert 'inactive' not in plan.confirm.text()
+        plan.checkpoint.setText('other')
+        assert 'inactive' not in plan.confirm.text()
+        w.prompt_panel.prompt.setPlainText('hello')
+        w.prompt_panel.tokens.setValue(2)
+        w.prompt_panel.send()
+        wait(app, w.prompt_panel.send_btn.isEnabled)
+        assert 'resident' in w.prompt_panel.status.text(), w.prompt_panel.status.text()
+        w.refresh_ram()
+        wait(app, lambda: w.ram_worker is None)
+        assert not original.exists() and w.ram_path.is_dir()
+        w.capture_ram(source)
+        pending = Path(w.pending_dir.name)
+
+        w.release_ram()
+        assert not pending.exists() and w.ram_path.is_dir()
+        w.release_ram()
+        save_checkpoint(source, {p.name:p.data for p in model.parameters()}, training_state={'step': 8})
+        import fcntl
+        with (tmp_path/'native.supervise.lock').open('w') as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            panel = w.prompt_panel
+            panel.select(str(source), None)
+            panel.send()
+            wait(app, lambda: w.ram_worker is None and panel.send_btn.isEnabled())
+            assert not errors and panel.step == 8, errors
+            assert 'resident' in panel.status.text(), panel.status.text()
+            assert Path(panel.path) == w.ram_path != source
+        live = w.ram_path
+        w.release_ram()
+        assert not live.exists() and w.bench.ram_path is None and w.prompt_panel.path is None
+    finally:
+        w.close()
 
 
 def test_local_chat(app):

@@ -59,9 +59,6 @@ def test_gui_arguments(app):
     dialog = gui.NewAnalysis()
     dialog.mode.setCurrentIndex(1)
     dialog.root.setText('snapshot')
-    with pytest.raises(ValueError, match='inactive'):
-        dialog.arguments()
-    dialog.confirm.setChecked(True)
     dialog.switches['gradients'].setChecked(True)
     with pytest.raises(ValueError, match='probe'):
         dialog.arguments()
@@ -69,7 +66,36 @@ def test_gui_arguments(app):
     dialog.mute.setText('0.ffn, 0.attention')
     assert dialog.arguments() == ['snapshot', 'snapshot', '--frozen', '--text', 'file with spaces.txt',
                                   '--gradients', '--ablate', '0.ffn', '--ablate', '0.attention']
+    dialog.lens.setText('0, 3')
+    assert dialog.arguments()[6:9] == ['--lens', '0', '3']
+    dialog.donor.setText('other.npy')
+    dialog.patch_spec.setText('0.conv@1')
+    dialog.circuit.setText('0.conv+0.ffn')
+    dialog.switches['manifest'].setChecked(True)
+    dialog.switches['semantic'].setChecked(True)
+    args = dialog.arguments()
+    assert '--manifest' in args and '--semantic' in args
+    assert args[args.index('--patch-position')+1] == '1'
+    assert args[args.index('--circuit')+1] == '0.conv+0.ffn'
     dialog.mode.setCurrentIndex(2)
     dialog.files.addItems(['b.json', 'a.json'])
     assert dialog.arguments() == ['timeline', 'b.json', 'a.json']
+    dialog.close()
+
+
+def test_activation_heatmap(app, tmp_path):
+    import json
+    path = tmp_path/'report.json'
+    rows = [dict(component=c, position=t, residual_rms=float(t+i))
+            for i, c in enumerate(('0.conv', 'final_norm')) for t in (0, 3)]
+    path.write_text(json.dumps(dict(schema=1, kind='snapshot', elements=2, flags=[], lens=rows)))
+    _, _, sections, _ = gui.prepare(path)
+    table = gui.Records(sections['residual_rms_heatmap'], heatmap=True)
+    assert table.scale == 4 and table.rowCount() == 2
+    assert table.data(table.index(1, 2), gui.Qt.UserRole) == 4
+    assert table.data(table.index(0, 1), gui.Qt.BackgroundRole) != table.data(table.index(1, 2), gui.Qt.BackgroundRole)
+    dialog = gui.NewAnalysis()
+    dialog.mode.setCurrentIndex(3)
+    dialog.replay.setText(str(path))
+    assert dialog.arguments() == ['replay', str(path), '--frozen']
     dialog.close()

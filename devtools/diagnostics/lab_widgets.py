@@ -30,9 +30,10 @@ def display(value):
 
 class Records(QAbstractTableModel):
     """Keep the original numeric values for sorting, even on long training logs."""
-    def __init__(self, rows, parent=None):
+    def __init__(self, rows, parent=None, *, heatmap=False):
         super().__init__(parent)
         self.rows = rows
+        self.scale = max((v for row in rows for k, v in row.items() if k.startswith('token_')), default=0) if heatmap else None
         self.keys = list(dict.fromkeys(k for row in rows for k in row))
 
     def rowCount(self, parent=QModelIndex()):
@@ -43,12 +44,19 @@ class Records(QAbstractTableModel):
 
     def headerData(self, section, orientation, role=Qt.DisplayRole):
         if role == Qt.DisplayRole and orientation == Qt.Horizontal:
+            if self.scale is not None and section == 0:
+                return f'RMS · 0 to {self.scale:.4g}'
             return label(self.keys[section])
 
     def data(self, index, role=Qt.DisplayRole):
         if not index.isValid():
             return None
         value = self.rows[index.row()].get(self.keys[index.column()])
+        if self.scale is not None and index.column() and value is not None:
+            if role == Qt.BackgroundRole:
+                return QColor.fromRgbF(0.96-0.72*value/(self.scale or 1), 0.94, 0.94-0.26*value/(self.scale or 1))
+            if role == Qt.ForegroundRole:
+                return QColor('#123144')
         if role == Qt.DisplayRole:
             return display(value)
         if role == Qt.ToolTipRole and value is not None:

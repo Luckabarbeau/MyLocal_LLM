@@ -31,6 +31,26 @@ def args(tmp_path):
                            log_file=tmp_path / 'train.csv', max_restarts=2, restart_delay=0)
 
 
+@pytest.mark.parametrize('init', [['--init-from', 'jepa'], ['--init-from=jepa']])
+def test_model_d_transfer_retries_only_saved_ar_state(args, tmp_path, monkeypatch, init):
+    args.model, args.objective = 'model-d', 'ar'
+    args.init_from, args.resume_from = 'jepa', None
+    dest = tmp_path / 'ar' / 'model_D'
+    args.checkpoint_dir = dest
+    monkeypatch.setattr(restart, '_kernel_errors', lambda start: None)
+    policy = restart.TrainingRestart(args)
+    assert not policy.record_failure(RuntimeError('before save'), 2)
+    (tmp_path / 'model').rename(dest)
+    assert policy.record_failure(RuntimeError('after save'), 4721)
+    monkeypatch.setattr(sys, 'orig_argv', ['python', '-u', 'train_model.py', *init,
+                                          '--optimizer', 'hybrid-muon'])
+    calls = []
+    monkeypatch.setattr(os, 'execve', lambda exe, argv, env: calls.append(argv))
+    policy.relaunch()
+    assert calls == [['python', '-u', 'train_model.py', '--resume-from', str(dest),
+                      '--optimizer', 'hybrid-muon']]
+
+
 def test_restart_after_failure_rechecks_latest_save(args, tmp_path, monkeypatch):
     monkeypatch.setattr(restart, '_kernel_errors', lambda start: ['NVRM: Xid 8'])
     policy = restart.TrainingRestart(args)

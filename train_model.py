@@ -76,8 +76,19 @@ def _bootstrap_resume_environment_from_cli():
     saved_environment = (
         state.get("training_resume_contract", {}).get("runtime_environment")
     )
+    paired = state.get('jepa')
+    config_path = _cli_option_value('--jepa-config')
+    if config_path and json.loads(Path(config_path).read_text(encoding='utf-8')).get('enabled') is True:
+        if not paired:
+            # A new phase has different memory and replay requirements from CE.
+            backend = (saved_environment or {}).get('MINI_LLM_BACKEND') or (state.get('training_resume_contract') or {}).get('backend')
+            if backend:
+                os.environ['MINI_LLM_BACKEND'] = backend
+            return bool(backend)
+        if 'runtime' in paired:
+            saved_environment = paired['runtime']['environment']
     if saved_environment is None:
-        backend = (state.get("training_resume_contract") or {}).get("backend")
+        backend = (state.get("training_resume_contract") or {}).get("backend") or (paired or {}).get('contract', {}).get('backend')
         if backend is None:
             return False
         saved_environment = {"MINI_LLM_BACKEND": backend}
@@ -150,6 +161,16 @@ def parse_args(argv=None, *, capture_explicit=False):
         allow_abbrev=False,
     )
     
+    parser.add_argument('--jepa-config', help='Opt-in Model D paired training JSON (not inherited on resume)')
+    parser.add_argument('--jepa-log-format', choices=('text', 'json'), help='Paired console format (default: text)')
+    parser.add_argument('--jepa-random-validation-fork', action='store_true',
+                        help='Fork a structural JEPA run with fixed validation drawn from unseen train pairs')
+    parser.add_argument('--jepa-alignment', choices=('cosine', 'centered_cosine'),
+                        help='Positive-pair alignment for a new JEPA phase (resume preserves saved mode)')
+    parser.add_argument('--jepa-cost-ratio', type=float,
+                        help='Multiply all weighted semantic losses, not CE (default: saved ratio or JEPA JSON, then 1)')
+    parser.add_argument('--jepa-pack-width', type=int, help='Paired physical row width; 0 disables packing')
+    parser.add_argument('--jepa-resident-rows', type=int, help='Keep paired tapes up to this physical row count; replay above it')
     for flag, help_text in _MODEL_D_TRIALS.items():
         parser.add_argument('--model-d-' + flag.replace('_', '-'),
                             action=argparse.BooleanOptionalAction, default=None, help=help_text)
@@ -589,7 +610,8 @@ def parse_args(argv=None, *, capture_explicit=False):
         default=None,
         help=(
             "Initialize matching model weights from a checkpoint but start a "
-            "fresh optimizer/training run. Intended for loading a trained 4k "
+            "fresh optimizer/training run. Model D requires an exact native backbone "
+            "and tokenizer match. Also supports loading a trained 4k "
             "backbone into a 0058C memory preset."
         ),
     )
@@ -793,6 +815,8 @@ def parse_args(argv=None, *, capture_explicit=False):
 
 # These switches act on this invocation, not on the training configuration.
 _ONE_SHOT_OPTIONS = frozenset({
+    'jepa_config', 'jepa_pack_width', 'jepa_resident_rows', 'jepa_log_format', 'jepa_cost_ratio', 'jepa_alignment',
+    'jepa_random_validation_fork',
     "resume_from", "init_from", "block_proposal_init_from_v1", "checkpoint_dir",
     "log_file", "max_run_steps", "max_restarts", "restart_delay", "allow_nonexact_resume", "allow_streaming_fork",
     "release_model_c_routing",
@@ -1534,6 +1558,24 @@ def build_training_objective(model, args, *, checkpoint_state=None):
     return objective
 
 
+def _validate_model_d_transfer(args, config, tokenizer_path):
+    from mini_llm.model_loading import read_native_config
+
+    source = Path(args.init_from).resolve()
+    if args.objective != 'ar' or not args.checkpoint_dir:
+        raise ValueError('Model D --init-from requires AR and a new checkpoint directory')
+    dest = Path(args.checkpoint_dir).resolve()
+    if (dest == source or source in dest.parents or dest in source.parents
+            or dest.exists() or dest.with_name(dest.name + '.previous').exists()
+            or (args.log_file and Path(args.log_file).exists())):
+        raise ValueError('Model D transfer requires a fresh checkpoint and log destination')
+    saved = read_native_config(source)
+    if not saved.is_model_d or dataclasses.replace(saved, dtype=config.dtype) != config:
+        raise ValueError('Model D transfer requires matching backbone configuration')
+    if (source / 'tokenizer.json').read_bytes() != Path(tokenizer_path).read_bytes():
+        raise ValueError('Model D transfer tokenizer mismatch')
+
+
 def main():
     parsed = parse_args(capture_explicit=True)
     resume_from = parsed._explicit.get("resume_from")
@@ -1548,6 +1590,20 @@ def main():
         with resume_metadata.open(encoding="utf8") as handle:
             saved_objective_state = json.load(handle)
     args, sources, saved_options = resolve_training_options(parsed, saved_objective_state or {})
+    if args.jepa_config:
+        settings = json.loads(Path(args.jepa_config).read_text(encoding='utf-8'))
+        if not isinstance(settings, dict) or type(settings.get('enabled')) is not bool:
+            raise ValueError('JEPA JSON requires a boolean enabled field')
+        if settings.pop('enabled'):
+            from apps.training.jepa import run
+            return run(args, parsed._explicit, settings, checkpoint_path, saved_objective_state or {},
+                       resolve_adamw_hyperparameters(args, saved_objective_state), _RUNTIME_OPTIONS)
+    if (args.jepa_pack_width is not None or args.jepa_resident_rows is not None
+            or args.jepa_cost_ratio is not None or args.jepa_log_format or args.jepa_alignment
+            or args.jepa_random_validation_fork):
+        raise ValueError('paired runtime options require enabled --jepa-config')
+    if (saved_objective_state or {}).get('jepa'):
+        print('CE-only transition: restoring backbone AdamW; semantic tensors stay in the source checkpoint.')
     if args.max_restarts < 0 or args.restart_delay < 0:
         raise ValueError('--max-restarts and --restart-delay must be non-negative')
     restart = None
@@ -1674,8 +1730,7 @@ def main():
         checkpoint_path = None
         config = model_config_from_name(args.model)
 
-    if args.init_from and config.is_model_d:
-        raise ValueError("Model D initializes from scratch; use --resume-from for Model D training state")
+
     if args.init_from and config.is_model_c:
         from mini_llm.model_loading import read_native_config
         config = read_native_config(args.init_from)
@@ -1969,6 +2024,8 @@ def main():
     if not config.memory_context.enabled:
         replace_kwargs["context_length"] = run_context_length
     config = dataclasses.replace(config, **replace_kwargs)
+    if args.init_from and config.is_model_d:
+        _validate_model_d_transfer(args, config, tokenizer_path)
 
     import hashlib
     from mini_llm.data.source_sampling import (
@@ -2205,9 +2262,17 @@ def main():
         print(f"Initializing matching weights from checkpoint: {init_path}")
         from mini_llm.checkpoint import initialize_matching_parameters
 
+        if config.is_model_d:
+            names = {p.name for p in model.parameters()}
+            if names != {p.stem for p in (init_path / 'model_params').glob('*.npy')}:
+                raise ValueError('Model D transfer requires the exact backbone tensor set')
         loaded_names, missing, loaded_elements = initialize_matching_parameters(
             init_path, model.parameters()
         )
+        if config.is_model_d:
+            for block in model.blocks:
+                if hasattr(block, 'refresh_compute_buffers'):
+                    block.refresh_compute_buffers()
         memory_missing = [
             name for name in missing
             if name.startswith("memory_router.") or ".terminal_memory." in name

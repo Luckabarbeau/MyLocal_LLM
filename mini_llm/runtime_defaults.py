@@ -525,6 +525,41 @@ def apply_runtime_defaults(
     return RuntimeProfileResult(requested_profile, resolved, tuple(applied))
 
 
+def apply_jepa_defaults(requested, *, backend_name, config, precision, pairs, device, free_mib, accumulation):
+    """Resolve a new paired phase only. Resume restores its frozen environment instead."""
+    profile = _normalize_profile(requested)
+    measured = (backend_name == 'cupy' and precision == 'bf16-mixed' and config.is_model_d
+                and config.d_model == 1024 and config.n_layers == 16
+                and config.dual_resolution.sparse_retrieval_stride == 16
+                and device == 'NVIDIA GeForce RTX 5070 Ti' and pairs == 32)
+    if profile == 'auto':
+        profile = 'consumer-gpu' if measured else 'reference'
+    width = resident_rows = 0
+    if measured and profile == 'consumer-gpu':
+        width = 256
+        env = os.environ
+        env.setdefault('MINI_LLM_ORDERED_PARAMETER_REDUCTIONS', '1')
+        env.setdefault('MINI_LLM_LM_HEAD_CHUNK_TOKENS', '1024')
+        # Avoid combining the 8 GiB optimizer with an unrestricted resident tape.
+        # At 32 microbatches avoiding activation replay outweighs the extra
+        # host optimizer traffic. Never change accumulation to reach this point.
+        if (free_mib >= 15360 and accumulation < 32
+                and env.get('MINI_LLM_ACTIVATION_CHECKPOINT', 'block') == 'block'):
+            env.setdefault('MINI_LLM_OPTIMIZER_OFFLOAD', 'none')
+        if env.get('MINI_LLM_OPTIMIZER_OFFLOAD', 'full') == 'full':
+            if free_mib >= 12288 and 'MINI_LLM_ACTIVATION_CHECKPOINT' not in env:
+                # The backing bucket is selected at construction. The graph still
+                # checkpoints batches above the physical row budget.
+                env['MINI_LLM_ACTIVATION_CHECKPOINT'] = 'none'
+                env.setdefault('MINI_LLM_SHORT_BATCH_TOKENS', '4096')
+                resident_rows = 4096
+        elif env.get('MINI_LLM_OPTIMIZER_OFFLOAD') == 'none':
+            env.setdefault('MINI_LLM_MODEL_D_SPLIT_REPLAY_MIB', '256')
+    result = apply_runtime_defaults(profile, backend_name=backend_name, config=config,
+                                    training=True, precision=precision)
+    return result.resolved, width, resident_rows
+
+
 SHORT_TRAINING_CONTEXT = 8192
 SHORT_BATCH_OVERRIDES = {
     "lm_head_chunk": "MINI_LLM_SHORT_BATCH_LM_HEAD_CHUNK_TOKENS",

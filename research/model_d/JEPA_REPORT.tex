@@ -1,0 +1,913 @@
+% Build twice with: pdflatex -halt-on-error JEPA_REPORT.tex
+% Standalone data freeze. No shell escape, external plots, checkpoints or network required.
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=23mm,top=24mm,bottom=24mm,headheight=15pt]{geometry}
+\usepackage{amsmath,amssymb,booktabs,tabularx,fancyhdr,pgfplots}
+\pgfplotsset{compat=1.18}
+\definecolor{ink}{HTML}{15334B}
+\definecolor{sea}{HTML}{007970}
+\definecolor{warm}{HTML}{B54518}
+\definecolor{mist}{HTML}{EBF4F3}
+\definecolor{steel}{HTML}{486375}
+\usepackage[colorlinks=true,linkcolor=sea,urlcolor=sea,pdftitle={Model D: semantic preconditioning and autoregressive transfer},pdfauthor={Model D research notes}]{hyperref}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\sffamily\bfseries\color{ink}MODEL D\quad /\quad RESEARCH NOTES}
+\fancyhead[R]{\small\sffamily\color{sea}SEMANTIC PRECONDITIONING}
+\fancyfoot[L]{\footnotesize\sffamily\color{steel}21 December 2026\quad /\quad AR log 822 / evaluated weights 820}
+\fancyfoot[R]{\sffamily\bfseries\thepage}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt plus 1pt minus 1pt}
+\setlength{\emergencystretch}{2em}\raggedbottom
+\renewcommand{\arraystretch}{1.16}\setlength{\tabcolsep}{5pt}
+\newcommand{\topic}[1]{\clearpage\section{#1}}
+\newcommand{\sub}[1]{\par\medskip{\large\sffamily\bfseries\color{sea}#1}\par\nobreak}
+\newcommand{\note}[1]{\par\smallskip\begingroup\setlength{\fboxsep}{8pt}\noindent\colorbox{mist}{\parbox{\dimexpr\linewidth-16pt\relax}{\color{ink}\small #1}}\endgroup\par\smallskip}
+\newcommand{\smallcap}[1]{\par{\footnotesize\sffamily\color{steel}#1}\par}
+\newcommand{\file}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\R}{\mathbb R}\newcommand{\E}{\mathbb E}\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\norm}[1]{\lVert #1\rVert}\newcommand{\CE}{\mathcal L_{\mathrm{CE}}}
+\newcommand{\pct}{\%}
+\newenvironment{data}[1]{\par\smallskip\begin{center}\small\begin{tabular}{@{}#1@{}}\toprule}{\bottomrule\end{tabular}\end{center}\smallskip}
+\pgfplotsset{study/.style={width=\linewidth,height=6.1cm,axis line style={steel!45},tick style={steel!45},tick label style={font=\sffamily\footnotesize},label style={font=\sffamily\small},grid=major,grid style={black!9},legend style={draw=none,fill=white,font=\sffamily\footnotesize},legend cell align=left,legend pos=north east,no marks},orig/.style={ink,thick},adapt/.style={warm,very thick},pre/.style={sea,thick,dashed}}
+\begin{document}
+\color{ink}\thispagestyle{empty}
+{\sffamily\bfseries\color{sea}MODEL D\quad /\quad EXPERIMENTAL REPORT\hfill 21 DEC 2026}
+\par\vspace{8mm}
+{\fontsize{24.88}{30}\selectfont\sffamily\bfseries What survives semantic\\preconditioning?\par}
+\vspace{3mm}
+{\large\sffamily From paired mathematical statements to conventional autoregressive training in a 713M-parameter decoder\par}
+\vspace{4mm}
+\note{\textbf{Decision: do not adopt this initialization recipe.} Synthetic CE plus symmetric directional alignment through a global readout left measurable structure but showed no training advantage over historical AR. The comparison cannot isolate the loss, the readout or the curriculum.}
+\begin{center}
+\begin{tikzpicture}\begin{axis}[study,height=6.7cm,xmin=0,xmax=840,ymin=3,ymax=15.5,xlabel={Conventional AR update},ylabel={Training CE (nats/target)},xtick={0,100,200,300,400,500,600,700,800}]
+\addplot[orig] coordinates {(5.000,10.6003)(10.000,10.5871)(20.000,10.5094)(30.000,10.2340)(40.000,9.3725)(50.000,9.0509)(60.000,8.7790)(70.000,8.5179)(80.000,8.2064)(90.000,7.9401)(100.000,7.7529)(110.000,7.5847)(120.000,7.4756)(130.000,7.3485)(140.000,7.2581)(150.000,7.1215)(160.000,7.0368)(170.000,6.8952)(180.000,6.8027)(190.000,6.7245)(200.000,6.6230)(210.000,6.5222)(220.000,6.3962)(230.000,6.3160)(240.000,6.2834)(250.000,6.1612)(260.000,6.0841)(270.000,6.0032)(280.000,5.9278)(290.000,5.8762)(300.000,5.8384)(310.000,5.7724)(320.000,5.7166)(330.000,5.6717)(340.000,5.6060)(350.000,5.5347)(360.000,5.4870)(370.000,5.4361)(380.000,5.4082)(390.000,5.3279)(400.000,5.2945)(410.000,5.3018)(420.000,5.2080)(430.000,5.1952)(440.000,5.1514)(450.000,5.0939)(460.000,5.0598)(470.000,5.0199)(480.000,4.9847)(490.000,4.8900)(500.000,4.9328)(510.000,4.8346)(520.000,4.8046)(530.000,4.7994)(540.000,4.7401)(550.000,4.7109)(560.000,4.6721)(570.000,4.6231)(580.000,4.5864)(590.000,4.5403)(600.000,4.5390)(610.000,4.4637)(620.000,4.4314)(630.000,4.3528)(640.000,4.3551)(650.000,4.2646)(660.000,4.2477)(670.000,4.2102)(680.000,4.1223)(690.000,4.1029)(700.000,4.0503)(710.000,4.0130)(720.000,3.9680)(730.000,3.9719)(740.000,3.9121)(750.000,3.8971)(760.000,3.8610)(770.000,3.8421)(780.000,3.8075)(790.000,3.8123)(800.000,3.7909)(810.000,3.8034)(820.000,3.7482)(822.000,3.7486)};\addlegendentry{Historical AR}
+\addplot[adapt] coordinates {(5.000,14.9358)(10.000,14.8545)(20.000,14.8122)(30.000,14.5474)(40.000,14.0408)(50.000,13.4144)(60.000,12.6908)(70.000,12.0524)(80.000,11.5053)(90.000,10.7623)(100.000,10.0947)(110.000,9.4362)(120.000,8.9035)(130.000,8.4517)(140.000,8.0421)(150.000,7.7964)(160.000,7.6725)(170.000,7.5770)(180.000,7.5422)(190.000,7.4477)(200.000,7.4322)(210.000,7.3288)(220.000,7.2831)(230.000,7.2314)(240.000,7.0692)(250.000,7.0297)(260.000,6.9248)(270.000,6.8733)(280.000,6.6936)(290.000,6.6042)(300.000,6.5891)(310.000,6.4633)(320.000,6.4052)(330.000,6.3304)(340.000,6.2480)(350.000,6.1697)(360.000,6.0339)(370.000,6.0466)(380.000,5.9633)(390.000,5.9445)(400.000,5.9071)(410.000,5.8587)(420.000,5.7403)(430.000,5.7088)(440.000,5.6508)(450.000,5.6344)(460.000,5.5889)(470.000,5.5636)(480.000,5.4983)(490.000,5.4952)(500.000,5.4757)(510.000,5.4280)(520.000,5.3743)(530.000,5.3377)(540.000,5.3057)(550.000,5.1587)(560.000,5.1649)(570.000,5.1208)(580.000,5.1669)(590.000,5.0954)(600.000,5.1202)(610.000,5.0507)(620.000,4.9970)(630.000,5.0353)(640.000,4.9866)(650.000,4.9663)(660.000,4.8531)(670.000,4.9034)(680.000,4.8656)(690.000,4.8822)(700.000,4.8617)(710.000,4.7489)(720.000,4.7404)(730.000,4.7208)(740.000,4.7340)(750.000,4.7852)(760.000,4.6935)(770.000,4.6426)(780.000,4.5906)(790.000,4.5131)(800.000,4.5834)(810.000,4.6089)(820.000,4.5034)(822.000,4.5131)};\addlegendentry{JEPA to AR}
+\end{axis}\end{tikzpicture}
+\end{center}
+\smallcap{Trailing five-update arithmetic means through 822. Work per update differs. Evaluation uses saved step 820, not the final two log entries.}
+\sub{Three findings that change the interpretation}
+\textbf{Alignment is not equivalence.} Centered alignment improved retrieval, but 110 of 154 additional correct negative decisions came from detecting a removed fact or constraint. A token-count baseline remained strong.
+
+\textbf{Retention depends on the test.} On 64 held-out queries, the frozen head kept a .853 cosine gap but only 4 of its original 29 correct matches. Synthetic prefix CE rose from .803 to 2.573.
+
+\textbf{The vocabulary did not recenter.} The centroid norm grew 6.15\% while centered variation grew faster. Its energy share fell to 74.43\%. This is not proof of a causal bottleneck.
+\vfill
+\smallcap{Interim study, not a release evaluation. The original AR trajectory is historical, not a controlled long-run synthetic CE-only ablation. All results are specific to the stated banks and checkpoints.}
+\clearpage
+\setcounter{tocdepth}{1}
+{\footnotesize\setlength{\parskip}{0pt}\tableofcontents}
+\clearpage
+{\LARGE\sffamily\bfseries Reading the experiment\par}
+\sub{Checkpoint key}
+\begin{data}{ll}
+Label & Meaning \\ \midrule
+A100 & Synthetic CE only; untrained semantic readout, step 100 \\
+B100 / B500 & Raw cosine plus VICReg; B100 console only, B500 historical \\
+C100 & Centered cosine plus VICReg, step 100 \\
+J2720 / J3600 & Directional experiment D before the split fork / final weights \\
+T210 / T820 & J3600 decoder after 210 / 820 conventional AR updates \\
+R12880 & Historical conventional Model D checkpoint, not an equal-budget control \\
+Fresh & Random seed-42 Model D, no optimization \\
+\end{data}
+\smallcap{A--D identify preconditioning experiments, not decoder architectures. Every arm uses the Model D family. R denotes the historical reference; a step on the R curve is not R12880.}
+\note{\textbf{Evidence boundary.} Earlier audits and GPU evaluations are historical records. T210 and the CPU reference results are measurements on frozen weights. Telemetry ends at 822. T820 is the last evaluated decoder (1,020,852,544 conventional targets). The proposals in the final sections have not been applied to the model.}
+
+\sub{Three different meanings of ``embedding''}
+\begin{center}\small\begin{tabularx}{\linewidth}{@{}lX@{}}\toprule
+Object & What is measured \\ \midrule
+Vocabulary row $e_j$ & One of 32,768 learned vectors of width 1,024. These weights are shared by input lookup and vocabulary prediction. The angular census concerns these rows. \\
+Residual $x_{\ell,t}$ & A context-dependent vector of width 1,024 at position $t$. Block RMS is measured before the final decoder normalization. \\
+Semantic vector $z$ & A 512-coordinate readout of one entire view. Only the paired phase trains it. Neither $z$ nor the head is inserted into the causal stream. \\ \bottomrule
+\end{tabularx}\end{center}
+\sub{Which comparison answers which question?}
+\textbf{A100 versus C100} tests the short-run effect of adding centered alignment and regularization to synthetic CE. It does not isolate centering alone. \textbf{J3600 versus T210} measures adaptation of one lineage on identical frozen inputs. \textbf{T820 versus R12880} contrasts two endpoints of very different maturity. The original curve at step 210 is a fourth object: it predates the temporal-filter change.
+
+\note{\textbf{Important baseline correction.} The early historical AR run did not start with the same architecture, optimizer or training window as the transfer. Neither equal steps nor equal target counts remove those differences. See Section~\ref{sec:lineage}.}
+
+\topic{Question, controls and computational graph}
+The primary question is whether a short, structured learning phase makes a decoder better at learning from subsequent text. A good sentence embedding is neither necessary nor sufficient. We separate four outcomes: recognition of structure, access to individual facts, causal computation of a consequence, and downstream learning efficiency.
+\sub{Model and paired data}
+The transferred decoder contains 713,347,840 backbone parameters in 210 tensors. Each of its 16 blocks applies a convolution, a dense feed-forward module, attention and a second dense feed-forward module in sequence, each with its own pre-normalization and residual addition. The residual width is 1,024, feed-forward width 6,144 and vocabulary size 32,768. The input embedding and vocabulary projection share a matrix. Architectural context is 65,536 positions.
+
+The logical-pair corpus contains 10 million generated situations: 9,407,620 training rows and 592,380 structural evaluation rows. Each positive pair describes equivalent content in two formulations. The decoder sees each formulation causally and independently. A typical view spans about 43 tokens. A 4,096-position training window and physical packing do not create long semantic dependencies.
+\sub{Two gradients into one decoder}
+For content mask $m_t$ and post-final-RMSNorm decoder states $h_t$, the semantic head starts at $s_0=\sum_t m_t h_t/\sum_t m_t$. For one view with $H$ restricted to valid rows, keys and values are computed once. The shared query normalization is applied before every read:
+\[
+\begin{aligned}
+ K&=HW_K,\qquad V=HW_V,\qquad q_i=\operatorname{RMSNorm}_q(s_{i-1})W_Q,\\
+ a_i&=\operatorname{softmax}(q_i K^\top/\sqrt{128}),\qquad s_i=(a_iV)W_O,\qquad i=1,2,3,\\
+ z&=\operatorname{RMSNorm}_{\rm head}(s_3)W_P.
+\end{aligned}
+\]
+One head performs three weight-shared reads with direct state replacement. Queries and keys have width 128; values, state and output have width 1,024. A final head RMSNorm and linear projection produce $z\in\R^{512}$. No EMA teacher, predictor, stop-gradient or negative term is used. This is a symmetric JEPA-style experiment, not a reproduction of an asymmetric teacher--student method.
+
+No BOS is inserted. EOS is a prediction target but not a semantic content row. No padding, verified negatives or research metadata are training examples. The auxiliary head and its optimizer are stored separately from the native inference tensors.
+\sub{What each arm changes}
+\begin{data}{llll}
+Arm & Alignment & Regularization & Primary comparison \\ \midrule
+A & Off & Off & Same paired CE exposure \\
+B & Raw & Variance and covariance & Common-direction shortcut \\
+C & Jointly centered & Variance and covariance & Remove offset from alignment \\
+D & Raw & Directional moments & Penalize directional concentration \\
+\end{data}
+At 100 updates the target exposure was 204,800 pairs and 17,527,203 supervised targets. Historical results do not provide a complete four-way full-bank comparison: B100 weights and a matched D100 population report are missing. The long phase continued only D.
+
+\topic{Model D at a glance: one stream, two readouts}
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,box/.style={draw=ink!60,rounded corners=3pt,minimum height=.78cm,text width=8cm,align=center,font=\small\sffamily,fill=white},op/.style={box,text width=7cm,minimum height=.8cm},flow/.style={->,thick,ink},side/.style={font=\footnotesize\sffamily,align=left,text=steel}]
+\filldraw[rounded corners=5pt,draw=sea!55,fill=mist] (-6.8,-6.95) rectangle (6.8,-1.98);
+\node[box] (e) at (0,0) {Token IDs $\longrightarrow$ tied lookup $E$ \quad $[T,1024]$};
+\node[side] at (0,-1.21) {One causal stream per view; parameters shared across views};
+\node[side,anchor=west] at (-6.6,-2.33) {\textbf{One pair block} \quad $\times 16$ with distinct weights};
+\node[op] (c) at (0,-3.05) {RMSNorm $\to$ grouped causal convolution};
+\node[op] (a) at (0,-4.16) {RMSNorm $\to$ dense SwiGLU A};
+\node[op] (h) at (0,-5.27) {RMSNorm $\to$ local and sparse attention};
+\node[op] (b) at (0,-6.38) {RMSNorm $\to$ dense SwiGLU B};
+\draw[flow] (e.south) -- (0,-.9);\draw[flow] (0,-1.53) -- (c.north);
+\foreach \name/\yy in {c/-3.05,a/-4.16,h/-5.27,b/-6.38}{
+ \node[circle,draw=sea,fill=white,inner sep=1.7pt] (sum\name) at (4.45,\yy) {$+$};
+ \draw[flow] (\name.east) -- (sum\name.west);
+ \draw[->,sea] (0,\yy+.505) -| (sum\name.north);
+}
+\foreach \from/\to/\yy in {c/a/-3.605,a/h/-4.715,h/b/-5.825}{\draw[flow] (sum\from.south) -- (4.45,\yy) -| (\to.north);}
+\node[box] (f) at (0,-7.73) {Final decoder RMSNorm $\longrightarrow H$ \quad $[T,1024]$};
+\draw[flow] (sumb.south) -- (4.45,-7.1) -| (f.north);
+\node[box,text width=6cm,minimum height=1.7cm] (lm) at (-3.48,-9.72) {\textbf{Native AR path}\\ $HE^\top$ : 32,768 logits per token\\ masked next-token CE};
+\node[box,text width=6cm,minimum height=1.7cm,draw=warm] (aux) at (3.48,-9.72) {\textbf{Paired phase only}\\ mean $\to$ three shared reads $\to z$\\ alignment and regularization};
+\draw[flow] (f.south) -- (0,-8.5) -| (lm.north);\draw[->,thick,warm] (0,-8.5) -| (aux.north);
+\end{tikzpicture}
+\end{center}
+\smallcap{Diagram of one sequence, suppressing the batch axis. Each plus adds the incoming state to the branch output. A block is called a pair because it couples convolution and attention stages, not because it joins the two mathematical views. The two FFNs do not share weights.}
+\sub{Where a change can propagate}
+Write $N_i$ for independent learned RMS normalizers. With row-vector notation, one block maps $x$ to $x'$ through four sequential additions:
+\[
+\begin{aligned}
+ y&=x+\mathcal C(N_1 x), & z_b&=y+F_A(N_2 y),\\
+ u&=z_b+\mathcal A(N_3 z_b), & x'&=u+F_B(N_4 u).
+\end{aligned}
+\]
+The attention queries therefore already depend on the first FFN. Its unusually large output cannot be attributed to attention in the same block. In reverse, both the identity and transformed paths contribute to each input gradient. The two loss gradients meet at $H$; neither view receives the other view's tokens as additional context.
+
+\topic{How Model D mixes tokens and channels}
+\sub{Grouped dynamic causal convolution}
+Let $U=N_1(x)$. A packed $1024\times512$ projection yields 16 groups of 16-dimensional queries and keys. Each group gates 64 contiguous value channels of $U$ itself. For channel $c$ in group $g$, let $I_t$ include offsets $1$ through $15$ whose earlier row exists, is valid and belongs to the same document as $t$. Then
+\[
+ \mathcal C(U)_{t,c}=\frac{1}{\sqrt{15}}\sum_{j\in I_t}
+ \tanh\!\left(\frac{q_{t,g}^{\top} k_{t-j,g}}{4}+b_{j,g}\right)
+ W^{\rm temporal}_{j,c}\, U_{t-j,c} .
+\]
+This is a signed gate, not a probability distribution. The denominator is fixed even near document starts. The residual supplies the current token; the convolution sees only previous positions. A first token with no valid predecessor has zero convolution output. Each block has its own learned temporal table, initialized to $1/\sqrt{4\cdot16}=.125$ with zero gate bias. The factor .125 is not applied again in the forward pass.
+\sub{Independent-key attention, not pooled global attention}
+Each head has its own query, key and value of width 64. RoPE rotates queries and keys at document-relative positions with base $10^6$. If $S_h(t)$ is the same-document causal key set below, the output of head $h$ is
+\[
+ o_{t,h}=\sum_{j\in S_h(t)}\operatorname{softmax}_{j\in S_h(t)}
+ \left(\frac{\widetilde q_{t,h}^\top\widetilde k_{j,h}}{8}\right)v_{j,h}.
+\]
+\begin{data}{llr}
+Zero-based heads & Eligible keys, additionally masked by document & Count \\ \midrule
+0 & Last 4,096 positions including current & 1 \\
+1--12 & Last 512 positions including current & 12 \\
+13--15 & $j\leq t$, $j\bmod16=4,9,15$ respectively & 3 \\
+\end{data}
+Sparse selection uses packed-row indices, not the RoPE position. An aligned view start preserves phase. A sparse head can include the current position on its phase; with no eligible key it returns zero. Concatenation and one output projection follow. There is no learned summary bank, global pooling branch or shared KV head. Local windows do not limit the whole network to 512 tokens.
+\sub{Two independent feed-forward transformations}
+Each $F(U)=[\operatorname{SiLU}(UW_g)\odot(UW_u)]W_d$ expands to 6,144 coordinates before returning to 1,024. Gate and up are physically packed but mathematically distinct. All rows use dense weights: the implementation's historical \file{moe} attribute is not a router. The 4,096-row FFN chunk is a memory setting, not a context limit.
+\note{The attention statistics later in this report concern only the 13 local heads. In 32- and 64-token probes even the short local window covers the full causal prefix. These probes cannot validate 65,536-token retrieval or sparse-head use.}
+
+\topic{Parameter ledger and numerical execution}
+\sub{Native decoder: verified against the T210 tensor inventory}
+All dimensions below are stored shapes, not transposes used in formulas. Packed projections count once. Each block has 13 tensors and 42,487,024 scalar weights, including gains and biases.
+\begin{data}{lrrr}
+Per block & Stored shape & Copies & Parameters \\ \midrule
+Convolution Q/K & $1024\times512$ & 1 & 524,288 \\
+Temporal filter & $15\times1024$ & 1 & 15,360 \\
+Offset/group bias & $15\times16$ & 1 & 240 \\
+Attention Q/K/V & $1024\times3072$ & 1 & 3,145,728 \\
+Attention output & $1024\times1024$ & 1 & 1,048,576 \\
+SwiGLU gate/up & $1024\times12288$ & 2 & 25,165,824 \\
+SwiGLU down & $6144\times1024$ & 2 & 12,582,912 \\
+Pre-normalization gains & $1024$ & 4 & 4,096 \\ \midrule
+16 blocks & & 208 & 679,792,384 \\
+Tied token lookup and output & $32768\times1024$ & 1 & 33,554,432 \\
+Final decoder gain & $1024$ & 1 & 1,024 \\ \midrule
+\textbf{Native model} & & \textbf{210} & \textbf{713,347,840} \\
+\end{data}
+Across the decoder, dense FFNs account for 603,979,776 weights (84.67\%), attention 67,108,864 (9.41\%), the tied vocabulary 4.70\%, convolution 8,638,208 (1.21\%) and all normalization gains 66,560 (0.009\%). Dense parameter count is not a wall-time breakdown: attention work depends on valid edges, and replay can repeat entire projections.
+\sub{What is discarded at transfer?}
+The J3600 auxiliary archive contains seven trainable tensors: two $1024\times128$ query/key projections, two $1024\times1024$ value/output projections, a $1024\times512$ readout and two 1,024-element gains. Together these add 2,885,632 parameters (0.405\% of the backbone), giving 716,233,472 unique parameters during paired training. Repeating a read or processing a second view does not duplicate weights. Direct replacement has no learned residual coefficient.
+\sub{Scale, precision and optimization}
+The decoder uses $N(x)=\gamma\odot x/\sqrt{\operatorname{mean}(x^2)+10^{-6}}$. Nominal input initialization scale is .02; attention output and FFN down matrices start at $.02/\sqrt{64}=.0025$. Mixed training uses BF16 compute projections and an FP32 residual stream; the frozen CPU analysis instead promotes saved compute weights to FP32. Normalized branch input, unnormalized residual and semantic output RMS are not interchangeable.
+
+T210 records 112 Hybrid Muon matrices (679,477,248 parameters). The remaining 98 tensors total 33,870,592 parameters, including the tied vocabulary, temporal tables, biases and gains. They use the AdamW side of the hybrid optimizer. Temporal tables have no weight decay. Comparing embedding displacement directly to QKV displacement therefore mixes different optimizers.
+
+\topic{Lineage and the limits of the historical control}\label{sec:lineage}
+The original training curve is a useful operational comparison, but it is not the curve of a fresh copy of the exact T210 architecture trained under the T210 recipe. This matters even at perfectly matched token counts.
+\begin{data}{lrr}
+Saved setting & Historical step 1,030 & Transfer step 210 \\ \midrule
+Temporal filters & Absent & 16 learned tables \\
+Native tensor count & 194 & 210 \\
+Optimizer & AdamW & Hybrid Muon \\
+Training window & 4,096 & 65,536 \\
+Owner accumulation & 262 & 181 \\
+Batch size / seed & 1 / 42 & 1 / 42 \\
+Peak LR / warmup & .001 / 2,000 & .001 / 2,000 \\
+\end{data}
+The pre-migration checkpoint records 997,817,126 supervised targets at step 1,030. Its tokenizer and local mixture manifest digests match the pilot identities. They do not establish identical sampling, context, optimizer or data order. The historical record documents the temporal-filter migration at that boundary. R12880 is a later, post-migration model (12.747 billion supervised targets); the early reference points through R965 precede migration. These saved settings are anchors, not an assertion that every option stayed constant throughout a run.
+
+The migration probe reported CE 4.04426 to 4.36184 and first-convolution RMS .62644 to .07830 on the same 4,092 targets. This shows that the architectural change was not function-preserving. It does not estimate the penalty due to preconditioning. The long logarithmic plot spans this change and should not be fitted as a single stationary control.
+\sub{What the transfer recipe actually changes}
+Paired training used AdamW. T210 used fresh Hybrid Muon with momentum .95, five Newton--Schulz steps and BF16 matrix arithmetic. The AdamW side used $(.9,.95)$ and $\epsilon=10^{-8}$. The launch set gradient clipping to 1 and weight decay to .1 for eligible parameters. Packed logical projections split before orthogonalization. No paired optimizer clocks, semantic state or synthetic sampler cursor carried over.
+
+The T210 runtime records 4,096 short-batch tokens, a 512-item owner window, block checkpointing, full optimizer offload and a streamed 4,096-row vocabulary head without cached logits. It retained 3,072 MiB of FFN budget and split-replay budgets of 1,024/4,096 MiB. These choices affect memory, batching and time; they do not change the head partition or parameter count.
+\sub{Cost of the auxiliary head}
+The single-device RTX 5070 Ti study timed semantic forward/backward at about 1.43/3.89 ms per update in one optimized two-microbatch trial. At accumulation 32, two matched updates covering 175,462 targets achieved 12,315--12,316 targets/s with device AdamW and split replay versus 14,029--14,067 with full offload and resident activations. These are historical single-device measurements, not T210 throughput or the causal overhead of adding JEPA.
+\smallcap{Sources: \file{docs/model_d_dclm_4k.md}, \file{research/model_d/README.md}, the inactive pre-temporal metadata and the frozen T210 training state.}
+
+\topic{What the original regularizer optimized}
+\sub{Execution and normalization}
+The RTX 5080 owner partitioned one shuffled stream into intact microbatches for itself and an RTX 5070 Ti peer. Each processed 32 microbatches of $B=32$ pairs per update. The owner supplied decoder and head parameters. With $T$ valid targets across both devices and $m=1,\ldots,64$, the original loss was
+\[
+ L=\underbrace{T^{-1}\sum_{t=1}^T-\log p_\theta(y_t\mid x_{\leq t})}_{\CE}
+ +\frac{1}{64}\sum_m (0.1 A_m+0.1 V_m+0.01 K_m).
+\]
+The semantic cost ratio was one, with no semantic warmup. Equal microbatch size makes averaging alignments equivalent to averaging pairs. CE uses global token weighting, not a token multiplier on the mixed gradient. Replica gradients already have global denominators and are summed before clipping and the owner's two AdamW updates. The two optimizer clocks, split cursors and peer policy matter on resume.
+
+For each view separately let $X=Z-\mathbf 1\bar z^\top$, $d=512$,
+\[
+ C=\frac{X^\top X}{B-1},\quad O=C-\operatorname{diag}(C),\quad s_j=\sqrt{C_{jj}+10^{-4}},
+\quad V=\frac1d\sum_j(1-s_j)_+,\qquad K=\frac{\norm{O}_F^2}{d}.
+\]
+Here $\operatorname{diag}(C)$ denotes the diagonal matrix. Average the two $V$ values and the two $K$ values. This creates 128 separate covariance estimates per update. For raw alignment, $A=B^{-1}\sum_i(1-v_{A_i}^\top v_{B_i})$ where $v=z/\sqrt{z^\top z+10^{-16}}$. C subtracts the joint mean of both views before alignment only. Mixed-precision projections use BF16 compute with FP32 normalization and loss reductions.
+\sub{A cheap way to reduce covariance}
+For positive $c$ outside the cosine stabilizer, $A(cZ)\simeq A(Z)$, but $C(cZ)=c^2 C(Z)$ and $K(cZ)=c^4K(Z)$. The covariance gradient scales as $c^3$. An independent fixed Gaussian draw gave:
+\begin{data}{rrrrr}
+Scale & Alignment & Variance & Covariance & Weighted semantic \\ \midrule
+0.01 & .99925 & .98589 & .00000017 & .19851 \\
+0.10 & .99925 & .90032 & .00165 & .18997 \\
+0.25 & .99925 & .75187 & .06460 & .17576 \\
+0.50 & .99925 & .50404 & 1.03366 & .16067 \\
+1 & .99925 & .05511 & 16.53863 & .27082 \\
+2 & .99925 & 0 & 264.61807 & 2.74611 \\
+4 & .99925 & 0 & 4233.88916 & 42.43882 \\
+\end{data}
+Halving the scale reduced the combined cost despite worsening the variance hinge. The hinge discourages contraction but does not force unit variance.
+
+\topic{Statistical batch size and gradient verification}
+For independent Gaussian coordinates with variance $\sigma^2$, an off-diagonal unbiased sample covariance has second moment $\sigma^4/(B-1)$. There are $d(d-1)$ ordered terms. Hence
+\[
+ \E K=\frac{d-1}{B-1}\sigma^4,\qquad \operatorname{rank}(C)\leq\min(d,B-1).
+\]
+At $32\times512$ this predicts 16.484, compared with the first observed 18.243. The similar scale makes sampling noise a plausible major contributor, not a decomposition of the observed loss. With exactly unit sample variances, $\tr(C^2)\geq\tr(C)^2/31$ gives $K\geq512/31-1=15.516$. This bound disappears when variances contract.
+\sub{Gaussian audit: measured means at unit scale}
+\begin{data}{rrrrrr}
+Pairs per side & $d=64$ & 128 & 256 & 512 & 1,024 \\ \midrule
+16&4.2078&8.5402&16.9204&34.3959&68.2586\\
+32&2.0251&4.1680&8.2196&16.5669&32.9669\\
+64&.9913&2.0258&4.0209&8.0782&16.2724\\
+128&.4962&.9986&2.0159&4.0213&8.0554\\
+256&.2475&.4965&.9987&2.0084&4.0106\\
+512&.1235&.2484&.4999&.9989&2.0011\\
+1,024&.0616&.1240&.2493&.5000&1.0000\\
+2,048&.0308&.0621&.1247&.2502&.4997\\
+\end{data}
+\smallcap{Sixteen paired trials per cell; 640 trials. Largest relative mean deviation from theory: 1.74\%. At 32 by 512 the standard error was .06568. Source: original loss audit.}
+For the same 2,048 Gaussian pairs, averaging local costs gave 16.5090 versus .250206 pooled. With eight groups of 32 versus one group of 256, the respective gradient norms were .135651 and .019299, with cosine .831371. Gradient accumulation cannot recover a pooled estimate by changing a scalar weight.
+\sub{Backward checks and failure modes}
+For one side including the half-weight from averaging views, the variance derivative is $-X_{ij}\mathbf1_{s_j<1}/[2d(B-1)s_j]$ and the covariance derivative is $2XO/[d(B-1)]$. A constant embedding incurs $.99$ variance loss but zero restoring gradient. A perturbation of size $10^{-6}$ around zero gave gradient norm $6.67\times10^{-6}$; the restoring signal tends to zero at collapse.
+
+The seed-7319 FP64 audit on $12\times5$ inputs used central differences at $10^{-4},10^{-5},10^{-6}$. Maximum absolute FP64 error was $2.01\times10^{-10}$; production FP32 versus differences reached $1.85\times10^{-8}$. Cases included constant, tiny, Gaussian, identical, rank-one, correlated and rotated inputs. Rotation preserves the spectrum but not generally the coordinate hinge.
+
+A NumPy subprocess check used owner batches of 8 and 23 targets and a peer batch of 71. The peer contributed 69.6\% of CE targets but one third of semantic weight. Maximum logged discrepancy was $2.47\times10^{-7}$. This checks reduction mathematics, not GPU synchronization or BF16 kernel correctness.
+
+\topic{Why rapid alignment was misleading}
+\sub{The first raw-cosine run}
+\begin{data}{rrrrrr}
+Step & Targets (M) & Train CE & Positive cosine & Variance loss & Covariance loss \\ \midrule
+1 & .175 & 10.5782 & .1182 & .0815 & 18.243 \\
+10 & 1.75 & 9.4094 & .5603 & .3347 & 7.2099 \\
+20 & 3.50 & 7.2002 & .8845 & .6428 & 1.1718 \\
+40 & 7.01 & 3.8941 & .9516 & .6794 & .6725 \\
+60 & 10.51 & 2.2786 & .9692 & .6614 & .7372 \\
+88 & 15.42 & 1.4287 & .9801 & .5614 & .9599 \\
+100 & 17.53 & 1.2272 & .9824 & .5285 & 1.1898 \\
+\end{data}
+The heuristic $K/(1-V)^4$ was about 25.6 at step 1 and 25.9 at step 88. But $1-V$ is a mean of clipped, stabilized standard deviations, not the actual RMS scale. Ratios of averages are not averages of ratios. No raw step-1 embeddings survive to prove that contraction explains the trajectory.
+
+For a population covariance, useful diagnostics are
+\[
+ K_{\rm norm}=\frac{K}{(\tr C/d)^2+\epsilon},\quad
+ R_{ij}=\frac{C_{ij}}{\sqrt{C_{ii}C_{jj}+\epsilon}},\quad
+ K_{\rm corr}=\frac1d\sum_{i\ne j}R_{ij}^2 .
+\]
+At B500 the pooled values were $K=.12893$, $K_{\rm norm}=1.98346$ and $K_{\rm corr}=1.97643$. Mean local $K$ was 1.19082 and mean local normalized $K$ was 18.27759. A small pooled penalty and a large common direction are compatible: centering removes the mean.
+\sub{Matched 100-step small validation}
+\begin{data}{lrr}
+Metric & A100 replay & B100 console \\ \midrule
+Positive / unrelated cosine & .8234 / .6448 & .9809 / .9632 \\
+Positive minus unrelated & .1786 & .0177 \\
+Mean norm / centered effective rank & 22.909 / 11.47 & 47.036 / 25.13 \\
+Negative wins / mean margin & 0 of 4 / $-.01268$ & 3 of 4 / $-.0004$ \\
+\end{data}
+The raw separation shrank tenfold. Four negatives cannot establish population discrimination. The mean B margin was negative despite three wins. At step 100, semantic loss .0665 comprised .00176 alignment, .05285 variance and .01190 covariance. At final backbone RMSNorm the preclip semantic-to-CE gradient ratio fell from roughly 49\% initially to $0.0005271/0.030567=1.72\%$. This is one parameter group, not a full-network estimate.
+\note{B100 training CE is not A100 held-out CE. The historical console did not report B100 validation CE. Comparing those two numbers would be invalid.}
+
+\topic{Population evaluation: structure versus identity}
+The independent bank comprises 4,096 positives, 2,041 verified negatives, 18 mathematical families, 16 mutation types and 381,662 supervised targets. Exact token overlap and conservative grounding keys were screened against 1,024,000 training pairs. The targeted boolean supplement and the time-order group have only three surviving pairs each. This screening does \emph{not} cover all 7,372,800 pairs consumed by J3600.
+
+For raw or centered readouts, compare a positive pair to a mismatched pair excluding known matches. A negative wins only when $\Delta=\cos(A,B)-\cos(A,C)>0$. Distinguish a shared offset, small centered dimensionality and small absolute magnitudes:
+\[
+ e_\mu=\frac{\norm{\bar z}^2}{\E\norm z^2},\quad
+ r_{\rm eff}=\exp(-\textstyle\sum_i p_i\log p_i),\quad
+ r_{\rm PR}=1/\textstyle\sum_i p_i^2,\qquad p_i=\lambda_i/\tr C .
+\]
+For unit rows $v$, $Q=\E[vv^\top]$ gives a different, uncentered directional participation $1/\tr(Q^2)$. A common offset can dominate $Q$ while $C$ still has many active directions.
+\begin{data}{lrrr}
+Metric & A100 & C100 & B500 (later) \\ \midrule
+Held-out CE & 1.23421 & 1.24638 & .75712 \\
+Raw positive / unrelated & .8421 / .6024 & .9928 / .8639 & .9983 / .9944 \\
+Centered positive / unrelated & .6288 / $-.0028$ & .9515 / .0025 & .6854 / $-.0018$ \\
+Within-family unrelated$^*$ & .7992 & .8871 & .9946 \\
+Across-family unrelated$^*$ & .5560 & .8585 & .9944 \\
+Common energy (\%) & 60.32 & 86.31 & 99.43 \\
+Directional participation & 2.515 & 1.332 & 1.011 \\
+Centered effective rank & 25.41 & 15.49 & 215.18 \\
+Centered participation & 8.51 & 10.44 & 171.50 \\
+Raw negative accuracy (\%) & 51.59 & 59.14 & 52.33 \\
+Centered accuracy (\%) & 51.15 & 58.70 & 53.06 \\
+Raw mean margin & .00615 & .00314 & .000042 \\
+\end{data}
+\smallcap{$^*$All eligible cross-view comparisons by family; the first two cosine rows instead use one mismatched partner per query. A100 and C100 are exposure-matched; B500 had 87.65M targets.}
+At A100 versus C100, mean coordinate variance changed from .3993 to .1086 and the dimensions explaining 90\% of centered variance from 41 to 12. Effective rank decreased but participation increased: a weaker single leader and a shorter spectral tail can coexist. Centering improved alignment without suppressing the raw offset.
+
+At B490 versus B500, CE moved from .75752 to .75712 and negative accuracy from 52.03\% to 52.33\%. At B500 the mean vector norm was 151.27 versus mean row norm 151.69. Nonconstant centered structure remained; the result was not exact collapse.
+
+\topic{Which facts did the readout distinguish?}
+\sub{Strict positive-over-negative accuracy by mutation}
+\begin{data}{lrrr}
+Mutation & Cases & A100 (\%) & C100 (\%) \\ \midrule
+Remove one fact & 199 & 48.2 & 88.9 \\
+Remove a constraint & 195 & 65.6 & 80.5 \\
+Change a number & 187 & 49.2 & 50.3 \\
+Change a count & 304 & 49.0 & 50.3 \\
+Change a gap & 183 & 50.3 & 48.6 \\
+Reverse a difference & 194 & 21.1 & 40.7 \\
+Reverse a gap & 91 & 62.6 & 57.1 \\
+Reverse comparison & 55 & 41.8 & 43.6 \\
+Exchange arguments & 68 & 27.9 & 26.5 \\
+Change participant & 71 & 56.3 & 50.7 \\
+Atomic negation & 106 & 73.6 & 73.6 \\
+Add duration & 144 & 81.9 & 84.0 \\
+Widen range & 127 & 47.2 & 56.7 \\
+Tighten range & 107 & 49.5 & 46.7 \\
+Exact unit gap & 9 & 66.7 & 77.8 \\
+Reverse implication & 1 & 100.0 & 0.0 \\ \midrule
+All & 2,041 & 51.59 & 59.14 \\
+Excluding both removal types & 1,647 & 50.33 & 53.01 \\
+Same length, excluding removals & 1,285 & 46.07 & 49.03 \\
+Same token set, excluding removals & 248 & 60.48 & 60.48 \\
+Both matched, excluding removals & 105 & 38.10 & 45.71 \\
+\end{data}
+A100 won 1,053 cases and C100 won 1,207. On non-removals the counts were 829 and 873. Thus $(154-44)/154=71.4\%$ of the \emph{net} gain came from removals. This does not tell us how many individual decisions flipped in each direction. Equal token sets ignore frequency and order; these are exploratory controls, not a balanced causal experiment.
+\sub{Logical labels are not interchangeable}
+\begin{data}{lrrrr}
+Strict wins (\%) & Incompatible & Partial compatibility & B entails A & A entails B \\ \midrule
+A100 & 47.5 & 42.9 & 68.1 & 54.5 \\
+C100 & 50.8 & 38.6 & 68.5 & 77.9 \\
+B500 & 46.2 & 46.4 & 55.0 & 65.8 \\
+\end{data}
+One-way entailment is not a contradiction. A model can notice missing information without checking numerical equality. The lexical control tied 594 times; strict wins alone penalize such ties. A100 and C100 had no exact raw ties. Small strata should not be ranked as if their estimates had equal precision.
+
+\topic{Retrieval, readout depth and the lexical control}
+A query retrieves any correct grounding from a candidate pool. The scorer uses pessimistic first-valid rank. Random pools use seed 941; hard pools order by family, names and token sets, then inject the verified negative where available. Thus 2,041 of 4,096 hard queries receive an explicit negative. The lexical control uses token counts, not learned representations.
+\begin{data}{llrrrr}
+Pool & Readout & 32 & 128 & 512 & 1,024 \\ \midrule
+Random & A100 & 32.08 & 13.77 & 6.42 & 4.27 \\
+ & C100 & 82.25 & 61.38 & 35.45 & 25.17 \\
+ & B500 & 90.21 & 78.93 & 57.71 & 43.85 \\
+ & Lexical & 86.67 & 77.22 & 62.77 & 53.39 \\ \midrule
+Hard & A100 & 5.30 & 3.00 & 2.08 & 1.73 \\
+ & C100 & 23.85 & 18.07 & 13.96 & 11.74 \\
+ & B500 & 35.67 & 27.05 & 21.36 & 19.60 \\
+ & Lexical & 36.96 & 32.42 & 29.25 & 27.66 \\
+\end{data}
+\smallcap{Raw recall at rank one, percent. The candidate protocol is fixed across columns and models at each pool size.}
+\begin{data}{lrrrr}
+Hard 1,024 & R@1 (\%) & R@5 (\%) & R@10 (\%) & MRR \\ \midrule
+A100 & 1.73 & 6.45 & 10.06 & .0506 \\
+C100 & 11.74 & 33.81 & 48.29 & .2372 \\
+B500 & 19.60 & 60.11 & 78.88 & .3753 \\
+Lexical & 27.66 & 65.53 & 76.12 & .4435 \\
+\end{data}
+The mean-pooled backbone without semantic attention improved from 7.67\% to 10.38\% random R@1 at 1,024 candidates between A and C. This is a measured backbone difference, not proof of improved logical reasoning. The older caches lack backbone negative states.
+\sub{Does each shared read help?}
+\begin{data}{lrrrr}
+Centered negative accuracy (\%) & Mean state & Read 1 & Read 2 & Read 3 \\ \midrule
+A100 & 52.87 & 50.07 & 49.88 & 51.15 \\
+C100 & 53.80 & 52.33 & 52.92 & 58.70 \\
+B500 & 51.94 & 53.36 & 51.74 & 53.06 \\
+\end{data}
+The final projection was applied at each intermediate state; this is not a retrained shallow model. At B100 the consecutive state cosines were .0108, .8580 and .9372. At B500 the third read had cosine .9915, relative change .1061 and attention total variation .1221. High state similarity did not guarantee better factual discrimination. These observations do not justify changing the head architecture.
+
+\topic{Directional moments: design and numerical evidence}
+D uses raw cosine with no VICReg or magnitude penalty. Stack the two views into $M=2B=64$ rows, $r_i=\sqrt{z_i^\top z_i+10^{-16}}$ and $v_i=z_i/r_i$. FP32 reductions produce
+\[
+ G=VV^\top,\quad L_1=\norm{\bar v}^2,\qquad L_2=\frac{\sum_{ij}P_{ij}G_{ij}^2}{K_P},\quad K_P=\sum_{ij}P_{ij}.
+\]
+$P$ excludes self, partners and transitive groups sharing a complete token sequence in either view. Unrecognized equivalents can remain. With only partners excluded in addition to self, $K_P=3968$ ordered comparisons. An empty mask returns zero loss and gradient. There is no $1/d$ clamp. One FP32 Gram is 16 KiB versus 2 MiB for two $512^2$ covariances; not a measured runtime speedup.
+\[
+ L=\CE+\frac1{64}\sum_m(0.1 A_m+0.1 L_{1,m}+0.1 L_{2,m}).
+\]
+For a symmetric mask, $\partial_V L_2=4(P\odot G)V/K_P$; the factor four includes both Gram operands. The first moment gives $2\bar v/M$ per row. Alignment gives $-v_{\rm partner}/B$. Each pullback is $(g-v(v^\top g))/r$. Centered alignment additionally removes the mean input gradient. Away from stabilization $L(cZ)\simeq L(Z)$ for semantic terms, but gradients scale as $1/c$.
+\sub{What a healthy local batch looks like}
+Independent zero-mean pairs with mean partner cosine $\rho$ give $\E L_1=(1+\rho)/M$. For unrelated isotropic directions in rank $r$, $\E L_2=1/r$. With $M=64$, $r=512$, independent rows gave $.01545\pm.00108$ and $.001922\pm.000052$; duplicates gave $.03206\pm.00102$ and $.001922\pm.000093$. Rank 2 and 32 gave .49864 and .03162. A single reciprocal is not a measured population rank.
+
+The seed-2026 sweep used 12 repeats per cell, $M=16$ through 1,024 and ranks 2 through 512. After 500 projected descent steps, identical and balanced antipodal rows remained rank one; exact rank two stayed two. Adding .001 off-span noise gave directional participation 30.86, 30.81 and 30.51. High loss alone cannot break symmetry. Zero rows had zero gradient; near $10^{-8}$ the norm reached $1.23\times10^6$.
+\sub{Coefficient screen and checks}
+With alignment fixed at .1, first weights .01/.03/.1/.3 and second weights .1/.3/1/3 were screened. At the chosen .1/.1/.1, mean embedding gradient norms for alignment/first/second were $.000570/.000529/.000590$ on A100 and $.000144/.000418/.000723$ on C100. A common offset of 0/.1/1/3 gave loss .103281/.103251/.126446/.181258: large offsets were discouraged, small ones not universally so.
+
+Central differences used $h=10^{-5}$ on $8\times7$ coordinates, absolute/relative tolerances $3\times10^{-8}/3\times10^{-5}$. Raw peer gradient errors on the tiny model were at most $1.19\times10^{-7}$ backbone and $1.68\times10^{-8}$ head. The historical suite recorded 171 passes and three skips.
+
+\topic{Long preconditioning run and validation correction}
+\sub{Why validation appeared much harder}
+Early evaluation deliberately held out mathematical structures. This was not a random sample of the incoming training distribution. New examples can still follow familiar structures. At step 2,720, after 5,570,560 positives, a one-time fork reserved 32 pairs from the unconsumed shuffled training suffix. The structural split remained excluded from optimization. The random set measures in-distribution prediction; it does not replace a structural generalization test.
+\begin{data}{rrrrrrr}
+Step & Train CE & Positive & $L_1$ & $L_2$ & Val. CE & Val. pos. / unrelated \\ \midrule
+1 & 10.5782 & .1182 & .0857 & .0187 & --- & --- \\
+100 & 1.2299 & .9504 & .0322 & .0755 & 2.2368 & .7657 / .1195 \\
+500 & .6759 & .9954 & .0334 & .0699 & 1.4466 & .8086 / .0456 \\
+2,000 & .6498 & .9815 & .0356 & .1446 & 1.4450 & .8758 / .1059 \\
+2,700 & .6672 & .9581 & .0358 & .1537 & 1.5125 & .8618 / .1755 \\ \midrule
+2,800 & .6490 & .9707 & .0401 & .1693 & .7237 & .9878 / .0464 \\
+3,100 & .6489 & .9990 & .0352 & .1344 & .7189 & .9998 / .0057 \\
+3,500 & .6442 & .9976 & .0439 & .1694 & .7092 & .9999 / $-.0134$ \\
+3,600 & .6397 & .9993 & .0405 & .1652 & .7085 & .9998 / $-.0138$ \\
+\end{data}
+\smallcap{Individual update measurements. Horizontal rule marks the change of validation population. Do not interpret the discontinuity as a learning gain.}
+At step 100 the two training cosine fields both reported .9504 because raw alignment was selected. Neither was unrelated cosine. The second moment can reflect repeated structures as well as low dimensionality. Near-zero mean unrelated cosine does not rule out a highly concentrated subspace.
+\sub{Cooldown and final state}
+The early cooldown at 2,680 was interrupted. A save failure at 2,750 led to replay from 2,740, not extra unique exposure. The final cooldown ran from 3,130 to 3,600, ending at $3\times10^{-5}$. The final state records 631,056,874 targets, 7,372,800 pairs and both optimizer clocks at 3,600.
+\begin{data}{lrr}
+Window statistic & 3,031--3,130 & 3,501--3,600 \\ \midrule
+Token-weighted CE / semantic loss & .65039 / .01681 & .64049 / .02064 \\
+Positive cosine / mean embedding norm & .99694 / 248.24 & .99943 / 276.50 \\
+First / second moment & .03260 / .13241 & .04075 / .16508 \\
+Gradient norm & .08149 & .04549 \\
+\end{data}
+At final RMSNorm, semantic/CE gradient norm was 8.06\% and cosine $-.0213$ at step 3,600. The small validation rank was 6.57. The GPU won one of six negatives, FP32 replay two; margins around $10^{-7}$ make this unstable. Neither is a population estimate.
+
+\topic{Does the backbone retain individual facts?}
+\sub{Native prediction and the causal visibility problem}
+An inventory transfer of 18 changes an initial gap of 20 into 56. One view can state only the initial gap and the other only the result. A consequence derived by the generator need not be predictable from tokens preceding it in the decoder's own view. Low synthetic CE cannot by itself establish arithmetic.
+
+The J3600 CPU pilot tested addition, subtraction, inventory and temporal differences. Each pair changes an operand and swaps correct/foil continuations. Exact means every teacher-forced argmax matched the requested answer including punctuation. Copy prompts supply the answer and test the format.
+\begin{data}{lrrr}
+Task & Exact & Correct preferred & Both counterfactuals preferred \\ \midrule
+Derived & 0/32 & 16/32 & 1/16 \\
+Copy & 0/32 & 20/32 & 4/16 \\
+\end{data}
+The copy failure makes unfamiliar phrasing or formatting a serious confound. These 64 prompts do not demonstrate computation or its absence. Operand novelty was not audited. Use native declarative cloze tests with visible operands, a copy baseline, and separately screened combination holdouts.
+\sub{Cross-formulation numerical readout}
+On 377 inventory-gap examples, five grouped folds and 60 amount classes, a simple linear readout was trained on one wording and tested on another. Correct predictions out of 377:
+\begin{data}{lrr}
+Readout & Before to after & After to before \\ \midrule
+A100 mean backbone / projected & 12 / 9 & 8 / 6 \\
+C100 mean backbone / projected & 5 / 11 & 11 / 15 \\
+Lexical & 112 & 182 \\
+\end{data}
+Uniform guessing expects 6.28. Sparse support and mean pooling limit interpretation. Success of a lexical probe need not imply entity binding. Compare numeral positions, entity states and later query-conditioned states before inferring that the decoder discarded facts.
+\sub{Small fixed bank: reattaching the J3600 head}
+On 32 random-holdout pairs (2,958 targets), R12880 CE was 3.1527 and J3600 CE .70855. The latter reproduced GPU .70852. Their mean-pooled backbones retrieved 29 and 24 correct partners respectively; seed 42 retrieved 6 and token counts alone 29. With the same frozen J3600 head, R12880 retrieved 7, J3600 18 and Fresh 0. J3600 head R@5 was 32/32. Its raw positive/unrelated cosine was .999805/$-.013813$ versus .4632/.2897 on R12880. These results are sensitive to lexical cues and to the trained coordinate system.
+\note{This test used R12880, not T210. The later 64-query T820 pilot uses a separate sample; do not pool scores across banks.}
+
+\topic{Transfer to conventional text: three comparisons}
+T210 was initialized from the 210 J3600 backbone tensors only. The head, AdamW state and synthetic cursors did not transfer. Conventional training used fresh Hybrid Muon, seed 42, BF16 mixed, batch one, context 65,536, 181 owner microbatches and a peer draw pool of 256. Peak LR .001, 2,000 warmup steps, horizon 100,000, minimum ratio .03. The historical reference is not a synchronized rerun.
+\sub{Training loss at matched step, downstream targets and total targets}
+\begin{data}{rrrrrr}
+AR step & AR M & Transfer CE & R at step & R at AR M & R at total M \\ \midrule
+1 & 1.31 & 14.790 & 10.599 & 10.599 & 4.271 \\
+50 & 62.17 & 13.414 & 9.051 & 8.686 & 3.993 \\
+95 & 117.27 & 10.465 & 7.844 & 7.464 & 3.804 \\
+100 & 124.17 & 10.095 & 7.753 & 7.349 & 3.808 \\
+150 & 187.23 & 7.796 & 7.121 & 6.703 & 3.701 \\
+180 & 225.65 & 7.542 & 6.803 & 6.289 & 3.614 \\
+210 & 264.79 & 7.329 & 6.522 & 5.961 & 3.513 \\
+240 & 303.97 & 7.069 & 6.283 & 5.717 & 3.510 \\
+300 & 376.69 & 6.589 & 5.838 & 5.340 & 3.924 \\
+400 & 499.85 & 5.907 & 5.294 & 4.806 & 3.265 \\
+500 & 624.41 & 5.476 & 4.933 & 4.299 & 3.184 \\
+600 & 745.37 & 5.120 & 4.539 & 3.842 & 3.115 \\
+700 & 870.90 & 4.862 & 4.050 & 3.588 & 3.021 \\
+800 & 997.88 & 4.583 & 3.791 & 3.408 & 3.002 \\
+820 & 1,020.85 & 4.503 & 3.748 & 3.533 & 2.995 \\
+822 & 1,023.27 & 4.513 & 3.749 & 3.529 & 3.005 \\
+\end{data}
+\smallcap{M = millions of supervised targets. Arithmetic mean of up to five trailing updates. R columns match update, nearest conventional exposure and nearest total exposure (including 631.056874M synthetic targets). R beyond update 1,030 includes the temporal-filter migration. No column matches compute or batches.}
+The first five-step mean below 10.5 occurred at 95. At 822 the nearest historical updates are R1056 and R1725 on the two token clocks. Neither comparison is a causal estimate.
+\sub{Validation and throughput}
+Validation fell from 10.0118 at 100 to 4.3296 at 800. These four-batch events are not the fixed CPU pilot. Through 240, the logged rate proxy was 26,982 targets/s for transfer and 27,441 for historical AR. Across all 822 transfer updates it was 26,807 targets/s (targets divided by summed reciprocal rates), not inclusive wall time or device-hours.
+
+\topic{Loss on a logarithmic token axis}
+\begin{center}\begin{tikzpicture}\begin{semilogxaxis}[study,height=7.8cm,xmin=5,xmax=14000,ymin=2,ymax=15.5,xlabel={Supervised targets (millions, logarithmic scale)},ylabel={Training CE},xtick={5,10,30,100,300,1000,3000,10000},xticklabels={5,10,30,100,300,1k,3k,10k}]
+\addplot[orig] coordinates {(5.124,10.6003)(9.991,10.5871)(19.675,10.5094)(29.639,10.2340)(48.710,9.0509)(67.861,8.5179)(86.859,7.9401)(105.958,7.5847)(125.404,7.3485)(144.568,7.1215)(164.174,6.8952)(183.788,6.7245)(203.092,6.5222)(222.301,6.3160)(241.677,6.1612)(261.040,6.0032)(280.139,5.8762)(299.552,5.7724)(318.685,5.6717)(338.609,5.5347)(358.074,5.4361)(377.349,5.3279)(396.674,5.3018)(415.942,5.1952)(435.353,5.0939)(455.135,5.0199)(474.158,4.8900)(493.523,4.8346)(513.003,4.7994)(532.327,4.7109)(551.563,4.6231)(571.025,4.5403)(590.262,4.4637)(610.011,4.3528)(629.201,4.2646)(648.463,4.2102)(667.918,4.1029)(687.088,4.0130)(706.767,3.9719)(726.128,3.8971)(745.198,3.8421)(764.786,3.8123)(784.134,3.8034)(793.820,3.7482)(795.781,3.7486)(872.034,3.5844)(968.768,3.4920)(997.817,3.4082)(1065.140,3.3524)(1441.918,3.0701)(1915.837,2.9091)(2853.205,2.7045)(4723.391,2.5935)(7523.393,2.4804)(9392.907,2.3802)(10594.885,2.3366)(11670.843,2.3846)(12747.359,2.3408)(12759.530,2.3413)};\addlegendentry{Historical AR}
+\addplot[adapt] coordinates {(6.316,14.9358)(12.609,14.8545)(24.851,14.8122)(38.184,14.5474)(62.167,13.4144)(87.138,12.0524)(111.381,10.7623)(136.454,9.4362)(162.397,8.4517)(187.227,7.7964)(212.084,7.5770)(238.580,7.4477)(264.787,7.3288)(292.018,7.2314)(315.026,7.0297)(338.254,6.8733)(365.141,6.6042)(390.280,6.4633)(413.157,6.3304)(436.967,6.1697)(461.660,6.0466)(487.323,5.9445)(512.761,5.8587)(538.209,5.7088)(562.574,5.6344)(588.578,5.5636)(612.459,5.4952)(636.391,5.4280)(660.578,5.3377)(683.963,5.1587)(709.108,5.1208)(733.046,5.0954)(758.647,5.0507)(784.366,5.0353)(808.934,4.9663)(833.683,4.9034)(858.394,4.8822)(884.813,4.7489)(909.954,4.7208)(934.636,4.7852)(961.035,4.6426)(984.959,4.5131)(1009.783,4.6089)(1020.853,4.5034)(1023.273,4.5131)};\addlegendentry{Transfer: AR only}
+\addplot[pre] coordinates {(637.373,14.9358)(643.666,14.8545)(655.908,14.8122)(669.241,14.5474)(693.223,13.4144)(718.195,12.0524)(742.437,10.7623)(767.511,9.4362)(793.453,8.4517)(818.284,7.7964)(843.141,7.5770)(869.637,7.4477)(895.844,7.3288)(923.075,7.2314)(946.083,7.0297)(969.311,6.8733)(996.198,6.6042)(1021.336,6.4633)(1044.214,6.3304)(1068.024,6.1697)(1092.717,6.0466)(1118.380,5.9445)(1143.818,5.8587)(1169.266,5.7088)(1193.631,5.6344)(1219.634,5.5636)(1243.516,5.4952)(1267.448,5.4280)(1291.635,5.3377)(1315.020,5.1587)(1340.165,5.1208)(1364.103,5.0954)(1389.704,5.0507)(1415.423,5.0353)(1439.991,4.9663)(1464.740,4.9034)(1489.451,4.8822)(1515.870,4.7489)(1541.011,4.7208)(1565.693,4.7852)(1592.092,4.6426)(1616.016,4.5131)(1640.839,4.6089)(1651.909,4.5034)(1654.330,4.5131)};\addlegendentry{Transfer: total}
+\end{semilogxaxis}\end{tikzpicture}\end{center}
+\smallcap{Orange and dashed green are identical losses on different clocks. Historical logs extend to 12,890 across recipe changes; R12880 denotes the evaluated weights. These are measured points joined for readability, not a fitted scaling law.}
+\sub{Separating adaptation from diminishing returns}
+Use $S=[L(N_1)-L(N_2)]/\log_2(N_2/N_1)$ as a local slope, not an extrapolation over a full doubling. For these slopes the five-step mean CE is paired with the five-step mean cumulative target count, rather than its endpoint. The slope fell faster than expected from the token-axis change alone.
+\begin{data}{lrrr}
+Window & Transfer CE drop/step & Transfer $S$ & Historical $S$ \\ \midrule
+90--100 & .06676 & 4.464 & 1.235 \\
+110--120 & .05328 & 4.000 & .834 \\
+130--140 & .04096 & 3.431 & 1.092 \\
+153--163 & .01351 & 1.413 & --- \\
+240--400 & 0.00726 & 1.612 & 1.330 \\
+400--600 & 0.00393 & 1.361 & 1.285 \\
+600--820 & 0.00280 & 1.354 & 1.747 \\
+\end{data}
+The gradient norm fell from 15.20 at step 1 to 1.31 at 130 and .37 at 186. The slowdown coincided with leaving the clipping regime; coincidence is not causation. Token-weighted CE changed from 7.5840 to 7.5762 over steps 162--171 versus 172--181. Holding shared source proportions fixed at pooled weights gave 7.5881 to 7.5651; 16 of 24 sources improved. Document difficulty still varied.
+
+Compare local slopes only over the stated windows. The two schedules do not process identical documents. No crossover is inferred.
+
+\topic{Early transfer pilot: retention at T210}
+The step-210 snapshot contains 713,347,840 compute parameters, not optimizer masters. The one-time copy used a pinned directory and open file handles, checked identity before and after, verified 213 copied files and stored 1,429,317,546 bytes. No optimizer update or change to the active run was involved. The snapshot is not resumable.
+\sub{Same rows, four reference states and one transfer state}
+For each of four sources take four recorded document starts and 64 next-token targets per document (1,024 targets total). For synthetic inputs take the first 16 views of length at least 33 in the fixed interleaved random-validation order; score the first 32 transitions in each (512 targets). Native FP32 NumPy inference used stored BF16 weights; Fresh used seed 42. Sources are equally weighted, not sampled in production proportions.
+\begin{data}{lrrrrr}
+CE in nats & Fresh & J2720 & J3600 & T210 & R12880 \\ \midrule
+FineMath 4+ & 10.568 & 13.084 & 14.581 & 7.232 & 2.206 \\
+Python Edu & 10.556 & 13.352 & 15.835 & 7.289 & 1.804 \\
+Wikipedia & 10.628 & 13.526 & 15.115 & 8.045 & 2.686 \\
+DCLM & 10.605 & 13.864 & 15.842 & 7.851 & 3.330 \\ \midrule
+Conventional prefixes & 10.589 & 13.456 & 15.344 & 7.604 & 2.507 \\
+Synthetic prefixes & 10.585 & .817 & .803 & .846 & 3.981 \\
+\end{data}
+A uniform predictor costs $\log(32768)=10.3972$ nats. J3600 was much worse on all four conventional sources even with short inputs. A lack of long-context practice is therefore insufficient as the sole explanation. J2720 predicted these texts better than J3600 despite slightly worse synthetic prefix loss. The two checkpoints differ in exposure, sampling history and schedule.
+\sub{Calibration versus information}
+\begin{data}{lrrrrr}
+Conventional prefixes & Fresh & J2720 & J3600 & T210 & R12880 \\ \midrule
+Mean vocabulary logit SD & .639 & 2.059 & 2.549 & 1.373 & 2.667 \\
+Mean predictive entropy & 10.193 & 3.335 & 2.159 & 7.219 & 2.565 \\
+Synthetic predictive entropy$^*$ & 10.193 & .819 & .829 & 1.114 & 3.815 \\
+\end{data}
+\smallcap{$^*$Last row uses the separate synthetic bank. Entropies are in nats.}
+J3600 and R12880 had similar logit spread but radically different CE. T210 became less confident on text. A temperature sweep preserves ranking and could separate miscalibration from poor target ordering; it has not yet been performed.
+\note{At T210 the $+.043$ synthetic CE change supports early short-prefix retention, not retained arithmetic, semantic equivalence or long-context reasoning. Prefix loss .803, full random-holdout CE .709 and historical structural validation CE answer different questions.}
+
+\topic{Residual amplification through T210}
+\begin{center}\begin{tikzpicture}\begin{semilogyaxis}[study,width=.98\linewidth,height=7.5cm,xmin=1,xmax=16,ymin=3,ymax=1100,xtick={1,2,4,6,8,10,12,14,16},xlabel={Complete Model D block},ylabel={Residual RMS (log scale)},legend pos=north west,legend columns=2,legend style={font=\sffamily\scriptsize}]
+\addplot[orig] coordinates {(1,3.61)(2,5.96)(3,8.47)(4,9.12)(5,9.92)(6,10.92)(7,12.52)(8,15.53)(9,27.29)(10,27.92)(11,28.42)(12,23.61)(13,28.69)(14,34.61)(15,43.5)(16,68.25)};\addlegendentry{R12880 text}
+\addplot[ink,dashed,thick] coordinates {(1,5.14)(2,7.54)(3,10.12)(4,10.72)(5,11.36)(6,12.08)(7,13.31)(8,16.74)(9,33.24)(10,34.1)(11,33.81)(12,24.73)(13,30.31)(14,36.94)(15,46.2)(16,74.03)};\addlegendentry{R12880 synthetic}
+\addplot[sea,thick] coordinates {(1,39.81)(2,44.08)(3,47.42)(4,49.52)(5,50.67)(6,52.44)(7,54.61)(8,56.5)(9,59.71)(10,63.47)(11,67.48)(12,73.58)(13,89.74)(14,110.26)(15,141.24)(16,225.07)};\addlegendentry{J3600 text}
+\addplot[pre] coordinates {(1,51.46)(2,68.93)(3,75.37)(4,81.28)(5,85.19)(6,89.01)(7,93.21)(8,98.6)(9,105.65)(10,115.14)(11,130.34)(12,155.9)(13,201)(14,260.96)(15,421.99)(16,875.59)};\addlegendentry{J3600 synthetic}
+\addplot[adapt] coordinates {(1,38.61)(2,43.32)(3,47.56)(4,50.21)(5,52.04)(6,58.97)(7,67.91)(8,71.39)(9,75.88)(10,78.68)(11,80.6)(12,83.89)(13,86.22)(14,89.48)(15,96.35)(16,143.67)};\addlegendentry{T210 text}
+\addplot[warm,dashed,very thick] coordinates {(1,46.55)(2,61.95)(3,67.42)(4,72.13)(5,75.22)(6,78.01)(7,81.58)(8,86.36)(9,92.67)(10,101.64)(11,116.03)(12,140.55)(13,183.03)(14,240.1)(15,396.67)(16,862.02)};\addlegendentry{T210 synthetic}
+\end{semilogyaxis}\end{tikzpicture}\end{center}
+\smallcap{Post-block residuals before the decoder's final normalization. Solid: conventional text; dashed: synthetic. RMS is over all token positions and coordinates, not the average row norm.}
+On conventional text block 1 barely moved, block 9 increased 27\%, and block 16 fell 36.2\%. On synthetic prefixes block 16 fell just 1.55\%. The earlier J2720 final RMS values were 135.17 and 342.65 respectively. The growth from J2720 to J3600 was much larger than the relative changes in parameter RMS.
+\sub{The median did not shrink on conventional text}
+\begin{data}{llrrrrr}
+Final token RMS & Model & P10 & Median & P90 & P99 & Max \\ \midrule
+Text & J3600 & 83 & 124 & 289 & 842 & 1,216 \\
+ & T210 & 101 & 131 & 160 & 381 & 648 \\
+ & R12880 & 48 & 64 & 85 & 123 & 176 \\
+Synthetic & J3600 & 316 & 672 & 1,405 & 1,471 & 1,544 \\
+ & T210 & 310 & 665 & 1,390 & 1,518 & 1,553 \\
+ & R12880 & 57 & 69 & 89 & 128 & 128 \\
+\end{data}
+The decline on conventional text mainly reflects fewer extreme activations. Per-token summaries reproduced the aggregate RMS within relative tolerance $10^{-6}$. In block 1, J3600 conventional convolution / first FFN / attention / second FFN outputs were .11 / 34.21 / 6.50 / 9.55 versus .34 / 3.59 / .26 / .19 for R12880. The first FFN still produced 32.35 at T210. The amplification is upstream of the discarded semantic head.
+
+\topic{Attention and parameter movement at T210}
+For each local head, measure attention entropy and maximum probability over causal queries except the first position, then summarize across the 16 blocks. Score RMS uses finite logits. Differences in sequence length preclude direct cross-domain entropy comparisons; compare models on the same bank. These are not semantic-head attention statistics.
+\begin{data}{llrrrr}
+Input & Statistic & J2720 & J3600 & T210 & R12880 \\ \midrule
+Text & Query RMS & 1.872 & 2.517 & 2.343 & 1.212 \\
+ & Key RMS & 1.826 & 2.274 & 2.394 & 2.037 \\
+ & Score RMS & 5.874 & 10.453 & 11.339 & 5.408 \\
+ & Entropy (nats) & .986 & .500 & .763 & 1.863 \\
+ & Mean maximum probability & .674 & .819 & .732 & .447 \\
+ & Relative block contribution & .219 & .260 & .274 & .386 \\ \midrule
+Synthetic & Score RMS & 13.019 & 20.425 & 20.187 & 6.004 \\
+ & Entropy (nats) & .290 & .175 & .181 & 1.503 \\
+ & Mean maximum probability & .891 & .932 & .929 & .514 \\
+\end{data}
+All 16 conventional layer entropies rose from J3600 to T210. Block 1 changed from .262 to .264; block 16 from .474 to .928. Higher score RMS can coexist with broader attention: softmax depends on relative scores. The block contribution is $\operatorname{RMS}(x_{l+1}-x_l)/\operatorname{RMS}(x_l)$. Nonzero contributions refute a completely inactive stack; they do not prove meaningful contextual use.
+\sub{Endpoint displacement, not optimizer update size}
+For $D=W_{210}-W_0$, define $r=\langle D,W_0\rangle_F/\norm{W_0}_F^2$ and $d_\perp=\norm{D-rW_0}_F/\norm{W_0}_F$. Matrices use checkpoint compute weights promoted to FP32, not FP32 masters. Values are medians per group; columns need not obey exact Pythagorean identities after aggregation.
+\begin{data}{lrrr}
+Group & Relative change (\%) & Signed radial (\%) & Orthogonal (\%) \\ \midrule
+Token embeddings & 4.929 & +.416 & 4.911 \\
+Attention QKV & 1.382 & $-.155$ & 1.372 \\
+Attention output & 1.241 & $-.153$ & 1.231 \\
+FFN down & 2.379 & $-.192$ & 2.371 \\
+FFN gate/up & 2.185 & $-.169$ & 2.179 \\
+Convolution Q/K & 1.738 & +.058 & 1.737 \\
+Final norm gain & .557 & $-.153$ & .536 \\
+\end{data}
+Median matrix displacement was 2.55\% in block 1 and 1.65\% in block 16. The layers with the largest activation changes were not those with the largest weight changes. No adjacent AR master-weight snapshots were evaluated. Gradient alignment across updates, optimizer path length and per-layer plasticity remain unmeasured.
+
+\topic{Tied vocabulary geometry through T210}
+For $E\in\R^{32768\times1024}$, define $\mu=V^{-1}\sum_i e_i$, $E_c=E-\mathbf1\mu^\top$. Matrix participation uses eigenvalues of $E^\top E$, i.e. squared singular values; centered participation replaces $E$ by $E_c$. Directional participation first normalizes each row, after centering if specified. These operations do not commute.
+\begin{data}{lrrrrr}
+Statistic & Fresh & J2720 & J3600 & T210 & R12880 \\ \midrule
+Embedding RMS & .01995 & .04743 & .05060 & .05087 & .09221 \\
+First singular value & 4.25 & 245.71 & 263.01 & 264.46 & 171.05 \\
+Second singular value & 4.24 & 14.60 & 22.45 & 26.40 & 39.82 \\
+Top squared energy (\%) & .14 & 79.99 & 80.54 & 80.56 & 10.26 \\
+Raw matrix participation & 992.85 & 1.56 & 1.54 & 1.54 & 85.46 \\
+Common energy (\%) & --- & --- & 76.44 & 76.78 & 9.10 \\
+Centered matrix participation & --- & --- & 25.02 & 25.99 & 596.04 \\
+Centered top energy (\%) & --- & --- & 19.80 & 19.42 & 1.62 \\
+\end{data}
+\sub{This is not generalized weight explosion}
+\begin{data}{lrrrr}
+Median weight RMS & Fresh & J3600 & T210 & R12880 \\ \midrule
+QKV & .01995 & .03674 & .03669 & .05703 \\
+Attention output & .00249 & .03321 & .03316 & .06008 \\
+FFN down & .00250 & .02851 & .02846 & .05920 \\
+FFN gate/up & .02000 & .03279 & .03275 & .06126 \\
+Convolution Q/K & .01994 & .03522 & .03520 & .05580 \\
+Final norm gain & 1.000 & .957 & .956 & 1.204 \\
+\end{data}
+\begin{data}{lrrrr}
+Median spectral participation & Fresh & J3600 & T210 & R12880 \\ \midrule
+QKV & 768 & 188 & 187.8 & 391 \\
+Attention output & 512 & 69 & 69.4 & 300 \\
+FFN down & 878 & 286 & 286.0 & 614 \\
+FFN gate/up & 945 & 318 & 318.1 & 647 \\
+Convolution Q/K & 341 & 94 & 93.9 & 141 \\
+\end{data}
+R12880 matrices have larger RMS but generally broader spectra and smaller residual activations. Stronger alignment between inputs and learned projections is plausible, not directly measured. Neither participation nor a large singular gap determines the number of facts the model can represent. The separate J3600 semantic projection concentrated 66.92\% of its energy in eight directions, up from 58.84\% at J2720; it was absent from T210.
+
+\topic{The early split in token directions}
+For $u_i=e_i/\norm{e_i}$ the exact distinct-token mean cosine is $(V\norm{\bar u}^2-1)/(V-1)$. Other pair summaries used the same 200,000 draws of distinct indices per pair (NumPy seed 42, sampling with replacement between pairs). Centered results subtract $\mu$ before unit normalization. Each vocabulary row counts equally, regardless of token frequency.
+\begin{data}{lrrr}
+Statistic & J3600 & T210 & R12880 \\ \midrule
+Raw mean cosine & .75784 & .76258 & .09123 \\
+Raw median cosine & .87652 & .87666 & .08978 \\
+Raw P05 / P95 & .235 / .886 & .258 / .887 & $-.001$ / .188 \\
+Median angle (degrees) & 28.77 & 28.76 & 84.85 \\
+Sampled pairs above .8 (\%) & 78.794 & 78.797 & 0 \\
+Raw directional participation & 1.586 & 1.578 & 85.04 \\ \midrule
+Centered mean cosine & .01443 & .01387 & $-.00001$ \\
+Centered median cosine & .03463 & .03325 & $-.00233$ \\
+Centered median angle (degrees) & 88.02 & 88.09 & 90.13 \\
+Centered top directional share (\%) & 7.98 & 7.83 & 1.63 \\
+Centered directional participation & 137.65 & 141.81 & 584.13 \\
+\end{data}
+Centering followed by normalization exposes directional variation hidden by the common offset. It gives equal leverage to even small deviations; a larger ratio is not evidence those deviations encode meaning. J3600 row norms at P10/median/P90 were 1.6144/1.6319/1.6443. Equalizing original lengths cannot change their cosines.
+\sub{Census over all vocabulary rows}
+\begin{data}{lrrr}
+Cosine with own model's mean & J3600 & T210 & R12880 \\ \midrule
+Below zero & 0 & 0 & 427 \\
+$[0,.5)$ & 3,370 & 3,281 & 31,947 \\
+$[.5,.8)$ & 319 & 408 & 394 \\
+$[.8,.9)$ & 8 & 8 & 0 \\
+$[.9,.95)$ & 29,071 & 29,071 & 0 \\
+$[.95,1]$ & 0 & 0 & 0 \\
+\end{data}
+The large bin covers 88.72\% of rows. At T210, mean-direction cosine jumps from .499 at P10 to .930 at P15. Two uniformly drawn distinct indices both fall in that bin with probability about .787, close to the observed pair frequency above .8. Equal bin counts alone would not establish membership; the ID-level check on the next page resolves that question.
+\note{The 3,697 rows outside the bin are not a measured count of the synthetic vocabulary. An exposure-by-token audit is required before making that claim.}
+
+\topic{Vocabulary membership from J3600 to T210}
+\note{\textbf{New endpoint check.} All 29,071 token IDs in the high-cosine bin at J3600 were also in it at T210. No ID entered or left between the two endpoint classifications. This does not establish continuous membership at intervening updates.}
+\sub{Method}
+We verified identical tokenizer bytes, loaded only the inactive J3600 and independent T210 vocabulary matrices, and promoted compute weights to FP32. For each model $m$, compute its own vocabulary mean $\mu_m$ with FP64 accumulation and form the ID set
+\[
+ S_m=\left\{i:\ 0.90\leq\frac{e_{m,i}^\top\mu_m}{\norm{e_{m,i}}\norm{\mu_m}}<0.95\right\}.
+\]
+Compare binary membership at identical indices, not sorted rows. The symmetric difference $|S_J\mathbin{\triangle} S_T|$ was zero. This is a full-vocabulary census. The reference direction itself may move. The bin is descriptive, selected after looking at the distribution, not an independently validated class.
+\sub{Stable membership did not mean frozen vectors}
+For each token use the original uncentered coordinates and define
+\[
+ d_i=\frac{\norm{e_{T,i}-e_{J,i}}}{\norm{e_{J,i}}},\qquad
+ \theta_i=\arccos\frac{e_{T,i}^{\top}e_{J,i}}{\norm{e_{T,i}}\norm{e_{J,i}}}.
+\]
+\begin{data}{lrr}
+J3600 to T210 & Inside $S_J$ & Outside $S_J$ \\ \midrule
+Rows & 29,071 & 3,697 \\
+Group Frobenius displacement (\%) & 4.42 & 8.25 \\
+Row displacement P10 / median / P90 (\%) & 2.46 / 3.78 / 6.17 & 4.52 / 7.63 / 12.69 \\
+Angle P10 / median / P90 (degrees) & 1.39 / 2.12 / 3.39 & 2.55 / 4.21 / 6.75 \\
+\end{data}
+\smallcap{Group displacement divides the Frobenius norm of the group difference by the corresponding J3600 group norm. For angles, clip the cosine to the numerical interval $[-1,1]$ before applying arccos. The two checkpoints share a parameter coordinate system; this is not a comparison of independent seeds.}
+The outside group's median relative movement was about twice as large. This does not imply half the learning inside the bin: the common component contributes to the denominator, and even a small rotation may change the token-specific component substantially.
+\sub{What would distinguish explanations?}
+Recompute displacement after centering each matrix, then stratify by actual input and target counts in both phases. Compare groups at similar downstream frequency, initial centered norm and token type. In parallel measure target logit rank and NLL by group. Shared membership could coexist with strong discrimination within the group. The endpoint counts do not identify rare tokens or establish a causal bottleneck.
+
+\topic{Transfer through one billion natural-language targets}
+The saved T820 decoder has seen 1,020,852,544 conventional targets after 631,056,874 synthetic targets. The log reached 822, but the extra two updates are not in these weights. At T820 the learning rate was .000410, still in warmup. The last ten-step weighted CE was 4.5154 at 1,023.27M. No head was trained during transfer.
+\begin{center}
+\begin{tikzpicture}\begin{axis}[study,height=7cm,xmin=320,xmax=1050,ymin=3,ymax=7.4,xlabel={Conventional supervised targets (millions)},ylabel={CE (nats/target)}]
+\addplot[adapt] coordinates {(343.55,6.8185)(376.69,6.5931)(436.97,6.1794)(499.85,5.9258)(562.57,5.6440)(624.41,5.4518)(683.96,5.1978)(745.37,5.1157)(808.93,4.9638)(870.90,4.8517)(934.64,4.7542)(997.88,4.5614)(1020.85,4.4896)(1023.27,4.5154)};\addlegendentry{JEPA to AR}
+\addplot[orig] coordinates {(343.55,5.5380)(376.69,5.3537)(436.97,5.1038)(499.85,4.8193)(562.57,4.5930)(624.41,4.3283)(683.96,4.0373)(745.37,3.8379)(808.93,3.7152)(870.90,3.6109)(934.64,3.5286)(997.88,3.4134)};\addlegendentry{Historical AR}
+\addplot[only marks,mark=*,sea] coordinates {(376.69,6.1649)(499.85,5.9370)(624.41,5.5436)(745.37,5.4294)(870.90,4.9960)(997.88,4.3296)};\addlegendentry{Transfer validation}
+\end{axis}\end{tikzpicture}
+\end{center}
+\smallcap{This extension uses trailing ten-update CE weighted by supervised targets, unlike the earlier five-step arithmetic curves. Historical points use the nearest cumulative count plotted at the transfer abscissa and stop at historical step 1,030. Validation uses four batches per event.}
+\sub{Recovery is not a demonstrated efficiency gain}
+From T274 to T800 the deficit fell from 1.281 to 1.148 nats. It was not monotonic: 1.051 at T450 and 1.278 at T600. At the last common point the perplexity ratio was $\exp(1.148)=3.15$. The training curve establishes continued learning, not parity. The denominator here excludes all synthetic exposure and does not equalize compute.
+\begin{data}{lrrrrrr}
+Transfer update & 300 & 400 & 500 & 600 & 700 & 800 \\ \midrule
+Training &6.593&5.926&5.452&5.116&4.852&4.561\\
+Validation &6.165&5.937&5.544&5.429&4.996&4.330\\
+\end{data}
+\note{The historical lineage differed in temporal filters, optimizer and training windows. These data do not identify an efficiency penalty caused by the centroid, synthetic CE or the auxiliary gradient individually.}
+
+\topic{Does the vocabulary centroid approach zero?}
+\note{\textbf{No at these endpoints.} The distance from the origin increased by 6.15\% from J3600 to T820. The relative share of the mean fell because variation around it grew faster.}
+For the uniformly weighted vocabulary, $V=32{,}768$, let $\mu=V^{-1}\sum_i e_i$ and $s^2=V^{-1}\sum_i\norm{e_i-\mu}^2$. This is the tied weight matrix, not the semantic output or a frequency-weighted average of contextual states. Summing signed coordinates into one scalar would allow unrelated axes to cancel.
+\[
+ V^{-1}\sum_i\norm{e_i}^2=\norm\mu^2+s^2,\qquad
+ \rho=\frac{\norm\mu^2}{\norm\mu^2+s^2}.
+\]
+\begin{data}{lrrrr}
+Vocabulary measurement & J3600 & T210 & T820 & R12880 \\ \midrule
+Centroid norm &1.4156&1.4263&1.5026&.8902\\
+Centroid coordinate RMS &.04424&.04457&.04696&.02782\\
+Centered row RMS norm $s$ &.7859&.7844&.8808&2.8133\\
+Mean energy share $\rho$ &76.44\%&76.78\%&74.43\%&9.10\%\\
+Cosine with J3600 centroid &1&.99969&.98767&.10124\\
+Projection on initial unit axis &1.4156&1.4259&1.4841&.0901\\ \midrule
+Mean row norm &1.616&1.625&1.738&2.943\\
+Raw directional participation &1.59&1.58&1.71&85.04\\
+Centered participation &25.02&25.99&40.87&596.04\\
+Centered entropy rank &399.1&406.9&428.2&824.8\\
+Largest centered share &19.80\%&19.42\%&15.06\%&1.62\%\\
+Dimensions for 90\% &812&813&790&794\\
+\end{data}
+\sub{A persistent axis, not just a moving reference frame}
+The T820 centroid rotated about $9.0^\circ$ from J3600. Its projection onto the \emph{original} axis increased too. Thus the observed decrease in relative concentration cannot be explained by the centroid vanishing. R12880 is a separate, much older lineage; its orientation is descriptive, not a target for alignment.
+
+A shared translation cancels in softmax for a fixed hidden state. The input embedding, however, enters nonlinear normalized residual branches. A large shared input can reduce relative contrast there; this is a possible mechanism, not a measured learning-rate tax. A matched intervention is needed to attribute the CE gap.
+
+\topic{Which weights changed by T820?}
+\sub{Track the original IDs, not just the current histogram}
+Of the 29,071 rows in the J3600 band, 23,664 remained at T820 (72.22\% of the vocabulary). None entered from outside. The 5,407 departures had median cosine .8879 with the new mean; only 240 were below .85. No row exceeded .95. Crossing .90 is not the same as becoming independent of the shared direction.
+\begin{data}{lrr}
+Original cohort & Inside & Outside \\ \midrule
+J3600 to T820 relative displacement &32.27\%&36.28\%\\
+T210 to T820 relative displacement &30.37\%&31.84\%\\
+J3600 to T820 median rotation & $16.76^\circ$ & $19.98^\circ$\\
+T210 to T820 median rotation & $15.78^\circ$ & $17.69^\circ$\\
+\end{data}
+For the original inside cohort, decompose each row along the current full-vocabulary mean axis and its orthogonal complement. Parallel RMS grew from 1.5295 to 1.6073; perpendicular RMS grew from .5714 to .7143. Orthogonal mean-square energy rose 56.3\%. This is not the same as centering the full matrix. Orthogonal variance need not encode useful token distinctions.
+\sub{Backbone displacement relative to J3600}
+\begin{data}{lrr}
+Pooled tensor family & T210 & T820 \\ \midrule
+Tied vocabulary &4.93\%&32.68\%\\
+Attention QKV / output &1.41 / 1.31\%&18.67 / 24.16\%\\
+Convolution QK / temporal &1.86 / 1.87\%&23.01 / 5.97\%\\
+FFN A gate-up / down &2.22 / 2.42\%&26.95 / 34.02\%\\
+FFN B gate-up / down &2.13 / 2.36\%&26.26 / 33.82\%\\
+Final RMSNorm gain &.56\%&7.71\%\\
+\end{data}
+Pool squared Frobenius differences before dividing by pooled baseline energy and taking the square root. Across 16 blocks the displacement was 26.40\%, with just 1.47\% growth in the combined norm. Block displacements ranged from 22.52\% (index 1) to 28.66\% (index 13). All 210 compute tensors were finite. Parameter movement is neither activation growth nor a test of retained skills.
+
+\topic{What survives when the original head is restored?}
+\note{The old head retains a large average gap between paired and unrelated views. It lost most of its original exact matches. The backbone retains more of those matches, but its retrieval also declined.}
+\sub{Same questions, same readout, no fitting}
+Select 64 distinct groundings across 11 families from bank rows with a negative (NumPy default RNG 42, choice without replacement in bank order). Use each A as query against the same 64 B candidates, including its partner. Compare mean-pooled final backbone states with the unchanged J3600 head reapplied after each decoder. No centering or adaptation. R12880 never trained with this head.
+\begin{data}{lrrrr}
+CPU pilot & J3600 & T210 & T820 & R12880 \\ \midrule
+Synthetic prefix CE (512 targets)&.803&.846&2.573&3.981\\
+Pair CE (5,714 targets)&.693&.748&2.409&3.295\\ \midrule
+Backbone positive cosine &.9848&.9859&.9085&.9332\\
+Backbone unrelated cosine &.9456&.9496&.7195&.7664\\
+Backbone top-1 hits / 64 &33&29&21&47\\
+Backbone negative wins / 64 &38&37&38&34\\ \midrule
+Frozen head positive cosine &.9999&.9915&.8645&.5079\\
+Frozen head unrelated cosine &.0147&.0156&.0113&.2284\\
+Frozen head top-1 hits / 64 &29&17&10&5\\
+Frozen head negative wins / 64 &35&29&32&40\\
+Frozen head mean margin &.0145&.0219&$-.0099$&.0406\\
+\end{data}
+\smallcap{Unrelated: all 4,032 off-diagonal A--B comparisons. A win means strictly higher cosine with B than with the attached mutation. Random top-1 expectation: one hit. Prefix CE reuses the original $16\times33$ IDs. Pair CE excludes negatives.}
+\sub{Which decisions survived?}
+The head kept 4 of 29 original hits, lost 25 and gained 6. The backbone kept 16 of 33, lost 17 and gained 5. Even the unchanged 38 backbone negative wins hide 13 losses and 13 gains. A wide average gap can coexist with a closer incorrect candidate. This small negative-conditioned pilot does not measure all families, prove arithmetic retention or distinguish erased information from a changed readout. Test within-family retrieval, native derived answers and a refitted probe before attributing the loss to forgetting.
+
+\topic{Average separation versus exact identification}
+\begin{center}
+\begin{tikzpicture}\begin{axis}[study,height=6.2cm,ybar,bar width=12pt,xmin=.45,xmax=4.55,ymin=0,ymax=1.26,xtick={1,2,3,4},xticklabels={J3600,T210,T820,R12880},ylabel={Mean cosine gap},legend columns=2]
+\addplot[draw=ink,fill=ink] coordinates {(1.000,0.0393)(2.000,0.0363)(3.000,0.1890)(4.000,0.1668)};\addlegendentry{Backbone}
+\addplot[draw=sea,fill=sea] coordinates {(1.000,0.9852)(2.000,0.9758)(3.000,0.8533)(4.000,0.2795)};\addlegendentry{Frozen head}
+\end{axis}\end{tikzpicture}
+\begin{tikzpicture}\begin{axis}[study,height=6.2cm,ybar,bar width=12pt,xmin=.45,xmax=4.55,ymin=0,ymax=64,xtick={1,2,3,4},xticklabels={J3600,T210,T820,R12880},ylabel={Top-1 hits out of 64},legend columns=2]
+\addplot[draw=ink,fill=ink] coordinates {(1.000,33.0000)(2.000,29.0000)(3.000,21.0000)(4.000,47.0000)};\addlegendentry{Backbone}
+\addplot[draw=sea,fill=sea] coordinates {(1.000,29.0000)(2.000,17.0000)(3.000,10.0000)(4.000,5.0000)};\addlegendentry{Frozen head}
+\end{axis}\end{tikzpicture}
+\end{center}
+\smallcap{Same 64 queries in both panels. R12880 is an independent, much longer-trained reference, not the next point in the transfer series.}
+\sub{Averages hide the closest competitor}
+For scores $s_{ij}$ the gap uses the mean of $s_{ii}-\operatorname{mean}_{j\ne i}s_{ij}$, whereas retrieval depends on $s_{ii}-\max_{j\ne i}s_{ij}$. A nearly orthogonal average distractor need not be the nearest one. The T820 backbone has a slightly larger gap than R12880 (.189 versus .167), yet retrieves 21 rather than 47 partners. R12880's unrelated cosine (.766) is close to T820's (.719), not to the frozen head's (.011).
+\note{Do not report the ratio of two cosine gaps as the fraction of knowledge retained. Candidate difficulty, lexical overlap and representation drift all matter. This pilot measures ranking, not computation or compositional generalization.}
+
+\topic{What failed: the objective and readout as a system}
+\note{\textbf{Operational conclusion.} The tested recipe did not meet the goal of demonstrating more efficient subsequent AR learning. It combined synthetic CE, symmetric alignment, directional regularization, a single global readout and a synthetic-first curriculum. The data do not identify a failed component.}
+\sub{Where the loss acts}
+In this implementation both views pass through the same decoder $H_\theta$ and the same nonlinear readout $g_\phi$. It aligns two outputs directly, rather than using a separate predictor to infer a target encoder's representation from partial context. For the long directional run,
+\[
+ z=g_\phi(H_\theta(X)),\qquad L=L_{\rm CE,syn}+.1L_{\rm align}+.1L_1+.1L_2.
+\]
+Writing $L_s$ for the weighted auxiliary terms, the contribution to decoder learning is
+\[
+ \nabla_\theta L_s=\sum_{v\in\{A,B\}}J_{H_\theta(X_v)}^\top
+ J_{g_\phi(H_v)}^\top\nabla_{z_v} L_s .
+\]
+The readout can amplify some feature directions and suppress others. Its three shared attention passes and projection have 2,885,632 parameters. Their small share of the total does not imply that the decoder must acquire the output geometry. At J3600 the head gap was .985, versus .039 for pooled states. Yet pooled states retrieved four more partners. Neither statistic measures how much of the auxiliary gradient each layer used.
+\sub{Geometric diversity does not specify information}
+Two encodings can agree on the operation family and linguistic invariances but differ on entity binding, order, counts and consequences. The moments discourage concentration of normalized semantic outputs; they do not specify which facts must be recoverable, and do not center the tied table. Coarse abstraction can be appropriate for the head. Its value here depends on subsequent learning and what remains accessible elsewhere.
+\sub{Three explanations still fit}
+Restricted synthetic CE could push rarely targeted rows together. Alignment could additionally favor invariance to useful lexical differences. Or the two gradients could reinforce a shared solution. The short CE-only arm cannot isolate these mechanisms after 631M targets. Compare matched long exposures before blaming the head or vocabulary alone.
+
+\topic{Centering as a separate experimental variable}
+\begin{center}\begin{tikzpicture}\begin{axis}[study,height=6.1cm,ybar,bar width=12pt,xmin=.45,xmax=4.55,ymin=0,ymax=3.65,xtick={1,2,3,4},xticklabels={J3600,T210,T820,R12880},ylabel={Absolute magnitude},legend columns=2]
+\addplot[draw=warm,fill=warm] coordinates {(1.000,1.4156)(2.000,1.4263)(3.000,1.5026)(4.000,0.8902)};\addlegendentry{Centroid norm}
+\addplot[draw=ink,fill=ink] coordinates {(1.000,0.7859)(2.000,0.7844)(3.000,0.8808)(4.000,2.8133)};\addlegendentry{Centered RMS norm}
+\end{axis}\end{tikzpicture}\end{center}
+\smallcap{Uniform vocabulary weighting, absolute units. R12880 is a separate reference. Centered amplitude as a fraction of total RMS is $\sqrt{1-\rho}$: .485, .482, .506 and .953. This ratio is not a learning-speed multiplier.}
+\sub{Why output CE need not recenter the vocabulary}
+For one target $y$ and fixed hidden state $h$, the direct output gradients obey
+\[
+ \sum_j\nabla_{e_j}^{\rm out}L_{\rm CE}=\sum_j(p_j-\mathbf1_{j=y})h=0.
+\]
+A plain scalar SGD step on that path preserves the centroid even when subsets move coherently. Input gradients, row-dependent adaptive updates and decay need not. RMSNorm scales individual rows rather than subtracting the vocabulary mean. Consequently the output symmetry is not a symmetry of the whole tied decoder.
+\sub{Alternatives to test separately, not interventions performed}
+\textbf{Absolute penalty:} $L_c=\norm\mu^2$, giving $2\mu/V$ per row. It targets the center directly but depends on scale. \textbf{Relative penalty:} $L_r=\norm\mu^2/(V^{-1}\sum_i\norm{e_i}^2+\epsilon)$. It may fall by growing the denominator, as the descriptive energy fraction did here. \textbf{Projection:} subtract $\mu$ after updates. This preserves row differences, not input activations. Define optimizer-state handling and verify exact resume before testing.
+\note{Start with an unconstrained fresh AR control. Test one centering policy at a time from the same seed, logging absolute and centered norms, token-frequency strata, validation CE and cost. A zero centroid is a hypothesis, not an established optimum.}
+
+\topic{Mechanisms and intervention boundaries}
+\sub{Why a shared direction might emerge}
+For a target $y$, hidden state $h$ and tied output row $e_j$, the direct output gradient is $(p_j-\mathbf1_{j=y})h$. A never-target token still receives $p_jh$. If it is also never an input, it lacks the direct input-side signal distinguishing its use. Correlated suppression across many rows could create a shared direction. This is a CE mechanism, not a JEPA-specific prediction. Adaptive moments, decay, initialization and the input path can all alter the result.
+
+Near-zero target probability does not make the direct logit gradient vanish: $p_y-1\to-1$. Internal attention instead has Jacobian $\operatorname{diag}(p)-pp^\top$, which can be small for peaked distributions. Measuring attention entropy does not measure the actual backward signal.
+\sub{What should and should not be rescaled}
+\textbf{Positive row scaling.} $e_i'=c_i e_i$ preserves pairwise cosine but not generally attention or logits. A common scalar preserves spectral shares as well. For $v=z/r$, normalization pulls gradients back by $(I-vv^\top)/r$. Even direct descent on an exactly scale-invariant variable can grow its norm: if $z^\top g=0$, $\norm{z-\eta g}^2=\norm z^2+\eta^2\norm g^2$. This identity does not describe a guaranteed trajectory of AdamW on upstream parameters.
+
+\textbf{Common-component attenuation.} Set $e_i'=e_i-(1-\alpha)\mu$. This preserves pairwise differences and centered covariance, not absolute directions. For fixed $h$ the subtracted logit is identical across the vocabulary, so softmax is unchanged. The input side of a tied network changes $h$; there is no whole-network invariance. Given initial common energy $\rho$, the new fraction is $\alpha^2\rho/(1-\rho+\alpha^2\rho)$. At T210, $\alpha=.5$ predicts about 45.3\% rather than 76.8\%.
+
+\textbf{Centered row balancing.} With $\delta_i=e_i-\mu$, try $e_i'=\alpha\mu+(r_*/\max(\norm{\delta_i},\epsilon))^\beta\delta_i$ on disposable arrays only. Vary $\alpha$ and $\beta$ separately. This preserves the direction of each nonzero deviation about the old reference, not the new mean. It can amplify random noise and change vocabulary ordering.
+
+\textbf{Function-preserving controls.} Reciprocal scaling of $Q,K$ preserves dot products when scaling commutes with position transforms. Reciprocal value/output scaling preserves the product. In SwiGLU, $W_uD,D^{-1}W_d$ cancels for positive diagonal $D$ with the gate fixed. These identities require checking biases, packing, precision and caches. They need not preserve Hybrid Muon updates. Scaling all residuals is not an established symmetry of this implementation.
+\note{No rescaling, reinitialization or optimizer intervention was applied. Evaluate forward parity, attention divergence, gradient norms and actual matched updates separately. An unchanged function at update zero is not a learning benefit.}
+
+\topic{Decisions, missing controls and next experiments}
+\sub{What the evidence supports}
+\begin{center}\small\begin{tabularx}{\linewidth}{@{}p{.30\linewidth}X@{}}\toprule
+Question & Interim answer \\ \midrule
+Did raw alignment work? & It increased positive similarity but also unrelated similarity. Centering improved separation on the bank; it did not suppress the raw mean. \\
+Did directional training eliminate collapse? & The final random microvalidation has low mean unrelated cosine, but also small centered rank. There is no same-bank D100 spectrum here. \\
+Did it preserve facts? & Some retrieval improved. Gains on non-removals were smaller. Lexical controls and failed copy prompts preclude a computation claim. \\
+Did transfer erase everything? & No. T820 retains a frozen-head gap of .853 but loses 25 of 29 original retrieval hits. \\
+Did preconditioning save training? & No gain on either logged token clock through 822. A matched causal test remains outstanding. \\
+\bottomrule\end{tabularx}\end{center}
+\sub{Priority 1: identify the concentrated vocabulary rows}
+Replay only verified consumed training indices through the holdout fork. Count input and target exposure separately, including EOS and excluding padding; deduplicate restarts by saved cursor. Check totals against 7,372,800 pairs and 631,056,874 targets. Cross-tab zero/rare/frequent exposure against angular bins; report token IDs entering and leaving the large bin. Control for downstream frequency, token type, surface length and special tokens. Compare initial directions, centered norms, displacement and per-bin target CE/rank on fixed unseen documents. Test the same mechanism in a matched synthetic CE-only run.
+\sub{Priority 2: separate calibration, context and factual access}
+Measure a frozen temperature sweep, correct-token rank and top-$k$ accuracy. Score the same targets with 1 to 4,096 preceding tokens, shuffled-context controls and comparable positions. Evaluate natural and synthetic domains separately. Use a screened generator-native arithmetic bank. Expand the T820 head pilot and compare new frozen-backbone probes and matched full reacquisition. A rotated feature space can break an old readout without deleting information.
+\sub{Priority 3: causal downstream comparison}
+Pre-register fresh, synthetic CE-only and directional initializations with identical downstream optimizer, seed sets, data order, monitor bank and token budget. Match synthetic exposure and schedule in the last two arms. Record losses at 10/50/100/250/500M and 1B downstream targets. Include preconditioning time and device-hours, multiple seeds, clustered uncertainty by document or grounding, and reasoning tests at matched CE. Never select the best checkpoint on the final evaluation bank.
+\note{Do not adopt the tested combination as the default initialization. Preserve it as a research reference. Neither a failure of JEPA generally nor a causal cost of the centroid has been established.}
+
+\topic{A controlled test of a later semantic phase}
+The next question is whether established language representations benefit from a short period of structural supervision. This is a proposed experiment, not a result. Start with an unmodified Model D using the transfer AR recipe from random initialization. Save a common ancestor near one billion conventional targets with all optimizer, scheduler, peer and sampling state.
+\begin{center}
+\begin{tikzpicture}[box/.style={draw=steel,rounded corners,align=center,font=\small\sffamily,minimum height=1.05cm,text width=4cm},arr/.style={->,thick,steel}]
+\node[box,text width=8cm,fill=mist] (root) at (0,0) {Shared conventional AR checkpoint};
+\node[box] (a) at (-4.9,-2) {Continue AR\\without interruption};
+\node[box] (b) at (0,-2) {Synthetic CE only\\same pair stream};
+\node[box] (c) at (4.9,-2) {Synthetic CE plus\\directional alignment};
+\foreach \n in {a,b,c}{\draw[arr] (root.south) -- (\n.north);}
+\node[box,text width=8cm,fill=mist] (eval) at (0,-4) {Conventional AR learning curves and fixed tests};
+\foreach \n in {a,b,c}{\draw[arr] (\n.south) -- (eval.north);}
+\end{tikzpicture}
+\end{center}
+\sub{What each comparison estimates}
+Compare the two synthetic arms to estimate the incremental effect of the auxiliary loss, holding examples, view order, initialization, optimizer transition and exposure fixed. Compare each against uninterrupted AR to measure the practical opportunity cost. If resetting the optimizer, include a sham restart to distinguish the reset from curriculum effects. Do not change centering or the readout in the first test.
+\sub{Predeclare the budget and endpoints}
+Use a 25--50M synthetic-target pilot, fixing the cutoff before looking at outcomes. Restore the same natural-text cursor in both returning arms. Compare at equal subsequent AR exposure and separately at equal total device-hours, counting the intervention. Use multiple seeds and identical held-out documents; measure time to a prespecified validation CE and uncertainty across documents and seeds.
+
+At each boundary record vocabulary geometry, layerwise activation scales, retrieval within families, derived-answer prediction on unseen operands and frozen versus refitted readouts. Report failures as well as gains. Only then vary the readout, for example a simpler pool or multiple structured states, independently of loss changes.
+
+\topic{Reproduction record and evidence index}
+\sub{Frozen identifiers}
+\smallcap{SHA-256, respectively: tokenizer bytes, conventional mixture manifest, canonical evaluation records. The last is a record digest, not the hash of the surrounding JSON file.}
+{\small\begin{verbatim}
+20781a3078c60fd5a7634fba801b0a76943e5f993f0b1eaa61b0a4238922f2ba
+0cb4ec3e3f2abce863278ad44dd63d18ec2b2f9b3c2daaeeffd579a76254a8d1
+7650fd916bc70327a0f32524e3e309738f5c7ba2c8c13362485d5e46aa6ee852
+\end{verbatim}}
+\sub{Files relative to the repository root}
+{\small\raggedright\setlength{\parskip}{5pt}
+\textbf{Study notes.} Under \file{research/model_d/}: \file{JEPA_INVESTIGATION.md}, \file{JEPA_DIRECTIONAL.md}, \file{JEPA_TRANSFER.md}. These record successive stages; an earlier statement that a downstream run had not started is historical. Paired configuration: \file{jepa.json}, \file{jepa_directional.json}; operational notes: \file{docs/model_d_jepa.md}.
+
+\textbf{Native graph.} \file{mini_llm/jepa.py}, \file{mini_llm/jepa_loss.py}, \file{mini_llm/jepa_peer.py}, \file{mini_llm/model/semantic_head.py}, \file{mini_llm/blocks/model_d_pair.py}, \file{mini_llm/checkpoint/jepa.py}. Entry point: \file{train_model.py}; paired phase: \file{apps/training/jepa.py}. The AR transfer uses weights-only initialization, not a resume of the paired optimizer.
+
+\textbf{Telemetry.} \file{checkpoints/jepa_directional/model_D.csv} and \file{checkpoints/jepa_random/model_D.csv} are separate histories. The latter local segment starts at 2,741; no intervening rows were fabricated. For the plots: \file{logs/model_D.csv}, \file{logs/model_D_65k.csv} after 11,141, \file{logs/jepa_ar/model_D.csv} and corresponding source sidecars. Strip NUL bytes in memory and parse valid cumulative targets; use the last valid row per step. Do not sum overlapping restart histories. No live checkpoint is required for this document.
+
+\textbf{Study artifacts.} Relative to \file{research/model_d/artifacts/jepa_evaluation/}: \file{heldout500.json}, \file{A100/}, \file{C100/}, \file{B500/}, \file{lexical/} (original and expanded reports), \file{transfer_access.json}, \file{D3600_cpu_pilot.json}, \file{D3600_cpu_control.json}, \file{base_D12880_vs_D3600_cpu.json}, \file{base_D12880_cpu_controls.json}, \file{cpu_scale_J3600_AR12880.json}, \file{cpu_scale_token_rms.json}, \file{cpu_scale_AR_transfer_step210.json}, \file{cpu_embedding_centered_step210.json} and \file{vocab_direction_step210.json}. T820: \file{static_AR_step820.json} and \file{retention_T820.json} (indices, paired decisions and margins). CPU FP32 used \file{jepa_evaluate.encode}, batch eight, J3600 head and each decoder in turn; vocabulary moments used FP64. The angular-bin census is transcribed from CPU output; recompute by binning $e_i^\top\mu/(\norm{e_i}\norm\mu)$ at $-1,0,.5,.8,.9,.95,1$. The snapshot \file{AR_transfer_step210/} is local. Numerical screens are in the sibling \file{directional_selected/}.
+
+\textbf{Reconstruction.} For exact pilot inputs use recorded manifest dtype, validation shard offsets and the saved 16 by 33 synthetic ID array. Use masked causal shifts without synthetic padding; compute per-row NLL, average within each bank, and take post-block RMS over all coordinates and positions. Static spectra use the smaller Gram matrix and nonnegative eigenvalues. The CPU probes were bounded one-off invocations; the archived JSON is evidence, not a turnkey evaluator. Local artifacts may be absent from a clean checkout.
+}
+\sub{Build and interpretation}
+The plotted coordinates and tables are embedded in this source. Run \file{pdflatex -halt-on-error JEPA_REPORT.tex} twice in the study directory with a standard TeX Live installation including PGFPlots. Building neither launches training nor reads checkpoints. This is a dated snapshot of a changing working tree, not an assertion that later logs or current code match every historical run.
+\end{document}

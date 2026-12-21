@@ -1,0 +1,32 @@
+{
+  "enabled": true,
+  "dataset": "../../../logical_pair_generator/production/jepa_10m",
+  "pairs_per_batch": 32,
+  "jepa_cost_ratio": 1.0,
+  "semantic_warmup_steps": 0,
+  "head_lr_multiplier": 1.0,
+  "semantic_head": {
+    "state_dim": 1024,
+    "query_key_dim": 128,
+    "value_dim": 1024,
+    "embedding_dim": 512,
+    "heads": 1,
+    "iterations": 3,
+    "update": "replacement",
+    "pooling": "mean",
+    "exclude_bos": true,
+    "exclude_eos": true
+  },
+  "loss": {
+    "alignment_weight": 0.1,
+    "variance_weight": 0.0,
+    "covariance_weight": 0.0,
+    "variance_target": 1.0,
+    "epsilon": 0.0001,
+    "alignment": "cosine",
+    "regularization": "directional_moments",
+    "directional_first_weight": 0.1,
+    "directional_second_weight": 0.1,
+    "normalization_epsilon": 1e-16
+  }
+}

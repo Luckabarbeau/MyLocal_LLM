@@ -1,5 +1,7 @@
 # Model D: native dense hybrid baseline
 
+[JEPA collapse investigation](JEPA_INVESTIGATION.md): loss and owner–peer audits, statistical batch size, held-out lexical control, and read-only snapshot evaluation.
+
 ## Training vocabulary audit
 
 From the repository root, use a fresh output directory for each run:
@@ -20,6 +22,116 @@ Only `train_shard_*.bin` payloads are read. Discovery samples complete document-
 Native inference processes fresh multi-token prompts in parallel on NumPy and supported CUDA BF16 models. Each pair retains a convolution tail, windowed K/V rings and stride-selected sparse K/V. Only the last prompt row needs the final pointwise FFN. Eager inference batches appended projections and FFNs; the CUDA graph advances appended chunks one token at a time.
 
 The instantiated model has **713,347,840 unique trainable parameters**, including 245,760 temporal weights and 603,979,776 dense FFN parameters. Embedding/unembedding share one parameter. Useful projection arithmetic is about **4.278 GFLOP per processed token** for forward and backward, excluding attention interactions, replay, or padding. BF16 weights plus FP32 gradients occupy **3.986 GiB** by element count. Packed gate/up, attention Q/K/V, and convolution Q/K have one stored weight each; Hybrid Muon splits their logical columns before Newton–Schulz and applies decay once to the physical weight.
+
+## Paired semantic training on the RTX 5070 Ti
+
+2026-12-20, `cc0a33d` plus working-tree JEPA changes, one 16 GB RTX 5070 Ti,
+driver 580.196.11, CuPy 14.2. See [paired training controls](../../docs/model_d_jepa.md).
+The baseline bottlenecks were decoder replay, padding and optimizer transfers,
+not semantic attention. The first 1,024 real pairs contain 87,200 supervised
+tokens; separate rows execute 259,264 rows vs 106,496 with stride-16 packing.
+For the shorter matched timing below the corresponding counts were 32,832 →
+14,080, with 11,776 FFN rows after alignment. Prewarm observed the first FFN
+receiving 2,688 / 2,944 / 3,328 / 2,816 rows and all 16 split checkpoints per
+microbatch on the device path. Full-offload resident execution retained no
+split checkpoints.
+
+### Matched complete updates
+
+Native 713M Model D, 65,536 architectural context, 4,096 view limit, BF16 mixed,
+AdamW LR 1e-6, clipping 1, seed 42, three semantic reads, 32 pairs/microbatch.
+Each fresh process prewarmed both updates, then timed the same two batches of
+microbatches, synchronizing at update boundaries. No timed Triton/NVRTC builds.
+Compare the total supervised tokens divided by summed wall seconds, not padded
+capacity or mean step rates. Includes objectives, gradient accumulation, clipping,
+optimizer and refresh; excludes pair reading/assembly, validation and saves.
+The harness verifies raw pair IDs, token hashes, membership, order, and settings.
+Ranges show separate runs, not confidence intervals. The two-step control has
+128 pairs and 11,441 supervised tokens (accumulation 2).
+
+| Change from control | Supervised tok/s |
+|---|---:|
+| Reference, separate rows, replay, full host offload | 1,279–1,283 |
+| Consumer profile alone | 3,158–3,160 |
+| Profile + packing, replay, full offload | 5,279–5,288 |
+| Profile + packing, resident, full offload | 6,147–6,151 |
+| Same with 4K backing bucket | 6,150–6,151 |
+| Profile + packing, block replay, device AdamW | 8,417–8,441 |
+| Same + 256 MiB split replay (single exploratory trial) | 9,190 |
+| Final compact, ordered, resident + bucket, full offload | 6,376–6,399 |
+| Final compact, ordered, split replay, device AdamW | **9,904–9,911** |
+
+Mean CUDA event ms/update, reference → final device (representative runs):
+body forward 645 → 112, backward including replay 2,957 → 316, CE 142 → 20,
+semantic forward/backward 1.45/3.90 → 1.43/3.89, optimizer including staging
+701 → 102. Events are not the entire wall interval. Fusing or redesigning the
+semantic head would not resolve the original bottleneck.
+
+| Accumulation | Supervised tokens / pairs in two updates | Device + split tok/s | Full offload + resident tok/s |
+|---:|---:|---:|---:|
+| 2 | 11,441 / 128 | 9,904–9,911 | 6,376–6,399 |
+| 8 | 43,194 / 512 | 11,661–11,688 | 11,147–11,186 |
+| 32 | 175,462 / 2,048 | 12,315–12,316 | 14,029–14,067 |
+
+Final placement trials alternated order (ABBA). Compare **within** a row only:
+accumulation changes update semantics. At 32, saving ~1,130 ms of replay in
+backward more than offsets ~405 ms extra optimizer time. This motivates switching
+placement at 32, not increasing accumulation or claiming a measured crossover
+at intermediate sizes. No dual-GPU or subsequent CE learning claim.
+
+### Memory, correctness and rejected choices
+
+At accumulation 2, instrumented warmup peak live MiB / post-update live / reserved /
+driver free / pinned optimizer: device 13,058 / 12,295 / 13,376 / 2,135 / 0;
+full offload 9,834 / 4,238 / 10,735 / 4,721 / 8,197. Driver samples are not peaks.
+Without the backing bucket, uncompressed resident reservation reached 14,338 MiB
+vs 10,546 with it, despite similar throughput. Do not promote unbounded residency:
+a real 4,352-row batch exceeded the nominal 4K budget. In fresh processes, ran
+2,816 → 4,096 → 4,352 and reverse twice each with replay above budget. Live bytes
+stayed flat before and after a final diagnostic trim. Reserved MiB before trim
+13,488–13,550 device / 10,103–10,518 host; after trim 12,295 / 4,244. No periodic
+trimming. These probes used single microbatches with each policy, not timing runs.
+
+`tests/test_jepa_packing.py` compares embeddings, input adjoints, parameter
+gradients and accumulated updates. FP32 reference-only FFN tile variation (5 vs
+4,096) changed one near-zero-gradient first AdamW update by 8.19e-6, larger than
+the packed difference of 5.10e-6. Both follow the analytical first step. Check
+that equation against each clipped gradient and compare global update relative
+L2 (<3e-4), keeping elementwise output and gradient checks. CUDA checks use a
+nonblocking producer and an explicit event; local and dual-resolution Triton
+backward launches must follow the caller stream. Repeated ordered BF16 runs
+must agree exactly at fixed shape, not across different GEMM shapes.
+
+Rejected unordered scale and embedding scatters for the paired default. Their
+9,915–9,929 tok/s was marginally faster but restart differed in 133 files despite
+matching metrics (max FP32 master difference 4.66e-10). After ordered reductions,
+two scratch train/validate/save cycles (device and full, accumulation 2, validation
+and save interval 1, LR 1e-6, warmup 1, schedule 10) each resumed step 1 into a
+fresh directory. All **845 files** at step 2 matched uninterrupted execution
+byte for byte, including both optimizer states and split cursors. Loss 10.81779957;
+only rates differed. No trained checkpoint or bootcamp involved.
+
+### Reproduce
+
+Only on an approved idle device selected by UUID, with a fresh scratch directory
+as the working location for logs (replace the two log paths with unused paths).
+Run from the repository root with `OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1`.
+
+```sh
+MINI_LLM_BACKEND=cupy MINI_LLM_OPTIMIZER_OFFLOAD=full .venv/bin/python -m research.model_d.benchmark_jepa \
+  --dataset ../logical_pair_generator/production/jepa_10m --tokenizer ../logical_pair_generator/tokenizer.json \
+  --pairs 32 --steps 2 --accum 2 --profile reference --checkpoint block --keep-log /tmp/jepa-baseline.json
+MINI_LLM_BACKEND=cupy MINI_LLM_OPTIMIZER_OFFLOAD=none MINI_LLM_MODEL_D_SPLIT_REPLAY_MIB=256 \
+  MINI_LLM_ORDERED_PARAMETER_REDUCTIONS=1 .venv/bin/python -m research.model_d.benchmark_jepa \
+  --dataset ../logical_pair_generator/production/jepa_10m --tokenizer ../logical_pair_generator/tokenizer.json \
+  --pairs 32 --steps 2 --accum 2 --profile consumer-gpu --checkpoint block --pack-width 256 --compact-ffn \
+  --match-log /tmp/jepa-baseline.json --keep-log /tmp/jepa-device.json
+```
+
+For the matched resident arm use `MINI_LLM_OPTIMIZER_OFFLOAD=full`, replace the
+split budget with `MINI_LLM_SHORT_BATCH_TOKENS=4096` and use `--checkpoint none`
+for these known small batches. Create new matched logs per accumulation count.
+The CLI, unlike this fixed-mode microbenchmark, guards larger tails with replay.
 
 ## Isolated 4K allocator investigation
 

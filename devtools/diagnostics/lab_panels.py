@@ -1,0 +1,581 @@
+"""Model Lab's local chat and benchmark workspace."""
+from datetime import datetime
+import json
+import os
+from pathlib import Path
+import sys
+
+from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QUrl, Slot
+from PySide6.QtNetwork import QNetworkAccessManager, QNetworkProxy, QNetworkRequest
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
+    QDoubleSpinBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
+    QPushButton, QSpinBox, QSplitter, QTableView, QVBoxLayout, QWidget)
+
+from .lab_widgets import Records, Trace, label
+
+ROOT = Path(__file__).resolve().parents[2]
+RESULTS = ROOT / 'benchmarks/results'
+
+
+def action(title, slot, primary=False):
+    btn = QPushButton(title)
+    if primary:
+        btn.setObjectName('primary')
+    btn.clicked.connect(slot)
+    return btn
+
+
+class CheckpointPrompt(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.process = None
+        self.path = self.step = None
+        layout = QVBoxLayout(self)
+        self.target = QLabel('Open a checkpoint report or choose a frozen model.')
+        self.target.setTextFormat(Qt.PlainText)
+        self.target.setWordWrap(True)
+        layout.addWidget(self.target)
+        layout.addWidget(action('Choose checkpoint…', self.choose))
+        self.confirm = QCheckBox('This checkpoint is inactive and frozen')
+        layout.addWidget(self.confirm)
+        self.device = QComboBox()
+        self.device.addItem('CPU · NumPy', 'numpy')
+        self.device.addItem('GPU · CuPy', 'cupy')
+        self.sampling = QComboBox()
+        self.sampling.addItems(['Greedy', 'Temperature', 'Top-K', 'Top-P'])
+        row = QHBoxLayout()
+        row.addWidget(self.device)
+        row.addWidget(self.sampling)
+        layout.addLayout(row)
+        self.gpu_notice = QLabel('Uses the first visible GPU. Check that it is idle before generating.')
+        self.gpu_notice.setWordWrap(True)
+        self.gpu_notice.hide()
+        layout.addWidget(self.gpu_notice)
+        toggle = QPushButton('Inference settings')
+        toggle.setCheckable(True)
+        layout.addWidget(toggle)
+        self.settings = QWidget()
+        form = QFormLayout(self.settings)
+        form.setContentsMargins(0, 0, 0, 0)
+        self.threads = QSpinBox()
+        self.threads.setRange(1, os.cpu_count() or 1)
+        self.threads.setValue(2)
+        self.temperature = QDoubleSpinBox()
+        self.temperature.setRange(.01, 5.)
+        self.temperature.setSingleStep(.05)
+        self.temperature.setValue(.8)
+        self.top_k = QSpinBox()
+        self.top_k.setRange(1, 1000000)
+        self.top_k.setValue(40)
+        self.top_p = QDoubleSpinBox()
+        self.top_p.setRange(.01, 1.)
+        self.top_p.setSingleStep(.05)
+        self.top_p.setValue(.95)
+        self.seed = QSpinBox()
+        self.seed.setRange(-1, 2147483647)
+        self.seed.setSpecialValueText('Random')
+        self.seed.setValue(42)
+        self.keep = QCheckBox('Keep model loaded')
+        self.keep.setChecked(True)
+        for name, widget in [('CPU threads', self.threads), ('Temperature', self.temperature),
+                             ('Top-K', self.top_k), ('Top-P', self.top_p), ('Seed', self.seed)]:
+            form.addRow(name, widget)
+        form.addRow(self.keep)
+        self.settings.hide()
+        layout.addWidget(self.settings)
+        toggle.toggled.connect(self.settings.setVisible)
+        self.sampling.currentIndexChanged.connect(self.update_sampling)
+        self.update_sampling()
+        self.device.currentIndexChanged.connect(self.stop)
+        self.threads.valueChanged.connect(self.stop)
+        self.keep.toggled.connect(lambda checked: None if checked else self.stop())
+        self.history = QPlainTextEdit()
+        self.history.setReadOnly(True)
+        layout.addWidget(self.history, 1)
+        self.prompt = QPlainTextEdit()
+        self.prompt.setMaximumHeight(110)
+        self.prompt.setPlaceholderText('Raw prompt · each completion starts fresh')
+        layout.addWidget(self.prompt)
+        controls = QHBoxLayout()
+        self.tokens = QSpinBox()
+        self.tokens.setRange(1, 512)
+        self.tokens.setValue(64)
+        self.tokens.setSuffix(' tokens')
+        self.send_btn = action('Generate', self.send, True)
+        self.unload = action('Unload', self.stop)
+        self.unload.setEnabled(False)
+        for widget in (self.tokens, self.send_btn, self.unload):
+            controls.addWidget(widget)
+        layout.addLayout(controls)
+        self.status = QLabel('Ready · no server')
+        self.status.setTextFormat(Qt.PlainText)
+        self.status.setWordWrap(True)
+        layout.addWidget(self.status)
+
+    def update_sampling(self):
+        mode = self.sampling.currentText()
+        form = self.settings.layout()
+        form.setRowVisible(self.temperature, mode != 'Greedy')
+        form.setRowVisible(self.seed, mode != 'Greedy')
+        form.setRowVisible(self.top_k, mode == 'Top-K')
+        form.setRowVisible(self.top_p, mode == 'Top-P')
+
+    def set_busy(self, busy):
+        for widget in (self.device, self.settings, self.sampling, self.tokens, self.send_btn):
+            widget.setEnabled(not busy)
+        self.unload.setEnabled(self.process is not None)
+        self.unload.setText('Stop' if busy else 'Unload')
+
+    def environment(self):
+        env = QProcessEnvironment.systemEnvironment()
+        env.insert('MINI_LLM_BACKEND', self.device.currentData())
+        for key in ('OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'OMP_NUM_THREADS'):
+            env.insert(key, str(self.threads.value()) if self.device.currentData() == 'numpy' else '1')
+        return env
+
+    def choose(self):
+        path = QFileDialog.getExistingDirectory(self, 'Frozen native checkpoint', str(ROOT))
+        if path:
+            self.select(path, None)
+
+    def select(self, path, step):
+        self.stop()
+        self.path, self.step = path, step
+        self.target.setText(f'{path} · step {step}' if step is not None else str(path))
+        self.confirm.setChecked(False)
+        self.history.clear()
+
+    def send(self):
+        prompt = self.prompt.toPlainText()
+        if not self.path or not self.confirm.isChecked() or not prompt.strip():
+            self.status.setText('Choose a frozen checkpoint, confirm and enter a prompt.')
+            return
+        if not self.send_btn.isEnabled():
+            return
+        mode = self.sampling.currentText()
+        options = dict(temperature=0. if mode == 'Greedy' else self.temperature.value(),
+                       top_k=self.top_k.value() if mode == 'Top-K' else None,
+                       top_p=self.top_p.value() if mode == 'Top-P' else 1.,
+                       seed=self.seed.value() if mode != 'Greedy' and self.seed.value() >= 0 else None)
+        self.history.appendPlainText(f'Prompt · {mode}\n' + prompt)
+        if self.process is None:
+            self.status.setText(f'Loading checkpoint · {self.device.currentText()}…')
+            proc = self.process = QProcess(self)
+            proc.setWorkingDirectory(str(ROOT))
+            proc.setProcessEnvironment(self.environment())
+            proc.readyReadStandardOutput.connect(self.receive)
+            proc.finished.connect(self.finished)
+            proc.errorOccurred.connect(self.failed)
+            proc.start(sys.executable, ['-B', '-u', '-m', 'devtools.diagnostics.lab_prompt'])
+        self.set_busy(True)
+        request = dict(path=self.path, step=self.step, prompt=prompt, tokens=self.tokens.value(), sampling=options)
+        self.process.write((json.dumps(request) + '\n').encode())
+
+    def receive(self):
+        proc = self.sender()
+        while proc is self.process and proc.canReadLine():
+            event = json.loads(bytes(proc.readLine()))
+            if 'step' in event:
+                self.history.appendPlainText(f"Model · step {event['step']}\n")
+                self.status.setText(f'Generating · {self.device.currentText()}…')
+            elif 'text' in event:
+                from PySide6.QtGui import QTextCursor
+                self.history.moveCursor(QTextCursor.End)
+                self.history.insertPlainText(event['text'])
+            elif 'done' in event:
+                latency = '—' if event['first_ms'] is None else f"{event['first_ms']:.0f} ms"
+                summary = (f"{event['tokens']} tokens · {event['done']} · first token {latency}"
+                           f" · {event['rate']:.2f} tok/s")
+                if self.keep.isChecked():
+                    self.set_busy(False)
+                    summary += f' · model resident on {self.device.currentText()}'
+                else:
+                    self.stop()
+                    summary += ' · unloaded'
+                self.status.setText(summary)
+
+    def failed(self, error):
+        if error == QProcess.FailedToStart:
+            self.finished()
+
+    def finished(self, *_):
+        proc = self.sender()
+        if proc is self.process:
+            errors = bytes(proc.readAllStandardError()).decode(errors='replace').splitlines()
+            self.status.setText(errors[-1][:400] if errors else proc.errorString())
+            self.process = None
+            self.set_busy(False)
+        proc.deleteLater()
+
+    def stop(self):
+        proc, self.process = self.process, None
+        if proc:
+            proc.kill()
+            proc.waitForFinished(3000)
+        self.set_busy(False)
+        gpu = self.device.currentData() == 'cupy'
+        self.gpu_notice.setVisible(gpu)
+        self.settings.layout().setRowVisible(self.threads, not gpu)
+        self.status.setText('Ready · no server')
+
+
+class Chat(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.network = QNetworkAccessManager(self)
+        self.network.setProxy(QNetworkProxy(QNetworkProxy.NoProxy))
+        self.reply = None
+        self.messages = []
+        layout = QVBoxLayout(self)
+        self.port = QSpinBox()
+        self.port.setRange(1, 65535)
+        self.port.setValue(8000)
+        server = QHBoxLayout()
+        server.addWidget(QLabel('127.0.0.1 :'))
+        server.addWidget(self.port)
+        self.connect_btn = action('Connect', self.discover)
+        server.addWidget(self.connect_btn)
+        layout.addLayout(server)
+        self.model = QComboBox()
+        self.model.setMinimumContentsLength(15)
+        self.model.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        layout.addWidget(self.model)
+        self.history = QPlainTextEdit()
+        self.history.setReadOnly(True)
+        self.history.setPlaceholderText('Connect to an existing local server. Its models may use a GPU or forward messages to a provider. No report data is attached.')
+        layout.addWidget(self.history)
+        self.prompt = QLineEdit()
+        self.prompt.setPlaceholderText('Message the selected model…')
+        self.prompt.returnPressed.connect(self.send)
+        layout.addWidget(self.prompt)
+        row = QHBoxLayout()
+        self.clear_btn = action('Clear', self.clear)
+        self.send_btn = action('Send', self.send, True)
+        self.stop_btn = action('Stop', self.stop)
+        for btn in (self.clear_btn, self.stop_btn, self.send_btn):
+            row.addWidget(btn)
+        layout.addLayout(row)
+        self.port.valueChanged.connect(self.model.clear)
+        self.model.currentIndexChanged.connect(self.clear)
+        self.controls()
+
+    def controls(self):
+        busy = self.reply is not None
+        for widget in (self.connect_btn, self.port, self.model, self.clear_btn, self.prompt):
+            widget.setEnabled(not busy)
+        self.stop_btn.setVisible(busy)
+        self.send_btn.setEnabled(not busy and self.model.count() > 0)
+
+    def clear(self):
+        self.messages.clear()
+        self.history.clear()
+        self.prompt.clear()
+        self.controls()
+
+    def discover(self):
+        self.model.clear()
+        self.start('models')
+
+    def send(self):
+        value = self.prompt.text().strip()
+        if not value or not self.send_btn.isEnabled():
+            return
+        self.history.appendPlainText(f'You\n{value}\n')
+        self.prompt.clear()
+        self.start('chat/completions', value)
+
+    def start(self, endpoint, value=None):
+        request = QNetworkRequest(QUrl(f'http://127.0.0.1:{self.port.value()}/v1/{endpoint}'))
+        request.setAttribute(QNetworkRequest.RedirectPolicyAttribute, QNetworkRequest.ManualRedirectPolicy)
+        request.setTransferTimeout(120000)
+        key = os.getenv('MYLOCAL_LLM_API_KEY')
+        if key and self.port.value() == 8000:
+            request.setRawHeader(b'Authorization', ('Bearer '+key).encode())
+        if value is None:
+            self.reply = self.network.get(request)
+        else:
+            request.setHeader(QNetworkRequest.ContentTypeHeader, 'application/json')
+            payload = dict(model=self.model.currentText(), max_tokens=192, stream=False,
+                           messages=self.messages[-16:]+[dict(role='user', content=value)])
+            self.reply = self.network.post(request, json.dumps(payload).encode())
+        self.controls()
+        # A closure capturing self can destroy the manager during reply deletion.
+        self.pending_message = value
+        self.reply.finished.connect(self.finished)
+
+    @Slot()
+    def finished(self):
+        value, self.pending_message = self.pending_message, None
+        reply, self.reply = self.reply, None
+        reply.deleteLater()
+        try:
+            if reply.attribute(QNetworkRequest.HttpStatusCodeAttribute) != 200:
+                raise ValueError(reply.errorString())
+            body = json.loads(bytes(reply.readAll()))
+            if value is None:
+                ids = [item['id'] for item in body['data']]
+                if not ids:
+                    raise ValueError('No models available')
+                self.model.addItems(ids)
+            else:
+                answer = body['choices'][0]['message']['content']
+                if not isinstance(answer, str):
+                    raise ValueError('Expected a text response')
+                self.messages.extend([dict(role='user', content=value), dict(role='assistant', content=answer)])
+                self.history.appendPlainText(f'{self.model.currentText()}\n{answer}\n')
+        except (KeyError, IndexError, TypeError, ValueError) as error:
+            self.history.appendPlainText(f'Request failed: {error}')
+            self.prompt.setText(value or '')
+        self.controls()
+        self.prompt.setFocus()
+
+    def stop(self):
+        if self.reply is not None:
+            self.reply.abort()
+
+
+class BenchmarkDialog(QDialog):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setWindowTitle('Plan benchmark')
+        self.setMinimumWidth(600)
+        form = QFormLayout(self)
+        self.kind = QComboBox()
+        self.kind.addItems(['Generation prompts', 'Checkpoint suite'])
+        form.addRow('Evaluation', self.kind)
+        self.checkpoint = QLineEdit()
+        self.suite = QLineEdit()
+        for caption, edit in [('Frozen checkpoint', self.checkpoint), ('Definition', self.suite)]:
+            row = QHBoxLayout()
+            row.addWidget(edit)
+            row.addWidget(action('Browse', lambda checked=False, field=edit: self.browse(field)))
+            form.addRow(caption, row)
+        self.ids = QLineEdit()
+        self.ids.setPlaceholderText('Comma-separated IDs · blank selects all')
+        self.tokens = QSpinBox()
+        self.tokens.setRange(1, 4096)
+        self.tokens.setValue(64)
+        self.seeds = QLineEdit('42')
+        form.addRow('Selection', self.ids)
+        form.addRow('Max new tokens', self.tokens)
+        form.addRow('Seeds', self.seeds)
+        self.confirm = QCheckBox('This is an inactive checkpoint and a trusted benchmark definition')
+        form.addRow(self.confirm)
+        self.error = QLabel()
+        form.addRow(self.error)
+        controls = QDialogButtonBox(QDialogButtonBox.Cancel)
+        controls.rejected.connect(self.reject)
+        controls.addButton(action('Preview plan', self.submit, True), QDialogButtonBox.AcceptRole)
+        form.addRow(controls)
+        self.kind.currentIndexChanged.connect(self.defaults)
+        self.defaults(0)
+
+    def browse(self, edit):
+        if edit is self.suite:
+            path = QFileDialog.getOpenFileName(self, 'Definition', str(ROOT/'benchmarks'), 'JSON (*.json)')[0]
+        else:
+            path = QFileDialog.getExistingDirectory(self, 'Frozen checkpoint', str(ROOT))
+        if path:
+            edit.setText(path)
+
+    def defaults(self, index):
+        self.suite.setText('' if index else str(ROOT/'benchmarks/generation_prompts_v1.json'))
+        self.ids.clear()
+        self.tokens.setEnabled(not index)
+        self.seeds.setEnabled(not index)
+
+    def submit(self):
+        if not self.confirm.isChecked() or not self.checkpoint.text() or not self.suite.text():
+            self.error.setText('Choose both paths and confirm they are safe to use.')
+            return
+        legacy = bool(self.kind.currentIndex())
+        try:
+            seeds = [] if legacy else [int(s) for s in self.seeds.text().split(',')]
+        except ValueError:
+            self.error.setText('Use comma-separated integer seeds.')
+            return
+        self.options = dict(action='plan', legacy=legacy, checkpoint=self.checkpoint.text(),
+                            suite=self.suite.text(), seeds=seeds, tokens=self.tokens.value(),
+                            ids=[s.strip() for s in self.ids.text().split(',') if s.strip()],
+                            output=str(RESULTS/'model_lab'/datetime.now().strftime('%Y%m%d_%H%M%S_%f')))
+        self.accept()
+
+
+class Benchmarks(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.process = None
+        self.groups = {}
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        top = QHBoxLayout()
+        title = QLabel('Benchmarks')
+        title.setObjectName('title')
+        top.addWidget(title, 1)
+        self.browse_btn = action('Open results…', self.browse)
+        self.plan_btn = action('New benchmark', self.plan, True)
+        self.cancel = action('Cancel', self.stop)
+        self.cancel.hide()
+        for widget in (self.browse_btn, self.plan_btn, self.cancel):
+            top.addWidget(widget)
+        layout.addLayout(top)
+        self.runs = QComboBox()
+        self.runs.addItem('Select saved results…')
+        from .model_d_history import HISTORY, SUITES
+        unified = HISTORY.is_file()
+        if unified:
+            self.runs.addItem('model_D', str(HISTORY))
+        for root in (RESULTS, RESULTS/'model_lab'):
+            for path in sorted(set(p.parent for pattern in ('*/metrics.csv', '*/manifest.json') for p in root.glob(pattern))):
+                if unified and root == RESULTS and path.name in SUITES:
+                    continue
+                if (path/'metrics.csv').exists() or (path/'results.jsonl').exists():
+                    self.runs.addItem(str(path.relative_to(RESULTS)), str(path))
+        self.runs.activated.connect(self.open_run)
+        layout.addWidget(self.runs)
+        self.status = QLabel('Open a metrics.csv directory or unified generation run. No model is loaded for analysis.')
+        self.status.setTextFormat(Qt.PlainText)
+        self.status.setWordWrap(True)
+        layout.addWidget(self.status)
+        options = QHBoxLayout()
+        self.group = QComboBox()
+        self.measure = QComboBox()
+        self.group.currentIndexChanged.connect(self.select_group)
+        self.measure.currentIndexChanged.connect(self.draw)
+        options.addWidget(self.group, 1)
+        options.addWidget(self.measure, 1)
+        layout.addLayout(options)
+        splitter = QSplitter(Qt.Vertical)
+        self.trace = Trace()
+        self.table = QTableView()
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setAlternatingRowColors(True)
+        self.table.verticalHeader().hide()
+        self.detail = QPlainTextEdit()
+        self.detail.setReadOnly(True)
+        self.detail.setPlaceholderText('Select a row to inspect scores or generated text.')
+        for widget in (self.trace, self.table, self.detail):
+            splitter.addWidget(widget)
+        splitter.setSizes([260, 220, 120])
+        layout.addWidget(splitter, 1)
+
+    def open_run(self, index):
+        if self.runs.itemData(index):
+            self.start(dict(action='read', output=self.runs.itemData(index)))
+
+    def browse(self):
+        root = QFileDialog.getExistingDirectory(self, 'Benchmark result directory', str(RESULTS))
+        if root:
+            self.start(dict(action='read', output=root))
+
+    def plan(self):
+        dialog = BenchmarkDialog(self)
+        if dialog.exec():
+            self.start(dialog.options)
+        dialog.deleteLater()
+
+    def start(self, options):
+        if self.process:
+            return
+        self.request = options
+        self.result = None
+        self.cancelled = False
+        self.status.setText({'read':'Reading results…', 'plan':'Validating inputs without loading weights…',
+                             'run':'Running on CPU…'}[options['action']])
+        for widget in (self.runs, self.browse_btn, self.plan_btn):
+            widget.setEnabled(False)
+        self.cancel.show()
+        proc = self.process = QProcess(self)
+        proc.setWorkingDirectory(str(ROOT))
+        env = QProcessEnvironment.systemEnvironment()
+        for key, value in [('MINI_LLM_BACKEND', 'numpy'), ('OPENBLAS_NUM_THREADS', '2'), ('OMP_NUM_THREADS', '1')]:
+            env.insert(key, value)
+        proc.setProcessEnvironment(env)
+        proc.readyReadStandardOutput.connect(self.receive)
+        proc.finished.connect(self.done)
+        proc.errorOccurred.connect(self.failed)
+        proc.start(sys.executable, ['-B', '-m', 'devtools.diagnostics.lab_benchmark'])
+        proc.write(json.dumps(options).encode())
+        proc.closeWriteChannel()
+
+    def receive(self):
+        while self.process.canReadLine():
+            message = json.loads(bytes(self.process.readLine()))
+            if 'progress' in message:
+                i, n = message['progress']
+                self.status.setText(f'CPU generation  ·  {i} / {n} samples saved')
+            else:
+                self.result = message['result']
+
+    def failed(self, error):
+        if error == QProcess.FailedToStart:
+            self.done(1)
+
+    def done(self, code, *_):
+        self.receive()
+        proc, self.process = self.process, None
+        proc.deleteLater()
+        for widget in (self.runs, self.browse_btn, self.plan_btn):
+            widget.setEnabled(True)
+        self.cancel.hide()
+        if self.cancelled:
+            self.status.setText('Cancelled. Any partial output has been preserved.')
+        elif code or self.result is None:
+            reason = bytes(proc.readAllStandardError()).decode(errors='replace').strip()
+            self.status.setText(reason.splitlines()[-1][:400] if reason else proc.errorString())
+        elif self.request['action'] == 'plan':
+            count = self.result.get('expected', 'Suite-defined')
+            prompt = QMessageBox(QMessageBox.Question, 'Confirm benchmark',
+                f'Run on CPU?  Samples: {count}\n{self.request["suite"]}\n\nOutput: {self.request["output"]}',
+                QMessageBox.Yes | QMessageBox.No, self)
+            prompt.setDefaultButton(QMessageBox.No)
+            prompt.setDetailedText(json.dumps(self.result, indent=2))
+            self.status.setText('Plan validated. No weights loaded.')
+            if prompt.exec() == QMessageBox.Yes:
+                self.start(dict(self.request, action='run', preview=self.result))
+        else:
+            root = self.request['output']
+            if self.runs.findData(root) < 0:
+                self.runs.addItem(Path(root).name, root)
+            self.runs.setCurrentIndex(self.runs.findData(root))
+            self.status.setText(self.result['summary'])
+            self.groups = self.result['groups']
+            self.group.clear()
+            self.group.addItems(list(self.groups))
+            if not self.groups:
+                self.select_group()
+
+    def select_group(self):
+        self.rows = self.groups.get(self.group.currentText(), [])
+        self.detail.clear()
+        old = self.table.model()
+        self.table.setModel(Records(self.rows, self.table))
+        if old is not None:
+            old.deleteLater()
+        self.table.selectionModel().currentRowChanged.connect(self.selected)
+        self.table.horizontalHeader().setResizeContentsPrecision(30)
+        self.table.resizeColumnsToContents()
+        for col in range(self.table.model().columnCount()):
+            self.table.setColumnWidth(col, min(280, self.table.columnWidth(col)))
+        self.measure.clear()
+        fields = dict.fromkeys(k for row in self.rows for k,v in row.items()
+                               if isinstance(v, (int,float)) and k not in ('step','seed','supervised_tokens_total'))
+        for key in fields:
+            self.measure.addItem(label(key), key)
+        if not fields:
+            self.trace.set_series([], '')
+        if self.rows:
+            self.table.selectRow(0)
+
+    def draw(self):
+        self.trace.set_series(self.rows, self.measure.currentData())
+
+    def selected(self, current, _):
+        if current.isValid():
+            row = self.rows[current.row()]
+            self.detail.setPlainText(row.get('text') or json.dumps(row, indent=2))
+
+    def stop(self):
+        if self.process:
+            self.cancelled = True
+            self.process.kill()

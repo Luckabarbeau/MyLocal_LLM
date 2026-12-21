@@ -609,7 +609,8 @@ def backward(dout,cache,*,dq=None,dk=None,dv=None,add_dkdv=False,tune_global_kv=
                 PHASES=cache.packed_phases,
                 BF16=str(q.dtype)=='bfloat16',
                 BM=bm,BN=bn,num_warps=4,num_stages=2)
-    _dq[(q_tiles,q.shape[0]*q.shape[2])](
+    from .inference_graph import triton_on_current_stream
+    triton_on_current_stream(_dq, (q_tiles, q.shape[0]*q.shape[2]))(
         *common,_ptr(dq),
         *qstr[:3],*kstr[:3],*vstr[:3],*ostr[:3],*dostr[:3],*lstr[:3],
         *dqstr[:3],*qds[:2],*qps[:2],*kds[:2],*kes[:2],*kvs[:2],
@@ -632,7 +633,7 @@ def backward(dout,cache,*,dq=None,dk=None,dv=None,add_dkdv=False,tune_global_kv=
         bn = 16 if nq <= 16384 else 32
         config.update(BN=bn, num_stages=1)
     dot_strides = (0, 0, 0) if kv_delta is None else _strides(kv_delta)[:3]
-    _dkdv[(triton.cdiv(nk,bn),q.shape[0]*k.shape[2])](
+    triton_on_current_stream(_dkdv, (triton.cdiv(nk,bn), q.shape[0]*k.shape[2]))(
         *common,_ptr(dk),_ptr(dv),_ptr(cache.lse if kv_delta is None else kv_delta),
         *qstr[:3],*kstr[:3],*vstr[:3],*ostr[:3],*dostr[:3],*lstr[:3],
         *dkstr[:3],*dvstr[:3],*qds[:2],*qps[:2],*kds[:2],*kes[:2],*kvs[:2],

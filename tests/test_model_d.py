@@ -23,6 +23,31 @@ def _tiny():
                    convolution_projection_dim=4, dense_ffn_chunk_tokens=5, dual_resolution=dual)
 
 
+def test_model_d_weights_only_transfer_guard(tmp_path):
+    from argparse import Namespace
+    from train_model import _validate_model_d_transfer
+
+    source = tmp_path / 'jepa' / 'model_D'
+    source.mkdir(parents=True)
+    cfg = _tiny()
+    (source / 'config.json').write_text(json.dumps(asdict(cfg)))
+    (source / 'tokenizer.json').write_bytes(b'original')
+    tokenizer = tmp_path / 'tokenizer.json'
+    tokenizer.write_bytes(b'original')
+    dest = tmp_path / 'ar' / 'model_D'
+    args = Namespace(init_from=source, checkpoint_dir=dest, log_file=None, objective='ar')
+    _validate_model_d_transfer(args, cfg, tokenizer)
+    assert not dest.exists()
+    with pytest.raises(ValueError, match='configuration'):
+        _validate_model_d_transfer(args, replace(cfg, d_ff=48), tokenizer)
+    tokenizer.write_bytes(b'different')
+    with pytest.raises(ValueError, match='tokenizer'):
+        _validate_model_d_transfer(args, cfg, tokenizer)
+    args.checkpoint_dir = source
+    with pytest.raises(ValueError, match='fresh'):
+        _validate_model_d_transfer(args, cfg, tokenizer)
+
+
 def test_preset_geometry_count_and_roundtrip():
     cfg = model_config_from_name("model-d")
     assert cfg.is_model_d and not cfg.is_model_c

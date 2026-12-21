@@ -276,6 +276,8 @@ class LocalSparseAttention:
     def _cuda_backward(self, dout, q, k, v, docs, out, attention_cache):
         from . import triton_dual_resolution_local as local
 
+        from .inference_graph import triton_on_current_stream
+
         lse, sparse_caches = attention_cache
         batch, length, heads, _ = q.shape
         dq, dk, dv = (xp.empty(a.shape, dtype=xp.float32) for a in (q, k, v))
@@ -286,7 +288,7 @@ class LocalSparseAttention:
         # the sparse heads only when their upstream is already BF16.
         reuse_delta = self.reuse_sparse_delta and sparse_caches and is_bfloat16_dtype(dout.dtype)
         delta_mask = (1 << heads) - 1 if reuse_delta else mask
-        local._delta_kernel[(grid, batch * heads)](
+        triton_on_current_stream(local._delta_kernel, (grid, batch * heads))(
             *map(local._ptr, (out, dout, delta)), * _tiled_strides(local, (out, dout, delta), doc_index=-1),
             n_ctx=length, active_mask=delta_mask, block_m=64, num_warps=4,
         )
@@ -299,7 +301,7 @@ class LocalSparseAttention:
         shallow = self.shallow_local_dq and 2048 <= batch * length <= 4096
         dq_config = dict(common, num_stages=1) if shallow else common
         for begin, end, window in groups:
-            local._dq_kernel[(grid, batch * (end - begin))](
+            triton_on_current_stream(local._dq_kernel, (grid, batch * (end - begin)))(
                 *map(local._ptr, (*args, dq, docs)), *strides, *local._element_strides(dq)[:3],
                 head_begin=begin, head_count=end - begin, use_head_indices=False,
                 window=window, long_heads=long_heads, long_window=self.long_local_window,
@@ -307,11 +309,12 @@ class LocalSparseAttention:
             )
         # Inactive sparse heads get zero dK/dV at nonselected positions. The
         # compact backward overwrites just the strided selected positions.
-        local._dkdv_kernel[(grid, batch * heads)](
+        triton_on_current_stream(local._dkdv_kernel, (grid, batch * heads))(
             *map(local._ptr, (*args, dk, dv)), *strides,
             *local._element_strides(dk)[:3], *local._element_strides(dv)[:3],
             local_window=self.local_window, long_window=self.long_local_window,
-            long_heads=self.long_local_heads, skip_head=-1, kv_heads=heads, **common,
+            long_heads=self.long_local_heads, skip_head=-1, kv_heads=heads,
+            split_query_heads=False, **common,
         )
         for head, sparse_cache in enumerate(sparse_caches, self.n_local_heads):
             if sparse_cache.packed_phases >= 0:

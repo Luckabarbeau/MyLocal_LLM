@@ -15,6 +15,16 @@ behavior over hidden framework machinery or scale for its own sake.
 
 ## Current status
 
+Model D has an [opt-in JEPA paired-training study](docs/model_d_jepa.md)
+using the verified logical-pair campaign. The [example configuration](research/model_d/jepa.json)
+selects shared recurrent attention, cosine alignment and VICReg. New 32-pair
+BF16 runs on the RTX 5070 Ti automatically use the [measured packing and replay
+policy](research/model_d/README.md#paired-semantic-training-on-the-rtx-5070-ti).
+The [two-GPU paired trial](docs/model_d_jepa.md#two-gpus-rtx-5080-owner-and-rtx-5070-ti-peer)
+uses a fixed 5080 owner / 5070 Ti peer split. JEPA prints conventional step and
+sampling summaries by default; `--jepa-log-format json` selects detailed records.
+Ordinary training and generation use the original decoder without the semantic head.
+
 **Model B is the only production foundation.** The default training preset
 (`--model model-b`) has 16 independent KV heads and **379,718,656 parameters**. The production checkpoint lineage uses
 four shared KV heads (**348,261,376 parameters**, registry ID

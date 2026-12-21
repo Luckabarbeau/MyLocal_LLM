@@ -231,7 +231,7 @@ def _get_fused_bf16_rmsnorm_module():
         float* __restrict__ dgamma,
         int n_rows,
         int d_model,
-        int row_chunks)
+        int row_chunks, int partials)
     {
         const int col = (int)blockIdx.x * (int)blockDim.x + (int)threadIdx.x;
         const int chunk = (int)blockIdx.y;
@@ -245,7 +245,8 @@ def _get_fused_bf16_rmsnorm_module():
             long long idx = (long long)row * d_model + col;
             local += dy[idx] * x[idx] * inv_rms[row];
         }
-        atomicAdd(dgamma + col, local);
+        if (partials) dgamma[chunk * d_model + col] = local;
+        else atomicAdd(dgamma + col, local);
     }
 
     extern "C" __global__
@@ -256,7 +257,7 @@ def _get_fused_bf16_rmsnorm_module():
         float* __restrict__ dgamma,
         int n_rows,
         int d_model,
-        int row_chunks)
+        int row_chunks, int partials)
     {
         const int col = (int)blockIdx.x * (int)blockDim.x + (int)threadIdx.x;
         const int chunk = (int)blockIdx.y;
@@ -270,7 +271,8 @@ def _get_fused_bf16_rmsnorm_module():
             long long idx = (long long)row * d_model + col;
             local += __bfloat162float(dy[idx]) * x[idx] * inv_rms[row];
         }
-        atomicAdd(dgamma + col, local);
+        if (partials) dgamma[chunk * d_model + col] = local;
+        else atomicAdd(dgamma + col, local);
     }
     """
 
@@ -317,6 +319,7 @@ class RMSNorm:
 
     def __init__(self, d_model, eps=1e-6, name="rmsnorm", dtype="float32", *, short_wgrad_tiles=False):
         self.short_wgrad_tiles = short_wgrad_tiles
+        self.ordered_wgrad = _env_enabled('MINI_LLM_ORDERED_PARAMETER_REDUCTIONS')
         self.d_model = int(d_model)
         self.eps = float(eps)
         self.gamma = ones_parameter((d_model,), f"{name}.gamma", dtype=dtype, decay=False)
@@ -535,13 +538,17 @@ class RMSNorm:
             row_chunks = max(1, min(32, (n_rows + 511) // 512))
         col_blocks = (self.d_model + self._FUSED_THREADS - 1) // self._FUSED_THREADS
         with PERFORMANCE_PROFILER.rmsnorm_detail_scope("rmsnorm.bwd.wgrad"):
+            target = (xp.empty((row_chunks, self.d_model), dtype=xp.float32)
+                      if self.ordered_wgrad else self.gamma.grad)
             module.get_function(wg_name)(
                 (col_blocks, row_chunks), (self._FUSED_THREADS,),
                 (
-                    x, dy, inv_rms, self.gamma.grad,
-                    np.int32(n_rows), np.int32(self.d_model), np.int32(row_chunks),
+                    x, dy, inv_rms, target,
+                    np.int32(n_rows), np.int32(self.d_model), np.int32(row_chunks), np.int32(self.ordered_wgrad),
                 ),
             )
+            if self.ordered_wgrad:
+                self.gamma.grad += target.sum(axis=0)
         return dx
 
     def backward_residual(self, dy, cache, *, accumulate_parameter_grads=True, residual_grad=None):

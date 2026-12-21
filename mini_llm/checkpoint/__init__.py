@@ -88,6 +88,7 @@ def save_checkpoint(
     model_params: Dict[str, np.ndarray],
     optimizer_state: Optional[Dict] = None,
     training_state: Optional[Dict] = None,
+    *, auxiliary_optimizer_arrays: Optional[Dict] = None,
 ):
     """Publish a complete checkpoint using a staged sibling directory.
 
@@ -130,6 +131,12 @@ def save_checkpoint(
                 else:
                     os.link(entry, destination)
         _write_payload(stage, model_params, optimizer_state, training_state)
+        if auxiliary_optimizer_arrays is not None:
+            # Training-only branches opt into reading this archive. Ordinary
+            # model/optimizer restores never materialize auxiliary tensors.
+            np.savez(stage / 'optimizer_state' / 'auxiliary.npz', **{
+                name: _convert_to_numpy(value) for name, value in auxiliary_optimizer_arrays.items()
+            })
         # Force payload visibility before switching checkpoint directory names.
         # fsync regular files is intentionally not done here for the large
         # optimizer tensors: atomic replacement, not power-loss durability,
@@ -156,6 +163,7 @@ def load_checkpoint(
     param_names: Optional[List[str]] = None,
     skip_optimizer: bool = False,
     skip_training: bool = False,
+    *, optimizer_on_host: bool = False,
 ) -> Tuple[Dict[str, np.ndarray], Optional[Dict], Optional[Dict]]:
     """
     Load model, optimizer, and training state from disk.
@@ -165,6 +173,8 @@ def load_checkpoint(
         param_names: Optional list of specific parameter names to load
         skip_optimizer: If True, skip loading optimizer state (useful for inference)
         skip_training: If True, skip loading training state
+        optimizer_on_host: Stage masters and moments in host RAM when restoring
+            into an already allocated optimizer, independent of update placement.
         
     Returns:
         Tuple of (model_params, optimizer_state, training_state)
@@ -195,7 +205,7 @@ def load_checkpoint(
             
             # Load master weights (if they exist)
             master_weights_path = optimizer_dir / "master_weights"
-            keep_optimizer_host = _optimizer_offload_mode() != "none"
+            keep_optimizer_host = optimizer_on_host or _optimizer_offload_mode() != "none"
             if master_weights_path.exists() and master_weights_path.is_dir():
                 optimizer_state["master_weights"] = {}
                 for npy_file in master_weights_path.glob("*.npy"):
@@ -209,7 +219,7 @@ def load_checkpoint(
             m_path = optimizer_dir / "m"
             v_path = optimizer_dir / "v"
             
-            keep_moments_host = _optimizer_offload_mode() in {"moments", "full"}
+            keep_moments_host = optimizer_on_host or _optimizer_offload_mode() in {"moments", "full"}
             if m_path.exists() and m_path.is_dir():
                 optimizer_state["m"] = {}
                 for npy_file in m_path.glob("*.npy"):

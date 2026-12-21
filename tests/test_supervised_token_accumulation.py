@@ -28,9 +28,9 @@ def _run_gradients(weighting, batches):
     trainer._effective_loss_mask = lambda metadata, unused: trainer._current_mask
     collected = {}
 
-    def capture(*, lr=None):
+    def capture(*, lr=None, active_parameter_names=None):
         for p in trainer.optimization_parameters:
-            if p.grad is not None:
+            if p.grad is not None and (active_parameter_names is None or p.name in active_parameter_names):
                 collected[p.name] = np.array(p.grad, copy=True)
 
     trainer.optimizer.step = capture

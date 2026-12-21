@@ -1,0 +1,23 @@
+{
+  "python": ".venv/bin/python",
+  "backend": "cupy",
+  "expected_runtime": "cuda",
+  "device": 0,
+  "owner_cuda_uuid": "GPU-bea264b4-9e76-3be5-5883-7bde3fe9f82d",
+  "jepa_microbatches": 32,
+  "jepa_runtime": {
+    "profile": "consumer-gpu",
+    "pack_width": 256,
+    "resident_rows": 4096,
+    "optimizer_offload": "full",
+    "lm_head_chunk": 1024
+  },
+  "timeout_s": 7200,
+  "work_dir": "/dev/shm",
+  "log_file": "logs/jepa/peer/model_D.log",
+  "env": {
+    "CUDA_VISIBLE_DEVICES": "GPU-e961516f-d77d-813c-98e9-2f5403f71631",
+    "OPENBLAS_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1"
+  }
+}

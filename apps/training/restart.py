@@ -43,10 +43,14 @@ def _kernel_errors(start):
 
 class TrainingRestart:
     def __init__(self, args):
-        if not (args.resume_from and args.checkpoint_dir and args.log_file):
+        self.transfer = bool(not args.resume_from and getattr(args, 'init_from', None)
+                             and args.model == 'model-d' and args.objective == 'ar')
+        if not ((args.resume_from or self.transfer) and args.checkpoint_dir and args.log_file):
             raise ValueError('--max-restarts requires --resume-from, --checkpoint-dir and --log-file')
         self.checkpoint = Path(args.checkpoint_dir).resolve()
-        if Path(args.resume_from).expanduser().resolve() != self.checkpoint:
+        if self.transfer:
+            self.checkpoint.parent.mkdir(parents=True, exist_ok=True)
+        elif Path(args.resume_from).expanduser().resolve() != self.checkpoint:
             raise ValueError('--resume-from and --checkpoint-dir must be the same directory for retries')
         log = Path(args.log_file).resolve()
         previous = self.checkpoint.with_name(self.checkpoint.name + '.previous')
@@ -66,7 +70,10 @@ class TrainingRestart:
         self.lock = self.checkpoint.with_name(self.checkpoint.name + '.supervise.lock').open('a')
         fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         log.parent.mkdir(parents=True, exist_ok=True)
-        self.record('start', step=_resume_step(self.checkpoint), max_restarts=self.limit)
+        if self.transfer and (self.checkpoint.exists() or previous.exists() or log.exists()):
+            raise ValueError('Model D transfer requires a fresh checkpoint and log destination')
+        self.record('start', step=0 if self.transfer else _resume_step(self.checkpoint),
+                    max_restarts=self.limit)
 
     def record(self, event, **details):
         entry = dict(time=datetime.now(timezone.utc).isoformat(), pid=os.getpid(),
@@ -82,6 +89,9 @@ class TrainingRestart:
             traceback.print_exception(error, file=handle)
         self.record('failure', step=step, error=type(error).__name__, stderr=str(self.errors),
                     kernel_errors=_kernel_errors(self.start))
+        if self.transfer and not (self.checkpoint / 'training_state.json').is_file():
+            self.record('aborted', error='no AR checkpoint saved yet')
+            return False
         if self.used == self.limit:
             self.record('limit_reached', restarts=self.used)
             return False
@@ -96,7 +106,16 @@ class TrainingRestart:
             sys.stderr.flush()
             # Replace the failed interpreter (including CUDA state), preserving
             # -u, the venv, all explicit runtime overrides and their ordering.
-            os.execve(sys.executable, sys.orig_argv, {**os.environ, _RETRIES: str(self.used + 1)})
+            argv = sys.orig_argv
+            if self.transfer:
+                argv = list(argv)
+                indices = [i for i, arg in enumerate(argv) if arg.partition('=')[0] == '--init-from']
+                if len(indices) != 1:
+                    raise ValueError('expected one explicit --init-from for Model D transfer')
+                i = indices[0]
+                end = i + (1 if '=' in argv[i] else 2)
+                argv[i:end] = ['--resume-from', str(self.checkpoint)]
+            os.execve(sys.executable, argv, {**os.environ, _RETRIES: str(self.used + 1)})
         except (OSError, ValueError) as exc:
             self.record('aborted', error=str(exc))
             raise

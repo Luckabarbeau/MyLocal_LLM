@@ -1,0 +1,88 @@
+# Model B and D diagnostic laboratory
+
+Run from the repository root. This is an offline developer tool, not a training callback. Every command creates a **new** directory containing `index.html` (standalone, no server) and `report.json` (schema 1). Keep outputs out of checkpoints. `devtools/diagnostics/artifacts/` is ignored. Reports contain local paths and hashes; review them before sharing.
+
+## Qt desktop
+
+From the checkout, install the optional binding once (`.venv/bin/python -m pip install 'PySide6-Essentials>=6.7,<7'` or the `lab` extra). Launch with:
+
+```sh
+.venv/bin/python -m devtools.diagnostics.model_gui
+```
+
+The library opens the newest `devtools/diagnostics/artifacts/*/report.json`. Pass a report path on launch or use **Open report** (`Ctrl+O`) for other locations. **New analysis** (`Ctrl+N`) runs a log, frozen snapshot or timeline job in a separate CPU process. Results are timestamped under `artifacts/`. Cancel stops only the child diagnostic, never training. Log reports are snapshots: run a new scan to update. For a timeline, drag reports into ascending step order. For snapshots, enter ablation requests separated by commas; `+` combines components within one trial.
+
+Select a chart metric, hover to inspect samples, and choose a table to sort or filter. Chart order follows the report, not the filtered table. The UI uses the CLI's limits and safety checks described below. Headless validation: `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q tests/test_model_gui.py`.
+
+**Chat → Checkpoint** targets the opened snapshot report (not a training CSV), or choose a frozen native checkpoint manually. Confirm inactivity, enter a raw prompt and select Generate. Each prompt is independent: no role template, previous turns or report contents are injected. CPU (NumPy) and Greedy are defaults. GPU (CuPy) uses the first visible GPU; check it is idle before generating. Inference settings control CPU thread limits, temperature, Top-K or Top-P cutoff, seed (−1 for Random) and weight retention. Device/thread changes unload the worker; sampling changes reuse weights. Uncheck Keep model loaded to release weights after each prompt. First-token latency runs from the start of generation through sampling the first output token. Tokens/s includes prompt processing and streaming, excluding checkpoint loading. An immediate EOS has no first output token. A report step mismatch or detected active trainer blocks loading. **Local server** is a separate, optional conversation and receives no checkpoint prompts automatically.
+
+## Main Model D history
+
+Run `.venv/bin/python -m devtools.diagnostics.model_d_history` to publish or refresh `logs/model_d/model_D.csv` on Linux. Restart Model Lab after first publication. New training analyses default to this snapshot; Follow and opening `model_D` in Benchmarks refresh it from local logs. The trainer must never write to this derived path.
+
+Each update retains the trainer columns plus source CSV and line. The `benchmarks` JSON array holds complete metrics rows with their own provenance. Series stay labeled by suite, not training context. The export traces exact supervised-token predecessors backward through `model_D_65k.csv` and `model_D.csv`, excluding abandoned attempts, temporal and JEPA runs. It joins on step and cumulative targets, not verified weight identity (see the step 1033 caveat in `model_d_dclm_4k.md`). For memory and sampling panels open the original training CSV; sidecars are not duplicated.
+
+## 1. Monitor a training CSV
+
+```sh
+.venv/bin/python -m devtools.diagnostics.model_health \
+  --output devtools/diagnostics/artifacts/monitor_01 \
+  log logs/model_D_65k.csv --window 50
+```
+
+For Model B's consolidated history use `logs/model_b/current_model_b_training_history.csv`. This is a point-in-time scan, not a daemon. It never opens the current model. Re-run with a fresh output path. Prefer distinct logs per phase. A historical step number is not a model identity.
+
+Compare consecutive windows of updates. CE is weighted by supervised tokens. Throughput is total supervised tokens divided by the sum of reciprocal logged step rates, not wall-clock throughput including all interruptions. Read the flags before interpreting a graph: unfinished lines are ignored, invalid rows are flagged, last valid duplicate wins, and a gap or counter reset truncates the history to the contiguous suffix. The simple CE increase, 3× gradient spike and 20% rate drop flags are prompts to investigate, not automatic stop rules. Check held-out validation and source composition first. If present, sibling `.sources.csv` and `.gpu_memory.csv` provide interval source weights/losses and sampled phase extrema; these sidecars may lag the CSV. Memory samples are not allocator peaks.
+
+## 2. Examine an inactive native snapshot
+
+**Do not use the current trainer directory, its rotating `.previous`, or a path used by another writer.** Use separately published immutable snapshots or a completed inactive run. `--frozen` is your explicit confirmation, not a command to pause training. Lock and process checks are additional best-effort safeguards. No snapshots are copied, no optimizer is loaded and no GPU is needed. Set `SNAP` and optionally `BASE` to your own immutable paths. Examples use shell variables, not literal directory names.
+
+```sh
+MINI_LLM_BACKEND=numpy OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=1 \
+  nice -n 15 .venv/bin/python -B -m devtools.diagnostics.model_health \
+  --output devtools/diagnostics/artifacts/weights_01 \
+  snapshot "$SNAP" --frozen --baseline "$BASE" --spectra
+```
+
+Omit `--baseline` for a single checkpoint. Baseline config, tokenizer bytes, tensor names and shapes must match. Verify lineage yourself. Static inspection streams compute tensors, not optimizer masters. Vocabulary metrics use uniform row weights, not corpus frequencies. Distinguish absolute centroid norm from `common_energy`: the latter can fall just because centered variance increases. `directional_pr` uses normalized rows, `centered_pr` uses the centered covariance. Missing ratios are undefined, not zero. `--spectra` adds exact smaller-Gram eigenanalysis for other 2D tensors, potentially expensive across all layers. Packed matrices are measured as stored, not as independent logical projections.
+
+For baseline W and displacement D, `relative_change` is ||D||/||W||, `radial` is <D,W>/||W||² and `orthogonal` is ||D − radial W||/||W||. These are endpoint changes. Even for consecutive steps they include rounding; they do not recover momentum, decay or Newton–Schulz contributions.
+
+## 3. Attribute behavior on a fixed probe
+
+Prepare `probe.txt` as **one** short held-out UTF-8 document. Alternatively pass `--tokens probe.npy` with unpadded integer IDs of shape `[batch, length]`, one document per row, no implicit BOS/EOS. Use 2–513 IDs per row (within context plus one) and at most 2,048 total IDs. All adjacent pairs are supervised. The tokenizer and exact ID hashes are recorded. No text is included in the report.
+
+```sh
+MINI_LLM_BACKEND=numpy OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=1 \
+  nice -n 15 .venv/bin/python -B -m devtools.diagnostics.model_health \
+  --output devtools/diagnostics/artifacts/probe_01 \
+  snapshot "$SNAP" --frozen --text probe.txt --details --gradients \
+  --ablate 0.attention --ablate 0.ffn --ablate 0.attention+0.ffn
+```
+
+The functional path restores the full fixed-depth model in FP32. Ensure sufficient free host RAM (Model D weights alone ~2.7 GiB, gradients approximately as much again, plus caches, logits and temporaries). Start with 32–64 tokens and no gradients. Model B summary attention needs a completed block and a later query. This is not a long-context test. Avoid resource contention with training.
+
+- `branches`: consecutive native pre-norm residuals give each branch's delta, input ratio, global residual cosine, preceding-delta cosine and token RMS p99. These are not attention probabilities.
+- `--details`: per-head entropy in nats, mean exp(entropy), eligible keys, peak and first-eligible mass, mean query-to-key distance and coverage. Pooled distances use summary ends; sparse distances use original positions. Statistics exclude empty attention sets. The diagnostic reconstructs probabilities and checks the context against the native FP32 output. A missing global branch or zero coverage means not exercised, not broken.
+- `feed_forward`: recompute SwiGLU from normalized inputs. Count sigmoid factors below .01 or above .99; high positive sigmoid does **not** imply a zero SiLU derivative. Neuron participation and top 1% share use mean squared hidden activations before the down projection. Zeros apply only to this sample. Model D `convolution` measures active tanh gate moments and |gate| > .99 by lag, not temporal-weighted output importance.
+- `--gradients`: CE backward on this probe only. Ratios are not optimizer steps. No parameter updates occur.
+- `--ablate`: use a zero-based component name from `branches` or an active `heads` row. B/D: `0.ffn`, `0.attention`, `0.attention.0`; B pooled: `0.attention.global.0`; D also `0.conv`, `0.ffn_a`. A head is muted before output projection, a whole branch after it. Use distinct nonoverlapping components in combinations. Up to eight trials, one extra forward per trial. Positive `delta_ce` means removal hurt this sample. For A, B and A+B supplied together, `interaction_ce = delta(A+B) - delta(A) - delta(B)`. Non-additivity can arise from downstream nonlinearities; it is not proof of redundancy. Repeat on independent documents and lengths before acting.
+
+## 4. Compare a sequence of saved reports
+
+```sh
+.venv/bin/python -m devtools.diagnostics.model_health \
+  --output devtools/diagnostics/artifacts/trend_01 timeline \
+  devtools/diagnostics/artifacts/probe_01/report.json \
+  devtools/diagnostics/artifacts/probe_02/report.json
+```
+
+Choose one lineage in increasing step order. The reader checks reported architecture, tensor inventory, tokenizer and probe identity. It cannot prove a common ancestor, unchanged runtime or matching data schedule. Use identical options. The timeline charts vocabulary and prediction trends and ranks consecutive component changes by absolute delta **within each metric**. Coverage changes are flagged. Inspect the source reports for details. No model is loaded.
+
+## Validation
+
+```sh
+MINI_LLM_BACKEND=numpy OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+  .venv/bin/python -B -m pytest -q tests/test_model_health.py tests/test_model_timeline.py
+```

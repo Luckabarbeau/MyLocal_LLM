@@ -1,12 +1,16 @@
 """Construct plot data and validated, non-executing research proposals."""
+import json
 import math
+from pathlib import Path
 
 from .lab_notes import note
 from .lab_samples import DEFAULT_EXAMPLES
 from .lab_studies import DEFAULTS, STUDIES, validate
 
-EXTRA_COMMANDS = {'plot': 5, 'design': 3}
-EXTRA_HELP = '''plot R1 TABLE X Y — scatter, use row for zero-based x. Included in the draft report.
+ROOT = Path(__file__).resolve().parents[2]
+EXTRA_COMMANDS = {'plot': 5, 'design': 3, 'load': 2, 'checkpoints': 1, 'weights': 1, 'weightstats': 2}
+EXTRA_HELP = '''weights — list parameter names in the currently loaded verified RAM snapshot (max 128 shown).\nweightstats TENSOR_NAME — exact streaming BF16/FP32 descriptive stats for one named parameter, no full model allocation.\ncheckpoints — list published checkpoint names and saved steps under the repository checkpoints/ directory. For a latest-checkpoint request, inspect this list and choose the matching model's highest saved step.
+load MODEL_NAME — load the latest published checkpoint at checkpoints/MODEL_NAME into a private read-only RAM snapshot. The actual checkpoint step is verified after copy. No optimizer state is loaded. load R1 remains available for a checkpoint pinned by report R1.\nplot R1 TABLE X Y — scatter, use row for zero-based x. Included in the draft report.\ndesign STUDY default
 design STUDY default — propose a CPU study for human review. Replace default with ordered comma-separated integers for: ''' + '; '.join(
     name + ' ' + (','.join(fields) or 'default') for name, (_, fields, _) in STUDIES.items()) + '''.
 For a notebook or scientific report, use queries and plots, then finish with action="" and include hypothesis, controls and unresolved as additional JSON strings. The answer is the interpretation. A draft is automatic; only the user can save, publish or approve a study. Never infer independence from matching keys. Do not use row-level resampling on correlated layers or tokens.'''
@@ -26,8 +30,47 @@ DESIGNS = {
                    'Compare exact interventions with estimates and independent validation; check reconstruction error.')}
 
 
-def extra_query(reports, command, cancelled):
+def extra_query(reports, command, cancelled, *, ram_root=None, ram_source=None):
     op, *args = command.split()
+    if op == 'checkpoints':
+        root = (ROOT / 'checkpoints').resolve(strict=True)
+        found = []
+        for entry in sorted(root.iterdir(), key=lambda item: item.name):
+            if (entry.is_symlink() or not entry.is_dir() or entry.name.endswith('.previous')
+                    or '.pending-' in entry.name):
+                continue
+            try:
+                state = json.loads((entry / 'training_state.json').read_text())
+            except (OSError, ValueError):
+                continue
+            found.append(dict(name=entry.name, step=state.get('step')))
+        return dict(checkpoints=found[:128], truncated=len(found) > 128)
+    if op in ('weights', 'weightstats'):
+        if not ram_root or not ram_source:
+            raise ValueError('Load the checkpoint into private RAM first.')
+        from .lab_agent_weights import inventory, statistics
+        if op == 'weights':
+            return inventory(ram_root, ram_source)
+        return statistics(ram_root, ram_source, args[0], cancelled)
+    if op == 'load':
+        ref = args[0]
+        root = (ROOT / 'checkpoints').resolve(strict=True)
+        if ref in reports:
+            report = reports[ref]['report']
+            source = report.get('checkpoint')
+            if not isinstance(source, str):
+                raise ValueError('Pinned report has no native checkpoint identity.')
+            candidate = Path(source).resolve(strict=True)
+        else:
+            if not ref or ref in ('.', '..') or Path(ref).name != ref:
+                raise ValueError('Checkpoint name must be a single directory name.')
+            candidate = (root / ref).resolve(strict=True)
+        if (not candidate.is_dir() or candidate.name.endswith('.previous') or '.pending-' in candidate.name
+                or not candidate.is_relative_to(root)):
+            raise ValueError('Only a published checkpoint inside repository checkpoints/ can be loaded.')
+        return dict(load_checkpoint=ref, published_checkpoint=candidate.name,
+                    report_step=reports[ref]['report'].get('step') if ref in reports else None,
+                    note='Request a private read-only RAM copy; the current published step is verified after loading. Optimizer state is excluded.')
     if op == 'design':
         study, spec = args
         if study not in STUDIES:

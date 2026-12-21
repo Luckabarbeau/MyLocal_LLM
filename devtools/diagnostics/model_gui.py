@@ -52,7 +52,10 @@ QTabBar::tab:selected {border-bottom-color:#008579;color:#00766a}
 QDockWidget {background:#f2f5fa} QDockWidget::title {padding:9px;background:#e1ebf1}
 #chatModes, #chatModes::pane, #chatModes QTabBar::tab {background:#f2f5fa}
 #chatModes QTabBar::tab:selected {background:white}
-#chatModes QLabel, #chatModes QCheckBox {background:#f2f5fa;color:#193247}
+#chatModes QLabel, #chatModes QCheckBox {background:transparent;color:#193247}
+#chatModes QLabel#hint {color:#50687b;font-size:12px}
+#chatModes QPushButton {padding:4px 9px}
+#chatModes QPlainTextEdit:focus {border:1px solid #008579}
 #chatModes QPlainTextEdit, #chatModes QLineEdit, #chatModes QSpinBox, #chatModes QDoubleSpinBox {
     background-color:white;color:#112838;selection-background-color:#00675f;selection-color:white;
     placeholder-text-color:#526779;
@@ -585,6 +588,7 @@ class Lab(QMainWindow):
         modes.setObjectName('chatModes')
         modes.addTab(self.prompt_panel, 'Checkpoint')
         modes.addTab(self.chat, 'Local server')
+        modes.setCurrentWidget(self.chat)
         self.dock.setWidget(modes)
         self.dock.setMinimumWidth(330)
         self.dock.visibilityChanged.connect(self.chat_visibility)
@@ -783,6 +787,9 @@ class Lab(QMainWindow):
             self.restore_rail = not self.rail.isHidden() and self.width() < 1410
             if self.restore_rail:
                 self.rail.hide()
+            if not self.dock.isFloating() and not getattr(self, 'chat_sized', False):
+                self.resizeDocks([self.dock], [min(520, max(350, self.width()//3))], Qt.Horizontal)
+                self.chat_sized = True
         elif getattr(self, 'restore_rail', False):
             self.rail.show()
 
@@ -943,6 +950,7 @@ class Lab(QMainWindow):
         for (title, value), (name, v) in zip(self.cards, cards):
             title.setText(name.upper())
             value.setText(display(v))
+            value.setStyleSheet('font-size: 17px' if len(value.text()) >= 10 else '')
             value.setToolTip(f'{name}: {v}' if v is not None else 'Not measured')
             title.setToolTip(name)
         self.pages.setCurrentIndex(1)
@@ -1065,7 +1073,7 @@ class Lab(QMainWindow):
     def refresh_ram(self):
         self.capture_ram(self.ram_source)
 
-    def capture_ram(self, source, ready=None, expected=None, *, baseline=False):
+    def capture_ram(self, source, ready=None, expected=None, *, baseline=False, failed=None):
         if self.ram_worker:
             return
         try:
@@ -1075,6 +1083,7 @@ class Lab(QMainWindow):
             return
         self.pending_source = str(Path(source).resolve())
         self.pending_ready, self.pending_step, self.pending_base = ready, expected, baseline
+        self.pending_failed = failed
         self.ram_add.setEnabled(False)
         self.ram_refresh.setEnabled(False)
         self.ram_release.setText('Cancel request')
@@ -1103,6 +1112,7 @@ class Lab(QMainWindow):
             return
         self.ram_worker = None
         ready, self.pending_ready = self.pending_ready, None
+        failed, self.pending_failed = self.pending_failed, None
         error = ''
         try:
             if code:
@@ -1125,14 +1135,17 @@ class Lab(QMainWindow):
                 self.ram_source = self.pending_source
                 self.ram_path, self.ram_state, self.ram_meta = path, state, meta
                 self.bench.ram_path = Path(self.ram_source)
-        except (ValueError, KeyError, OSError) as exc:
+        except (ValueError, KeyError, OSError, MemoryError) as exc:
             error = str(exc).splitlines()[-1]
             self.pending_dir.cleanup()
         self.describe_ram()
         self.busy()
         if error:
             self.prompt_panel.status.setText('RAM capture failed · previous selection retained')
-            QMessageBox.warning(self, 'Checkpoint unavailable', error)
+            if failed:
+                failed(error)
+            else:
+                QMessageBox.warning(self, 'Checkpoint unavailable', error)
         elif ready:
             ready(path)
 

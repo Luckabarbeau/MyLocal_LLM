@@ -5,13 +5,14 @@ import os
 from pathlib import Path
 import sys
 
-from PySide6.QtCore import QProcess, QProcessEnvironment, QThread, Qt, QUrl, Slot
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtCore import QElapsedTimer, QProcess, QProcessEnvironment, QThread, QTimer, Qt, QUrl, Slot
+from PySide6.QtGui import QKeySequence, QShortcut, QTextCursor
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkProxy, QNetworkRequest
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
     QDoubleSpinBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
     QFrame, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter, QTableView, QVBoxLayout, QWidget)
 
+from .lab_chat_widgets import Composer, Transcript, read_answer
 from .lab_widgets import Records, Trace, label
 from .lab_notes import note
 
@@ -322,19 +323,23 @@ class ReportQuery(QThread):
         super().__init__(parent)
         self.command, self.question = command, question
         self.reports = parent.private.reports
+        lab = parent.agent.lab
+        self.ram_root = str(lab.ram_path) if lab.ram_path else None
+        self.ram_source = getattr(lab, 'ram_source', None)
         self.result = None
 
     def run(self):
         from .lab_agent_tools import query
         try:
-            result = query(self.reports, self.command, self.isInterruptionRequested)
+            result = query(self.reports, self.command, self.isInterruptionRequested,
+                           ram_root=self.ram_root, ram_source=self.ram_source)
             json.dumps(result, allow_nan=False)
             self.result = result
         except InterruptedError:
             return
         except KeyError:
             self.result = {'error': 'Unknown pin or table. Use find to check names.'}
-        except (ValueError, ArithmeticError, TypeError, AttributeError) as exc:
+        except (OSError, ValueError, ArithmeticError, TypeError, AttributeError) as exc:
             self.result = {'error': str(exc)[:180]}
 
 
@@ -351,33 +356,53 @@ class Chat(QWidget):
         self.messages = []
         outer = QVBoxLayout(self)
         layout = panel(outer)
-        layout.addWidget(caption('Local server', 'section'))
+        outer.setContentsMargins(6, 6, 6, 6)
+        layout.setSpacing(5)
+        header = QHBoxLayout()
+        self.server_name = caption('Local server', 'section')
+        self.server_name.setTextFormat(Qt.PlainText)
+        self.server_name.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        header.addWidget(self.server_name, 1)
+        self.settings_btn = QPushButton('Server settings')
+        self.settings_btn.setCheckable(True)
+        self.settings_btn.setChecked(True)
+        header.addWidget(self.settings_btn)
+        layout.addLayout(header)
+        self.server_settings = QWidget()
+        settings = QVBoxLayout(self.server_settings)
+        settings.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.server_settings)
+        self.settings_btn.toggled.connect(self.server_settings.setVisible)
         self.port = QSpinBox()
         self.port.setRange(1, 65535)
-        self.port.setValue(8000)
+        self.port.setValue(8095)
         server = QHBoxLayout()
         server.addWidget(caption('127.0.0.1 · &Port', buddy=self.port))
         server.addWidget(self.port)
         self.connect_btn = action('Connect', self.discover)
         server.addWidget(self.connect_btn)
-        layout.addLayout(server)
+        settings.addLayout(server)
         self.model = QComboBox()
         flexible(self.model)
         self.model.setPlaceholderText('Connect to list models')
         self.model.model().rowsInserted.connect(self.select_first_model)
-        layout.addWidget(caption('&Model', buddy=self.model))
-        layout.addWidget(self.model)
-        self.assist = QCheckBox('Lab agent · share sampled results')
+        self.model.setAccessibleName('Local server model')
+        settings.addWidget(self.model)
+        options = QHBoxLayout()
+        layout.addLayout(options)
+        self.assist = QCheckBox('Lab agent')
+        self.assist.setToolTip('Share sampled results and request reviewed actions. Switching modes clears this chat.')
         self.assist.setVisible(agent is not None)
         self.assist.toggled.connect(self.clear)
-        layout.addWidget(self.assist)
-        self.background = QCheckBox('Private exploration · up to 6 requests')
+        options.addWidget(self.assist)
+        self.background = QCheckBox('Private exploration')
         self.background.setToolTip('Explore pinned samples and request full-table statistics, rankings, correlations and matched comparisons. Clear releases pins.')
         self.background.hide()
         self.background.toggled.connect(self.clear)
         self.assist.toggled.connect(self.background.setVisible)
         self.assist.toggled.connect(self.reset_background)
-        layout.addWidget(self.background)
+        options.addWidget(self.background)
+        options.addStretch()
         self.private = None
         self.pin_btn = action('Pin current report', self.pin_report)
         self.pin_btn.hide()
@@ -392,35 +417,68 @@ class Chat(QWidget):
         self.review_btn = action('Review proposed CPU study…', self.review_plan)
         self.review_btn.hide()
         layout.addWidget(self.review_btn)
-        notice = caption('Servers may forward messages. Agent mode shares labels and samples. Private exploration also shares query results. Switching modes clears chat.')
-        notice.setWordWrap(True)
-        layout.addWidget(notice)
+        self.notice = caption('', 'hint')
+        self.notice.setWordWrap(True)
+        layout.addWidget(self.notice)
         layout = panel(outer)
         outer.setStretch(1, 1)
+        layout.setSpacing(5)
+        toolbar = QHBoxLayout()
         self.state = caption('Conversation', 'section')
-        layout.addWidget(self.state)
-        self.history = QPlainTextEdit()
-        self.history.setReadOnly(True)
-        self.history.setAccessibleName('Server conversation')
+        self.state.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        toolbar.addWidget(self.state, 1)
+        self.copy_btn = action('Copy', self.copy_latest)
+        self.copy_btn.setToolTip('Copy the last complete answer as Markdown')
+        self.read_btn = action('Expand', self.read_latest)
+        self.read_btn.setToolTip('Open the latest answer in a larger reading window')
+        toolbar.addWidget(self.copy_btn)
+        toolbar.addWidget(self.read_btn)
+        self.elapsed = QElapsedTimer()
+        self.clock = QTimer(self)
+        self.clock.setInterval(1000)
+        self.clock.timeout.connect(self.update_elapsed)
+        self.activity = caption('● Working', 'section')
+        self.activity.setAccessibleName('Chat request in progress')
+        self.activity.setToolTip('The local model or a lab tool is still working on this request.')
+        self.activity.hide()
+        toolbar.addWidget(self.activity)
+        self.duration = caption('', 'hint')
+        toolbar.addWidget(self.duration)
+        layout.addLayout(toolbar)
+        self.history = Transcript()
         layout.addWidget(self.history, 1)
         self.apply_btn = action('Apply', self.apply_action)
         self.apply_btn.hide()
         layout.addWidget(self.apply_btn)
-        self.prompt = QLineEdit()
-        self.prompt.setPlaceholderText('Message the selected model…')
+        self.prompt = Composer()
         self.prompt.returnPressed.connect(self.send)
-        layout.addWidget(caption('M&essage · Enter to send', buddy=self.prompt))
+        layout.addWidget(caption('Enter to send   ·   Shift+Enter for a new line', 'hint'))
         layout.addWidget(self.prompt)
         row = QHBoxLayout()
         self.clear_btn = action('Clear', self.clear)
         self.send_btn = action('Send', self.send, True)
         self.stop_btn = action('Stop', self.stop)
-        for btn in (self.clear_btn, self.stop_btn, self.send_btn):
-            row.addWidget(btn)
+        row.addWidget(self.clear_btn)
+        row.addStretch()
+        row.addWidget(self.stop_btn)
+        row.addWidget(self.send_btn)
         layout.addLayout(row)
         self.port.valueChanged.connect(self.model.clear)
         self.model.currentIndexChanged.connect(self.clear)
         self.controls()
+
+    def read_latest(self):
+        if self.messages:
+            read_answer(self, self.model.currentText(), self.messages[-1]['content'])
+
+    def copy_latest(self):
+        from PySide6.QtWidgets import QApplication
+        if self.messages:
+            QApplication.clipboard().setText(self.messages[-1]['content'])
+
+    def update_elapsed(self):
+        elapsed = self.elapsed.elapsed() // 1000
+        self.duration.setText(f'{elapsed//60}:{elapsed%60:02}')
 
     def open_notebook(self):
         from .lab_agent_notebook import Notebook
@@ -450,7 +508,8 @@ class Chat(QWidget):
             return False
         report = self.private.reports[key]['report']
         self.history.appendPlainText(f"Pinned {key} · {report['kind']} · step {report.get('step', '—')}")
-        self.pin_btn.setText(f'Pin current report · {len(self.private.reports)}/4 pinned')
+        self.pin_btn.setText(f'Pin report · {len(self.private.reports)}/4')
+        self.pin_btn.setToolTip('\n'.join(f"{k} · {v['report']['kind']} · step {v['report'].get('step', '—')}" for k,v in self.private.reports.items()))
         return True
 
     def select_first_model(self):
@@ -459,6 +518,27 @@ class Chat(QWidget):
 
     def controls(self):
         busy = self.reply is not None or self.query_worker is not None
+        name = self.model.currentText() or 'Local server'
+        self.server_name.setText(name)
+        self.server_name.setToolTip(f'{name} · 127.0.0.1:{self.port.value()}')
+        self.copy_btn.setEnabled(bool(self.messages))
+        self.read_btn.setEnabled(bool(self.messages))
+        self.copy_btn.setVisible(not busy)
+        self.read_btn.setVisible(not busy)
+        self.activity.setVisible(busy)
+        self.duration.setVisible(busy)
+        if busy and not self.clock.isActive():
+            self.elapsed.start()
+            self.update_elapsed()
+            self.clock.start()
+        elif not busy:
+            self.clock.stop()
+        if self.background.isChecked():
+            self.notice.setText('Shares samples and tool results with the server. No request limit · Stop anytime.')
+        elif self.assist.isChecked():
+            self.notice.setText('Shares view labels and samples. Review each action. Switching modes clears chat.')
+        else:
+            self.notice.setText('No report attached. Servers may forward messages. Switching modes clears chat.')
         self.assist.setEnabled(not busy)
         self.background.setEnabled(not busy)
         self.pin_btn.setEnabled(not busy)
@@ -484,6 +564,7 @@ class Chat(QWidget):
         self.draft = self.attachment = self.plan = None
         self.review_btn.hide()
         self.pin_btn.setText('Pin current report')
+        self.pin_btn.setToolTip('Pin the displayed report for independent exploration')
         self.pending_action = self.observation = None
         self.apply_btn.hide()
         self.messages.clear()
@@ -508,14 +589,15 @@ class Chat(QWidget):
         self.cancelled = False
         self.pending_action = None
         self.apply_btn.hide()
-        self.history.appendPlainText(f'You\n{value}\n')
+        self.history.message('You', value)
         self.prompt.clear()
         self.start('chat/completions', value)
 
     def start(self, endpoint, value=None):
         request = QNetworkRequest(QUrl(f'http://127.0.0.1:{self.port.value()}/v1/{endpoint}'))
         request.setAttribute(QNetworkRequest.RedirectPolicyAttribute, QNetworkRequest.ManualRedirectPolicy)
-        request.setTransferTimeout(120000)
+        # A non-streaming reasoning model may send no bytes until generation ends.
+        request.setTransferTimeout(120000 if value is None else 0)
         key = os.getenv('MYLOCAL_LLM_API_KEY')
         if key and self.port.value() == 8000:
             request.setRawHeader(b'Authorization', ('Bearer '+key).encode())
@@ -523,24 +605,32 @@ class Chat(QWidget):
             self.reply = self.network.get(request)
         else:
             request.setHeader(QNetworkRequest.ContentTypeHeader, 'application/json')
-            payload = dict(model=self.model.currentText(), max_tokens=192, stream=False,
-                           messages=self.messages[-16:]+[dict(role='user', content=value)])
+            payload = dict(model=self.model.currentText(), stream=False,
+                           messages=self.messages+[dict(role='user', content=value)])
             if self.assist.isChecked():
-                from .lab_agent import INSTRUCTIONS, PRIVATE_INSTRUCTIONS
+                from .lab_agent import INSTRUCTIONS, PRIVATE_INSTRUCTIONS, NATIVE_INSTRUCTIONS, QUERY_TOOL
                 private = self.private if self.background.isChecked() else None
                 self.observation = (private or self.agent).observe()
                 content = dict(question=value, observation=self.observation[0])
+                instructions = INSTRUCTIONS
                 if private:
-                    content['previous_views'] = private.steps
+                    instructions = PRIVATE_INSTRUCTIONS
+                    if private.native:
+                        instructions = NATIVE_INSTRUCTIONS
+                        payload['tools'] = [QUERY_TOOL]
+                    if not private.exchange:
+                        content['previous_views'] = private.steps
                     if self.attachment:
                         content['prior_notebook_text_not_verified_evidence'] = self.attachment
-                payload['messages'].insert(0, dict(role='system', content=PRIVATE_INSTRUCTIONS if private else INSTRUCTIONS))
+                payload['messages'].insert(0, dict(role='system', content=instructions))
                 payload['messages'][-1]['content'] = json.dumps(content)
-                payload['max_tokens'] = 768
+                if private:
+                    payload['messages'].extend(private.exchange)
+
             self.reply = self.network.post(request, json.dumps(payload).encode())
         self.controls()
         if value and self.private:
-            self.state.setText(f'Exploring {self.private.current} · request {len(self.private.steps)+1}/{self.private.limit}')
+            self.state.setText(f'Exploring {self.private.current} · request {len(self.private.steps)+1}')
         # A closure capturing self can destroy the manager during reply deletion.
         self.pending_message = value
         self.reply.finished.connect(self.finished)
@@ -555,7 +645,14 @@ class Chat(QWidget):
             self.controls()
             return
         try:
-            if reply.attribute(QNetworkRequest.HttpStatusCodeAttribute) != 200:
+            status = reply.attribute(QNetworkRequest.HttpStatusCodeAttribute)
+            if status != 200:
+                if (value and self.private and self.private.native and not self.private.exchange
+                        and status in (400, 422) and b'tool' in bytes(reply.readAll()).lower()):
+                    self.private.native = False
+                    self.history.appendPlainText('Server rejected tools · using JSON actions instead.')
+                    self.start('chat/completions', value)
+                    return
                 raise ValueError(reply.errorString())
             body = json.loads(bytes(reply.readAll()))
             if value is None:
@@ -563,28 +660,42 @@ class Chat(QWidget):
                 if not ids:
                     raise ValueError('No models available')
                 self.model.addItems(ids)
+                self.settings_btn.setChecked(False)
             else:
-                answer = body['choices'][0]['message']['content']
-                if not isinstance(answer, str):
-                    raise ValueError('Expected a text response')
+                choice = body['choices'][0]
+                answer = choice['message'].get('content')
+                finish = choice.get('finish_reason')
+                calls = choice['message'].get('tool_calls')
+                if calls and finish in ('tool_calls', 'stop', None):
+                    if not self.private or not self.private.native:
+                        raise ValueError('Unexpected tool call outside private exploration.')
+                    self.private.accept_calls(calls)
+                    self.advance_private(value)
+                    return
+                if finish not in (None, 'stop') or not isinstance(answer, str) or not answer.strip():
+                    if isinstance(answer, str) and answer.strip():
+                        self.history.appendPlainText(f'Partial response · {self.model.currentText()}\n{answer}\n')
+                    usage = body.get('usage') or {}
+                    reasoning = (usage.get('completion_tokens_details') or {}).get('reasoning_tokens')
+                    detail = f' · {reasoning} reasoning tokens' if reasoning is not None else ''
+                    reason = 'server length limit' if finish == 'length' else (finish or 'no final text')
+                    raise ValueError(f'Incomplete server answer ({reason}{detail}). No action taken.')
                 if self.assist.isChecked():
                     from .lab_agent import proposal
-                    from .lab_agent_tools import valid
-                    tools = bool(self.private and self.observation[0]['remaining_requests'])
                     raw = answer
-                    answer, self.pending_action = proposal(raw, self.observation[1], tools=tools)
+                    try:
+                        answer, self.pending_action = proposal(raw, self.observation[1], tools=self.private is not None)
+                    except ValueError as exc:
+                        if not self.private or str(exc) in self.private.rejected:
+                            raise
+                        self.private.rejected.add(str(exc))
+                        self.history.appendPlainText(f'Lab rejected · {exc}')
+                        self.private.exchange.append(dict(role='user', content=json.dumps(dict(error=str(exc), retry='Use lab_query or give a final answer.'))))
+                        self.start('chat/completions', value)
+                        return
                     if self.private and self.pending_action:
                         move, self.pending_action = self.pending_action, None
-                        self.history.appendPlainText(f'Exploring · {self.private.current} → {move}')
-                        if valid(move):
-                            self.query_worker = ReportQuery(self, move, value)
-                            self.query_worker.finished.connect(self.query_finished)
-                            self.controls()
-                            self.state.setText('Computing from pinned results…')
-                            self.query_worker.start()
-                            return
-                        self.private.navigate(self.observation, move)
-                        self.start('chat/completions', value)
+                        self.advance_private(value, move)
                         return
                     if self.pending_action:
                         self.history.appendPlainText('Proposed · ' + self.pending_action)
@@ -597,7 +708,7 @@ class Chat(QWidget):
                     self.attachment = None
                     self.history.appendPlainText('Draft ready · Notebook → Save copy or Publish HTML')
                 self.messages.extend([dict(role='user', content=value), dict(role='assistant', content=answer)])
-                self.history.appendPlainText(f'{self.model.currentText()}\n{answer}\n')
+                self.history.message(self.model.currentText(), answer, assistant=True)
         except (KeyError, IndexError, TypeError, ValueError) as error:
             self.history.appendPlainText(f'Request failed: {error}')
             self.prompt.setText(value or '')
@@ -605,24 +716,91 @@ class Chat(QWidget):
         if not self.private:
             self.prompt.setFocus()
 
+    def advance_private(self, question, move=None):
+        from .lab_agent_tools import valid
+        space = self.private
+        while move or space.pending_calls:
+            self.observation = space.observe()
+            if not move:
+                try:
+                    move = space.next_action(self.observation[1])
+                except ValueError as exc:
+                    if str(exc) in space.rejected:
+                        self.history.appendPlainText(f'Repeated invalid call · {exc}')
+                        self.prompt.setText(question)
+                        self.controls()
+                        return
+                    space.rejected.add(str(exc))
+                    self.history.appendPlainText(f'Lab rejected · {exc}')
+                    space.respond(dict(error=str(exc), retry='Correct the command syntax or give a final answer.'))
+                    continue
+            self.history.appendPlainText(f'Exploring · {space.current} → {move}')
+            if valid(move):
+                self.query_worker = ReportQuery(self, move, question)
+                self.query_worker.finished.connect(self.query_finished)
+                self.controls()
+                self.state.setText('Computing from pinned results…')
+                self.query_worker.start()
+                return
+            space.navigate(self.observation, move)
+            if space.pending_calls:
+                space.respond(space.observe()[0])
+            move = None
+        self.start('chat/completions', question)
+
     @Slot()
     def query_finished(self):
         worker, self.query_worker = self.query_worker, None
+        command, question, result = worker.command, worker.question, worker.result
         worker.deleteLater()
-        if self.cancelled or worker.result is None:
+        if self.cancelled or result is None:
             self.history.appendPlainText('Stopped.')
             self.controls()
             return
-        self.private.record_result(worker.command, worker.result)
-        if 'plan' in worker.result:
-            self.plan = worker.result['plan']
+        if 'load_checkpoint' in result:
+            ref = result['load_checkpoint']
+            if ref in self.private.reports:
+                source = self.private.reports[ref]['report'].get('checkpoint')
+            else:
+                source = str(ROOT / 'checkpoints' / result['published_checkpoint'])
+            if not source:
+                result = {'error': 'Pinned report has no checkpoint source.'}
+            else:
+                self.state.setText(f"Loading published {result['published_checkpoint']} as read-only RAM…")
+                def loaded(path):
+                    loaded_result = dict(result, loaded=True,
+                                         loaded_step=self.agent.lab.ram_state['step'],
+                                         optimizer_state='not copied')
+                    self.finish_private_query(command, question, loaded_result)
+                def failed(error):
+                    self.finish_private_query(command, question, {'error': f'Checkpoint RAM load failed: {error}'})
+                self.agent.lab.capture_ram(source, loaded, failed=failed)
+                return
+        if 'plan' in result:
+            self.plan = result['plan']
             self.review_btn.show()
-        if 'plot' in worker.result:
-            plot = worker.result['plot']
+        if 'plot' in result:
+            plot = result['plot']
             self.history.appendPlainText(f"Plot ready · {plot['y']} vs {plot['x']} · {len(plot['points'])}/{plot['total']} points · Publish HTML to view")
         else:
-            self.history.appendPlainText('Lab result · ' + json.dumps(worker.result, ensure_ascii=False))
-        self.start('chat/completions', worker.question)
+            summary = [f'{k}: {result[k]}' for k in ('error', 'unavailable', 'load_checkpoint', 'n', 'total', 'excluded', 'mean', 'pearson', 'p_value', 'split_row') if k in result]
+            for key in ('groups', 'ranked', 'rows', 'tables'):
+                if isinstance(result.get(key), list):
+                    summary.append(f'{len(result[key])} {key}')
+            if 'plan' in result:
+                summary.append(result['plan']['study'] + ' study ready for review')
+            if 'loaded_step' in result:
+                summary.append(f"loaded read-only RAM at step {result['loaded_step']}")
+            self.history.appendPlainText('Lab result · ' + (' · '.join(summary) or 'Recorded in notebook draft'))
+        self.finish_private_query(command, question, result)
+
+    def finish_private_query(self, command, question, result):
+        self.private.record_result(command, result)
+        if self.private.pending_calls:
+            self.private.respond(result)
+        elif self.private.exchange:
+            self.private.exchange.append(dict(role='user', content=json.dumps(self.private.steps[-1])))
+        self.advance_private(question)
 
     def stop(self):
         if self.query_worker is not None:

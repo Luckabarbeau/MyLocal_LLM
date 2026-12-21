@@ -207,6 +207,21 @@ def test_shared_ram(app, tmp_path, monkeypatch):
         w.close()
 
 
+def test_private_server_tool_wrapper():
+    from devtools.diagnostics.lab_agent import proposal
+    command = 'group R1 branches input_rms operator'
+    wrapper = ('<tool_call>\n<function=group>\n<arguments>{"action": "' + command +
+               '"}</arguments>\n</function>\n</tool_call>')
+    assert proposal(wrapper, {}, tools=True) == ('', command)
+    assert proposal(json.dumps({'action': command}), {}, tools=True) == ('', command)
+    with pytest.raises(ValueError):
+        proposal(wrapper, {})
+    for bad in (wrapper.replace('function=group', 'function=rank'), wrapper + wrapper,
+                wrapper.replace(command, 'shell ls'), wrapper.replace('{', 'not json')):
+        with pytest.raises(ValueError):
+            proposal(bad, {}, tools=True)
+
+
 def test_local_agent(app, tmp_path, monkeypatch):
     from devtools.diagnostics.lab_agent import proposal
     monkeypatch.setattr(gui, 'LIBRARY', tmp_path/'reports')
@@ -224,9 +239,19 @@ def test_local_agent(app, tmp_path, monkeypatch):
             self.send_response(200)
             self.end_headers()
             moves = ['table tensors', 'open R1', 'table branches', 'chart tensors rms',
+                     'columns R1 branches', 'find R1 rms',
                      'compare R1 R2 branches input_rms component', 'stats R1 branches input_rms', '',
                      'plot R1 branches row input_rms', 'design causal 0,3,42', '']
-            answer = json.dumps(dict(answer='Check tensor scales.', action=moves[len(seen)-1]))
+            if len(seen) == 10:
+                calls = [dict(type='function', id=f'call_{i}', function=dict(name='lab_query', arguments=json.dumps(dict(action=cmd))))
+                         for i, cmd in enumerate(['shell ls', *moves[9:11]])]
+                choice = dict(finish_reason='tool_calls', message=dict(content=None, tool_calls=calls, reasoning_content='not for history'))
+                self.wfile.write(json.dumps(dict(choices=[choice])).encode())
+                return
+            move = moves[len(seen)-1] if len(seen) < 10 else ''
+            answer = json.dumps(dict(answer='Check tensor scales.', action=move))
+            if move.startswith('stats '):
+                answer = '<tool_call><function=stats><arguments>' + json.dumps({'action':move}) + '</arguments></function></tool_call>'
             self.wfile.write(json.dumps(dict(choices=[dict(message=dict(content=answer))])).encode())
     with HTTPServer(('127.0.0.1', 0), Handler) as server:
         thread = Thread(target=server.serve_forever, daemon=True)
@@ -262,12 +287,16 @@ def test_local_agent(app, tmp_path, monkeypatch):
             chat.prompt.setText('Compare my reports')
             chat.send()
             wait(app, lambda: chat.reply is None and chat.query_worker is None)
-            assert len(seen) == 7
+            assert len(seen) == 9
+            assert all(not {'max_tokens', 'max_completion_tokens', 'reasoning_effort', 'thinking_budget'}.intersection(p) for p in seen)
             last = json.loads(seen[-1]['messages'][-1]['content'])
             assert last['previous_views'][-2]['result']['delta']['mean'] == 3.
             assert last['previous_views'][-1]['result']['mean'] == 2.
-            assert last['observation']['remaining_requests'] == 0
+            assert 'remaining_requests' not in last['observation']
+            assert len(last['previous_views']) == 7
             assert 'Lab result' in chat.history.toPlainText()
+            assert 'population_sd' not in chat.history.toPlainText()
+            assert chat.history.textCursor().block().text() == 'local-assistant'
             assert last['observation']['current'] == 'R1'
             assert last['observation']['chart_sample'] == [[0, 1.0]]
             assert last['previous_views'][0]['sample'][0][1]['input_rms'] == 5.
@@ -281,6 +310,13 @@ def test_local_agent(app, tmp_path, monkeypatch):
             chat.send()
             wait(app, lambda: chat.reply is None and chat.query_worker is None)
             assert not reviewed and chat.plan['study'] == 'causal'
+            assert 'tools' not in seen[0] and seen[-1]['tools'][0]['function']['name'] == 'lab_query'
+            transcript = seen[-1]['messages']
+            assert 'not for history' not in json.dumps(transcript)
+            assert [m['tool_call_id'] for m in transcript if m['role'] == 'tool'] == ['call_0','call_1','call_2']
+            assert 'error' in json.loads(transcript[-3]['content'])
+            assert json.loads(transcript[-2]['content'])['plot']['total'] == 1
+            assert json.loads(transcript[-1]['content'])['plan']['options']['seed'] == 42
             assert chat.draft['steps'][0]['result']['plot']['points'] == [[0, 2.0]]
             chat.review_btn.click()
             assert reviewed == [chat.plan]
@@ -307,19 +343,120 @@ def test_local_agent(app, tmp_path, monkeypatch):
             lab.close()
 
 
-def test_private_navigation_budget():
+def test_server_rejects_native_tools(app, tmp_path, monkeypatch):
+    monkeypatch.setattr(gui, 'LIBRARY', tmp_path/'reports')
+    path = tmp_path/'report.json'
+    path.write_text(json.dumps(dict(schema=1, kind='snapshot', elements=1, step=1)))
+    lab = gui.Lab(path)
+    wait(app, lambda: lab.path == path)
+    chat = lab.chat
+    sent = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            payload = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+            sent.append('tools' in payload)
+            self.send_response(400 if sent[-1] else 200)
+            self.end_headers()
+            self.wfile.write(b'{"error":"tools unsupported"}' if sent[-1] else
+                             b'{"choices":[{"message":{"content":"Fallback answer"}}]}')
+
+    with HTTPServer(('127.0.0.1', 0), Handler) as server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            chat.port.setValue(server.server_port)
+            chat.model.addItem('text-only')
+            chat.assist.setChecked(True)
+            chat.background.setChecked(True)
+            chat.prompt.setText('Explain my report')
+            chat.send()
+            wait(app, lambda: chat.reply is None)
+            assert sent == [True, False]
+            assert chat.draft['answer'] == 'Fallback answer'
+        finally:
+            server.shutdown()
+            thread.join()
+            lab.close()
+
+
+def test_private_navigation_continues_past_six_requests():
     from devtools.diagnostics.lab_agent import PrivateWorkspace
     space = PrivateWorkspace()
     sections = {f's{i}': [dict(value=i)] for i in range(10)}
     space.pin({'kind': 'snapshot'}, sections, [], 's0', None)
-    for i in range(1, space.limit):
+    for i in range(1, 9):
         state = space.observe()
         assert 'export visual report' not in state[1]
         space.navigate(state, f'table s{i}')
-    assert space.observe()[1] == {}
+    assert 'table s9' in space.observe()[1]
     space.begin()
-    assert space.observe()[0]['table'] == 's5'
+    assert space.observe()[0]['table'] == 's8'
     assert 'table s1' in space.observe()[1]
+
+
+def test_private_investigation_resets_tool_transcript():
+    from devtools.diagnostics.lab_agent import PrivateWorkspace
+    space = PrivateWorkspace()
+    space.pin({'kind': 'snapshot'}, {'branches': [dict(component='0.conv', x=1)]}, [], 'branches', None)
+    call = dict(type='function', id='call_1', function=dict(name='lab_query', arguments='{"action":"stats R1 branches x"}'))
+    space.accept_calls([call])
+    space.respond({'n':1})
+    space.record_result('stats R1 branches x', {'n':1})
+    assert [m['role'] for m in space.exchange] == ['assistant','tool']
+    space.begin()
+    assert space.steps == [] and space.exchange == [] and space.pending_calls == [] and space.rejected == set()
+    assert space.observe()[0]['reports']['R1']['kind'] == 'snapshot'
+
+
+def test_chat_composer_and_reader(app):
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QDialog
+    from devtools.diagnostics.lab_chat_widgets import Transcript
+    chat = gui.Chat()
+    sent = []
+    chat.prompt.returnPressed.connect(lambda: sent.append(chat.prompt.text()))
+    chat.prompt.setText('first')
+    QTest.keyClick(chat.prompt, gui.Qt.Key_Return, gui.Qt.ShiftModifier)
+    QTest.keyClicks(chat.prompt, 'second')
+    assert not sent
+    QTest.keyClick(chat.prompt, gui.Qt.Key_Return)
+    assert sent == ['first\nsecond']
+    answer = '**Evidence**\n\n| Family | N |\n|---|---|\n| conv | 16 |'
+    chat.messages.append(dict(role='assistant', content=answer))
+    chat.history.message('Model', answer, assistant=True)
+    assert '**' not in chat.history.toPlainText()
+    assert chat.history.document().rootFrame().childFrames()
+    view = Transcript()
+    view.resize(490, 480)
+    view.show()
+    view.message('You', 'Question ' * 140)
+    view.message('Model', answer + '\n\n' + 'Result ' * 160, assistant=True)
+    view.resize(320, 210)
+    app.processEvents()
+    assert 0 <= view.cursorRect().top() < 30
+    view.close()
+    assert not chat.activity.isVisible()
+    chat.reply = object()
+    chat.controls()
+    assert not chat.activity.isHidden() and not chat.duration.isHidden()
+    chat.reply = None
+    chat.controls()
+    assert chat.activity.isHidden()
+    chat.copy_btn.click()
+    assert app.clipboard().text() == answer
+    expanded = []
+    def inspect():
+        dialog = app.activeModalWidget()
+        if isinstance(dialog, QDialog):
+            expanded.append(dialog.findChild(Transcript).toPlainText())
+            dialog.accept()
+    gui.QTimer.singleShot(0, inspect)
+    chat.read_btn.click()
+    assert expanded and 'Evidence' in expanded[0]
+    chat.clear()
+    assert not chat.copy_btn.isEnabled() and not chat.read_btn.isEnabled()
+    chat.close()
 
 
 def test_local_chat(app):
@@ -334,7 +471,12 @@ def test_local_chat(app):
             seen.append(json.loads(self.rfile.read(int(self.headers['Content-Length']))))
             self.send_response(200)
             self.end_headers()
-            self.wfile.write(b'{"choices":[{"message":{"content":"hello"}}]}')
+            if len(seen) == 1:
+                self.wfile.write(b'{"choices":[{"message":{"content":"hello"}}]}')
+            elif len(seen) == 2:
+                self.wfile.write(json.dumps(dict(choices=[dict(finish_reason='stop', message=dict(content='abc '*5000+'END'))])).encode())
+            else:
+                self.wfile.write(b'{"choices":[{"finish_reason":"length","message":{"content":"partial text"}}]}')
     with HTTPServer(('127.0.0.1', 0), Handler) as server:
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -343,11 +485,29 @@ def test_local_chat(app):
             chat.port.setValue(server.server_port)
             chat.discover()
             wait(app, lambda: chat.model.count() == 1)
+            assert chat.server_settings.isHidden()
+            chat.settings_btn.click()
+            assert not chat.server_settings.isHidden()
             chat.prompt.setText('hi')
             chat.send()
+            assert chat.clock.isActive()
             wait(app, lambda: chat.reply is None)
             assert seen[0]['messages'] == [{'role':'user','content':'hi'}]
             assert 'hello' in chat.history.toPlainText()
+            assert not chat.clock.isActive()
+            assert 'max_tokens' not in seen[0]
+            chat.messages *= 10
+            chat.prompt.setText('long answer')
+            chat.send()
+            assert chat.reply.request().transferTimeout() == 0
+            wait(app, lambda: chat.reply is None)
+            assert len(seen[1]['messages']) == 21
+            assert 'abc '*5000+'END' in chat.history.toPlainText()
+            chat.prompt.setText('truncated')
+            chat.send()
+            wait(app, lambda: chat.reply is None)
+            assert 'partial text' in chat.history.toPlainText() and 'server length limit' in chat.history.toPlainText()
+            assert chat.prompt.text() == 'truncated' and len(chat.messages) == 22
             chat.clear()
             assert not chat.messages
             # The pending deferred reply deletion must not own the chat widget.

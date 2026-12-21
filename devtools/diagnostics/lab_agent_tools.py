@@ -150,12 +150,12 @@ def adjust(points, method):
                 assumptions=assumptions[method] + '; all finite rows form one prespecified family; showing lowest 20 raw p-values.')
 
 
-def query(reports, command, cancelled=lambda: False):
+def query(reports, command, cancelled=lambda: False, *, ram_root=None, ram_source=None):
     """Each call returns bounded JSON data; rejected queries are observations, not commands."""
     if not valid(command):
         raise ValueError('Invalid report query')
     if command.split()[0] in EXTRA_COMMANDS:
-        return extra_query(reports, command, cancelled)
+        return extra_query(reports, command, cancelled, ram_root=ram_root, ram_source=ram_source)
     op, ref, *args = command.split()
     other = args.pop(0) if op in ('compare', 'bootstrap', 'permutation') else None
     table, *fields = args

@@ -1,3 +1,6 @@
+import math
+from pathlib import Path
+
 import pytest
 
 from devtools.diagnostics.lab_agent_tools import query, valid
@@ -5,6 +8,56 @@ from devtools.diagnostics.lab_agent_tools import query, valid
 
 def pin(rows):
     return dict(report=dict(kind='snapshot'), sections=dict(branches=rows))
+
+
+def test_streamed_weight_inventory_and_stats(tmp_path):
+    import json
+    import tempfile
+    import numpy as np
+    from devtools.diagnostics.lab_agent_weights import inventory, statistics
+    source = tmp_path/'checkpoints'/'model_D'
+    with tempfile.TemporaryDirectory(prefix='model-lab-test-', dir='/dev/shm') as private:
+        root = Path(private)/'model_D'
+        (root/'model_params').mkdir(parents=True)
+        np.save(root/'model_params'/'blocks.3.convolution.W_temporal.npy',
+                np.array([[-2., -1.], [1., 4.]], dtype=np.float32))
+        (root/'ram_snapshot.json').write_text(json.dumps(dict(inference_only=True, source=str(source))))
+        assert inventory(root, source)['total'] == 1
+        result = statistics(root, source, 'blocks.3.convolution.W_temporal')
+        assert result['shape'] == [2, 2] and result['n'] == 4
+        assert result['mean'] == .5 and result['rms'] == pytest.approx(math.sqrt(5.5))
+        assert result['min'] == -2 and result['max'] == 4
+        with pytest.raises(ValueError, match='provenance'):
+            statistics(root, source/'other', 'blocks.3.convolution.W_temporal')
+        with pytest.raises(ValueError, match='regular file'):
+            statistics(root, source, '..')
+        with pytest.raises(InterruptedError):
+            statistics(root, source, 'blocks.3.convolution.W_temporal', lambda: True)
+
+
+def test_report_checkpoint_load_is_contained_and_read_only(tmp_path, monkeypatch):
+    import devtools.diagnostics.lab_agent_extras as extras
+    root = tmp_path/'repo'
+    checkpoint = root/'checkpoints'/'model_D'
+    checkpoint.mkdir(parents=True)
+    (checkpoint/'training_state.json').write_text('{"step": 12}')
+    other = root/'checkpoints'/'new_model_x'
+    other.mkdir()
+    (other/'training_state.json').write_text('{"step": 19}')
+    monkeypatch.setattr(extras, 'ROOT', root)
+    reports = {'R1': dict(report=dict(kind='snapshot', checkpoint=str(checkpoint), step=4), sections={})}
+    result = query(reports, 'load R1')
+    assert result['load_checkpoint'] == 'R1' and result['report_step'] == 4
+    assert 'optimizer state is excluded' in result['note'].lower()
+    inventory_result = query(reports, 'checkpoints')
+    assert inventory_result['checkpoints'] == [dict(name='model_D', step=12), dict(name='new_model_x', step=19)]
+    latest = query(reports, 'load new_model_x')
+    assert latest['published_checkpoint'] == 'new_model_x' and latest['report_step'] is None
+    outside = tmp_path/'outside'
+    outside.mkdir()
+    reports['R2'] = dict(report=dict(kind='snapshot', checkpoint=str(outside)), sections={})
+    with pytest.raises(ValueError, match='repository'):
+        query(reports, 'load R2')
 
 
 def test_plot_and_proposals():

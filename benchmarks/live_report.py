@@ -221,7 +221,7 @@ small{color:#556}
     return '\n'.join(output)
 
 
-def rebuild_summary_csv(root, config_hash):
+def rebuild_summary_csv(root, config_hash, *, previous_hash=None):
     columns = ('benchmark_id', 'benchmark_type', 'optimizer_step', 'supervised_tokens_total',
                'cross_entropy', 'perplexity', 'bits_per_byte', 'scored_tokens',
                'examples', 'exact_accuracy', 'mean_target_tokens',
@@ -249,13 +249,17 @@ def rebuild_summary_csv(root, config_hash):
     reasoning_columns = ('choice_mean_accuracy','choice_sum_accuracy','mcq_accuracy',
                 'completion_free_accuracy','open_free_accuracy','family_count','recognition_generation_gap')
     natural_columns = ('ce_4096', 'ce_8192', 'ce_65536', 'gain_8192_65536')
+    hashes = {config_hash}
+    if previous_hash:
+        hashes.add(previous_hash)
+        columns += ('suite_hash',)
     collected = []
     for path in Path(root).glob('step_*/**/result.json'):
         try:
             record = json.loads(path.read_text(encoding='utf-8'))
         except (OSError, ValueError):
             continue
-        if record.get('suite_hash') == config_hash and record.get('status') == 'complete':
+        if record.get('suite_hash') in hashes and record.get('status') == 'complete':
             if record.get('benchmark_type') == 'long_retrieval':
                 columns += tuple(k for k in record.get('summary_metrics', {})
                                  if k.startswith(('long_retrieval_', 'retrieval_')) and k not in columns)

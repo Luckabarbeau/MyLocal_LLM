@@ -100,8 +100,8 @@ def _scatter(rows, axis, metric, title):
     return ''.join(parts)
 
 
-def _categories(rows, keys, metric, title, intervals):
-    shown = rows[:16]
+def _categories(rows, keys, metric, title, intervals, limit=16):
+    shown = rows if limit is None else rows[:limit]
     fields = [metric, 'ci_low', 'ci_high'] if intervals else [metric]
     values = [r.get(k) for r in shown for k in fields if _number(r.get(k))]
     low, high = min([0, *values]), max([0, *values])
@@ -181,7 +181,8 @@ def render(report: dict) -> str:
                 continue
             label = _label(metric)
             heading = f'{_label(section)} · {label}'
-            plot = (_categories(rows, keys, metric, heading, section == 'causal_summaries') if keys else
+            plot = (_categories(rows, keys, metric, heading, section == 'causal_summaries',
+                                limit=None if section == 'convolution_token_lag_heatmap' else 16) if keys else
                     _scatter(rows, _AXIS.get(section, 'step'), metric, heading))
             page.append(f'<figure><h3>{label}</h3>{plot}<figcaption>{_text(note(section, metric))}</figcaption></figure>')
         page.append('</div>')

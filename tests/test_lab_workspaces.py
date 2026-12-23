@@ -260,6 +260,8 @@ def test_local_agent(app, tmp_path, monkeypatch):
             chat.port.setValue(server.server_port)
             chat.model.addItem('local-assistant')
             chat.assist.setChecked(True)
+            assert chat.background.isChecked()
+            chat.background.setChecked(False)  # Explicit review-only mode.
             chat.prompt.setText('Show tensors')
             chat.send()
             wait(app, lambda: chat.reply is None)

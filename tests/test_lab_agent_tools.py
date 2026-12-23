@@ -177,3 +177,29 @@ def test_adjust(method, expected):
     assert [a['adjusted_p'] for a in result['adjusted']] == pytest.approx(expected)
     with pytest.raises(ValueError, match='p-values'):
         query({'R1': pin([dict(p=1.1)])}, cmd)
+
+
+def test_provenance_query_uses_frozen_pinned_metadata():
+    import json
+    from devtools.diagnostics.lab_agent_reports import describe
+    from devtools.diagnostics.lab_agent_tools import HELP
+    report = dict(kind='snapshot', study='convolution', step=42,
+                  checkpoint='/private/model_D', architecture=dict(family='D'),
+                  analysis_sample=dict(bank='generation_prompts_v1', id='code_python_medium',
+                                       domain='coding', sha256='a'*64),
+                  prediction=dict(tokens=7, shape=[1, 8], token_sha256='b'*64),
+                  study_options=dict(layer=0, position=1, lag=1, group=0),
+                  manifest=dict(recipe=dict(example='code_python_medium'),
+                                recipe_sha256='c'*64, identity_sha256='d'*64))
+    pins = {'R1': dict(report=report, sections={})}
+    assert valid('provenance R1') and 'provenance R1' in HELP
+    assert query(pins, 'provenance R1') == dict(report='R1', **describe(report))
+    assert '/private' not in json.dumps(query(pins, 'provenance R1'))
+    assert query({'R2': dict(report={}, sections={})}, 'provenance R2')['field_status']['step'] == 'unknown'
+    with pytest.raises(InterruptedError):
+        query(pins, 'provenance R1', lambda: True)
+    for command in ('provenance L1', 'provenance R99', 'provenance model_D'):
+        with pytest.raises(ValueError, match='pinned report'):
+            query(pins, command)
+    for command in ('provenance', 'provenance R1 extra', 'provenance ../private'):
+        assert not valid(command)

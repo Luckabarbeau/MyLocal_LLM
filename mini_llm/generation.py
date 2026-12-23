@@ -28,6 +28,13 @@ def sample_token(logits, temperature=0.0, top_p=1.0, top_k=None, *,
         raise ValueError("temperature must be nonnegative")
     if not 0 < top_p <= 1:
         raise ValueError("top_p must be within (0,1]")
+    row = _penalized_logits(logits, repetition_penalty, frequency_penalty,
+                            presence_penalty, recent_counts)
+    return _sample_row(row, temperature, top_p, top_k)
+
+
+def _penalized_logits(logits, repetition_penalty, frequency_penalty,
+                      presence_penalty, recent_counts):
     penalize = bool(recent_counts) and (repetition_penalty != 1.0 or
                                          frequency_penalty != 0.0 or presence_penalty != 0.0)
     row = logits.reshape(-1).astype(xp.float32, copy=penalize)
@@ -43,6 +50,10 @@ def sample_token(logits, temperature=0.0, top_p=1.0, top_k=None, *,
         if presence_penalty != 0:
             values = values - xp.float32(presence_penalty)
         row[ids] = values
+    return row
+
+
+def _sample_row(row, temperature, top_p, top_k):
     if temperature == 0:
         return int(xp.argmax(row).item())
     vocab = int(row.shape[0])
@@ -98,7 +109,12 @@ class GenerationSession:
                top_k=None, stop=(), repetition_penalty=1.0,
                repetition_window=256, frequency_penalty=0.0,
                presence_penalty=0.0, seed=None, log_speed=False,
-               include_stop_token=False, emit_text=True):
+               include_stop_token=False, emit_text=True, decoding_strategy=None,
+               lookahead_depth=5, root_candidates=8, branch_width=4, beam_width=16,
+               future_weight=1., commit_tokens=1, adaptive_search=False,
+               max_search_budget=128, entropy_threshold=0.5, probability_gap=0.8,
+               score_gap=2., selector_checkpoint=None, model_d_shared_prefix=False,
+               ngram_size=4, ngram_penalty=0., root_probability_mass=None, search_options=None):
         """Yield prefill/content/done events for a single autoregressive request."""
         stop = tuple(stop or ())
         if not emit_text and any(stop):
@@ -122,8 +138,37 @@ class GenerationSession:
         self.forward_times = []
         self.sample_times = []
         self.prefill_time_s = 0.0
+        start = sample_start = forward_start = 0.0
+        self.first_decision_time = None
+        self.decisions = []
+        policy = None
+        if root_probability_mass is not None and decoding_strategy not in ('lookahead', 'adaptive', 'rollout'):
+            raise ValueError('root_probability_mass requires lookahead, adaptive or rollout')
+        if ngram_penalty and decoding_strategy not in ('lookahead', 'rollout', 'adaptive', 'beam', 'hybrid'):
+            raise ValueError('ngram_penalty requires explicit search')
+        if decoding_strategy is not None:
+            from .decision_policy import DecisionPolicy
+            policy = DecisionPolicy(
+                self.model, decoding_strategy, lookahead_depth, root_candidates,
+                branch_width, beam_width, future_weight, commit_tokens,
+                adaptive_search, max_search_budget, entropy_threshold,
+                probability_gap, score_gap, selector_checkpoint, repetition_window,
+                (repetition_penalty, frequency_penalty, presence_penalty),
+                model_d_shared_prefix=model_d_shared_prefix,
+                ngram_size=ngram_size, ngram_penalty=ngram_penalty,
+                root_probability_mass=root_probability_mass, search_options=search_options)
         yield {"kind": "prefill", "count": len(ids)}
         self.state = self.model.create_state(len(ids) + max_tokens)
+        if policy is not None and model_d_shared_prefix:
+            if not isinstance(self.model, NativeGeneratorAdapter):
+                raise ValueError('shared prefix requires native Model D')
+            engine = self.model.generator._inference_model
+            if not engine.is_model_d:
+                raise ValueError('shared prefix requires native Model D')
+            if getattr(self.state, '_native_cuda_graph', None) is not None:
+                self.state = engine.create_generation_state(1, self.model.context_length)
+                self.model.generator._state = self.state
+            self.state._model_d_shared_prefix = True
         if log_speed:
             synchronize()
             start = time.perf_counter()
@@ -142,11 +187,18 @@ class GenerationSession:
         for iteration in range(max_tokens):
             if log_speed:
                 sample_start = time.perf_counter()
-            token_id = self.sampler(
-                logits, temperature=temperature, top_p=top_p, top_k=top_k,
-                repetition_penalty=repetition_penalty,
-                frequency_penalty=frequency_penalty,
-                presence_penalty=presence_penalty, recent_counts=counts)
+            if policy is None or decoding_strategy in ('greedy', 'sampling'):
+                token_id = self.sampler(
+                    logits, temperature=0 if decoding_strategy == 'greedy' else temperature,
+                    top_p=top_p, top_k=top_k, repetition_penalty=repetition_penalty,
+                    frequency_penalty=frequency_penalty,
+                    presence_penalty=presence_penalty, recent_counts=counts)
+            else:
+                token_id = policy.choose(logits, tuple(ids + self.generated_ids), max_tokens - iteration)
+            if policy is not None:
+                if iteration == 0:
+                    self.first_decision_time = time.perf_counter()
+                self.decisions.append(policy.record(logits, token_id))
             if log_speed:
                 self.sample_times.append(time.perf_counter() - sample_start)
             if token_id in self.model.stop_ids:
@@ -214,6 +266,7 @@ class GenerationSession:
         include_stop = kwargs.get("include_stop_token", False)
         text = ("".join(parts) if kwargs["emit_text"] and not include_stop
                 else self.model.decode(self.generated_ids))
+        assert self.reason is not None
         return GenerationOutput(text=text, token_ids=tuple(self.generated_ids),
                                 reason=self.reason, prompt_tokens=self.prompt_tokens,
                                 completion_tokens=len(self.generated_ids))
@@ -247,6 +300,36 @@ class NativeGeneratorAdapter:
     def decode_one(self, token_id, state):
         return self.generator._inference_model.decode_one(
             xp.asarray([[token_id]], dtype=xp.int32), state)
+
+    def model_d_suffix_logits(self, suffixes):
+        """Borrow committed histories only for the duration of one frontier."""
+        engine = self.generator._inference_model
+        live = self.generator._state
+        if not engine.is_model_d or getattr(live, '_native_cuda_graph', None) is not None:
+            raise ValueError('shared prefix requires eager Model D inference')
+        tokens = xp.asarray(suffixes, dtype=xp.int32)
+        batch, depth = tokens.shape
+        if not depth or not live.has_capacity(depth):
+            raise ValueError('invalid speculative suffix length')
+        import os
+        # Only a single parallel prefill (or one decode step) can discard suffix KV.
+        disposable = (os.getenv('MINI_LLM_MODEL_D_SUFFIX_ATTENTION') == '1'
+                      and (depth == 1 or (engine.config.n_q_heads == 16 and engine.config.d_head == 64
+                                          and all(hasattr(b, 'prefill') for b in engine.blocks))))
+        scratch = engine.create_generation_state(batch, live.length + depth)
+        scratch.length = live.length
+        for i, (conv, attention) in enumerate(live.model_d_layer_caches):
+            # Grouped convolution consumes its history without in-place writes.
+            tail = tuple(xp.broadcast_to(x, (batch, *x.shape[1:])) for x in conv)
+            scratch.model_d_layer_caches[i] = (tail, attention.fork(batch, disposable=disposable))
+        return engine.prefill(tokens, scratch)
+
+    def branch_logits(self, prefixes):
+        """Equal-length speculative rows never touch the live generator state."""
+        engine = self.generator._inference_model
+        tokens = xp.asarray(prefixes, dtype=xp.int32)
+        scratch = engine.create_generation_state(len(prefixes), tokens.shape[1])
+        return engine.prefill(tokens, scratch)
 
     def execution_report(self, state):
         from .inference_policy import observe_execution

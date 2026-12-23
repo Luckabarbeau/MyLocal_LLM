@@ -934,6 +934,7 @@ class InferenceModel:
             if graph is not None and (graph.engine is not self or state._model_d_binding is not self._model_d_binding):
                 raise ValueError('Model D graph is bound to different inference weights')
             if (not state.length and not getattr(state, '_native_cuda_graph_failure', None)
+                    and not getattr(state, '_model_d_shared_prefix', False)
                     and eligible(self, state)):
                 # Fallback is safe only before consuming any input. Once decoding
                 # starts, the graph holds the sole live copy of both histories.

@@ -8,8 +8,11 @@ from .lab_samples import DEFAULT_EXAMPLES
 from .lab_studies import DEFAULTS, STUDIES, validate
 
 ROOT = Path(__file__).resolve().parents[2]
-EXTRA_COMMANDS = {'plot': 5, 'design': 3, 'load': 2, 'checkpoints': 1, 'weights': 1, 'weightstats': 2}
-EXTRA_HELP = '''weights — list parameter names in the currently loaded verified RAM snapshot (max 128 shown).\nweightstats TENSOR_NAME — exact streaming BF16/FP32 descriptive stats for one named parameter, no full model allocation.\ncheckpoints — list published checkpoint names and saved steps under the repository checkpoints/ directory. For a latest-checkpoint request, inspect this list and choose the matching model's highest saved step.
+EXTRA_COMMANDS = {'plot': 5, 'design': 3, 'load': 2, 'checkpoints': 1, 'weights': 1, 'weightstats': 2, 'provenance': 2,
+                  'samples': 1, 'run': 4}
+EXTRA_HELP = '''samples — list bounded benchmark example IDs/descriptions and default paired recommendations; no generation.
+run MODE SAMPLE SPEC — request fresh CPU measurements on the loaded private read-only RAM snapshot. With the user's Allow bounded CPU measurements permission, the GUI executes the job under the selected limits and returns its new report before continuing this investigation. The Python query planner NEVER launches by itself. MODE is snapshot or convolution only. SAMPLE is a benchmark ID from samples, not a file. snapshot SPEC is default only. convolution SPEC is default or layer,position,lag,group; position may be auto. Default convolution uses layer 0, lag 1, group 0 and the LAST valid prediction position. The same SAMPLE pairs both modes. User-enabled CPU execution and time/memory budgets are required before any launch. Reports are saved even if all four pins are occupied; unpin an old report and inspect the returned library entry to query the new measurements. Use load MODEL_NAME first if no RAM snapshot is loaded. For other studies keep using design.
+provenance R1 — compact saved model/study/step, example IDs, token shapes/hashes and replay fingerprints for a pinned report. Unknown is not absent; matching steps never establish matching inputs or models. No paths or parameter-hash inventory.\nweights — list parameter names in the currently loaded verified RAM snapshot (max 128 shown).\nweightstats TENSOR_NAME — exact streaming BF16/FP32 descriptive stats for one named parameter, no full model allocation.\ncheckpoints — list published checkpoint names and saved steps under the repository checkpoints/ directory. For a latest-checkpoint request, inspect this list and choose the matching model's highest saved step.
 load MODEL_NAME — load the latest published checkpoint at checkpoints/MODEL_NAME into a private read-only RAM snapshot. The actual checkpoint step is verified after copy. No optimizer state is loaded. load R1 remains available for a checkpoint pinned by report R1.\nplot R1 TABLE X Y — scatter, use row for zero-based x. Included in the draft report.\ndesign STUDY default
 design STUDY default — propose a CPU study for human review. Replace default with ordered comma-separated integers for: ''' + '; '.join(
     name + ' ' + (','.join(fields) or 'default') for name, (_, fields, _) in STUDIES.items()) + '''.
@@ -32,6 +35,23 @@ DESIGNS = {
 
 def extra_query(reports, command, cancelled, *, ram_root=None, ram_source=None):
     op, *args = command.split()
+    if op in ('samples', 'run'):
+        if cancelled():
+            raise InterruptedError('Execution planning cancelled')
+        from .lab_agent_execution import prepare_execution, samples
+        result = samples() if op == 'samples' else prepare_execution(ram_root, ram_source, *args)
+        if cancelled():
+            raise InterruptedError('Execution planning cancelled')
+        return result
+    if op == 'provenance':
+        import re
+        from .lab_agent_reports import describe
+        ref = args[0]
+        if not re.fullmatch(r'R[1-9][0-9]*', ref) or ref not in reports:
+            raise ValueError('Expected a pinned report R#')
+        if cancelled():
+            raise InterruptedError('Report provenance cancelled')
+        return dict(report=ref, **describe(reports[ref]['report']))
     if op == 'checkpoints':
         root = (ROOT / 'checkpoints').resolve(strict=True)
         found = []

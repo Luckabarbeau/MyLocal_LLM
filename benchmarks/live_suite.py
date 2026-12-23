@@ -405,7 +405,8 @@ def run_generation(model, tokenizer, *, prompt_suite, prompt_ids=None, seeds=(42
                    strategies=('greedy', 'top-k'), max_new_tokens=128, temperature=0.8,
                    top_k=40, top_p=1.0, use_kv_cache=True, max_context=None,
                    require_native_cuda_graph_decode=False,
-                   prefer_native_cuda_graph_decode=False, print_generations=False):
+                   prefer_native_cuda_graph_decode=False, print_generations=False,
+                   lookahead=None):
     from benchmarks.evaluate_generation import select_prompts
     from mini_llm_eval.metrics.generation_metrics import repetition_metrics, grouped_summary
     suite_path = Path(prompt_suite)
@@ -415,6 +416,17 @@ def run_generation(model, tokenizer, *, prompt_suite, prompt_ids=None, seeds=(42
         raise ValueError('generation max_context must be positive')
     if (require_native_cuda_graph_decode or prefer_native_cuda_graph_decode) and not use_kv_cache:
         raise ValueError('native CUDA graph decode requires use_kv_cache=true')
+    if lookahead is not None and 'lookahead' not in strategies:
+        raise ValueError('lookahead parameters require the lookahead strategy')
+    if 'lookahead' in strategies:
+        if not use_kv_cache or require_native_cuda_graph_decode:
+            raise ValueError('lookahead requires KV caching without strict CUDA graphs')
+        if not isinstance(lookahead, dict) or set(lookahead) - {
+            'lookahead_depth', 'root_candidates', 'branch_width', 'beam_width', 'root_probability_mass',
+            'future_weight', 'commit_tokens', 'ngram_size', 'ngram_penalty',
+            'model_d_shared_prefix', 'repetition_window', 'repetition_penalty',
+        }:
+            raise ValueError('expected a lookahead object with supported search parameters')
     records = []
     plain_model = (
         _plain_4096_model(model)
@@ -425,18 +437,25 @@ def run_generation(model, tokenizer, *, prompt_suite, prompt_ids=None, seeds=(42
               require_native_cuda_graph_decode, prefer_native_cuda_graph_decode),
           _preserve_global_rng(), plain_model):
         generator = _generator(model, tokenizer, max_context=max_context)
+        # Keep the baselines' captured graph alive across prompts. Shared-prefix
+        # search uses its own eager state, bound to the same in-process weights.
+        search_generator = (_generator(model, tokenizer, max_context=max_context)
+                            if 'lookahead' in strategies else None)
         for prompt in prompts:
             for seed in seeds:
                 for strategy in strategies:
-                    text_out, timing = generator.generate(
+                    searching = strategy == 'lookahead'
+                    active = search_generator if searching else generator
+                    text_out, timing = active.generate(
                         prompt=prompt['prompt'], max_new_tokens=int(max_new_tokens),
                         strategy=strategy, temperature=float(temperature),
                         top_k=int(top_k) if strategy == 'top-k' else None,
                         top_p=float(top_p) if strategy == 'top-p' else None,
                         seed=int(seed), use_kv_cache=use_kv_cache,
                         log_speed=True, return_token_ids=True,
+                        **({'lookahead': lookahead} if searching else {}),
                     )
-                    state = getattr(generator, '_state', None)
+                    state = getattr(active, '_state', None)
                     graph_active = getattr(state, '_native_cuda_graph', None) is not None
                     if require_native_cuda_graph_decode and not graph_active:
                         reason = getattr(state, '_native_cuda_graph_failure', None)
@@ -462,9 +481,10 @@ def run_generation(model, tokenizer, *, prompt_suite, prompt_ids=None, seeds=(42
                     ids = raw_ids[:-1] if ended else raw_ids
                     records.append({
                         'prompt': prompt, 'seed': int(seed),
-                        'decoding': {'strategy': strategy, 'temperature': temperature,
+                        'decoding': {'strategy': strategy, 'temperature': None if searching else temperature,
                                      'top_k': top_k if strategy == 'top-k' else None,
-                                     'top_p': top_p if strategy == 'top-p' else None},
+                                     'top_p': top_p if strategy == 'top-p' else None,
+                                     **({'lookahead': lookahead} if searching else {})},
                         'generated_text': text_out, 'generated_token_ids': ids,
                         'stopped_on_eos': ended, 'metrics': repetition_metrics(ids),
                         'timing': {
@@ -493,7 +513,8 @@ def run_generation(model, tokenizer, *, prompt_suite, prompt_ids=None, seeds=(42
     }
     # Force recreation at each future checkpoint: cached InferenceModel copies
     # must never accidentally carry earlier step's weights.
-    del generator
+    active = None
+    del generator, search_generator
     gc.collect()
     return {'summary': grouped_summary(records), 'records': records,
             'timing': timing_summary,
@@ -636,6 +657,11 @@ class LiveBenchmarkScheduler:
         self.tokenizer = tokenizer
         self.suite_path = Path(suite_path)
         self.config_hash = _sha256(suite_path)
+        self.previous_hash = suite.get('previous_suite_hash')
+        if self.previous_hash is not None and (
+                not isinstance(self.previous_hash, str) or len(self.previous_hash) != 64 or
+                any(c not in '0123456789abcdef' for c in self.previous_hash)):
+            raise ValueError('previous_suite_hash must be a SHA-256 hex digest')
         self.output_root = Path(suite.get('output_root', './benchmarks/results/live'))
         self.last_step = None
         self.next_due = {}
@@ -678,7 +704,7 @@ class LiveBenchmarkScheduler:
                 'generation': {'prompt_suite', 'prompt_ids', 'seeds', 'strategies',
                                'max_new_tokens', 'temperature', 'top_k', 'top_p', 'use_kv_cache',
                                'max_context', 'require_native_cuda_graph_decode',
-                               'prefer_native_cuda_graph_decode', 'print_generations'},
+                               'prefer_native_cuda_graph_decode', 'print_generations', 'lookahead'},
                 'reference_continuation': {'references', 'top_k_predictions', 'cutoffs',
                     'generation_tokens', 'seeds', 'strategy', 'temperature', 'top_k',
                     'use_kv_cache', 'branch_top_k', 'max_context',
@@ -750,9 +776,15 @@ class LiveBenchmarkScheduler:
         return self.output_root / f'scheduler_{self.config_hash}.json'
 
     def _restore_state(self):
-        if self.state_path.is_file():
-            state = json.loads(self.state_path.read_text(encoding='utf-8'))
-            if state['suite_hash'] != self.config_hash or set(state['next_due']) != set(self.next_due):
+        path, expected = self.state_path, self.config_hash
+        if not path.is_file() and self.previous_hash:
+            expected = self.previous_hash
+            path = self.output_root / f'scheduler_{expected}.json'
+        if path.is_file():
+            state = json.loads(path.read_text(encoding='utf-8'))
+            if expected != self.config_hash and state['pending']:
+                raise ValueError('Finish pending benchmarks with the previous suite revision before upgrading')
+            if state['suite_hash'] != expected or set(state['next_due']) != set(self.next_due):
                 raise ValueError('Scheduler state identity mismatch')
             self.next_due = state['next_due']
             self.pending = state['pending']
@@ -828,7 +860,10 @@ class LiveBenchmarkScheduler:
     def resume_before_training(self, trainer):
         """Never advance past a pending live evaluation or replay a rolled-back step."""
         if not self.state_path.exists():
-            return
+            if not self.previous_hash or not (self.output_root / f'scheduler_{self.previous_hash}.json').is_file():
+                return
+            # Pin the inherited schedule under the new identity without changing old state.
+            self._save_state()
         for name, event in self.pending.items():
             expected = event['model_identity']
             if (expected['optimizer_step'] != trainer.step or
@@ -1001,7 +1036,7 @@ class LiveBenchmarkScheduler:
                 from benchmarks.live_report import long_retrieval_html, long_retrieval_case_csv
                 (dest/'report.html').write_text(long_retrieval_html(result), encoding='utf-8')
                 long_retrieval_case_csv(result, dest/'retrieval_by_case.csv')
-            rebuild_summary_csv(self.output_root, self.config_hash)
+            rebuild_summary_csv(self.output_root, self.config_hash, previous_hash=self.previous_hash)
             from benchmarks.reasoning_v2.archive import seal_event_directory
             seal_event_directory(dest)
         except Exception as exc:

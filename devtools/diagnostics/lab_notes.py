@@ -83,6 +83,17 @@ _add('branches', 'Residual stream before and after each branch. Scale and alignm
      residual_cosine='Cosine between update and incoming residual. Negative values indicate opposition.',
      preceding_delta_cosine='Cosine between consecutive branch updates. Negative values indicate opposing directions.',
      token_rms_p99='99th percentile across tokens of output residual RMS over channels. Highlights unusually large activations.')
+_add('branch_tokens', 'Measured residual changes per branch and input token on teacher-forced inputs, available only with details enabled. Activation magnitude and alignment do not establish causal importance.',
+     component='Residual branch identifier, matching the component in the branches table.',
+     batch='Zero-based batch row in the supplied token ID array.',
+     position='Zero-based input token position, scored against the next position in the same batch row.',
+     input_id='Token ID at this input position, from ids[:, :-1].',
+     target_id='Teacher-forced next-token ID at position plus one, from ids[:, 1:].',
+     input_rms='RMS across channels of the incoming residual at this token, in activation units.',
+     output_rms='RMS across channels after the residual update at this token, in activation units.',
+     delta_rms='RMS across channels of measured output minus input at this token, in activation units. Squared token RMS averaged over batch and positions equals squared branch RMS.',
+     delta_input_ratio='Update norm divided by incoming residual norm at this token. Missing when the incoming residual is zero.',
+     residual_cosine='Cosine between the update and incoming residual at this token. Missing when either vector is zero; negative means opposing directions.')
 _residual = 'Root mean square across residual channels at this token before final normalization, in activation units.'
 _add('lens', 'Applies final normalization and the output projection to intermediate residuals. This readout is not a calibrated intermediate predictor.',
      residual_rms=_residual, target_probability='Lens probability of the actual next token, from zero to one.',

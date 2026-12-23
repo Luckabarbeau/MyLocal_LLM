@@ -68,6 +68,96 @@ def test_model_d_serving_uses_pair_caches_for_prefill_decode_and_reset():
     np.testing.assert_allclose(asnumpy(engine.prefill(ids[:, 1:], state)), asnumpy(logits))
 
 
+@pytest.mark.gpu
+def test_model_d_shared_prefix_cuda(monkeypatch):
+    from dataclasses import replace
+    from mini_llm import Model
+    from mini_llm.backend import BACKEND_NAME
+    from mini_llm.config import ModelConfig
+    from mini_llm.model.decoder_lm import DecoderLanguageModel
+    from mini_llm.parameter import no_parameter_grad_allocation
+    if BACKEND_NAME != 'cupy' or xp.cuda.runtime.is_hip:
+        pytest.skip('requires CUDA CuPy')
+    monkeypatch.setenv('MINI_LLM_MODEL_D_CUDA_GRAPH', '1')
+    cfg = replace(ModelConfig.model_d(), n_layers=2, tokenizer_vocab_size=512)
+    with no_parameter_grad_allocation():
+        model = DecoderLanguageModel(cfg, rng_seed=716, dtype='bfloat16')
+    for block in model.blocks:
+        w = block.conv.W_temporal
+        w.data[...] = xp.where(xp.arange(w.size).reshape(w.shape) % 3, .125, -.25)
+    prompt = list(range(511))
+    tokenizer = SimpleNamespace(eos_token='eos', encode=lambda text: [511] if text == 'eos' else prompt,
+                                decode=str)
+    session = Model.wrap_native(model, tokenizer=tokenizer).session()
+    session.generate('x', max_tokens=1)
+    assert session.state._native_cuda_graph is not None
+    session.generate('x', max_tokens=1, decoding_strategy='lookahead', model_d_shared_prefix=True)
+    live = session.state
+    assert getattr(live, '_native_cuda_graph', None) is None
+    adapter = session.model
+    from mini_llm.ops import triton_dual_resolution_local as kernels
+    calls = []
+    decode = kernels.decode_group
+
+    def traced(*args, **kwargs):
+        if kwargs.get('retained'):
+            calls.append(kwargs['retained'])
+        return decode(*args, **kwargs)
+
+    monkeypatch.setattr(kernels, 'decode_group', traced)
+    monkeypatch.setenv('MINI_LLM_MODEL_D_SUFFIX_ATTENTION', '0')
+    for depth in (1, 2, 5):
+        suffixes = [[i] * depth for i in range(4)]
+        got = asnumpy(adapter.model_d_suffix_logits(suffixes).astype(xp.float32))
+        ref = asnumpy(adapter.branch_logits([prompt + path for path in suffixes]).astype(xp.float32))
+        # Same relative norm budget as the graph/eager BF16 test, checked per row.
+        assert np.all(np.linalg.norm(got-ref, axis=1) < .025 * np.linalg.norm(ref, axis=1))
+        assert live.length == len(prompt)
+    assert 507 in calls  # five private slots displace four of the 511 committed rows
+    control = adapter.generator._inference_model.create_generation_state(1, 520)
+    control._model_d_shared_prefix = True
+    adapter.prefill(prompt, control)
+    np.testing.assert_array_equal(asnumpy(adapter.decode_one(1, live).astype(xp.float32)),
+                                  asnumpy(adapter.decode_one(1, control).astype(xp.float32)))
+    options = dict(max_tokens=5, decoding_strategy='lookahead', lookahead_depth=3,
+                   root_candidates=4, beam_width=4, branch_width=2, model_d_shared_prefix=True)
+    first = session.generate('x', **options)
+    assert session.decisions[0]['explored'] > 0
+    assert session.decisions[0]['evaluated_tokens'] <= 12
+    assert np.isfinite(session.decisions[0]['score'])
+    decisions = session.decisions
+    fused = kernels.suffix_attention
+    launches = []
+
+    def trace_suffix(q, k, v, out, cache):
+        launches.append(q.shape[:2])
+        fused(q, k, v, out, cache)
+
+    monkeypatch.setattr(kernels, 'suffix_attention', trace_suffix)
+    monkeypatch.setenv('MINI_LLM_MODEL_D_SUFFIX_ATTENTION', '1')
+    assert first == session.generate('x', **options)
+    assert session.decisions == decisions
+    assert launches
+    rng = np.random.default_rng(19)
+    for length, width, depth in ((2, 2, 1), (3, 5, 16), (63, 1, 4), (511, 10, 5),
+                                 (517, 2, 3), (4095, 3, 5), (4102, 5, 2)):
+        live = adapter.create_state(length + depth)
+        live._model_d_shared_prefix = True
+        adapter.prefill(rng.integers(0, 512, length).tolist(), live)
+        suffixes = rng.integers(0, 512, (width, depth)).tolist()
+        monkeypatch.setenv('MINI_LLM_MODEL_D_SUFFIX_ATTENTION', '0')
+        expected = adapter.model_d_suffix_logits(suffixes)
+        launches.clear()
+        monkeypatch.setenv('MINI_LLM_MODEL_D_SUFFIX_ATTENTION', '1')
+        actual = adapter.model_d_suffix_logits(suffixes)
+        assert launches == [(width, depth)] * cfg.n_layers
+        assert live.length == length
+        np.testing.assert_array_equal(asnumpy(actual.astype(xp.float32)),
+                                      asnumpy(expected.astype(xp.float32)))
+    session.generate('x', max_tokens=1)
+    assert session.state._native_cuda_graph is not None
+
+
 def test_model_d_cuda_defaults_without_training_flags(monkeypatch):
     from dataclasses import replace
     import os

@@ -180,7 +180,11 @@ class Model:
         """
         if not self.capabilities.generate:
             raise UnsupportedModelOperation("Generation requires a tokenizer")
-        if strategy not in {"greedy", "temperature", "top-k", "top-p"}:
+        if strategy in {'rollout', 'lookahead', 'adaptive', 'beam', 'learned', 'hybrid', 'sampling'}:
+            if 'decoding_strategy' in kwargs:
+                raise ValueError('Specify only one decoding strategy')
+            kwargs['decoding_strategy'] = strategy
+        elif strategy not in {"greedy", "temperature", "top-k", "top-p"}:
             raise ValueError(f"Unknown strategy: {strategy}")
         if strategy == "top-k" and top_k is None:
             raise ValueError("top-k sampling requires top_k")

@@ -197,6 +197,82 @@ def test_activation_heatmap(app, tmp_path):
     dialog.close()
 
 
+@pytest.mark.parametrize('lags', [15, 19])
+def test_token_energy_axes_and_full_extent(app, tmp_path, monkeypatch, lags):
+    monkeypatch.setattr(gui, 'LIBRARY', tmp_path/'reports')
+    path = tmp_path/'energy.json'
+    rows = [dict(component=f'token_{token}', **{
+        f'lag_{lag}': float(100*token+lag) if token >= lag else None
+        for lag in range(1, lags+1)}) for token in range(32)]
+    path.write_text(json.dumps(dict(schema=1, kind='snapshot', elements=1, flags=[],
+                                   study='convolution', convolution_token_lag_heatmap=rows)))
+    w = gui.Lab(path)
+    w.show()
+    wait_for(app, lambda: w.path == path)
+    w.section.setCurrentIndex(w.section.findData('convolution_token_lag_heatmap'))
+    table = w.proxy.sourceModel()
+    assert table.rowCount() == 32 and table.columnCount() == lags+1
+    assert table.headerData(lags, gui.Qt.Horizontal) == f'Lag\n{lags}'
+    assert f'Lag {lags}' in table.headerData(lags, gui.Qt.Horizontal, gui.Qt.ToolTipRole)
+    assert table.headerData(31, gui.Qt.Vertical) == 'token 31'
+    cell = table.index(31, lags)
+    assert cell.data(gui.Qt.UserRole) == 3100.+lags
+    tooltip = cell.data(gui.Qt.ToolTipRole)
+    assert f'Source token {31-lags} → token 31' in tooltip
+    assert f'Lag {lags}' in tooltip and str(3100.+lags) in tooltip
+    assert table.index(0, 1).data() == '—'
+    assert 'Unavailable' in table.index(0, 1).data(gui.Qt.ToolTipRole)
+    assert not w.grab().isNull()
+    w.map_values.click()
+    assert w.proxy.sourceModel().index(31, lags).data(gui.Qt.UserRole) == 3100.+lags
+    w.close()
+
+
+def test_residual_map_uses_positions_not_ids(app, tmp_path):
+    path = tmp_path/'lens.json'
+    positions = (0, 7, 27)
+    rows = [dict(component=component, position=position, input_id=90-position,
+                 target_id=91-position, residual_rms=float(100*layer+position))
+            for layer, component in enumerate(('0.attention', 'final_norm'))
+            for position in positions]
+    path.write_text(json.dumps(dict(schema=1, kind='snapshot', elements=1, flags=[], lens=rows)))
+    _, _, sections, _ = gui.prepare(path)
+    table = gui.Records(sections['residual_rms_heatmap'], heatmap=True, compact=True,
+                        section='residual_rms_heatmap')
+    assert table.keys == ['component', 'token_0', 'token_7', 'token_27']
+    for column, position in enumerate(positions, 1):
+        assert table.headerData(column, gui.Qt.Horizontal) == f'Token\n{position}'
+        assert f'Token {position}' in table.headerData(column, gui.Qt.Horizontal, gui.Qt.ToolTipRole)
+        for layer, component in enumerate(('0.attention', 'final_norm')):
+            cell = table.index(layer, column)
+            assert cell.data(gui.Qt.UserRole) == float(100*layer+position)
+            assert component in cell.data(gui.Qt.ToolTipRole)
+            assert f'Token {position}' in cell.data(gui.Qt.ToolTipRole)
+
+
+def test_offline_token_energy_keeps_all_positions():
+    from xml.etree import ElementTree
+    import re
+    from devtools.diagnostics.lab_visual import render
+
+    rows = [dict(component=f'token_{token}', lag_1=None if token == 0 else float(token),
+                 lag_19=None if token < 19 else float(100+token)) for token in range(32)]
+    page = render(dict(kind='snapshot', convolution_token_lag_heatmap=rows))
+    plots = [ElementTree.fromstring(svg) for svg in re.findall(r'<svg .*?</svg>', page, re.S)]
+    assert len(plots) == 64
+    for metric, group in [('lag 1', plots[:32]), ('lag 19', plots[32:])]:
+        for token, svg in enumerate(group):
+            assert f'· {metric} · component: token_{token}:' in svg.findtext('title')
+            supported = token >= (1 if metric == 'lag 1' else 19)
+            assert (svg.find('circle') is not None) == supported
+            if supported:
+                value = float(token if metric == 'lag 1' else 100+token)
+                assert svg.findtext('title').endswith(f': {value:.6g}')
+    assert 'first 32 of 32' in page and 'first 16 of 32' not in page
+    categories = render(dict(kind='snapshot', tensors=[dict(name=f'weight_{i}', rms=1.) for i in range(32)]))
+    assert len(re.findall(r'<svg ', categories)) == 16
+
+
 def test_research_controls(app):
     dialog = gui.NewAnalysis()
     dialog.mode.setCurrentIndex(4)

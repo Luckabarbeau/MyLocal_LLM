@@ -125,12 +125,30 @@ def probe(model, ids, gradients=False, *, details=False, ablations=(), lens=(),
                                      preceding_delta_cosine=None if last_delta is None else
                                      ratio(cross(delta, last_delta), (b*energy(last_delta))**.5),
                                      token_rms_p99=float(np.percentile(np.sqrt(np.mean(x*x, axis=-1)), 99))))
+                if details:
+                    # Accumulate like energy(), without FP32 squares or cosine cancellation.
+                    input_energy = np.einsum('...i,...i->...', before, before, dtype=np.float64)
+                    delta_energy = np.einsum('...i,...i->...', delta, delta, dtype=np.float64)
+                    output_energy = np.einsum('...i,...i->...', x, x, dtype=np.float64)
+                    alignment = np.einsum('...i,...i->...', before, delta, dtype=np.float64)
+                    for batch, position in np.ndindex(x.shape[:2]):
+                        ea = float(input_energy[batch, position])
+                        eb = float(delta_energy[batch, position])
+                        ec = float(output_energy[batch, position])
+                        report['branch_tokens'].append(dict(
+                            component=label, batch=batch, position=position,
+                            input_id=int(ids[batch, position]), target_id=int(ids[batch, position+1]),
+                            input_rms=(ea/x.shape[-1])**.5, output_rms=(ec/x.shape[-1])**.5,
+                            delta_rms=(eb/x.shape[-1])**.5, delta_input_ratio=ratio(eb**.5, ea**.5),
+                            residual_cosine=ratio(float(alignment[batch, position]), (ea*eb)**.5)))
                 last_delta = delta
             previous = name, x.copy(), stats(output[0]).get('rms')
             return output
         return capture
 
     report = dict(instrumentation=[p.metadata() for p in points])
+    if details:
+        report['branch_tokens'] = []
     with ExitStack() as stack:
         if details or ablations:
             instrument(stack, model, report)
@@ -281,6 +299,10 @@ def inspect(root, baseline=None, tokens=None, gradients=False, *, text=None, det
                 ids = ids[:, :limit+1]
         if ids is not None and (ids.ndim != 2 or not 2 <= ids.shape[1] <= 513 or ids.size > 2048):
             raise ValueError('Use a shorter analysis sample: 2–513 token IDs per row and at most 2048 total')
+        if ids is not None:
+            report['input_tokens'] = dict(shape=list(ids.shape),
+                sha256=hashlib.sha256(np.ascontiguousarray(ids, dtype=np.int64).tobytes()).hexdigest(),
+                prediction_positions=ids.shape[1]-1)
         def load_private(source, with_gradients=False):
             with nullcontext() if with_gradients else no_parameter_grad_allocation():
                 decoder = DecoderLanguageModel(replace(config, dtype='float32'), rng_seed=42, dtype='float32')

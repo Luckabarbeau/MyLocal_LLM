@@ -257,7 +257,13 @@ def test_model_d_8k_live_retrieval_metrics(tmp_path):
     path = CONFIG/'foundation_capabilities_0097_model_d_8k.json'
     suite = json.loads(path.read_text())
     assert suite['output_root'] != base['output_root']
-    assert suite['benchmarks'][:-2] == [b for b in base['benchmarks'] if b['enabled']]
+    expected = [b for b in base['benchmarks'] if b['enabled']]
+    generation = next(b for b in expected if b['id'] == 'generation_quick')
+    generation['parameters']['strategies'].append('lookahead')
+    generation['parameters']['lookahead'] = dict(lookahead_depth=3, root_candidates=2,
+        branch_width=2, beam_width=2, future_weight=0.25, commit_tokens=1,
+        ngram_size=4, ngram_penalty=2.0, model_d_shared_prefix=True)
+    assert suite['benchmarks'][:-2] == expected
     probe, natural = suite['benchmarks'][-2:]
     original = next(b for b in base['benchmarks'] if b['id'] == 'long_retrieval_0097')
     assert probe == dict(original, enabled=True)

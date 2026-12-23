@@ -326,19 +326,32 @@ class ReportQuery(QThread):
         lab = parent.agent.lab
         self.ram_root = str(lab.ram_path) if lab.ram_path else None
         self.ram_source = getattr(lab, 'ram_source', None)
+        self.library_sources = dict(parent.library_sources)
+        self.library_truncated = lab.library.count() > len(self.library_sources)
         self.result = None
 
     def run(self):
         from .lab_agent_tools import query
         try:
-            result = query(self.reports, self.command, self.isInterruptionRequested,
-                           ram_root=self.ram_root, ram_source=self.ram_source)
+            if self.command == 'library':
+                from .lab_agent_reports import catalogue
+                result = catalogue(self.library_sources, self.isInterruptionRequested)
+                result['truncated'] = result['truncated'] or self.library_truncated
+            else:
+                result = query(self.reports, self.command, self.isInterruptionRequested,
+                               ram_root=self.ram_root, ram_source=self.ram_source)
             json.dumps(result, allow_nan=False)
             self.result = result
         except InterruptedError:
             return
-        except KeyError:
-            self.result = {'error': 'Unknown pin or table. Use find to check names.'}
+        except KeyError as exc:
+            missing = str(exc.args[0]) if exc.args else ''
+            if missing.startswith('L') and missing[1:].isdigit():
+                self.result = dict(error=f'{missing} is a library ID, not a pinned report. Use inspect {missing}, then the returned R#.',
+                                   recovery=f'inspect {missing}', pinned_reports=list(self.reports))
+            else:
+                self.result = dict(error=f'Unknown report, table or column: {missing[:96]}. Use find R# all or provenance R#.',
+                                   pinned_reports=list(self.reports))
         except (OSError, ValueError, ArithmeticError, TypeError, AttributeError) as exc:
             self.result = {'error': str(exc)[:180]}
 
@@ -348,6 +361,9 @@ class Chat(QWidget):
         super().__init__()
         self.agent = agent
         self.query_worker = None
+        self.workspace_busy = False
+        self.execution_active = False
+        self.library_sources = {}
         self.draft = self.attachment = self.plan = None
         self.pending_action = self.observation = None
         self.network = QNetworkAccessManager(self)
@@ -391,12 +407,12 @@ class Chat(QWidget):
         options = QHBoxLayout()
         layout.addLayout(options)
         self.assist = QCheckBox('Lab agent')
-        self.assist.setToolTip('Share sampled results and request reviewed actions. Switching modes clears this chat.')
+        self.assist.setToolTip('Enable checkpoint discovery, full-table tools, report exploration and automatic navigation. Costly studies require review.')
         self.assist.setVisible(agent is not None)
         self.assist.toggled.connect(self.clear)
         options.addWidget(self.assist)
-        self.background = QCheckBox('Private exploration')
-        self.background.setToolTip('Explore pinned samples and request full-table statistics, rankings, correlations and matched comparisons. Clear releases pins.')
+        self.background = QCheckBox('Tools & navigation')
+        self.background.setToolTip('Enabled by default for the agent. Uncheck for review-only mode: proposals do not execute. Clear releases report pins, not RAM weights.')
         self.background.hide()
         self.background.toggled.connect(self.clear)
         self.assist.toggled.connect(self.background.setVisible)
@@ -420,6 +436,23 @@ class Chat(QWidget):
         self.notice = caption('', 'hint')
         self.notice.setWordWrap(True)
         layout.addWidget(self.notice)
+        self.execution_controls = QWidget()
+        execution_form = QFormLayout(self.execution_controls)
+        execution_form.setContentsMargins(0, 0, 0, 0)
+        self.allow_execution = QCheckBox('Allow bounded CPU measurements')
+        self.allow_execution.setToolTip('Let the agent run short snapshot/convolution analyses on the loaded read-only RAM copy. No GPU, training, arbitrary files or shell commands.')
+        execution_form.addRow(self.allow_execution)
+        self.run_seconds, self.run_mib = QSpinBox(), QSpinBox()
+        self.run_seconds.setRange(1, 86400)
+        self.run_seconds.setValue(600)
+        self.run_mib.setRange(1, 1048576)
+        self.run_mib.setValue(8192)
+        execution_form.addRow('CPU job wall time (s)', self.run_seconds)
+        execution_form.addRow('Child address-space cap (MiB)', self.run_mib)
+        self.run_mib.setToolTip('A hard child-process limit, not model-response tokens or a reservation. Available host memory and minimum model size are checked before launch; estimates may exceed actual use.')
+        self.execution_controls.hide()
+        self.background.toggled.connect(self.execution_controls.setVisible)
+        layout.addWidget(self.execution_controls)
         layout = panel(outer)
         outer.setStretch(1, 1)
         layout.setSpacing(5)
@@ -431,8 +464,11 @@ class Chat(QWidget):
         self.copy_btn.setToolTip('Copy the last complete answer as Markdown')
         self.read_btn = action('Expand', self.read_latest)
         self.read_btn.setToolTip('Open the latest answer in a larger reading window')
+        self.report_btn = action('Save report', self.save_report)
+        self.report_btn.setToolTip('Save the full interpretation and evidence as JSON and an offline HTML report, without copying model weights.')
         toolbar.addWidget(self.copy_btn)
         toolbar.addWidget(self.read_btn)
+        toolbar.addWidget(self.report_btn)
         self.elapsed = QElapsedTimer()
         self.clock = QTimer(self)
         self.clock.setInterval(1000)
@@ -467,6 +503,19 @@ class Chat(QWidget):
         self.model.currentIndexChanged.connect(self.clear)
         self.controls()
 
+    def save_report(self):
+        from .lab_agent_publication import publish, save_entry
+        from .model_gui import LIBRARY
+        if not self.draft:
+            return
+        try:
+            directory = LIBRARY / 'agent_notebook'
+            saved = save_entry(directory, self.draft)
+            html = publish(directory, [self.draft])
+            self.history.appendPlainText(f'Report saved · {saved}\nVisual report · {html}')
+        except (OSError, ValueError) as exc:
+            self.history.appendPlainText(f'Report save failed: {exc}')
+
     def read_latest(self):
         if self.messages:
             read_answer(self, self.model.currentText(), self.messages[-1]['content'])
@@ -494,8 +543,7 @@ class Chat(QWidget):
             self.plan = None
 
     def reset_background(self, enabled):
-        if not enabled:
-            self.background.setChecked(False)
+        self.background.setChecked(enabled)
 
     def pin_report(self):
         from .lab_agent import PrivateWorkspace
@@ -508,16 +556,26 @@ class Chat(QWidget):
             return False
         report = self.private.reports[key]['report']
         self.history.appendPlainText(f"Pinned {key} · {report['kind']} · step {report.get('step', '—')}")
+        self.update_pins()
+        return True
+
+    def update_pins(self):
         self.pin_btn.setText(f'Pin report · {len(self.private.reports)}/4')
         self.pin_btn.setToolTip('\n'.join(f"{k} · {v['report']['kind']} · step {v['report'].get('step', '—')}" for k,v in self.private.reports.items()))
-        return True
+
+    def source_pin(self, path):
+        if path is None:
+            return None
+        path = Path(path).resolve()
+        return next((ref for ref, source in self.private.sources.items()
+                     if Path(source).resolve() == path), None)
 
     def select_first_model(self):
         if self.model.currentIndex() < 0 and self.model.count():
             self.model.setCurrentIndex(0)
 
     def controls(self):
-        busy = self.reply is not None or self.query_worker is not None
+        busy = self.reply is not None or self.query_worker is not None or self.workspace_busy
         name = self.model.currentText() or 'Local server'
         self.server_name.setText(name)
         self.server_name.setToolTip(f'{name} · 127.0.0.1:{self.port.value()}')
@@ -525,6 +583,7 @@ class Chat(QWidget):
         self.read_btn.setEnabled(bool(self.messages))
         self.copy_btn.setVisible(not busy)
         self.read_btn.setVisible(not busy)
+        self.report_btn.setEnabled(bool(self.draft) and not busy)
         self.activity.setVisible(busy)
         self.duration.setVisible(busy)
         if busy and not self.clock.isActive():
@@ -534,9 +593,9 @@ class Chat(QWidget):
         elif not busy:
             self.clock.stop()
         if self.background.isChecked():
-            self.notice.setText('Shares samples and tool results with the server. No request limit · Stop anytime.')
+            self.notice.setText('Tools active · saved reports are passive; fresh run commands require Allow bounded CPU measurements · Stop anytime.')
         elif self.assist.isChecked():
-            self.notice.setText('Shares view labels and samples. Review each action. Switching modes clears chat.')
+            self.notice.setText('Review-only mode · proposals do not execute. Enable Tools & navigation for autonomous exploration.')
         else:
             self.notice.setText('No report attached. Servers may forward messages. Switching modes clears chat.')
         self.assist.setEnabled(not busy)
@@ -544,6 +603,8 @@ class Chat(QWidget):
         self.pin_btn.setEnabled(not busy)
         self.notebook_btn.setEnabled(not busy)
         self.review_btn.setEnabled(not busy)
+        for control in (self.allow_execution, self.run_seconds, self.run_mib):
+            control.setEnabled(not busy)
         self.prompt.setPlaceholderText('Explain this plot or suggest a study…' if self.assist.isChecked() else 'Message the selected model…')
         for widget in (self.connect_btn, self.port, self.model, self.clear_btn, self.prompt):
             widget.setEnabled(not busy)
@@ -561,6 +622,7 @@ class Chat(QWidget):
 
     def clear(self):
         self.private = None
+        self.library_sources = {}
         self.draft = self.attachment = self.plan = None
         self.review_btn.hide()
         self.pin_btn.setText('Pin current report')
@@ -581,8 +643,11 @@ class Chat(QWidget):
         if not value or not self.send_btn.isEnabled():
             return
         if self.background.isChecked():
-            if not (self.private and self.private.current) and not self.pin_report():
-                return
+            from .lab_agent import PrivateWorkspace
+            if self.private is None:
+                self.private = PrivateWorkspace()
+                if self.agent.lab.pages.currentIndex() == 1 and self.agent.lab.run_button.isEnabled():
+                    self.pin_report()
             self.private.begin()
             self.plan = None
             self.review_btn.hide()
@@ -610,7 +675,7 @@ class Chat(QWidget):
             if self.assist.isChecked():
                 from .lab_agent import INSTRUCTIONS, PRIVATE_INSTRUCTIONS, NATIVE_INSTRUCTIONS, QUERY_TOOL
                 private = self.private if self.background.isChecked() else None
-                self.observation = (private or self.agent).observe()
+                self.observation = self.private_observation() if private else self.agent.observe()
                 content = dict(question=value, observation=self.observation[0])
                 instructions = INSTRUCTIONS
                 if private:
@@ -716,11 +781,146 @@ class Chat(QWidget):
         if not self.private:
             self.prompt.setFocus()
 
+    def private_observation(self):
+        data, actions = self.private.observe()
+        data = dict(data)
+        actions = dict(actions)
+        app_actions = ['library'] + [f'inspect {key}' for key in self.library_sources]
+        app_actions += ['workspace ' + name for name in ('training', 'checkpoints', 'benchmarks')]
+        current = self.private.current
+        if current in self.private.sources:
+            view = self.private.reports[current]
+            if view['table']:
+                app_actions.append('show table')
+            if view['chart']:
+                app_actions.append('show chart')
+        actions.update({name: ('application', None) for name in app_actions})
+        lab = self.agent.lab
+        data['screen_workspace'] = lab.tabs.tabText(lab.tabs.currentIndex())
+        visible = (lab.tabs.currentIndex() != 2 and lab.pages.currentIndex() == 1
+                   and lab.workspace.currentIndex() == 0 and lab.path is not None)
+        data['displayed_view'] = dict(workspace=data['screen_workspace'], ready=lab.run_button.isEnabled(),
+                                      report=self.source_pin(lab.path) if visible else None,
+                                      kind=lab.report.get('kind') if visible else None,
+                                      study=lab.report.get('study') if visible else None,
+                                      step=lab.report.get('step') if visible else None,
+                                      table=lab.section.currentData() if visible else None,
+                                      chart=lab.metric_picker.currentData() if visible else None)
+        data['library_pins'] = {key: ref for key, path in self.library_sources.items()
+                                if (ref := self.source_pin(path)) is not None}
+        data['execution'] = dict(enabled=self.allow_execution.isChecked(), device='CPU only',
+            modes=['snapshot', 'convolution'], seconds=self.run_seconds.value(), mib=self.run_mib.value(),
+            input='samples benchmark IDs; at most 512 prediction positions per text',
+            permission='User-controlled Allow bounded CPU measurements; readonly weights may be analyzed without modifying the checkpoint.')
+        if lab.ram_path:
+            data['loaded_checkpoint'] = dict(name=Path(lab.ram_source).name,
+                                             step=lab.ram_state.get('step'),
+                                             bytes=lab.ram_meta.get('bytes'), read_only=True)
+        else:
+            data['loaded_checkpoint'] = None
+        data['available_actions'] = list(data['available_actions']) + app_actions
+        return data, actions
+
+    def workspace_action(self, command, question):
+        lab = self.agent.lab
+        if command == 'library':
+            known = {path.resolve() for path in self.library_sources.values()}
+            for i in range(lab.library.count()):
+                path = Path(lab.library.item(i).data(Qt.UserRole)).resolve()
+                if path not in known and len(self.library_sources) < 128:
+                    self.library_sources[f'L{len(self.library_sources)+1}'] = path
+                    known.add(path)
+            self.query_worker = ReportQuery(self, command, question)
+            self.query_worker.finished.connect(self.query_finished)
+            self.controls()
+            self.state.setText('Reading saved-report metadata…')
+            self.query_worker.start()
+            return
+        if command.startswith('workspace '):
+            lab.tabs.setCurrentIndex(('training', 'checkpoints', 'benchmarks').index(command.split()[1]))
+            self.finish_private_query(command, question, dict(shown=command))
+            return
+        if not lab.run_button.isEnabled():
+            self.finish_private_query(command, question, dict(error='Lab is busy; finish the current application task first.'))
+            return
+        if command.startswith('inspect '):
+            path = self.library_sources[command.split()[1]]
+            ref = self.source_pin(path)
+            if ref:
+                self.private.current = ref
+                self.update_pins()
+                self.finish_private_query(command, question, dict(pinned=ref, reused=True,
+                    note='Reused the original frozen report and selection. Unpin it before rereading changed data.',
+                    observation=self.private_observation()[0]))
+                return
+            if len(self.private.reports) >= 4:
+                self.finish_private_query(command, question, dict(error='Four reports pinned. Release one reference before inspecting another source.',
+                    recovery=['unpin '+ref for ref in self.private.reports]))
+                return
+        self.workspace_busy = True
+        self.controls()
+        if command.startswith('inspect '):
+            from .model_gui import Reader
+            path = self.library_sources[command.split()[1]]
+            worker = self.query_worker = Reader(path, self)
+            def inspected(prepared):
+                self.query_worker = None
+                self.workspace_busy = False
+                if self.cancelled:
+                    self.controls()
+                    return
+                report, _, sections, metrics = prepared
+                try:
+                    ref = self.private.pin(report, sections, metrics, next(iter(sections), None), metrics[0] if metrics else None,
+                                           source=path)
+                    self.update_pins()
+                    result = dict(pinned=ref, reused=False, observation=self.private_observation()[0])
+                except ValueError as exc:
+                    result = dict(error=str(exc))
+                self.finish_private_query(command, question, result)
+            def failed(error):
+                self.query_worker = None
+                self.workspace_busy = False
+                self.finish_private_query(command, question, dict(error=error))
+            worker.ready.connect(inspected)
+            worker.failed.connect(failed)
+            worker.finished.connect(worker.deleteLater)
+            worker.start()
+            return
+        view = self.private.reports[self.private.current]
+        path = self.private.sources[self.private.current]
+        def shown(_):
+            self.workspace_busy = False
+            if not self.cancelled:
+                if command == 'show table':
+                    lab.expand_chart(False)
+                    index = lab.section.findData(view['table'])
+                    if index < 0:
+                        self.finish_private_query(command, question, dict(error='Selected table is no longer present in the displayed report.'))
+                        return
+                    lab.section.setCurrentIndex(index)
+                else:
+                    index = next((i for i in range(lab.metric_picker.count())
+                                  if lab.metric_picker.itemData(i) == view['chart']), -1)
+                    if index < 0:
+                        self.finish_private_query(command, question, dict(error='Selected chart is no longer present in the displayed report.'))
+                        return
+                    lab.metric_picker.setCurrentIndex(index)
+                    lab.expand_chart(True)
+            self.finish_private_query(command, question, dict(shown=command, report=self.private.current,
+                displayed_view=self.private_observation()[0]['displayed_view']))
+        def failed(error):
+            self.workspace_busy = False
+            self.finish_private_query(command, question, dict(error=error))
+        lab.load(path)
+        lab.reader.ready.connect(shown)
+        lab.reader.failed.connect(failed)
+
     def advance_private(self, question, move=None):
         from .lab_agent_tools import valid
         space = self.private
         while move or space.pending_calls:
-            self.observation = space.observe()
+            self.observation = self.private_observation()
             if not move:
                 try:
                     move = space.next_action(self.observation[1])
@@ -734,8 +934,23 @@ class Chat(QWidget):
                     self.history.appendPlainText(f'Lab rejected · {exc}')
                     space.respond(dict(error=str(exc), retry='Correct the command syntax or give a final answer.'))
                     continue
-            self.history.appendPlainText(f'Exploring · {space.current} → {move}')
+            self.history.appendPlainText(f'Exploring · {space.current or "application"} → {move}')
+            previous = next((s for s in space.steps if s.get('action') == move), None)
+            if (previous and 'error' not in previous.get('result', {}) and valid(move)
+                    and all(part in space.reports for part in move.split() if part.startswith('R') and part[1:].isdigit())
+                    and move.split()[0] not in ('load', 'checkpoints', 'weights', 'weightstats', 'run')):
+                self.history.appendPlainText('Reusing completed measurement · ' + move)
+                result = dict(previous['result'], cached=True,
+                              cache_note='Identical measurement already completed in this investigation; use this result rather than querying it again.')
+                self.finish_private_query(move, question, result)
+                return
+            if self.observation[1].get(move, (None,))[0] == 'application':
+                self.workspace_action(move, question)
+                return
             if valid(move):
+                if move.split()[0] == 'run' and not self.allow_execution.isChecked():
+                    self.finish_private_query(move, question, dict(error='Fresh execution is available but not authorized. Enable Allow bounded CPU measurements and set the job limits, then retry run.'))
+                    return
                 self.query_worker = ReportQuery(self, move, question)
                 self.query_worker.finished.connect(self.query_finished)
                 self.controls()
@@ -743,8 +958,9 @@ class Chat(QWidget):
                 self.query_worker.start()
                 return
             space.navigate(self.observation, move)
+            self.update_pins()
             if space.pending_calls:
-                space.respond(space.observe()[0])
+                space.respond(self.private_observation()[0])
             move = None
         self.start('chat/completions', question)
 
@@ -757,6 +973,13 @@ class Chat(QWidget):
             self.history.appendPlainText('Stopped.')
             self.controls()
             return
+        if 'execution' in result:
+            self.run_execution(command, question, result['execution'])
+            return
+        if command == 'library':
+            for entry in result.get('library', []):
+                source = self.library_sources.get(entry['id'])
+                entry['pinned_as'] = self.source_pin(source)
         if 'load_checkpoint' in result:
             ref = result['load_checkpoint']
             if ref in self.private.reports:
@@ -766,13 +989,18 @@ class Chat(QWidget):
             if not source:
                 result = {'error': 'Pinned report has no checkpoint source.'}
             else:
+                self.workspace_busy = True
+                self.controls()
                 self.state.setText(f"Loading published {result['published_checkpoint']} as read-only RAM…")
                 def loaded(path):
+                    self.workspace_busy = False
                     loaded_result = dict(result, loaded=True,
                                          loaded_step=self.agent.lab.ram_state['step'],
                                          optimizer_state='not copied')
+                    self.history.appendPlainText(f"RAM snapshot ready · {result['published_checkpoint']} · step {loaded_result['loaded_step']} · historical reports unchanged")
                     self.finish_private_query(command, question, loaded_result)
                 def failed(error):
+                    self.workspace_busy = False
                     self.finish_private_query(command, question, {'error': f'Checkpoint RAM load failed: {error}'})
                 self.agent.lab.capture_ram(source, loaded, failed=failed)
                 return
@@ -794,8 +1022,80 @@ class Chat(QWidget):
             self.history.appendPlainText('Lab result · ' + (' · '.join(summary) or 'Recorded in notebook draft'))
         self.finish_private_query(command, question, result)
 
+    def run_execution(self, command, question, job):
+        lab = self.agent.lab
+        try:
+            if not self.allow_execution.isChecked():
+                raise ValueError('Enable Allow bounded CPU measurements to authorize fresh analysis.')
+            path, _, state, _ = lab._study_snapshot()
+            if Path(job['arguments'][1]).resolve() != path or job['loaded_step'] != state['step']:
+                raise ValueError('Loaded RAM snapshot changed during planning; retry run.')
+            seconds, mib = self.run_seconds.value(), self.run_mib.value()
+            available = next(int(line.split()[1]) // 1024 for line in Path('/proc/meminfo').read_text().splitlines()
+                             if line.startswith('MemAvailable:'))
+            minimum = (job['memory_estimate_bytes']['fp32_weights'] + 2**20-1)//2**20 + 512
+            if mib < minimum:
+                raise ValueError(f'Child cap {mib} MiB is below the FP32 model plus runtime allowance ({minimum} MiB). Increase the user-controlled cap.')
+            if mib + 1024 > available:
+                raise ValueError(f'Need the selected {mib} MiB child cap plus 1024 MiB reserve; {available} MiB currently available. Lower the cap or free RAM, keeping at least {minimum} MiB for this model.')
+        except (ValueError, OSError, KeyError) as exc:
+            self.finish_private_query(command, question, dict(error=str(exc), executed=False,
+                estimated_mib=job.get('estimated_mib')))
+            return
+        self.execution_active = self.workspace_busy = True
+        self.controls()
+        self.state.setText(f"CPU measurement · {job['mode']} · step {job['loaded_step']} · {job['sample']}")
+        self.history.appendPlainText(f"Running fresh CPU {job['mode']} · {job['sample']} · step {job['loaded_step']} · {seconds}s / {mib} MiB cap")
+        if job['estimated_mib'] > mib:
+            self.history.appendPlainText(f"Conservative estimate {job['estimated_mib']} MiB exceeds the selected hard cap; the bounded job may abort. The estimate is not a measured peak.")
+        def completed(report_path, prepared, error):
+            self.execution_active = self.workspace_busy = False
+            if self.cancelled:
+                self.controls()
+                return
+            if error:
+                self.finish_private_query(command, question, dict(error=str(error)[-1800:], executed=False,
+                    requested_step=job['loaded_step'], sample=job['sample']))
+                return
+            data, _, sections, metrics = prepared
+            if data.get('step') != job['loaded_step']:
+                self.finish_private_query(command, question, dict(error='Fresh report step does not match the requested RAM snapshot.', executed=False))
+                return
+            library_ref = next((key for key, value in self.library_sources.items()
+                                if value.resolve() == report_path.resolve()), None)
+            if library_ref is None:
+                library_ref = f'L{len(self.library_sources)+1}'
+                self.library_sources[library_ref] = report_path
+            ref, pin_error = None, None
+            try:
+                ref = self.private.pin(data, sections, metrics, next(iter(sections), None),
+                                       metrics[0] if metrics else None, source=report_path)
+                self.update_pins()
+            except ValueError as exc:
+                pin_error = str(exc)
+            from .lab_agent_reports import describe
+            result = dict(executed=True, measured_step=data['step'], sample=job['sample'], report=ref,
+                          library_entry=library_ref, provenance=describe(data),
+                          observation=self.private_observation()[0],
+                          limitation='Fresh CPU teacher-forced measurements on this short sample only; not long-context retrieval accuracy.')
+            if pin_error:
+                result.update(pin_note=pin_error, recovery=['unpin '+key for key in self.private.reports],
+                              next_action='inspect '+library_ref)
+            self.history.appendPlainText(f"Fresh report ready · step {data['step']} · {ref or library_ref}")
+            self.finish_private_query(command, question, result)
+        lab.follow.setChecked(False)
+        lab.start_analysis(job['arguments'], limits=(seconds, mib), completed=completed)
+
     def finish_private_query(self, command, question, result):
-        self.private.record_result(command, result)
+        if self.cancelled:
+            self.history.appendPlainText('Stopped.')
+            self.controls()
+            return
+        from .lab_agent_tools import valid
+        if valid(command):
+            self.private.record_result(command, result)
+        else:
+            self.private.steps.append(dict(action=command, result=result))
         if self.private.pending_calls:
             self.private.respond(result)
         elif self.private.exchange:
@@ -803,6 +1103,11 @@ class Chat(QWidget):
         self.advance_private(question)
 
     def stop(self):
+        self.cancelled = True
+        if self.execution_active and self.agent and self.agent.lab.process:
+            self.agent.lab.stop()
+        if self.workspace_busy and self.agent and self.agent.lab.ram_worker:
+            self.agent.lab.release_ram()
         if self.query_worker is not None:
             self.cancelled = True
             self.query_worker.requestInterruption()

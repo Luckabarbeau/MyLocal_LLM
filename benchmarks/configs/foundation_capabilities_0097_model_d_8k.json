@@ -1,6 +1,7 @@
 {
   "suite_name": "foundation_capabilities_0097_model_d_8k",
   "version": 1,
+  "previous_suite_hash": "faf020dedb9dcc58c7a1e17debf55bb980321b07125c36ada8e9b2b7108e6f76",
   "output_root": "./benchmarks/results/model_d_8k_500m",
   "on_error": "raise",
   "benchmarks": [
@@ -97,8 +98,20 @@
         ],
         "strategies": [
           "greedy",
-          "top-k"
+          "top-k",
+          "lookahead"
         ],
+        "lookahead": {
+          "lookahead_depth": 3,
+          "root_candidates": 2,
+          "branch_width": 2,
+          "beam_width": 2,
+          "future_weight": 0.25,
+          "commit_tokens": 1,
+          "ngram_size": 4,
+          "ngram_penalty": 2.0,
+          "model_d_shared_prefix": true
+        },
         "max_new_tokens": 128,
         "temperature": 0.8,
         "top_k": 40,

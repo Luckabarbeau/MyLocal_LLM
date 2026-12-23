@@ -105,8 +105,23 @@ QTableView::item {padding:4px 7px}
 QTableView::item:hover {background:#e3f0fa;color:#152e49}
 QHeaderView::section:hover {background:#d9e7f2}
 QComboBox QAbstractItemView,QListWidget {background:white;color:#173449;selection-background-color:#d8f1ed;selection-color:#163349}
+QMenu {background:white;color:#192f49;border:1px solid #c8d4e0;padding:4px;selection-background-color:#d8f1ed;selection-color:#123849}
+QMenu::item {padding:6px 24px}
+QMenu::item:selected {background:#d8f1ed;color:#123849}
+QMenu::item:disabled {color:#64748b}
+QMenu::separator {height:1px;background:#c8d4e0;margin:4px 8px}
 QToolTip {background:#173449;color:white;padding:5px}
 '''.replace('@assets', Path(__file__).resolve().parent.as_posix())
+
+RAM_HELP = ('Private read-only files in /dev/shm/mini-llm-<uid>-request-*/<checkpoint> '
+            '(Linux tmpfs: host RAM, not GPU RAM; may swap).\n'
+            'One selected snapshot is reused, not accumulated per prompt or report. '
+            'Refresh/model switch temporarily keeps old + new copies; failure keeps the old copy.\n'
+            'Size is copied weights/config/tokenizer payload, not process memory. '
+            'Consumers may load additional model weights and scratch buffers. '
+            'A comparison baseline is a separate copy until analysis finishes.\n'
+            'Cancel removes the pending copy; Close checkpoint removes the selected copy. '
+            'Normal Lab exit removes both. A crash may leave files until cleanup or reboot.')
 
 
 def text(value, name=''):
@@ -519,6 +534,7 @@ class Lab(QMainWindow):
         self.ram_path = self.ram_dir = self.ram_worker = None
         self.ram_info = text('No checkpoint loaded')
         self.ram_info.setWordWrap(True)
+        self.ram_info.setToolTip(RAM_HELP)
         self.ram_add = button('Open checkpoint…', self.choose_ram)
         self.ram_refresh = button('Refresh checkpoint', self.refresh_ram)
         self.ram_release = button('Close checkpoint', self.release_ram)
@@ -897,13 +913,20 @@ class Lab(QMainWindow):
     def open_folder(self):
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.path.parent)))
 
-    def load(self, path, live=None):
+    def load(self, path, live=None, *, completed=None):
         if not live:
             self.follow.setChecked(False)
         self.busy('Reading report…')
         self.reader = Reader(path.resolve(), self, live)
         self.reader.ready.connect(self.show_report)
-        self.reader.failed.connect(self.failure)
+        if completed is None:
+            self.reader.failed.connect(self.failure)
+        else:
+            self.reader.ready.connect(lambda prepared: completed(path.resolve(), prepared, None))
+            def failed(reason):
+                self.busy()
+                completed(None, None, reason)
+            self.reader.failed.connect(failed)
         self.reader.finished.connect(self.reader.deleteLater)
         self.reader.start()
 
@@ -1052,17 +1075,17 @@ class Lab(QMainWindow):
         box.setInformativeText(reason.strip().splitlines()[-1][:220] if reason.strip() else 'No details available')
         box.exec()
 
-    def prepare_checkpoint(self, source, ready, expected=None):
-        if self.ram_worker:
-            self.ram_info.setText('Loading read-only RAM snapshot…')
-            return
-        if self.ram_path and Path(source).resolve() in (self.ram_path, Path(self.ram_source)):
+    def prepare_checkpoint(self, source, ready, expected=None, *, failed=None):
+        if not self.ram_worker and self.ram_path and Path(source).resolve() in (self.ram_path, Path(self.ram_source)):
             if expected is not None and expected != self.ram_state['step']:
-                self.prompt_panel.status.setText('Report step differs from loaded checkpoint')
+                message = 'Report step differs from loaded checkpoint'
+                self.prompt_panel.status.setText(message)
+                if failed:
+                    failed(message)
                 return
             ready(self.ram_path)
         else:
-            self.capture_ram(source, ready, expected)
+            self.capture_ram(source, ready, expected, failed=failed)
 
     def choose_ram(self, source=None):
         source = source or QFileDialog.getExistingDirectory(self, 'Native checkpoint folder', str(ROOT))
@@ -1075,20 +1098,31 @@ class Lab(QMainWindow):
 
     def capture_ram(self, source, ready=None, expected=None, *, baseline=False, failed=None):
         if self.ram_worker:
+            message = 'RAM snapshot load already in progress; retry when idle.'
+            if failed:
+                failed(message)
+            else:
+                self.prompt_panel.status.setText(message)
             return
         try:
+            pending_source = str(Path(source).resolve())
             self.pending_dir = tempfile.TemporaryDirectory(dir='/dev/shm', prefix=f'mini-llm-{os.getuid()}-request-')
-        except (AttributeError, OSError) as exc:
-            QMessageBox.warning(self, 'RAM snapshot unavailable', str(exc))
+        except (AttributeError, OSError, MemoryError) as exc:
+            message = str(exc) or type(exc).__name__
+            if failed:
+                failed(message)
+            else:
+                QMessageBox.warning(self, 'RAM snapshot unavailable', message)
             return
-        self.pending_source = str(Path(source).resolve())
+        self.pending_source = pending_source
         self.pending_ready, self.pending_step, self.pending_base = ready, expected, baseline
         self.pending_failed = failed
         self.ram_add.setEnabled(False)
         self.ram_refresh.setEnabled(False)
         self.ram_release.setText('Cancel request')
         self.ram_release.show()
-        self.ram_info.setText('Loading read-only RAM snapshot…')
+        self.ram_info.setText('Loading private read-only RAM snapshot…')
+        self.ram_info.setToolTip(f'Source: {self.pending_source}\nPending files: {self.pending_dir.name}\n\n{RAM_HELP}')
         self.busy('Copying the published checkpoint to RAM…')
         proc = self.ram_worker = QProcess(self)
         proc.setWorkingDirectory(str(ROOT))
@@ -1113,31 +1147,34 @@ class Lab(QMainWindow):
         self.ram_worker = None
         ready, self.pending_ready = self.pending_ready, None
         failed, self.pending_failed = self.pending_failed, None
+        folder, self.pending_dir = self.pending_dir, None
         error = ''
         try:
             if code:
                 raise ValueError(bytes(proc.readAllStandardError()).decode(errors='replace').strip() or proc.errorString())
             if self.process or self.bench.process or not self.prompt_panel.send_btn.isEnabled() or QApplication.activeModalWidget():
                 raise ValueError('Lab is busy. Previous snapshot retained; request again when idle.')
-            path = Path(self.pending_dir.name) / Path(self.pending_source).name
+            path = Path(folder.name) / Path(self.pending_source).name
             state = json.loads((path / 'training_state.json').read_text())
             meta = json.loads((path / 'ram_snapshot.json').read_text())
             if self.pending_step is not None and state['step'] != self.pending_step:
                 raise ValueError('Report step differs from published checkpoint')
             if self.pending_base:
-                self.baseline_dir, self.pending_dir = self.pending_dir, None
+                if self.baseline_dir:
+                    self.baseline_dir.cleanup()
+                self.baseline_dir = folder
             else:
                 self.prompt_panel.select(str(path), state['step'])
                 self.prompt_panel.status.setText('Checkpoint ready')
                 if self.ram_dir:
                     self.ram_dir.cleanup()
-                self.ram_dir, self.pending_dir = self.pending_dir, None
+                self.ram_dir = folder
                 self.ram_source = self.pending_source
                 self.ram_path, self.ram_state, self.ram_meta = path, state, meta
                 self.bench.ram_path = Path(self.ram_source)
-        except (ValueError, KeyError, OSError, MemoryError) as exc:
-            error = str(exc).splitlines()[-1]
-            self.pending_dir.cleanup()
+        except (ValueError, KeyError, OSError, MemoryError, TypeError) as exc:
+            error = (str(exc) or type(exc).__name__).splitlines()[-1]
+            folder.cleanup()
         self.describe_ram()
         self.busy()
         if error:
@@ -1159,23 +1196,29 @@ class Lab(QMainWindow):
         self.ram_release.setVisible(bool(self.ram_path))
         if not self.ram_path:
             self.ram_info.setText('No checkpoint loaded')
+            self.ram_info.setToolTip(RAM_HELP)
             return
         available = next((int(s.split()[1]) * 1024 for s in Path('/proc/meminfo').read_text().splitlines()
                           if s.startswith('MemAvailable:')), 0)
         age = max(0, int(time.time() - self.ram_meta['created']))
-        self.ram_info.setText(f"Read-only · {self.ram_path.name} · step {self.ram_state['step']}\n"
+        self.ram_info.setText(f"Private read-only · {self.ram_path.name} · step {self.ram_state['step']}\n"
                               f"{self.ram_state.get('supervised_tokens_total', '—')} targets · {age}s old\n"
                               f"{self.ram_meta['bytes']/2**30:.2f} GiB · {available/2**30:.1f} GiB RAM free\n"
                               f"{shutil.disk_usage('/dev/shm').free/2**30:.1f} GiB tmpfs free")
-        self.ram_info.setToolTip(self.ram_source)
+        self.ram_info.setToolTip(f'Source: {self.ram_source}\nPrivate RAM files: {self.ram_path}\n'
+                                f"Copied payload: {self.ram_meta['bytes']:,} bytes "
+                                f"({self.ram_meta['bytes']/2**30:.2f} GiB)\n\n{RAM_HELP}")
 
-    def release_ram(self):
+    def release_ram(self, *, notify=True):
+        failed = None
         if self.ram_worker:
             self.pending_ready = None
+            failed, self.pending_failed = self.pending_failed, None
             proc, self.ram_worker = self.ram_worker, None
             proc.kill()
             proc.waitForFinished(3000)
-            self.pending_dir.cleanup()
+            folder, self.pending_dir = self.pending_dir, None
+            folder.cleanup()
             self.prompt_panel.status.setText('RAM capture cancelled')
             self.busy()
         elif self.ram_path:
@@ -1187,6 +1230,8 @@ class Lab(QMainWindow):
             self.ram_dir.cleanup()
             self.bench.ram_path = self.ram_path = self.ram_dir = None
         self.describe_ram()
+        if failed and notify:
+            failed('RAM capture cancelled')
 
     def new(self, checked=False, *, mode=None, study=None):
         if not self.run_button.isEnabled():
@@ -1322,7 +1367,8 @@ class Lab(QMainWindow):
         self.start_analysis(args, limits=limits)
         return True
 
-    def start_analysis(self, args, *, limits=None):
+    def start_analysis(self, args, *, limits=None, completed=None):
+        self.analysis_completed = completed
         self.destination = LIBRARY / datetime.now().strftime('%Y%m%d_%H%M%S_%f_'+args[0])
         proc = self.process = QProcess(self)
         env = QProcessEnvironment.systemEnvironment()
@@ -1373,6 +1419,7 @@ class Lab(QMainWindow):
 
     def done(self, code, *_):
         proc, self.process = self.process, None
+        completed, self.analysis_completed = getattr(self, 'analysis_completed', None), None
         if self.baseline_dir:
             self.baseline_dir.cleanup()
             self.baseline_dir = None
@@ -1381,14 +1428,21 @@ class Lab(QMainWindow):
         if self.cancelled:
             self.busy()
             self.status.setText('Analysis cancelled')
+            if completed:
+                completed(None, None, 'Analysis cancelled')
         elif code:
             output = proc.readAllStandardError() if self.streaming else proc.readAllStandardOutput()
             reason = bytes(output).decode(errors='replace')[-4000:] or proc.errorString()
             if 'devtools.diagnostics.lab_agent_run' in proc.arguments():
                 reason = 'CPU study failed (check time and memory limits).\n' + reason
-            self.failure(reason)
+            if completed:
+                self.busy()
+                self.status.setText('CPU analysis failed · see chat for details')
+                completed(None, None, reason)
+            else:
+                self.failure(reason)
         else:
-            self.load(self.destination / ('manifest.json' if self.streaming else 'report.json'))
+            self.load(self.destination / ('manifest.json' if self.streaming else 'report.json'), completed=completed)
 
     def closeEvent(self, event):
         if self.bench.process:
@@ -1408,9 +1462,13 @@ class Lab(QMainWindow):
                 return
         self.prompt_panel.stop()
         if self.ram_worker:
-            self.release_ram()
+            # A load callback can advance the private chat; never restart it during exit.
+            self.release_ram(notify=False)
         if self.ram_path:
             self.release_ram()
+        if self.baseline_dir:
+            self.baseline_dir.cleanup()
+            self.baseline_dir = None
         self.chat.stop()
         if self.chat.query_worker is not None:
             self.chat.query_worker.wait()

@@ -69,13 +69,19 @@ class TextGenerator:
         top_k: int | None = None, top_p: float | None = None,
         seed: int | None = None, log_speed: bool = False,
         use_kv_cache: bool = True, return_token_ids: bool = False,
+        *, lookahead: dict | None = None,
     ) -> tuple[str, dict]:
         """Generate using the common session or an explicit full-prefix reference.
 
         Production KV-cache decoding and HTTP serving share exactly the same
         sampler, streaming stop logic, and token-state lifecycle in 0103E.
         """
-        if strategy not in {"greedy", "temperature", "top-k", "top-p"}:
+        if strategy == 'lookahead':
+            if not use_kv_cache:
+                raise ValueError('lookahead requires use_kv_cache=true')
+        elif lookahead is not None:
+            raise ValueError('lookahead parameters require the lookahead strategy')
+        elif strategy not in {"greedy", "temperature", "top-k", "top-p"}:
             raise ValueError(f"Unknown strategy: {strategy}")
         if max_new_tokens < 1:
             raise ValueError("max_new_tokens must be positive")
@@ -92,6 +98,7 @@ class TextGenerator:
             sess = self._generation_session
             params = {
                 "greedy": (0.0, None, 1.0),
+                "lookahead": (0.0, None, 1.0),
                 "temperature": (temperature, None, 1.0),
                 "top-k": (temperature, top_k, 1.0),
                 "top-p": (temperature, None, top_p),
@@ -107,7 +114,9 @@ class TextGenerator:
             outcome = sess.generate(
                 prompt, max_tokens=max_new_tokens, temperature=temp,
                 top_k=k, top_p=p, seed=seed, log_speed=log_speed,
-                include_stop_token=True)
+                include_stop_token=True,
+                decoding_strategy='lookahead' if strategy == 'lookahead' else None,
+                **(lookahead or {}))
             self._state = sess.state
             self.last_execution_report = sess.model.execution_report(sess.state)
             timing = {}

@@ -1,0 +1,320 @@
+{
+  "status": "existing_saved_evidence_only_no_new_inference",
+  "source_reports": {
+    "R1": "devtools/diagnostics/artifacts/20261221_111918_168696_snapshot/report.json",
+    "R2": "devtools/diagnostics/artifacts/20261221_113606_995392_snapshot/report.json",
+    "R3": "devtools/diagnostics/artifacts/20261221_113649_268752_snapshot/report.json",
+    "R4": "devtools/diagnostics/artifacts/model_D_lab_01/report.json"
+  },
+  "queries": [
+    {
+      "command": "explain R1 branches delta_input_ratio",
+      "result": {
+        "section": "Residual stream before and after each branch. Scale and alignment alone do not measure usefulness.",
+        "measurement": "Update norm divided by incoming residual norm. One means equal magnitudes."
+      }
+    },
+    {
+      "command": "group R1 branches delta_input_ratio operator",
+      "result": {
+        "total": 64,
+        "excluded": 0,
+        "groups": [
+          {
+            "key": "conv",
+            "n": 16,
+            "mean": 0.3013214419573941,
+            "population_sd": 0.8931572656147172,
+            "min": 0.015088224676373198,
+            "p05": 0.016018307104991334,
+            "median": 0.03726340556839769,
+            "p95": 1.1598940963005326,
+            "max": 3.744913205641719
+          },
+          {
+            "key": "ffn_a",
+            "n": 16,
+            "mean": 1.3047278023205087,
+            "population_sd": 4.00813333307829,
+            "min": 0.07141231958214381,
+            "p05": 0.07198339833038458,
+            "median": 0.21670314250180067,
+            "p95": 5.057949314850053,
+            "max": 16.799443129333525
+          },
+          {
+            "key": "attention",
+            "n": 16,
+            "mean": 0.11139631182937701,
+            "population_sd": 0.0396950839477569,
+            "min": 0.04951884968515237,
+            "p05": 0.05637375418649894,
+            "median": 0.11521640467220898,
+            "p95": 0.175647382767172,
+            "max": 0.1962064049815204
+          },
+          {
+            "key": "ffn",
+            "n": 16,
+            "mean": 0.20434002473234344,
+            "population_sd": 0.15584395403254303,
+            "min": 0.03438355615887695,
+            "p05": 0.05513916668646436,
+            "median": 0.1528462225190666,
+            "p95": 0.47144549154992677,
+            "max": 0.6629412995136674
+          }
+        ],
+        "assumptions": "Equal weight per finite row; operator uses explicit operator or first component segment after numeric layer."
+      }
+    },
+    {
+      "command": "group R2 branches delta_input_ratio operator",
+      "result": {
+        "total": 64,
+        "excluded": 0,
+        "groups": [
+          {
+            "key": "conv",
+            "n": 16,
+            "mean": 0.29902486546453116,
+            "population_sd": 0.8615493275197394,
+            "min": 0.013844208324520898,
+            "p05": 0.015329459358801178,
+            "median": 0.04030385270872153,
+            "p95": 1.1561945881419144,
+            "max": 3.61676907091788
+          },
+          {
+            "key": "ffn_a",
+            "n": 16,
+            "mean": 1.2854596416090334,
+            "population_sd": 4.011762741202852,
+            "min": 0.06336558768497928,
+            "p05": 0.06478242120789178,
+            "median": 0.18802297624328634,
+            "p95": 5.0837136442431055,
+            "max": 16.791118031707903
+          },
+          {
+            "key": "attention",
+            "n": 16,
+            "mean": 0.10432997772914249,
+            "population_sd": 0.03984550931838109,
+            "min": 0.04439042592332963,
+            "p05": 0.049450857966701026,
+            "median": 0.10099918019215681,
+            "p95": 0.16367673527777,
+            "max": 0.20113594689441752
+          },
+          {
+            "key": "ffn",
+            "n": 16,
+            "mean": 0.19432285377844208,
+            "population_sd": 0.16351962238109125,
+            "min": 0.03274378212479422,
+            "p05": 0.05105711611280866,
+            "median": 0.13917574375790953,
+            "p95": 0.49876694998703064,
+            "max": 0.6579213194321516
+          }
+        ],
+        "assumptions": "Equal weight per finite row; operator uses explicit operator or first component segment after numeric layer."
+      }
+    },
+    {
+      "command": "rank R1 branches delta_input_ratio high",
+      "result": {
+        "total": 64,
+        "excluded": 0,
+        "definition": "Update norm divided by incoming residual norm. One means equal magnitudes.",
+        "ranked": [
+          {
+            "row": 1,
+            "value": 16.799443129333525
+          },
+          {
+            "row": 0,
+            "value": 3.744913205641719
+          },
+          {
+            "row": 33,
+            "value": 1.1441180433555624
+          },
+          {
+            "row": 47,
+            "value": 0.6629412995136674
+          },
+          {
+            "row": 5,
+            "value": 0.45167552875816375
+          }
+        ]
+      }
+    },
+    {
+      "command": "rows R3 convolution_interventions 0",
+      "result": {
+        "total": 3,
+        "rows": [
+          [
+            0,
+            {
+              "component": "0.conv",
+              "intervention": "lag",
+              "position": 1,
+              "lag": 1,
+              "logit_l2": 425.5369117903425,
+              "delta_nll": 3.8217847622120633
+            }
+          ],
+          [
+            1,
+            {
+              "component": "0.conv",
+              "intervention": "group",
+              "position": 1,
+              "logit_l2": 2.4883960038273893,
+              "delta_nll": -0.0028705324744731087,
+              "group": 0
+            }
+          ],
+          [
+            2,
+            {
+              "component": "0.conv",
+              "intervention": "lag_group",
+              "position": 1,
+              "lag": 1,
+              "logit_l2": 2.4883960038273893,
+              "delta_nll": -0.0028705324744731087,
+              "group": 0
+            }
+          ]
+        ],
+        "max_numeric_fields": 12
+      }
+    },
+    {
+      "command": "stats R4 history grad_norm",
+      "result": {
+        "total": 1929,
+        "excluded": 0,
+        "definition": "Logged gradient norm per update. Check loss scaling and clipping policy before comparing.",
+        "n": 1929,
+        "mean": 0.13581669228822535,
+        "population_sd": 0.10288315875944383,
+        "min": 0.05756150558590889,
+        "p05": 0.07436998337507247,
+        "median": 0.11326144635677338,
+        "p95": 0.2519033014774319,
+        "max": 1.7297427654266357,
+        "min_row": 1908,
+        "max_row": 557
+      }
+    }
+  ],
+  "saved_metadata": {
+    "R1": {
+      "step": 13230,
+      "created_utc": "2026-12-21T16:19:29.539661+00:00",
+      "analysis_sample": {
+        "bank": "generation_prompts_v1",
+        "id": "math_primes_medium",
+        "domain": "mathematics",
+        "sha256": "425b21cbdb8c829d896e870add8a90038e386b37643d9a6e4943dd91b67e82bd"
+      },
+      "prediction": {
+        "tokens": 25,
+        "ce": 1.8396114110946655,
+        "accuracy": 0.56,
+        "entropy": 1.2081111669540405,
+        "logit_rms": 6.092754945234459,
+        "final_norm_rms": 0.9428094799681525,
+        "token_sha256": "1fd135fba7d0505fde5c4ecb1d7ec224387534ad413b6ced80e06415f078566e",
+        "shape": [
+          1,
+          26
+        ]
+      },
+      "flags": []
+    },
+    "R2": {
+      "step": 13250,
+      "created_utc": "2026-12-21T16:36:23.664072+00:00",
+      "analysis_sample": {
+        "bank": "generation_prompts_v1",
+        "id": "science_stars_medium",
+        "domain": "science",
+        "sha256": "787306668772eddfdc57bd34dea47f6d6d3f89c4baeda3bdecceb80916e7efc6"
+      },
+      "prediction": {
+        "tokens": 26,
+        "ce": 3.0186305046081543,
+        "accuracy": 0.3076923076923077,
+        "entropy": 3.578528881072998,
+        "logit_rms": 4.807101892723892,
+        "final_norm_rms": 0.6985872072861474,
+        "token_sha256": "241afaa16825e49fe174cf63e51c557f44942c11546e4f62739d80227a4410c7",
+        "shape": [
+          1,
+          27
+        ]
+      },
+      "flags": []
+    },
+    "R3": {
+      "step": 13250,
+      "created_utc": "2026-12-21T16:37:02.625104+00:00",
+      "analysis_sample": {
+        "bank": "generation_prompts_v1",
+        "id": "code_python_medium",
+        "domain": "coding",
+        "sha256": "2de8e8fc863d64a1658be1d17bfc1d6c932c3f516094e07e421e89f4e62a4026"
+      },
+      "study_options": {
+        "layer": 0,
+        "position": 1,
+        "lag": 1,
+        "group": 0
+      },
+      "flags": []
+    },
+    "R4": {
+      "created_utc": "2026-12-21T14:04:02.150030+00:00",
+      "latest": {
+        "step": 13069,
+        "train_loss": 2.503938230509243,
+        "grad_norm": 0.061537113040685654,
+        "lr": 0.000969790359043791,
+        "supervised_tokens_step": 1461319.0,
+        "supervised_tokens_total": 12984557751.0,
+        "steps_per_sec": 0.02178665885791863,
+        "val_loss": null
+      },
+      "windows": [
+        {
+          "first": 12970,
+          "last": 13019,
+          "tokens": 64117723.0,
+          "ce": 2.3627141535758382,
+          "grad_median": 0.07708056271076202,
+          "grad_max": 0.6290108561515808,
+          "tokens_per_second": 27746.536039422423
+        },
+        {
+          "first": 13020,
+          "last": 13069,
+          "tokens": 61223145.0,
+          "ce": 2.3401575537204025,
+          "grad_median": 0.07438760623335838,
+          "grad_max": 0.2248203605413437,
+          "tokens_per_second": 26653.62183093202
+        }
+      ],
+      "flags": [
+        "4 duplicate updates; last valid row per step used"
+      ]
+    }
+  }
+}

@@ -62,7 +62,7 @@ The suite runs after the first completed optimizer update crossing each **500M c
 
 ### 8K training with synthetic retrieval and natural text
 
-For the 8K run, replace only the `--benchmark-suite` argument with `--benchmark-suite ./benchmarks/configs/foundation_capabilities_0097_model_d_8k.json`. Do not override the output root with a previous run's path. Switch at a clean resume with no unfinished benchmark event. The new suite starts at the next 500M supervised-token crossing and writes to `benchmarks/results/model_d_8k_500m/`. The original 16 checks and their evaluation windows are unchanged.
+For the 8K run, replace only the `--benchmark-suite` argument with `--benchmark-suite ./benchmarks/configs/foundation_capabilities_0097_model_d_8k.json`. Do not override the output root with a previous run's path. Switch at a clean resume with no unfinished benchmark event. The new suite starts at the next 500M supervised-token crossing and writes to `benchmarks/results/model_d_8k_500m/`. The original evaluation windows are unchanged. `generation_quick` now compares greedy, top-k and shared-prefix lookahead on the same five prompts. Existing 8K runs keep their command and next saved threshold; finish any pending event before updating.
 
 `long_retrieval_0097` uses the original eight synthetic project/word facts with two deterministic associations each at 1,000, 4,000, 8,000, 16,000, 24,000 and 32,000 tokens from fact end to query end (96 forward passes). At each distance it covers all 16 source positions modulo the sparse stride. It projects only the last hidden state. The exhaustive and counterfactual checks remain disabled.
 

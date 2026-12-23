@@ -67,6 +67,43 @@ class _DecodeKV:
         self.v[:, slot] = v
 
 
+class _BranchKV(_DecodeKV):
+    """A private suffix over a batch-one, read-only physical KV ring."""
+
+    def __init__(self, prefix, start):
+        super().__init__(prefix.limit)
+        self.prefix = prefix
+        self.start = start
+
+    def append(self, k, v, position):
+        super().append(k, v, position - self.start)
+
+    def context(self, q, scale):
+        base = self.prefix
+        retained = base.count if self.limit is None else min(base.count, self.limit - self.count)
+        keys = _work_array(self.k[:, :self.count]).transpose(0, 2, 3, 1) if self.count else None
+        query = _work_array(q)[:, :, None, :]
+        if not retained:
+            values = _work_array(self.v[:, :self.count]).transpose(0, 2, 1, 3)
+            return (softmax_forward((query @ keys) * scale, axis=-1) @ values)[:, :, 0]
+        # Only scores are batched across the shared history. Mask the evicted
+        # slots in physical order, including wraparound at the ring boundary.
+        scores = query @ _work_array(base.k[:, :base.count]).transpose(0, 2, 3, 1)
+        removed = base.count - retained
+        if removed:
+            first = (self.start - base.count) % self.limit
+            scores[..., first:first + removed] = -xp.inf
+            if first + removed > base.count:
+                scores[..., :first + removed - base.count] = -xp.inf
+        if self.count:
+            scores = xp.concatenate((scores, query @ keys), axis=-1)
+        probs = softmax_forward(scores * scale, axis=-1)
+        result = probs[..., :base.count] @ _work_array(base.v[:, :base.count]).transpose(0, 2, 1, 3)
+        if self.count:
+            result += probs[..., base.count:] @ _work_array(self.v[:, :self.count]).transpose(0, 2, 1, 3)
+        return result[:, :, 0]
+
+
 @dataclass
 class LocalSparseDecodeCache:
     """Mutable per-stream state, owned by the operator that created it."""
@@ -76,6 +113,16 @@ class LocalSparseDecodeCache:
     next_position: int
     local: tuple
     sparse: tuple
+
+    disposable: bool = False
+
+    def fork(self, batch, *, disposable=False):
+        if self.batch != 1:
+            raise ValueError('speculative history must be a single committed row')
+        return LocalSparseDecodeCache(
+            self.owner, batch, self.next_position,
+            tuple(_BranchKV(s, self.next_position) for s in self.local),
+            tuple(_BranchKV(s, self.next_position) for s in self.sparse), disposable=disposable)
 
 
 class LocalSparseAttention:
@@ -482,15 +529,38 @@ class LocalSparseAttention:
     def _decode_chunk(self, x, position, cache):
         q, k, v, _, _ = self._project(x, position)
         out = xp.empty(q.shape, dtype=xp.float32 if is_low_precision_dtype(q.dtype) else q.dtype)
-        for t in range(x.shape[1]):
-            self._attend_one(q[:, t], k[:, t], v[:, t], out[:, t], position + t, cache)
+        if (cache.disposable and self.fused_decode and q.dtype == self.dtype
+                and 1 <= x.shape[1] <= 512 and self.n_q_heads == 16
+                and self._local_groups == ((0, 1, 4096), (1, 13, 512))
+                and self.sparse_stride == 16 and self.sparse_phases == (4, 9, 15)
+                and all(a.strides[2:] == (64 * a.itemsize, a.itemsize)
+                        and a.strides[0] == x.shape[1] * a.strides[1] for a in (q, k, v))):
+            from .triton_dual_resolution_local import suffix_attention
+            suffix_attention(q, k, v, out, cache)
+            # No KV was appended. Never expose this scratch as a reusable continuation.
+            cache = None
+        else:
+            for t in range(x.shape[1]):
+                self._attend_one(q[:, t], k[:, t], v[:, t], out[:, t], position + t, cache)
         return _linear_forward(out.reshape(x.shape).astype(x.dtype, copy=False), self.Wo), cache
 
     def _attend_one(self, q, k, v, out, position, cache):
         def attend(heads, store):
             if self.fused_decode and q.dtype == self.dtype:
                 from .triton_dual_resolution_local import decode_group
-                decode_group(q[:, heads], store.k, store.v, out[:, heads], store.count, self.scale)
+                if isinstance(store, _BranchKV) and store.prefix.count:
+                    base = store.prefix
+                    retained = base.count if store.limit is None else min(base.count, store.limit - store.count)
+                    first = (store.start - retained) % base.count if store.limit else 0
+                    # A sparse phase may not have any private keys yet.
+                    tail = store if store.count else base
+                    decode_group(q[:, heads], tail.k, tail.v, out[:, heads], store.count, self.scale,
+                                 prefix=base, retained=retained, first=first)
+                else:
+                    decode_group(q[:, heads], store.k, store.v, out[:, heads], store.count, self.scale)
+                return
+            if isinstance(store, _BranchKV):
+                out[:, heads] = store.context(q[:, heads], self.scale)
                 return
             if BACKEND_NAME == 'numpy' and q.dtype == xp.float32:
                 keys = store.k[:, :store.count].transpose(0, 2, 3, 1)
@@ -514,7 +584,7 @@ class LocalSparseAttention:
             heads = slice(head, head + 1)
             if position % self.sparse_stride == phase:
                 store.append(k[:, heads], v[:, heads], position)
-            if store.count:
+            if store.count or (isinstance(store, _BranchKV) and store.prefix.count):
                 attend(heads, store)
             else:
                 out[:, heads] = 0

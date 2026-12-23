@@ -598,6 +598,7 @@ def _ptr(array):
 
 @triton.jit(do_not_specialize=['count', 'kv_sb'])
 def _decode_group_kernel(q, k, v, out, count, q_sb, kv_sb, out_sb,
+                         base_k, base_v, retained, first, base_count, SHARED: tl.constexpr,
                          HEADS: tl.constexpr, SCALE: tl.constexpr, BLOCK: tl.constexpr):
     # Each store contains only valid, already rotated keys. Ring order does not
     # affect the result, and sparse stores already omit all non-selected rows.
@@ -611,28 +612,112 @@ def _decode_group_kernel(q, k, v, out, count, q_sb, kv_sb, out_sb,
     for start in tl.range(0, count, BLOCK):
         row = start + tl.arange(0, BLOCK)
         valid = row < count
-        offset = batch * kv_sb + (row[:, None] * HEADS + head) * 64 + d[None, :]
-        keys = tl.load(k + offset, valid[:, None], other=0.).to(tl.float32)
+        if SHARED:
+            # Logical rows are the surviving committed ring followed by the
+            # branch-local store. Neither can wrap more than once per group.
+            slot = first + row
+            slot = tl.where(slot >= base_count, slot - base_count, slot)
+            shared = (row < retained)[:, None]
+            prior = (slot[:, None] * HEADS + head) * 64 + d[None, :]
+            offset = batch * kv_sb + ((row[:, None] - retained) * HEADS + head) * 64 + d[None, :]
+            key_ptr = tl.where(shared, base_k + prior, k + offset)
+            value_ptr = tl.where(shared, base_v + prior, v + offset)
+        else:
+            offset = batch * kv_sb + (row[:, None] * HEADS + head) * 64 + d[None, :]
+            key_ptr = k + offset
+            value_ptr = v + offset
+        keys = tl.load(key_ptr, valid[:, None], other=0.).to(tl.float32)
         scores = tl.sum(keys * query[None, :], axis=1) * SCALE
         scores = tl.where(valid, scores, -float('inf'))
         new_max = tl.maximum(maximum, tl.max(scores, axis=0))
         correction = tl.exp(maximum - new_max)
         probs = tl.exp(scores - new_max)
-        values = tl.load(v + offset, valid[:, None], other=0.).to(tl.float32)
+        values = tl.load(value_ptr, valid[:, None], other=0.).to(tl.float32)
         acc = acc * correction + tl.sum(probs[:, None] * values, axis=0)
         denominator = denominator * correction + tl.sum(probs, axis=0)
         maximum = new_max
     tl.store(out + batch * out_sb + head * 64 + d, acc / denominator)
 
 
-def decode_group(q, k, v, out, count, scale):
+def decode_group(q, k, v, out, count, scale, *, prefix=None, first=0, retained=0):
     """One BF16 Model D decode group, [B,H,64] and compact [B,capacity,H,64]."""
     batch, heads, _ = q.shape
     _decode_group_kernel[(batch, heads)](
-        *map(_ptr, (q, k, v, out)), count, q.strides[0] // q.itemsize,
+        *map(_ptr, (q, k, v, out)), count + retained, q.strides[0] // q.itemsize,
         k.strides[0] // k.itemsize, out.strides[0] // out.itemsize,
+        _ptr(prefix.k if retained else k), _ptr(prefix.v if retained else v),
+        retained, first, prefix.count if retained else 0, SHARED=bool(retained),
         HEADS=heads, SCALE=scale, BLOCK=64, num_warps=4,
     )
+
+
+@triton.jit(do_not_specialize=['position', 'length', 'channel_stride'])
+def _suffix_attention_kernel(q, k, v, out, long_k, long_v, short_k, short_v,
+                             k4, v4, k9, v9, k15, v15, position, length, channel_stride,
+                             Q_STEP: tl.constexpr, K_STEP: tl.constexpr, V_STEP: tl.constexpr,
+                             BLOCK: tl.constexpr):
+    # One program per (branch, suffix query, head). Read only causal suffix
+    # rows, in exactly the same reduction order as _decode_group_kernel.
+    batch = tl.program_id(0)
+    t = tl.program_id(1)
+    head = tl.program_id(2)
+    d = tl.arange(0, 64)
+    index = batch * length + t
+    query = tl.load(q + index * Q_STEP + head * 64 + d).to(tl.float32)
+    sparse = head >= 13
+    phase = tl.where(head == 13, 4, tl.where(head == 14, 9, 15))
+    window = tl.where(head == 0, 4096, 512)
+    # Number of phase-selected positions strictly before the committed boundary.
+    past = (position + 15 - phase) // 16
+    retained = tl.where(sparse, past, tl.minimum(position, window - t - 1))
+    count = tl.where(sparse, (position + t + 16 - phase) // 16, retained + t + 1)
+    first = tl.where(sparse, 0, (position - retained) % window)
+    stride = tl.where(sparse, 16, 1)
+    offset = tl.where(sparse, past * 16 + phase - position, 0)
+    heads = tl.where((head > 0) & (head < 13), 12, 1)
+    local_head = tl.where(heads == 12, head - 1, 0)
+    prefix_k = tl.where(head == 0, long_k, tl.where(head < 13, short_k,
+                        tl.where(head == 13, k4, tl.where(head == 14, k9, k15))))
+    prefix_v = tl.where(head == 0, long_v, tl.where(head < 13, short_v,
+                        tl.where(head == 13, v4, tl.where(head == 14, v9, v15))))
+    acc = tl.zeros((64,), tl.float32)
+    maximum = -float('inf')
+    denominator = 0.0
+    for start in tl.range(0, count, BLOCK):
+        row = start + tl.arange(0, BLOCK)
+        valid = row < count
+        shared = (row < retained)[:, None]
+        slot = first + row
+        slot = tl.where((slot >= window) & (head < 13), slot - window, slot)
+        # Keeping the channel stride dynamic matches decode_group's scalar
+        # reduction layout; vectorizing by eight changes BF16 rounding.
+        channels = d[None, :] * channel_stride
+        prior = (slot[:, None] * heads + local_head) * 64 + channels
+        tail = (batch * length + offset + (row - retained) * stride)[:, None]
+        channel = head * 64 + channels
+        key_ptr = tl.where(shared, prefix_k + prior, k + tail * K_STEP + channel)
+        value_ptr = tl.where(shared, prefix_v + prior, v + tail * V_STEP + channel)
+        keys = tl.load(key_ptr, valid[:, None], other=0.).to(tl.float32)
+        scores = tl.sum(keys * query[None, :], axis=1) * 0.125
+        scores = tl.where(valid, scores, -float('inf'))
+        new_max = tl.maximum(maximum, tl.max(scores, axis=0))
+        correction = tl.exp(maximum - new_max)
+        probs = tl.exp(scores - new_max)
+        values = tl.load(value_ptr, valid[:, None], other=0.).to(tl.float32)
+        acc = acc * correction + tl.sum(probs[:, None] * values, axis=0)
+        denominator = denominator * correction + tl.sum(probs, axis=0)
+        maximum = new_max
+    tl.store(out + index * 1024 + head * 64 + d, acc / tl.where(count > 0, denominator, 1.0))
+
+
+def suffix_attention(q, k, v, out, cache):
+    """Model D throwaway suffix; empty sparse histories supply unused pointers."""
+    batch, length = q.shape[:2]
+    stores = (s.prefix for s in cache.local + cache.sparse)
+    buffers = [a for s in stores for a in ((s.k, s.v) if s.count else (k, v))]
+    _suffix_attention_kernel[(batch, length, 16)](
+        *map(_ptr, (q, k, v, out, *buffers)), cache.next_position, length, k.strides[3] // k.itemsize,
+        *(x.strides[1] // x.itemsize for x in (q, k, v)), BLOCK=64, num_warps=4)
 
 
 @dataclass(frozen=True)

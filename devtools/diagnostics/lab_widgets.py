@@ -70,12 +70,15 @@ class Records(QAbstractTableModel):
     def headerData(self, section, orientation, role=Qt.DisplayRole):
         if role == Qt.ToolTipRole and orientation == Qt.Horizontal:
             from .lab_notes import note
-            return note(self.section, self.keys[section]) or None
+            explanation = note(self.section, self.keys[section])
+            if self.compact and section:
+                return label(self.keys[section]) + (f' · {explanation}' if explanation else '')
+            return explanation or None
         if self.compact and role == Qt.DisplayRole:
             if orientation == Qt.Vertical:
                 return self.rows[section]['component'].replace('_', ' ')
             if section:
-                return self.keys[section].rsplit('_', 1)[-1]
+                return label(self.keys[section]).replace(' ', '\n')
         if role == Qt.DisplayRole and orientation == Qt.Horizontal:
             if self.scale is not None and section == 0:
                 return f'{self.units} · 0 to {self.scale:.4g}'
@@ -89,6 +92,10 @@ class Records(QAbstractTableModel):
             if role == Qt.ToolTipRole:
                 row = self.rows[index.row()]['component']
                 axis = label(self.keys[index.column()])
+                if self.section == 'convolution_token_lag_heatmap' and value is not None:
+                    destination = int(row.rsplit('_', 1)[-1])
+                    lag = int(self.keys[index.column()].rsplit('_', 1)[-1])
+                    axis += f' · Source token {destination-lag} → token {destination}'
                 number = 'Unavailable' if value is None else str(value)
                 return f'{row}  ·  {axis}  ·  {self.units}: {number}'
             if role == Qt.DisplayRole:

@@ -1,0 +1,1076 @@
+{
+  "checkpoint": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/checkpoints/model_D",
+  "backend": "numpy",
+  "compute_dtype": "float32",
+  "document_index": 77713,
+  "document_span": [
+    48182717,
+    48489423
+  ],
+  "provenance": {
+    "id": "3346:solution:37",
+    "group_id": "benchmark-url:https://www.codewars.com/kata/561e9c843a2ef5a40c0000a4",
+    "split": "train",
+    "official_split": "train",
+    "language": "Python",
+    "tokens_excluding_eos": 306705,
+    "text_sha256": "a8d92378a714bed091481eef32c11dae2bb7509a67f30794350d905deee3b2a3",
+    "metadata": {
+      "source_url": "https://huggingface.co/datasets/codeparrot/apps",
+      "source_revision": "21e74ddf8de1a21436da12e3e653065c5213e9d1",
+      "dataset_license": "mit",
+      "complexity_bucket": "intermediate",
+      "problem_id": 3346,
+      "difficulty": "introductory",
+      "original_url": "https://www.codewars.com/kata/561e9c843a2ef5a40c0000a4",
+      "algorithmic_topics": []
+    }
+  },
+  "scoring": "teacher-forced next token: logits[j] predicts ids[j+1]",
+  "tokens_per_excerpt": 1024,
+  "burn_in": 256,
+  "caveat": "Not the original 65K sampled window or exact historical checkpoint.",
+  "windows": [
+    {
+      "offset": 10000,
+      "excerpt": "211,27239,27241,27253,27259,27271,27277,27281,27283,27299,27329,27337,27361,27367,27397,27407,27409,27427,27431,27437,27449,27457,27479,27481,27487,27509,27527,27529,27539,27541,27551,27581,27583,27611,27617,27631,27647,27653,27673,27689,27691,27697,27701,27733,27737,27739,27743,27749,27751,27763,27767,27773,27779,27791,27793,27799,27803,27809,27817,27823,27827,27847,27851,27883,27893,27901,27917,27919,27941,27943,27947,27953,27961,27967,27983,27997,28001,28019,28027,28031,28051,28057,28069,28081,28087,28097,28099,28109,28111,28123,28151,28163,28181,28183,28201,28211,28219,28229,28277,28279,28283,28289,28297,28307,28309,28319,28349,28351,28387,28393,28403,28409,28411,28429,28433,28439,28447,28463,28477,28493,28499,28513,28517,28537,28541,28547,28549,28559,28571,28573,28579,28591,28597,28603,28607,28619,28621,28627,28631,28643,28649,28657,28661,28663,28669,28687,28697,28703,28711,28723,28729,28751,28753,28759,28771,28789,28793,28807,28813,28817,28837,28843,28859,28867,28871,28879,28901,28909,28921,28927,28933,28949,28961,28979,29009,29017,29021,29023,29027,29033,29059,29063,29077,29101,29123,29129,29131,29137,29147,29153,29167,29173,29179,29191,29201,29207,29209,29221,29231,29243,29251,29269,29287,29297,29303,29311,29327,29333,29339,29347,29363,29383,29387,29389,29399,29401,29411,29423,29429,29437,29443,29453,29473,29483,29501,29527,29531,29537,29567,29569,29573,29581,29587,29599,29611,29629,29633,29641,29663,29669,29671,29683,29717,29723,29741,29753,29759,29761,29789,29803,29819,29833,29837,29851,29863,29867,29873,29879,29881,29917,29921,29927,29947,29959,29983,29989,30011,30013,30029,30047,30059,30071,30089,30091,30097,30103,30109,30113,30119,30133,30137,30139,30161,30169,30181,30187,30197,30203,30211,30223,30241,30253,30259,30269,30271,30293,30307,30313,30319,30323,30341,30347,30367,30389,30391,30403,30427,30431,30449,30467,30469,30491,30493,30497,30509,30517,305",
+      "all": {
+        "all_tokens": {
+          "count": 1024,
+          "mean_nll": 0.20851315957380553,
+          "top1_accuracy": 0.9189453125,
+          "top5_accuracy": 0.9970703125,
+          "top10_accuracy": 0.998046875,
+          "mean_target_probability": 0.8890044146139473,
+          "mean_entropy_nats": 0.25958917060518216,
+          "mean_rank": 2.1572265625
+        },
+        "content_like_tokens": {
+          "count": 708,
+          "mean_nll": 0.2966433275572285,
+          "top1_accuracy": 0.882768361581921,
+          "top5_accuracy": 0.9957627118644068,
+          "top10_accuracy": 0.9971751412429378,
+          "mean_target_probability": 0.8418629049708108,
+          "mean_entropy_nats": 0.3568840815347273,
+          "mean_rank": 2.6737288135593222
+        },
+        "by_token_kind": {
+          "number": {
+            "count": 708,
+            "mean_nll": 0.2966433275572285,
+            "top1_accuracy": 0.882768361581921,
+            "top5_accuracy": 0.9957627118644068,
+            "top10_accuracy": 0.9971751412429378,
+            "mean_target_probability": 0.8418629049708108,
+            "mean_entropy_nats": 0.3568840815347273,
+            "mean_rank": 2.6737288135593222
+          },
+          "punctuation": {
+            "count": 316,
+            "mean_nll": 0.011056960421073148,
+            "top1_accuracy": 1.0,
+            "top5_accuracy": 1.0,
+            "top10_accuracy": 1.0,
+            "mean_target_probability": 0.9946252653333797,
+            "mean_entropy_nats": 0.041599306876960764,
+            "mean_rank": 1.0
+          }
+        },
+        "position_quartiles": {
+          "0-25%": {
+            "count": 256,
+            "mean_nll": 0.3724645822468069,
+            "top1_accuracy": 0.86328125,
+            "top5_accuracy": 0.98828125,
+            "top10_accuracy": 0.9921875,
+            "mean_target_probability": 0.8353845111598395,
+            "mean_entropy_nats": 0.4292996232627031,
+            "mean_rank": 5.42578125
+          },
+          "25-50%": {
+            "count": 256,
+            "mean_nll": 0.14727443899712145,
+            "top1_accuracy": 0.93359375,
+            "top5_accuracy": 1.0,
+            "top10_accuracy": 1.0,
+            "mean_target_probability": 0.910741627287587,
+            "mean_entropy_nats": 0.19264211761473576,
+            "mean_rank": 1.0703125
+          },
+          "50-75%": {
+            "count": 256,
+            "mean_nll": 0.21395794329160792,
+            "top1_accuracy": 0.91796875,
+            "top5_accuracy": 1.0,
+            "top10_accuracy": 1.0,
+            "mean_target_probability": 0.8804513836008812,
+            "mean_entropy_nats": 0.23802732775295052,
+            "mean_rank": 1.09375
+          },
+          "75-100%": {
+            "count": 256,
+            "mean_nll": 0.10035567375968592,
+            "top1_accuracy": 0.9609375,
+            "top5_accuracy": 1.0,
+            "top10_accuracy": 1.0,
+            "mean_target_probability": 0.9294401364074816,
+            "mean_entropy_nats": 0.17838761379033927,
+            "mean_rank": 1.0390625
+          }
+        },
+        "most_surprising": [
+          {
+            "position": 3,
+            "token": "239",
+            "rank": 610,
+            "probability": 9.673693722902058e-05,
+            "nll": 9.243515250890542,
+            "top1": "00"
+          },
+          {
+            "position": 2,
+            "token": "27",
+            "rank": 477,
+            "probability": 0.00032066324484247166,
+            "nll": 8.045119066993035,
+            "top1": " 3"
+          },
+          {
+            "position": 15,
+            "token": "271",
+            "rank": 9,
+            "probability": 0.002117084563056378,
+            "nll": 6.157715342867435,
+            "top1": "263"
+          },
+          {
+            "position": 246,
+            "token": "3",
+            "rank": 2,
+            "probability": 0.021361279456649878,
+            "nll": 3.8461753670281627,
+            "top1": "1"
+          },
+          {
+            "position": 5,
+            "token": "27",
+            "rank": 5,
+            "probability": 0.032057777633634786,
+            "nll": 3.440215453179235,
+            "top1": "3"
+          },
+          {
+            "position": 725,
+            "token": "295",
+            "rank": 2,
+            "probability": 0.03304773221263993,
+            "nll": 3.4098023319028337,
+            "top1": "29"
+          },
+          {
+            "position": 763,
+            "token": "29",
+            "rank": 2,
+            "probability": 0.0344905707690279,
+            "nll": 3.3670693033437624,
+            "top1": "13"
+          },
+          {
+            "position": 500,
+            "token": "3",
+            "rank": 3,
+            "probability": 0.04313656782858683,
+            "nll": 3.143384200096934,
+            "top1": "7"
+          }
+        ],
+        "warning": "Subword lexical classes are heuristic and reference likelihood is not equivalent to factual correctness."
+      },
+      "after_burn_in": {
+        "all_tokens": {
+          "count": 768,
+          "mean_nll": 0.15386268534947176,
+          "top1_accuracy": 0.9375,
+          "top5_accuracy": 1.0,
+          "top10_accuracy": 1.0,
+          "mean_target_probability": 0.9068777157653165,
+          "mean_entropy_nats": 0.20301901971934186,
+          "mean_rank": 1.0677083333333333
+        },
+        "content_like_tokens": {
+          "count": 529,
+          "mean_nll": 0.22300706555221145,
+          "top1_accuracy": 0.9092627599243857,
+          "top5_accuracy": 1.0,
+          "top10_accuracy": 1.0,
+          "mean_target_probability": 0.8651751882855042,
+          "mean_entropy_nats": 0.29002584666601217,
+          "mean_rank": 1.0982986767485823
+        },
+        "by_token_kind": {
+          "number": {
+            "count": 529,
+            "mean_nll": 0.22300706555221145,
+            "top1_accuracy": 0.9092627599243857,
+            "top5_accuracy": 1.0,
+            "top10_accuracy": 1.0,
+            "mean_target_probability": 0.8651751882855042,
+            "mean_entropy_nats": 0.29002584666601217,
+            "mean_rank": 1.0982986767485823
+          },
+          "punctuation": {
+            "count": 239,
+            "mean_nll": 0.0008192664070061094,
+            "top1_accuracy": 1.0,
+            "top5_accuracy": 1.0,
+            "top10_accuracy": 1.0,
+            "mean_target_probability": 0.9991816364214703,
+            "mean_entropy_nats": 0.010439055473364415,
+            "mean_rank": 1.0
+          }
+        },
+        "position_quartiles": {
+          "0-25%": {
+            "count": 192,
+            "mean_nll": 0.09850178250526731,
+            "top1_accuracy": 0.9635416666666666,
+            "top5_accuracy": 1.0,
+            "top10_accuracy": 1.0,
+            "mean_target_probability": 0.9340026507767586,
+            "mean_entropy_nats": 0.16890641708099366,
+            "mean_rank": 1.0364583333333333
+          },
+          "25-50%": {
+            "count": 192,
+            "mean_nll": 0.23545802670092375,
+            "top1_accuracy": 0.8958333333333334,
+            "top5_accuracy": 1.0,
+            "top10_accuracy": 1.0,
+            "mean_target_probability": 0.8657414431126725,
+            "mean_entropy_nats": 0.25756707165008874,
+            "mean_rank": 1.1197916666666667
+          },
+          "50-75%": {
+            "count": 192,
+            "mean_nll": 0.18691294011889795,
+            "top1_accuracy": 0.9270833333333334,
+            "top5_accuracy": 1.0,
+            "top10_accuracy": 1.0,
+            "mean_target_probability": 0.8940368670853466,
+            "mean_entropy_nats": 0.2191393351928784,
+            "mean_rank": 1.078125
+          },
+          "75-100%": {
+            "count": 192,
+            "mean_nll": 0.09457799207279806,
+            "top1_accuracy": 0.9635416666666666,
+            "top5_accuracy": 1.0,
+            "top10_accuracy": 1.0,
+            "mean_target_probability": 0.9337299020864887,
+            "mean_entropy_nats": 0.16646325495340655,
+            "mean_rank": 1.0364583333333333
+          }
+        },
+        "most_surprising": [
+          {
+            "position": 725,
+            "token": "295",
+            "rank": 2,
+            "probability": 0.03304773221263993,
+            "nll": 3.4098023319028337,
+            "top1": "29"
+          },
+          {
+            "position": 763,
+            "token": "29",
+            "rank": 2,
+            "probability": 0.0344905707690279,
+            "nll": 3.3670693033437624,
+            "top1": "13"
+          },
+          {
+            "position": 500,
+            "token": "3",
+            "rank": 3,
+            "probability": 0.04313656782858683,
+            "nll": 3.143384200096934,
+            "top1": "7"
+          },
+          {
+            "position": 756,
+            "token": "295",
+            "rank": 2,
+            "probability": 0.04944388835240643,
+            "nll": 3.006916821020625,
+            "top1": "29"
+          },
+          {
+            "position": 597,
+            "token": "290",
+            "rank": 2,
+            "probability": 0.07395257165294092,
+            "nll": 2.6043313148662124,
+            "top1": "29"
+          },
+          {
+            "position": 545,
+            "token": "289",
+            "rank": 3,
+            "probability": 0.07509588810741576,
+            "nll": 2.5889894739424872,
+            "top1": "28"
+          },
+          {
+            "position": 655,
+            "token": "269",
+            "rank": 3,
+            "probability": 0.08547668212664845,
+            "nll": 2.4595116639002144,
+            "top1": "259"
+          },
+          {
+            "position": 328,
+            "token": "289",
+            "rank": 2,
+            "probability": 0.09393115323184589,
+            "nll": 2.3651931774843202,
+            "top1": "291"
+          }
+        ],
+        "warning": "Subword lexical classes are heuristic and reference likelihood is not equivalent to factual correctness."
+      },
+      "roles_after_burn_in": {
+        "changing_or_mixed_digits": {
+          "count": 284,
+          "mean_nll": 0.27865273807429947,
+          "top1_accuracy": 0.8908450704225352,
+          "top5_accuracy": 1.0,
+          "top10_accuracy": 1.0,
+          "mean_target_probability": 0.8347450053486555,
+          "mean_entropy_nats": 0.36370116211673853,
+          "mean_rank": 1.1232394366197183
+        },
+        "comma": {
+          "count": 239,
+          "mean_nll": 0.0008192664070061094,
+          "top1_accuracy": 1.0,
+          "top5_accuracy": 1.0,
+          "top10_accuracy": 1.0,
+          "mean_target_probability": 0.9991816364214703,
+          "mean_entropy_nats": 0.010439055473364415,
+          "mean_rank": 1.0
+        },
+        "shared_numeric_prefix": {
+          "count": 245,
+          "mean_nll": 0.15850351046538286,
+          "top1_accuracy": 0.9306122448979591,
+          "top5_accuracy": 1.0,
+          "top10_accuracy": 1.0,
+          "mean_target_probability": 0.9004493595265861,
+          "mean_entropy_nats": 0.20462262385782323,
+          "mean_rank": 1.0693877551020408
+        }
+      },
+      "elapsed_s": 6.029429500000333
+    },
+    {
+      "offset": 135000,
+      "excerpt": "29,435541,435553,435559,435563,435569,435571,435577,435583,435593,435619,435623,435637,435641,435647,435649,435653,435661,435679,435709,435731,435733,435739,435751,435763,435769,435779,435817,435839,435847,435857,435859,435881,435889,435893,435907,435913,435923,435947,435949,435973,435983,435997,436003,436013,436027,436061,436081,436087,436091,436097,436127,436147,436151,436157,436171,436181,436217,436231,436253,436273,436279,436283,436291,436307,436309,436313,436343,436357,436399,436417,436427,436439,436459,436463,436477,436481,436483,436507,436523,436529,436531,436547,436549,436571,436591,436607,436621,436627,436649,436651,436673,436687,436693,436717,436727,436729,436739,436741,436757,436801,436811,436819,436831,436841,436853,436871,436889,436913,436957,436963,436967,436973,436979,436993,436999,437011,437033,437071,437077,437083,437093,437111,437113,437137,437141,437149,437153,437159,437191,437201,437219,437237,437243,437263,437273,437279,437287,437293,437321,437351,437357,437363,437387,437389,437401,437413,437467,437471,437473,437497,437501,437509,437519,437527,437533,437539,437543,437557,437587,437629,437641,437651,437653,437677,437681,437687,437693,437719,437729,437743,437753,437771,437809,437819,437837,437849,437861,437867,437881,437909,437923,437947,437953,437959,437977,438001,438017,438029,438047,438049,438091,438131,438133,438143,438169,438203,438211,438223,438233,438241,438253,438259,438271,438281,438287,438301,438313,438329,438341,438377,438391,438401,438409,438419,438439,438443,438467,438479,438499,438517,438521,438523,438527,438533,438551,438569,438589,438601,438611,438623,438631,438637,438661,438667,438671,438701,438707,438721,438733,438761,438769,438793,438827,438829,438833",
+      "all": {
+        "all_tokens": {
+          "count": 1024,
+          "mean_nll": 0.1060868973675466,
+          "top1_accuracy": 0.97265625,
+          "top5_accuracy": 0.9951171875,
+          "top10_accuracy": 0.99609375,
+          "mean_target_probability": 0.9456925130758475,
+          "mean_entropy_nats": 0.1797083566396158,
+          "mean_rank": 1.5625
+        },
+        "content_like_tokens": {
+          "count": 779,
+          "mean_nll": 0.132046748303994,
+          "top1_accuracy": 0.9653401797175867,
+          "top5_accuracy": 0.9948652118100129,
+          "top10_accuracy": 0.9961489088575096,
+          "mean_target_probability": 0.9310157548210142,
+          "mean_entropy_nats": 0.22077944562806373,
+          "mean_rank": 1.7163029525032092
+        },
+        "by_token_kind": {
+          "number": {
+            "count": 779,
+            "mean_nll": 0.132046748303994,
+            "top1_accuracy": 0.9653401797175867,
+            "top5_accuracy": 0.9948652118100129,
+            "top10_accuracy": 0.9961489088575096,
+            "mean_target_probability": 0.9310157548210142,
+            "mean_entropy_nats": 0.22077944562806373,
+            "mean_rank": 1.7163029525032092
+          },
+          "punctuation": {
+            "count": 245,
+            "mean_nll": 0.02354516724716903,
+            "top1_accuracy": 0.9959183673469387,
+            "top5_accuracy": 0.9959183673469387,
+            "top10_accuracy": 0.9959183673469387,
+            "mean_target_probability": 0.9923586138126439,
+            "mean_entropy_nats": 0.04911905736614265,
+            "mean_rank": 1.073469387755102
+          }
+        },
+        "position_quartiles": {
+          "0-25%": {
+            "count": 256,
+            "mean_nll": 0.34801180514112795,
+            "top1_accuracy": 0.90625,
+            "top5_accuracy": 0.98046875,
+            "top10_accuracy": 0.984375,
+            "mean_target_probability": 0.8453351329035074,
+            "mean_entropy_nats": 0.4769065130348882,
+            "mean_rank": 3.234375
+          },
+          "25-50%": {
+            "count": 256,
+            "mean_nll": 0.04118078133254384,
+            "top1_accuracy": 0.98828125,
+            "top5_accuracy": 1.0,
+            "top10_accuracy": 1.0,
+            "mean_target_probability": 0.9682950098692151,
+            "mean_entropy_nats": 0.10339483827871074,
+            "mean_rank": 1.01171875
+          },
+          "50-75%": {
+            "count": 256,
+            "mean_nll": 0.020083550772830302,
+            "top1_accuracy": 1.0,
+            "top5_accuracy": 1.0,
+            "top10_accuracy": 1.0,
+            "mean_target_probability": 0.981888584471227,
+            "mean_entropy_nats": 0.08289477587865064,
+            "mean_rank": 1.0
+          },
+          "75-100%": {
+            "count": 256,
+            "mean_nll": 0.015071452223684357,
+            "top1_accuracy": 0.99609375,
+            "top5_accuracy": 1.0,
+            "top10_accuracy": 1.0,
+            "mean_target_probability": 0.9872513250594404,
+            "mean_entropy_nats": 0.05563729936621362,
+            "mean_rank": 1.00390625
+          }
+        },
+        "most_surprising": [
+          {
+            "position": 3,
+            "token": "355",
+            "rank": 106,
+            "probability": 0.000141972917495583,
+            "nll": 8.859874240414833,
+            "top1": "30"
+          },
+          {
+            "position": 4,
+            "token": "41",
+            "rank": 385,
+            "probability": 0.00014324860308316564,
+            "nll": 8.85092895401791,
+            "top1": "\n"
+          },
+          {
+            "position": 6,
+            "token": "435",
+            "rank": 37,
+            "probability": 0.002458404572875576,
+            "nll": 6.008242687047396,
+            "top1": "4"
+          },
+          {
+            "position": 1,
+            "token": ",",
+            "rank": 19,
+            "probability": 0.00908500832276396,
+            "nll": 4.701129661034922,
+            "top1": " November"
+          },
+          {
+            "position": 2,
+            "token": "4",
+            "rank": 8,
+            "probability": 0.015056770224363579,
+            "nll": 4.195927540143965,
+            "top1": "000"
+          },
+          {
+            "position": 8,
+            "token": "3",
+            "rank": 4,
+            "probability": 0.04013293205829476,
+            "nll": 3.2155580333729845,
+            "top1": "7"
+          },
+          {
+            "position": 177,
+            "token": "43",
+            "rank": 3,
+            "probability": 0.04786036494163942,
+            "nll": 3.03946757134002,
+            "top1": "36"
+          },
+          {
+            "position": 30,
+            "token": "435",
+            "rank": 2,
+            "probability": 0.12225989943654811,
+            "nll": 2.101606176919536,
+            "top1": "4"
+          }
+        ],
+        "warning": "Subword lexical classes are heuristic and reference likelihood is not equivalent to factual correctness."
+      },
+      "after_burn_in": {
+        "all_tokens": {
+          "count": 768,
+          "mean_nll": 0.025445261443019496,
+          "top1_accuracy": 0.9947916666666666,
+          "top5_accuracy": 1.0,
+          "top10_accuracy": 1.0,
+          "mean_target_probability": 0.9791449731332942,
+          "mean_entropy_nats": 0.08064230450785834,
+          "mean_rank": 1.0052083333333333
+        },
+        "content_like_tokens": {
+          "count": 588,
+          "mean_nll": 0.03297001230945089,
+          "top1_accuracy": 0.9931972789115646,
+          "top5_accuracy": 1.0,
+          "top10_accuracy": 1.0,
+          "mean_target_probability": 0.9730251373294158,
+          "mean_entropy_nats": 0.10187843204910496,
+          "mean_rank": 1.0068027210884354
+        },
+        "by_token_kind": {
+          "number": {
+            "count": 588,
+            "mean_nll": 0.03297001230945089,
+            "top1_accuracy": 0.9931972789115646,
+            "top5_accuracy": 1.0,
+            "top10_accuracy": 1.0,
+            "mean_target_probability": 0.9730251373294158,
+            "mean_entropy_nats": 0.10187843204910496,
+            "mean_rank": 1.0068027210884354
+          },
+          "punctuation": {
+            "count": 180,
+            "mean_nll": 0.0008644086126769494,
+            "top1_accuracy": 1.0,
+            "top5_accuracy": 1.0,
+            "top10_accuracy": 1.0,
+            "mean_target_probability": 0.9991364367592968,
+            "mean_entropy_nats": 0.011270954539785995,
+            "mean_rank": 1.0
+          }
+        },
+        "position_quartiles": {
+          "0-25%": {
+            "count": 192,
+            "mean_nll": 0.032197908375680415,
+            "top1_accuracy": 0.9895833333333334,
+            "top5_accuracy": 1.0,
+            "top10_accuracy": 1.0,
+            "mean_target_probability": 0.9757217246678388,
+            "mean_entropy_nats": 0.08081932575294977,
+            "mean_rank": 1.0104166666666667
+          },
+          "25-50%": {
+            "count": 192,
+            "mean_nll": 0.03153968984807629,
+            "top1_accuracy": 0.9947916666666666,
+            "top5_accuracy": 1.0,
+            "top10_accuracy": 1.0,
+            "mean_target_probability": 0.9737344367258247,
+            "mean_entropy_nats": 0.09836094452802091,
+            "mean_rank": 1.0052083333333333
+          },
+          "50-75%": {
+            "count": 192,
+            "mean_nll": 0.024965171773512398,
+            "top1_accuracy": 1.0,
+            "top5_accuracy": 1.0,
+            "top10_accuracy": 1.0,
+            "mean_target_probability": 0.9777887918988419,
+            "mean_entropy_nats": 0.09431508142502831,
+            "mean_rank": 1.0
+          },
+          "75-100%": {
+            "count": 192,
+            "mean_nll": 0.013078275774808884,
+            "top1_accuracy": 0.9947916666666666,
+            "top5_accuracy": 1.0,
+            "top10_accuracy": 1.0,
+            "mean_target_probability": 0.9893349392406711,
+            "mean_entropy_nats": 0.04907386632543433,
+            "mean_rank": 1.0052083333333333
+          }
+        },
+        "most_surprising": [
+          {
+            "position": 277,
+            "token": "43",
+            "rank": 2,
+            "probability": 0.17352452757368358,
+            "nll": 1.7514363202861511,
+            "top1": "4"
+          },
+          {
+            "position": 468,
+            "token": "3",
+            "rank": 2,
+            "probability": 0.3369593384894837,
+            "nll": 1.0877930132106886,
+            "top1": "7"
+          },
+          {
+            "position": 982,
+            "token": "1",
+            "rank": 2,
+            "probability": 0.35086202319932847,
+            "nll": 1.0473622290970843,
+            "top1": "01"
+          },
+          {
+            "position": 309,
+            "token": "4",
+            "rank": 2,
+            "probability": 0.3528098565427986,
+            "nll": 1.0418260171932794,
+            "top1": "43"
+          },
+          {
+            "position": 499,
+            "token": "3",
+            "rank": 1,
+            "probability": 0.5163371093252509,
+            "nll": 0.660995414170543,
+            "top1": "3"
+          },
+          {
+            "position": 462,
+            "token": "369",
+            "rank": 1,
+            "probability": 0.5289784577230053,
+            "nll": 0.6368075705938486,
+            "top1": "369"
+          },
+          {
+            "position": 715,
+            "token": "1",
+            "rank": 1,
+            "probability": 0.5495968366096312,
+            "nll": 0.5985702938954545,
+            "top1": "1"
+          },
+          {
+            "position": 710,
+            "token": "3",
+            "rank": 1,
+            "probability": 0.6099434012006129,
+            "nll": 0.49438911103659494,
+            "top1": "3"
+          }
+        ],
+        "warning": "Subword lexical classes are heuristic and reference likelihood is not equivalent to factual correctness."
+      },
+      "roles_after_burn_in": {
+        "changing_or_mixed_digits": {
+          "count": 234,
+          "mean_nll": 0.04486801055671949,
+          "top1_accuracy": 0.9914529914529915,
+          "top5_accuracy": 1.0,
+          "top10_accuracy": 1.0,
+          "mean_target_probability": 0.9623359528951585,
+          "mean_entropy_nats": 0.14603780089190907,
+          "mean_rank": 1.0085470085470085
+        },
+        "comma": {
+          "count": 180,
+          "mean_nll": 0.0008644086126769494,
+          "top1_accuracy": 1.0,
+          "top5_accuracy": 1.0,
+          "top10_accuracy": 1.0,
+          "mean_target_probability": 0.9991364367592968,
+          "mean_entropy_nats": 0.011270954539785995,
+          "mean_rank": 1.0
+        },
+        "shared_numeric_prefix": {
+          "count": 354,
+          "mean_nll": 0.025105233807019102,
+          "top1_accuracy": 0.9943502824858758,
+          "top5_accuracy": 1.0,
+          "top10_accuracy": 1.0,
+          "mean_target_probability": 0.9800908694130774,
+          "mean_entropy_nats": 0.07268834078013277,
+          "mean_rank": 1.0056497175141244
+        }
+      },
+      "elapsed_s": 5.575578383999527
+    },
+    {
+      "offset": 300000,
+      "excerpt": "977021,977023,977047,977057,977069,977087,977107,977147,977149,977167,977183,977191,977203,977209,977233,977239,977243,977257,977269,977299,977323,977351,977357,977359,977363,977369,977407,977411,977413,977437,977447,977507,977513,977521,977539,977567,977591,977593,977609,977611,977629,977671,977681,977693,977719,977723,977747,977761,977791,977803,977813,977819,977831,977849,977861,977881,977897,977923,977927,977971,978001,978007,978011,978017,978031,978037,978041,978049,978053,978067,978071,978073,978077,978079,978091,978113,978149,978151,978157,978179,978181,978203,978209,978217,978223,978233,978239,978269,978277,978283,978287,978323,978337,978343,978347,978349,978359,978389,978403,978413,978427,978449,978457,978463,978473,978479,978491,978511,978521,978541,978569,978599,978611,978617,978619,978643,978647,978683,978689,978697,978713,978727,978743,978749,978773,978797,978799,978821,978839,978851,978853,978863,978871,978883,978907,978917,978931,978947,978973,978997,979001,979009,979031,979037,979061,979063,979093,979103,979109,979117,979159,979163,979171,979177,979189,979201,979207,979211,979219,979229,979261,979273,979283,979291,979313,979327,979333,979337,979343,979361,979369,979373,979379,979403,979423,979439,979457,979471,979481,979519,979529,979541,979543,979549,979553,979567,979651,979691,979709,979717,979747,979757,979787,979807,979819,979831,979873,979883,979889,979907,979919,979921,979949,979969,979987,980027,980047,980069,980071,980081,980107,980117,980131,980137,980149,980159,980173,980179,980197,980219,980249,980261,980293,980299,980321,980327,980363,980377,980393,980401,980417,980423,980431,980449,980459,980471,980489,980491,980503,980549,980557,980579,980587,980591,980593,980599,980621,980641,980677,980687,980689,980711,980717,980719,980729,980731,980773,980801,980803,980827,980831,980851,980887,98089",
+      "all": {
+        "all_tokens": {
+          "count": 1024,
+          "mean_nll": 1.233558098388848,
+          "top1_accuracy": 0.7294921875,
+          "top5_accuracy": 0.9169921875,
+          "top10_accuracy": 0.9658203125,
+          "mean_target_probability": 0.7120620475739863,
+          "mean_entropy_nats": 0.4143546841597032,
+          "mean_rank": 3.2021484375
+        },
+        "content_like_tokens": {
+          "count": 761,
+          "mean_nll": 1.6550799739571456,
+          "top1_accuracy": 0.6360052562417872,
+          "top5_accuracy": 0.8883048620236531,
+          "top10_accuracy": 0.9540078843626807,
+          "mean_target_probability": 0.6148798200398239,
+          "mean_entropy_nats": 0.5393532040669927,
+          "mean_rank": 3.9632063074901445
+        },
+        "by_token_kind": {
+          "number": {
+            "count": 761,
+            "mean_nll": 1.6550799739571456,
+            "top1_accuracy": 0.6360052562417872,
+            "top5_accuracy": 0.8883048620236531,
+            "top10_accuracy": 0.9540078843626807,
+            "mean_target_probability": 0.6148798200398239,
+            "mean_entropy_nats": 0.5393532040669927,
+            "mean_rank": 3.9632063074901445
+          },
+          "punctuation": {
+            "count": 263,
+            "mean_nll": 0.013869325356625441,
+            "top1_accuracy": 1.0,
+            "top5_accuracy": 1.0,
+            "top10_accuracy": 1.0,
+            "mean_target_probability": 0.9932623333287297,
+            "mean_entropy_nats": 0.05266695165229889,
+            "mean_rank": 1.0
+          }
+        },
+        "position_quartiles": {
+          "0-25%": {
+            "count": 256,
+            "mean_nll": 1.3939906657166634,
+            "top1_accuracy": 0.703125,
+            "top5_accuracy": 0.8984375,
+            "top10_accuracy": 0.9453125,
+            "mean_target_probability": 0.6864865066151802,
+            "mean_entropy_nats": 0.5621846181500915,
+            "mean_rank": 4.30859375
+          },
+          "25-50%": {
+            "count": 256,
+            "mean_nll": 1.2633134838565248,
+            "top1_accuracy": 0.70703125,
+            "top5_accuracy": 0.94921875,
+            "top10_accuracy": 0.984375,
+            "mean_target_probability": 0.690434320131136,
+            "mean_entropy_nats": 0.36770207348495915,
+            "mean_rank": 1.953125
+          },
+          "50-75%": {
+            "count": 256,
+            "mean_nll": 1.1945318213327998,
+            "top1_accuracy": 0.76171875,
+            "top5_accuracy": 0.8984375,
+            "top10_accuracy": 0.96484375,
+            "mean_target_probability": 0.7468657114769388,
+            "mean_entropy_nats": 0.3417785901084051,
+            "mean_rank": 2.94921875
+          },
+          "75-100%": {
+            "count": 256,
+            "mean_nll": 1.0823964226494043,
+            "top1_accuracy": 0.74609375,
+            "top5_accuracy": 0.921875,
+            "top10_accuracy": 0.96875,
+            "mean_target_probability": 0.7244616520726899,
+            "mean_entropy_nats": 0.3857534548953571,
+            "mean_rank": 3.59765625
+          }
+        },
+        "most_surprising": [
+          {
+            "position": 543,
+            "token": "159",
+            "rank": 82,
+            "probability": 1.614694317678345e-08,
+            "nll": 17.941535082172248,
+            "top1": "119"
+          },
+          {
+            "position": 104,
+            "token": "507",
+            "rank": 113,
+            "probability": 9.503832524588936e-08,
+            "nll": 16.168985603058367,
+            "top1": "45"
+          },
+          {
+            "position": 139,
+            "token": "29",
+            "rank": 27,
+            "probability": 9.503138112085476e-07,
+            "nll": 13.866473579310025,
+            "top1": "23"
+          },
+          {
+            "position": 551,
+            "token": "171",
+            "rank": 62,
+            "probability": 1.8110606835781122e-06,
+            "nll": 13.22159787129854,
+            "top1": "167"
+          },
+          {
+            "position": 85,
+            "token": "407",
+            "rank": 21,
+            "probability": 6.681585668233591e-06,
+            "nll": 11.916155223100752,
+            "top1": "38"
+          },
+          {
+            "position": 320,
+            "token": "323",
+            "rank": 28,
+            "probability": 8.66878907184946e-06,
+            "nll": 11.655781445686568,
+            "top1": "299"
+          },
+          {
+            "position": 834,
+            "token": "249",
+            "rank": 403,
+            "probability": 9.946419817789928e-06,
+            "nll": 11.518297888851098,
+            "top1": "223"
+          },
+          {
+            "position": 583,
+            "token": "261",
+            "rank": 71,
+            "probability": 1.436916604575686e-05,
+            "nll": 11.150425893951496,
+            "top1": "233"
+          }
+        ],
+        "warning": "Subword lexical classes are heuristic and reference likelihood is not equivalent to factual correctness."
+      },
+      "after_burn_in": {
+        "all_tokens": {
+          "count": 768,
+          "mean_nll": 1.180080575946243,
+          "top1_accuracy": 0.73828125,
+          "top5_accuracy": 0.9231770833333334,
+          "top10_accuracy": 0.97265625,
+          "mean_target_probability": 0.7205872278935882,
+          "mean_entropy_nats": 0.36507803949624046,
+          "mean_rank": 2.8333333333333335
+        },
+        "content_like_tokens": {
+          "count": 576,
+          "mean_nll": 1.5731423677600183,
+          "top1_accuracy": 0.6510416666666666,
+          "top5_accuracy": 0.8975694444444444,
+          "top10_accuracy": 0.9635416666666666,
+          "mean_target_probability": 0.6277476828581225,
+          "mean_entropy_nats": 0.4829181368274072,
+          "mean_rank": 3.4444444444444446
+        },
+        "by_token_kind": {
+          "number": {
+            "count": 576,
+            "mean_nll": 1.5731423677600183,
+            "top1_accuracy": 0.6510416666666666,
+            "top5_accuracy": 0.8975694444444444,
+            "top10_accuracy": 0.9635416666666666,
+            "mean_target_probability": 0.6277476828581225,
+            "mean_entropy_nats": 0.4829181368274072,
+            "mean_rank": 3.4444444444444446
+          },
+          "punctuation": {
+            "count": 192,
+            "mean_nll": 0.0008952005049166215,
+            "top1_accuracy": 1.0,
+            "top5_accuracy": 1.0,
+            "top10_accuracy": 1.0,
+            "mean_target_probability": 0.9991058629999854,
+            "mean_entropy_nats": 0.011557747502740115,
+            "mean_rank": 1.0
+          }
+        },
+        "position_quartiles": {
+          "0-25%": {
+            "count": 192,
+            "mean_nll": 1.2144354870565504,
+            "top1_accuracy": 0.7239583333333334,
+            "top5_accuracy": 0.9427083333333334,
+            "top10_accuracy": 0.9791666666666666,
+            "mean_target_probability": 0.7144570685301282,
+            "mean_entropy_nats": 0.33844790197742847,
+            "mean_rank": 2.015625
+          },
+          "25-50%": {
+            "count": 192,
+            "mean_nll": 1.309339391405304,
+            "top1_accuracy": 0.734375,
+            "top5_accuracy": 0.9010416666666666,
+            "top10_accuracy": 0.9791666666666666,
+            "mean_target_probability": 0.7146261747341006,
+            "mean_entropy_nats": 0.3624815229687825,
+            "mean_rank": 3.015625
+          },
+          "50-75%": {
+            "count": 192,
+            "mean_nll": 1.1004466822166992,
+            "top1_accuracy": 0.7552083333333334,
+            "top5_accuracy": 0.9166666666666666,
+            "top10_accuracy": 0.9635416666666666,
+            "mean_target_probability": 0.7353716217680127,
+            "mean_entropy_nats": 0.37085193629307794,
+            "mean_rank": 2.2552083333333335
+          },
+          "75-100%": {
+            "count": 192,
+            "mean_nll": 1.096100743106418,
+            "top1_accuracy": 0.7395833333333334,
+            "top5_accuracy": 0.9322916666666666,
+            "top10_accuracy": 0.96875,
+            "mean_target_probability": 0.7178940465421114,
+            "mean_entropy_nats": 0.38853079674567303,
+            "mean_rank": 4.046875
+          }
+        },
+        "most_surprising": [
+          {
+            "position": 543,
+            "token": "159",
+            "rank": 82,
+            "probability": 1.614694317678345e-08,
+            "nll": 17.941535082172248,
+            "top1": "119"
+          },
+          {
+            "position": 551,
+            "token": "171",
+            "rank": 62,
+            "probability": 1.8110606835781122e-06,
+            "nll": 13.22159787129854,
+            "top1": "167"
+          },
+          {
+            "position": 320,
+            "token": "323",
+            "rank": 28,
+            "probability": 8.66878907184946e-06,
+            "nll": 11.655781445686568,
+            "top1": "299"
+          },
+          {
+            "position": 834,
+            "token": "249",
+            "rank": 403,
+            "probability": 9.946419817789928e-06,
+            "nll": 11.518297888851098,
+            "top1": "223"
+          },
+          {
+            "position": 583,
+            "token": "261",
+            "rank": 71,
+            "probability": 1.436916604575686e-05,
+            "nll": 11.150425893951496,
+            "top1": "233"
+          },
+          {
+            "position": 679,
+            "token": "49",
+            "rank": 14,
+            "probability": 2.9401566858575692e-05,
+            "nll": 10.434462590530362,
+            "top1": "61"
+          },
+          {
+            "position": 766,
+            "token": "69",
+            "rank": 42,
+            "probability": 5.654522132541122e-05,
+            "nll": 9.78046986250219,
+            "top1": "53"
+          },
+          {
+            "position": 382,
+            "token": "41",
+            "rank": 9,
+            "probability": 7.393911948807967e-05,
+            "nll": 9.512268512991941,
+            "top1": "27"
+          }
+        ],
+        "warning": "Subword lexical classes are heuristic and reference likelihood is not equivalent to factual correctness."
+      },
+      "roles_after_burn_in": {
+        "changing_or_mixed_digits": {
+          "count": 238,
+          "mean_nll": 3.352209896853994,
+          "top1_accuracy": 0.2857142857142857,
+          "top5_accuracy": 0.7521008403361344,
+          "top10_accuracy": 0.9117647058823529,
+          "mean_target_probability": 0.2566776809935076,
+          "mean_entropy_nats": 0.8962568042112352,
+          "mean_rank": 6.718487394957983
+        },
+        "comma": {
+          "count": 192,
+          "mean_nll": 0.0008952005049166215,
+          "top1_accuracy": 1.0,
+          "top5_accuracy": 1.0,
+          "top10_accuracy": 1.0,
+          "mean_target_probability": 0.9991058629999854,
+          "mean_entropy_nats": 0.011557747502740115,
+          "mean_rank": 1.0
+        },
+        "shared_numeric_prefix": {
+          "count": 338,
+          "mean_nll": 0.3204261786346743,
+          "top1_accuracy": 0.908284023668639,
+          "top5_accuracy": 1.0,
+          "top10_accuracy": 1.0,
+          "mean_target_probability": 0.8890336605024372,
+          "mean_entropy_nats": 0.19186901600684197,
+          "mean_rank": 1.1390532544378698
+        }
+      },
+      "elapsed_s": 5.574623219999921
+    }
+  ],
+  "stored_dtype": "bfloat16",
+  "tokenizer_sha256": "20781a3078c60fd5a7634fba801b0a76943e5f993f0b1eaa61b0a4238922f2ba",
+  "step": 18410,
+  "prefix_causality_check": {
+    "prefix_length": 128,
+    "max_absolute_logit_difference": 4.57763671875e-05,
+    "atol": 0.001,
+    "rtol": 0.0001,
+    "passed": true,
+    "description": "Compare prefix-only forward against identical positions with future inputs present."
+  },
+  "elapsed_s": 25.100619444001495
+}

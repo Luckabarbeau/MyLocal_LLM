@@ -1,0 +1,2064 @@
+{
+  "before": {
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/mixture_manifest.json": {
+      "size": 206766,
+      "mtime_ns": 1798165627238718528,
+      "ctime_ns": 1798165627238864756,
+      "inode": 101221077
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/tokenizer.json": {
+      "size": 2316662,
+      "mtime_ns": 1792280850626131930,
+      "ctime_ns": 1798163863299595144,
+      "inode": 101189647
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/.source_sampling_stats/6b8afdcf7557dd8b987e9845129c0695d95eaf14b0c45d86e4b45db99b7b8c66.json": {
+      "size": 6067,
+      "mtime_ns": 1798165627236623631,
+      "ctime_ns": 1798165627236623631,
+      "inode": 103845497
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00000.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794165595434309819,
+      "ctime_ns": 1794165595434309819,
+      "inode": 100803196
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00001.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794165645775922653,
+      "ctime_ns": 1794165645775922653,
+      "inode": 100803187
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00002.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794165695721799957,
+      "ctime_ns": 1794165695721799957,
+      "inode": 100803197
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00003.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794165744073585885,
+      "ctime_ns": 1794165744073585885,
+      "inode": 100803198
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00004.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794165799474522788,
+      "ctime_ns": 1794165799474522788,
+      "inode": 100796255
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00005.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794165847865717227,
+      "ctime_ns": 1794165847865717227,
+      "inode": 100803204
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00006.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794165902382665267,
+      "ctime_ns": 1794165902382665267,
+      "inode": 100803201
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00007.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794165953299213204,
+      "ctime_ns": 1794165953299213204,
+      "inode": 100803218
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00008.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166003579430961,
+      "ctime_ns": 1794166003579430961,
+      "inode": 100803223
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00009.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166054664548101,
+      "ctime_ns": 1794166054664548101,
+      "inode": 100803229
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00010.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166111531563584,
+      "ctime_ns": 1794166111531563584,
+      "inode": 100803200
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00011.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166163670761792,
+      "ctime_ns": 1794166163670761792,
+      "inode": 100803199
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00012.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166217717935752,
+      "ctime_ns": 1794166217717935752,
+      "inode": 100803251
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00013.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166270521558988,
+      "ctime_ns": 1794166270521558988,
+      "inode": 100803230
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00014.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166321572278095,
+      "ctime_ns": 1794166321572278095,
+      "inode": 100803255
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00015.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166374154893324,
+      "ctime_ns": 1794166374154893324,
+      "inode": 100803254
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00016.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166426580997346,
+      "ctime_ns": 1794166426580997346,
+      "inode": 100803256
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00017.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166469792769286,
+      "ctime_ns": 1794166469792769286,
+      "inode": 100803257
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00018.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166532062900707,
+      "ctime_ns": 1794166532062900707,
+      "inode": 100803203
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00019.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166571567005025,
+      "ctime_ns": 1794166571567005025,
+      "inode": 100803264
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00020.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166621355853836,
+      "ctime_ns": 1794166621355853836,
+      "inode": 100800977
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00021.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166672702208285,
+      "ctime_ns": 1794166672702208285,
+      "inode": 100803259
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00022.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166727592752964,
+      "ctime_ns": 1794166727592752964,
+      "inode": 100803253
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00023.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166775667380873,
+      "ctime_ns": 1794166775667380873,
+      "inode": 100803265
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00024.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166830777766906,
+      "ctime_ns": 1794166830777766906,
+      "inode": 100803266
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00025.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166881910724783,
+      "ctime_ns": 1794166881910724783,
+      "inode": 100803268
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00026.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166935558301120,
+      "ctime_ns": 1794166935558301120,
+      "inode": 100803267
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00027.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166987792315642,
+      "ctime_ns": 1794166987792315642,
+      "inode": 100803252
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00028.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167036905637202,
+      "ctime_ns": 1794167036905637202,
+      "inode": 100803270
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00029.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167089172527826,
+      "ctime_ns": 1794167089172527826,
+      "inode": 100803271
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00030.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167140559933880,
+      "ctime_ns": 1794167140559933880,
+      "inode": 100803282
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00031.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167187256738641,
+      "ctime_ns": 1794167187256738641,
+      "inode": 100803300
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00032.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167237766717752,
+      "ctime_ns": 1794167237766717752,
+      "inode": 100803260
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00033.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167283225787974,
+      "ctime_ns": 1794167283225787974,
+      "inode": 100803302
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00034.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167335217362507,
+      "ctime_ns": 1794167335217362507,
+      "inode": 100803305
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00035.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167389343948821,
+      "ctime_ns": 1794167389343948821,
+      "inode": 100803263
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00036.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167438633959021,
+      "ctime_ns": 1794167438633959021,
+      "inode": 100803258
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00037.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167486019879151,
+      "ctime_ns": 1794167486019879151,
+      "inode": 100803310
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00038.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167541925541542,
+      "ctime_ns": 1794167541925541542,
+      "inode": 100803314
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00039.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167585564671000,
+      "ctime_ns": 1794167585564671000,
+      "inode": 100803124
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00040.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167639700098090,
+      "ctime_ns": 1794167639700098090,
+      "inode": 100803316
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00041.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167693731320957,
+      "ctime_ns": 1794167693731320957,
+      "inode": 100803320
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00042.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167748896891113,
+      "ctime_ns": 1794167748896891113,
+      "inode": 100803322
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00043.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167800394674148,
+      "ctime_ns": 1794167800394674148,
+      "inode": 100803306
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00044.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167842231192668,
+      "ctime_ns": 1794167842231192668,
+      "inode": 100803327
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00045.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167894322868121,
+      "ctime_ns": 1794167894322868121,
+      "inode": 100803162
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00046.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167944697265143,
+      "ctime_ns": 1794167944697265143,
+      "inode": 100803312
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00047.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167995602042316,
+      "ctime_ns": 1794167995602042316,
+      "inode": 100803330
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00048.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168054415536768,
+      "ctime_ns": 1794168054415536768,
+      "inode": 100803331
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00049.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168096504512367,
+      "ctime_ns": 1794168096504512367,
+      "inode": 100803332
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00050.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168147078191304,
+      "ctime_ns": 1794168147078191304,
+      "inode": 100803333
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00051.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168200198421058,
+      "ctime_ns": 1794168200198421058,
+      "inode": 100803335
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00052.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168254991899172,
+      "ctime_ns": 1794168254991899172,
+      "inode": 100803334
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00053.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168299976663484,
+      "ctime_ns": 1794168299976663484,
+      "inode": 100803337
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00054.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168348016743364,
+      "ctime_ns": 1794168348016743364,
+      "inode": 100803340
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00055.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168401902815650,
+      "ctime_ns": 1794168401902815650,
+      "inode": 100803341
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00056.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168453946292448,
+      "ctime_ns": 1794168453946292448,
+      "inode": 100803342
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00057.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168501001468671,
+      "ctime_ns": 1794168501001468671,
+      "inode": 100803346
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00058.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168556989892642,
+      "ctime_ns": 1794168556989892642,
+      "inode": 100803329
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00059.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168606481533566,
+      "ctime_ns": 1794168606481533566,
+      "inode": 100803347
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00060.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168650307050993,
+      "ctime_ns": 1794168650307050993,
+      "inode": 100803348
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00061.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168703796297472,
+      "ctime_ns": 1794168703796297472,
+      "inode": 100803350
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00062.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168755170918138,
+      "ctime_ns": 1794168755170918138,
+      "inode": 100803351
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00063.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168803791134303,
+      "ctime_ns": 1794168803791134303,
+      "inode": 100803352
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00064.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168850711081695,
+      "ctime_ns": 1794168850711081695,
+      "inode": 100803356
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00065.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168894368281912,
+      "ctime_ns": 1794168894368281912,
+      "inode": 100803353
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00066.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168949242152813,
+      "ctime_ns": 1794168949242152813,
+      "inode": 100803358
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00067.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169007542043000,
+      "ctime_ns": 1794169007542043000,
+      "inode": 100803363
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00068.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169049479630972,
+      "ctime_ns": 1794169049479630972,
+      "inode": 100803365
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00069.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169099134856760,
+      "ctime_ns": 1794169099134856760,
+      "inode": 100803367
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00070.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169144365552840,
+      "ctime_ns": 1794169144365552840,
+      "inode": 100803366
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00071.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169195482997629,
+      "ctime_ns": 1794169195482997629,
+      "inode": 100803368
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00072.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169248353713776,
+      "ctime_ns": 1794169248353713776,
+      "inode": 100803369
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00073.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169293564896547,
+      "ctime_ns": 1794169293564896547,
+      "inode": 100803370
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00074.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169344592912824,
+      "ctime_ns": 1794169344592912824,
+      "inode": 100803632
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00075.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169400299194116,
+      "ctime_ns": 1794169400299194116,
+      "inode": 100803631
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00076.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169442581508418,
+      "ctime_ns": 1794169442581508418,
+      "inode": 100803633
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00077.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169491985615716,
+      "ctime_ns": 1794169491985615716,
+      "inode": 100803634
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00078.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169544583711046,
+      "ctime_ns": 1794169544583711046,
+      "inode": 100803636
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00079.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169597812873446,
+      "ctime_ns": 1794169597812873446,
+      "inode": 100803637
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00080.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169645513747477,
+      "ctime_ns": 1794169645513747477,
+      "inode": 100803638
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00081.bin": {
+      "size": 263277388,
+      "mtime_ns": 1794169688171102746,
+      "ctime_ns": 1794169688171102746,
+      "inode": 100803640
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00000.bin.docidx.npy": {
+      "size": 670856,
+      "mtime_ns": 1794176186436897646,
+      "ctime_ns": 1794176186436897646,
+      "inode": 100803641
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00001.bin.docidx.npy": {
+      "size": 618032,
+      "mtime_ns": 1794176196614808098,
+      "ctime_ns": 1794176196614808098,
+      "inode": 100803726
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00002.bin.docidx.npy": {
+      "size": 662112,
+      "mtime_ns": 1794176201431777391,
+      "ctime_ns": 1794176201431777391,
+      "inode": 100803727
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00003.bin.docidx.npy": {
+      "size": 705000,
+      "mtime_ns": 1794176210582325854,
+      "ctime_ns": 1794176210582325854,
+      "inode": 100803905
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00004.bin.docidx.npy": {
+      "size": 756584,
+      "mtime_ns": 1794176214024236070,
+      "ctime_ns": 1794176214024236070,
+      "inode": 100803946
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00005.bin.docidx.npy": {
+      "size": 690032,
+      "mtime_ns": 1794176215759904509,
+      "ctime_ns": 1794176215759904509,
+      "inode": 100803951
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00006.bin.docidx.npy": {
+      "size": 689040,
+      "mtime_ns": 1794176220344953950,
+      "ctime_ns": 1794176220344953950,
+      "inode": 100803961
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00007.bin.docidx.npy": {
+      "size": 702896,
+      "mtime_ns": 1794176226213368799,
+      "ctime_ns": 1794176226213368799,
+      "inode": 100803967
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00008.bin.docidx.npy": {
+      "size": 743928,
+      "mtime_ns": 1794176226646080326,
+      "ctime_ns": 1794176226646080326,
+      "inode": 100803970
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00009.bin.docidx.npy": {
+      "size": 750632,
+      "mtime_ns": 1794176229818281857,
+      "ctime_ns": 1794176229818281857,
+      "inode": 100803971
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00010.bin.docidx.npy": {
+      "size": 774488,
+      "mtime_ns": 1794176233871399168,
+      "ctime_ns": 1794176233871399168,
+      "inode": 100803972
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00011.bin.docidx.npy": {
+      "size": 657240,
+      "mtime_ns": 1794176234682159158,
+      "ctime_ns": 1794176234682159158,
+      "inode": 100803974
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00012.bin.docidx.npy": {
+      "size": 711192,
+      "mtime_ns": 1794176237447533319,
+      "ctime_ns": 1794176237447533319,
+      "inode": 100803988
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00013.bin.docidx.npy": {
+      "size": 670928,
+      "mtime_ns": 1794176243783385413,
+      "ctime_ns": 1794176243783385413,
+      "inode": 100804000
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00014.bin.docidx.npy": {
+      "size": 756344,
+      "mtime_ns": 1794176244436885559,
+      "ctime_ns": 1794176244436885559,
+      "inode": 100804019
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00015.bin.docidx.npy": {
+      "size": 687304,
+      "mtime_ns": 1794176250051183564,
+      "ctime_ns": 1794176250051183564,
+      "inode": 100804020
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00016.bin.docidx.npy": {
+      "size": 705624,
+      "mtime_ns": 1794176254571801692,
+      "ctime_ns": 1794176254571801692,
+      "inode": 100804031
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00017.bin.docidx.npy": {
+      "size": 658048,
+      "mtime_ns": 1794176260897474887,
+      "ctime_ns": 1794176260897474887,
+      "inode": 100803651
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00018.bin.docidx.npy": {
+      "size": 801744,
+      "mtime_ns": 1794176267685423125,
+      "ctime_ns": 1794176267685423125,
+      "inode": 100804035
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00019.bin.docidx.npy": {
+      "size": 523504,
+      "mtime_ns": 1794176269240093822,
+      "ctime_ns": 1794176269240093822,
+      "inode": 100804037
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00020.bin.docidx.npy": {
+      "size": 686848,
+      "mtime_ns": 1794176269859522097,
+      "ctime_ns": 1794176269859522097,
+      "inode": 100804038
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00021.bin.docidx.npy": {
+      "size": 720288,
+      "mtime_ns": 1794176273356333062,
+      "ctime_ns": 1794176273356333062,
+      "inode": 100804039
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00022.bin.docidx.npy": {
+      "size": 708056,
+      "mtime_ns": 1794176274039059381,
+      "ctime_ns": 1794176274039059381,
+      "inode": 100804040
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00023.bin.docidx.npy": {
+      "size": 614912,
+      "mtime_ns": 1794176280536701801,
+      "ctime_ns": 1794176280536701801,
+      "inode": 100804042
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00024.bin.docidx.npy": {
+      "size": 611664,
+      "mtime_ns": 1794176280848631332,
+      "ctime_ns": 1794176280848631332,
+      "inode": 100804055
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00025.bin.docidx.npy": {
+      "size": 700240,
+      "mtime_ns": 1794176285433964893,
+      "ctime_ns": 1794176285433964893,
+      "inode": 100804093
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00026.bin.docidx.npy": {
+      "size": 717472,
+      "mtime_ns": 1794176286365831473,
+      "ctime_ns": 1794176286365831473,
+      "inode": 100804096
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00027.bin.docidx.npy": {
+      "size": 681216,
+      "mtime_ns": 1794176289777720191,
+      "ctime_ns": 1794176289777720191,
+      "inode": 100804097
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00028.bin.docidx.npy": {
+      "size": 710744,
+      "mtime_ns": 1794176297631465311,
+      "ctime_ns": 1794176297631465311,
+      "inode": 100804099
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00029.bin.docidx.npy": {
+      "size": 654984,
+      "mtime_ns": 1794176306435720170,
+      "ctime_ns": 1794176306435720170,
+      "inode": 100804149
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00030.bin.docidx.npy": {
+      "size": 695440,
+      "mtime_ns": 1794176309568141079,
+      "ctime_ns": 1794176309568141079,
+      "inode": 100804150
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00031.bin.docidx.npy": {
+      "size": 612944,
+      "mtime_ns": 1794176312417949403,
+      "ctime_ns": 1794176312417949403,
+      "inode": 100804151
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00032.bin.docidx.npy": {
+      "size": 659104,
+      "mtime_ns": 1794176324690748068,
+      "ctime_ns": 1794176324690748068,
+      "inode": 100804032
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00033.bin.docidx.npy": {
+      "size": 612824,
+      "mtime_ns": 1794176328298415692,
+      "ctime_ns": 1794176328298415692,
+      "inode": 100804168
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00034.bin.docidx.npy": {
+      "size": 780256,
+      "mtime_ns": 1794176329387922303,
+      "ctime_ns": 1794176329387922303,
+      "inode": 100804262
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00035.bin.docidx.npy": {
+      "size": 705472,
+      "mtime_ns": 1794176335948593907,
+      "ctime_ns": 1794176335948593907,
+      "inode": 100804264
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00036.bin.docidx.npy": {
+      "size": 653312,
+      "mtime_ns": 1794176336843808574,
+      "ctime_ns": 1794176336843808574,
+      "inode": 100804268
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00037.bin.docidx.npy": {
+      "size": 681920,
+      "mtime_ns": 1794176337990251828,
+      "ctime_ns": 1794176337990251828,
+      "inode": 100804269
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00038.bin.docidx.npy": {
+      "size": 651264,
+      "mtime_ns": 1794176341531475114,
+      "ctime_ns": 1794176341531475114,
+      "inode": 100804271
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00039.bin.docidx.npy": {
+      "size": 626672,
+      "mtime_ns": 1794176342842010278,
+      "ctime_ns": 1794176342842010278,
+      "inode": 100804274
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00040.bin.docidx.npy": {
+      "size": 826216,
+      "mtime_ns": 1794176345172790392,
+      "ctime_ns": 1794176345172790392,
+      "inode": 100804279
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00041.bin.docidx.npy": {
+      "size": 794736,
+      "mtime_ns": 1794176345809638851,
+      "ctime_ns": 1794176345809638851,
+      "inode": 100804281
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00042.bin.docidx.npy": {
+      "size": 755896,
+      "mtime_ns": 1794176346934019056,
+      "ctime_ns": 1794176346934019056,
+      "inode": 100804284
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00043.bin.docidx.npy": {
+      "size": 608488,
+      "mtime_ns": 1794176349233191367,
+      "ctime_ns": 1794176349233191367,
+      "inode": 100804285
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00044.bin.docidx.npy": {
+      "size": 608224,
+      "mtime_ns": 1794176369004575459,
+      "ctime_ns": 1794176369004575459,
+      "inode": 100804563
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00045.bin.docidx.npy": {
+      "size": 821992,
+      "mtime_ns": 1794176369392425433,
+      "ctime_ns": 1794176369392425433,
+      "inode": 100804566
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00046.bin.docidx.npy": {
+      "size": 691464,
+      "mtime_ns": 1794176370737422150,
+      "ctime_ns": 1794176370737422150,
+      "inode": 100804567
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00047.bin.docidx.npy": {
+      "size": 714664,
+      "mtime_ns": 1794176374575684615,
+      "ctime_ns": 1794176374575684615,
+      "inode": 100804568
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00048.bin.docidx.npy": {
+      "size": 791552,
+      "mtime_ns": 1794176377928090546,
+      "ctime_ns": 1794176377928090546,
+      "inode": 100804164
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00049.bin.docidx.npy": {
+      "size": 580136,
+      "mtime_ns": 1794176379160629616,
+      "ctime_ns": 1794176379160629616,
+      "inode": 100804662
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00050.bin.docidx.npy": {
+      "size": 763792,
+      "mtime_ns": 1794176380648021248,
+      "ctime_ns": 1794176380648021248,
+      "inode": 100804909
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00051.bin.docidx.npy": {
+      "size": 726040,
+      "mtime_ns": 1794176385057648595,
+      "ctime_ns": 1794176385057648595,
+      "inode": 100804919
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00052.bin.docidx.npy": {
+      "size": 591824,
+      "mtime_ns": 1794176389019990639,
+      "ctime_ns": 1794176389019990639,
+      "inode": 100804921
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00053.bin.docidx.npy": {
+      "size": 579376,
+      "mtime_ns": 1794176396664607101,
+      "ctime_ns": 1794176396664607101,
+      "inode": 100804923
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00054.bin.docidx.npy": {
+      "size": 638520,
+      "mtime_ns": 1794176399458821879,
+      "ctime_ns": 1794176399458821879,
+      "inode": 100804940
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00055.bin.docidx.npy": {
+      "size": 749760,
+      "mtime_ns": 1794176400224598221,
+      "ctime_ns": 1794176400224598221,
+      "inode": 100804990
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00056.bin.docidx.npy": {
+      "size": 659864,
+      "mtime_ns": 1794176402492392701,
+      "ctime_ns": 1794176402492392701,
+      "inode": 100805034
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00057.bin.docidx.npy": {
+      "size": 616752,
+      "mtime_ns": 1794176407922032057,
+      "ctime_ns": 1794176407922032057,
+      "inode": 100805057
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00058.bin.docidx.npy": {
+      "size": 652648,
+      "mtime_ns": 1794176416074958541,
+      "ctime_ns": 1794176416074958541,
+      "inode": 100805068
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00059.bin.docidx.npy": {
+      "size": 662336,
+      "mtime_ns": 1794176422486608252,
+      "ctime_ns": 1794176422486608252,
+      "inode": 100805069
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00060.bin.docidx.npy": {
+      "size": 655128,
+      "mtime_ns": 1794176425381875349,
+      "ctime_ns": 1794176425381875349,
+      "inode": 100805078
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00061.bin.docidx.npy": {
+      "size": 752576,
+      "mtime_ns": 1794176434857644456,
+      "ctime_ns": 1794176434857644456,
+      "inode": 100805203
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00062.bin.docidx.npy": {
+      "size": 717600,
+      "mtime_ns": 1794176436337402962,
+      "ctime_ns": 1794176436337402962,
+      "inode": 100804607
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00063.bin.docidx.npy": {
+      "size": 628808,
+      "mtime_ns": 1794176437570300244,
+      "ctime_ns": 1794176437570300244,
+      "inode": 100805212
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00064.bin.docidx.npy": {
+      "size": 588720,
+      "mtime_ns": 1794176438524065648,
+      "ctime_ns": 1794176438524065648,
+      "inode": 100805214
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00065.bin.docidx.npy": {
+      "size": 602016,
+      "mtime_ns": 1794176441929155955,
+      "ctime_ns": 1794176441929155955,
+      "inode": 100805215
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00066.bin.docidx.npy": {
+      "size": 761032,
+      "mtime_ns": 1794176450548134844,
+      "ctime_ns": 1794176450548134844,
+      "inode": 100805216
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00067.bin.docidx.npy": {
+      "size": 620976,
+      "mtime_ns": 1794176455152750489,
+      "ctime_ns": 1794176455152750489,
+      "inode": 100805217
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00068.bin.docidx.npy": {
+      "size": 550400,
+      "mtime_ns": 1794176459555152736,
+      "ctime_ns": 1794176459555152736,
+      "inode": 100805218
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00069.bin.docidx.npy": {
+      "size": 717168,
+      "mtime_ns": 1794176464027059546,
+      "ctime_ns": 1794176464027059546,
+      "inode": 100805219
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00070.bin.docidx.npy": {
+      "size": 681384,
+      "mtime_ns": 1794176466677604359,
+      "ctime_ns": 1794176466677604359,
+      "inode": 100805220
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00071.bin.docidx.npy": {
+      "size": 760744,
+      "mtime_ns": 1794176482036962051,
+      "ctime_ns": 1794176482036962051,
+      "inode": 100805221
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00072.bin.docidx.npy": {
+      "size": 732624,
+      "mtime_ns": 1794176486742666426,
+      "ctime_ns": 1794176486742666426,
+      "inode": 100805222
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00073.bin.docidx.npy": {
+      "size": 593696,
+      "mtime_ns": 1794176499596385578,
+      "ctime_ns": 1794176499596385578,
+      "inode": 100805207
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00074.bin.docidx.npy": {
+      "size": 705248,
+      "mtime_ns": 1794176509650428240,
+      "ctime_ns": 1794176509650428240,
+      "inode": 100805224
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00075.bin.docidx.npy": {
+      "size": 734160,
+      "mtime_ns": 1794176512103609820,
+      "ctime_ns": 1794176512103609820,
+      "inode": 100805225
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00076.bin.docidx.npy": {
+      "size": 645520,
+      "mtime_ns": 1794176531020509328,
+      "ctime_ns": 1794176531020509328,
+      "inode": 100805226
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00077.bin.docidx.npy": {
+      "size": 746080,
+      "mtime_ns": 1794176537999530945,
+      "ctime_ns": 1794176537999530945,
+      "inode": 100805227
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00078.bin.docidx.npy": {
+      "size": 755104,
+      "mtime_ns": 1794176538743915409,
+      "ctime_ns": 1794176538743915409,
+      "inode": 100805228
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00079.bin.docidx.npy": {
+      "size": 774752,
+      "mtime_ns": 1794176548804105244,
+      "ctime_ns": 1794176548804105244,
+      "inode": 100805229
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00080.bin.docidx.npy": {
+      "size": 792736,
+      "mtime_ns": 1794176549617142517,
+      "ctime_ns": 1794176549617142517,
+      "inode": 100805230
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00081.bin.docidx.npy": {
+      "size": 785448,
+      "mtime_ns": 1794176560094095931,
+      "ctime_ns": 1794176560094095931,
+      "inode": 100805223
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/research/model_d/codenet_payload_census.py": {
+      "size": 17208,
+      "mtime_ns": 1798170036304560156,
+      "ctime_ns": 1798170036304560156,
+      "inode": 101318849
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/research/model_d/large_payload_screen.py": {
+      "size": 2860,
+      "mtime_ns": 1798169866438605907,
+      "ctime_ns": 1798169866438605907,
+      "inode": 101318708
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/research/model_d/data_quality_screen.py": {
+      "size": 12441,
+      "mtime_ns": 1798164586842515685,
+      "ctime_ns": 1798164586842515685,
+      "inode": 101318791
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/mini_llm/data/token_shards.py": {
+      "size": 45273,
+      "mtime_ns": 1797107214039664265,
+      "ctime_ns": 1797107214039664265,
+      "inode": 100794794
+    }
+  },
+  "after": {
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/mixture_manifest.json": {
+      "size": 206766,
+      "mtime_ns": 1798165627238718528,
+      "ctime_ns": 1798165627238864756,
+      "inode": 101221077
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/tokenizer.json": {
+      "size": 2316662,
+      "mtime_ns": 1792280850626131930,
+      "ctime_ns": 1798163863299595144,
+      "inode": 101189647
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/.source_sampling_stats/6b8afdcf7557dd8b987e9845129c0695d95eaf14b0c45d86e4b45db99b7b8c66.json": {
+      "size": 6067,
+      "mtime_ns": 1798165627236623631,
+      "ctime_ns": 1798165627236623631,
+      "inode": 103845497
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00000.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794165595434309819,
+      "ctime_ns": 1794165595434309819,
+      "inode": 100803196
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00001.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794165645775922653,
+      "ctime_ns": 1794165645775922653,
+      "inode": 100803187
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00002.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794165695721799957,
+      "ctime_ns": 1794165695721799957,
+      "inode": 100803197
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00003.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794165744073585885,
+      "ctime_ns": 1794165744073585885,
+      "inode": 100803198
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00004.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794165799474522788,
+      "ctime_ns": 1794165799474522788,
+      "inode": 100796255
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00005.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794165847865717227,
+      "ctime_ns": 1794165847865717227,
+      "inode": 100803204
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00006.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794165902382665267,
+      "ctime_ns": 1794165902382665267,
+      "inode": 100803201
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00007.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794165953299213204,
+      "ctime_ns": 1794165953299213204,
+      "inode": 100803218
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00008.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166003579430961,
+      "ctime_ns": 1794166003579430961,
+      "inode": 100803223
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00009.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166054664548101,
+      "ctime_ns": 1794166054664548101,
+      "inode": 100803229
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00010.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166111531563584,
+      "ctime_ns": 1794166111531563584,
+      "inode": 100803200
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00011.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166163670761792,
+      "ctime_ns": 1794166163670761792,
+      "inode": 100803199
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00012.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166217717935752,
+      "ctime_ns": 1794166217717935752,
+      "inode": 100803251
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00013.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166270521558988,
+      "ctime_ns": 1794166270521558988,
+      "inode": 100803230
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00014.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166321572278095,
+      "ctime_ns": 1794166321572278095,
+      "inode": 100803255
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00015.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166374154893324,
+      "ctime_ns": 1794166374154893324,
+      "inode": 100803254
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00016.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166426580997346,
+      "ctime_ns": 1794166426580997346,
+      "inode": 100803256
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00017.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166469792769286,
+      "ctime_ns": 1794166469792769286,
+      "inode": 100803257
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00018.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166532062900707,
+      "ctime_ns": 1794166532062900707,
+      "inode": 100803203
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00019.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166571567005025,
+      "ctime_ns": 1794166571567005025,
+      "inode": 100803264
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00020.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166621355853836,
+      "ctime_ns": 1794166621355853836,
+      "inode": 100800977
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00021.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166672702208285,
+      "ctime_ns": 1794166672702208285,
+      "inode": 100803259
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00022.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166727592752964,
+      "ctime_ns": 1794166727592752964,
+      "inode": 100803253
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00023.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166775667380873,
+      "ctime_ns": 1794166775667380873,
+      "inode": 100803265
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00024.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166830777766906,
+      "ctime_ns": 1794166830777766906,
+      "inode": 100803266
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00025.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166881910724783,
+      "ctime_ns": 1794166881910724783,
+      "inode": 100803268
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00026.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166935558301120,
+      "ctime_ns": 1794166935558301120,
+      "inode": 100803267
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00027.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794166987792315642,
+      "ctime_ns": 1794166987792315642,
+      "inode": 100803252
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00028.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167036905637202,
+      "ctime_ns": 1794167036905637202,
+      "inode": 100803270
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00029.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167089172527826,
+      "ctime_ns": 1794167089172527826,
+      "inode": 100803271
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00030.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167140559933880,
+      "ctime_ns": 1794167140559933880,
+      "inode": 100803282
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00031.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167187256738641,
+      "ctime_ns": 1794167187256738641,
+      "inode": 100803300
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00032.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167237766717752,
+      "ctime_ns": 1794167237766717752,
+      "inode": 100803260
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00033.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167283225787974,
+      "ctime_ns": 1794167283225787974,
+      "inode": 100803302
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00034.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167335217362507,
+      "ctime_ns": 1794167335217362507,
+      "inode": 100803305
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00035.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167389343948821,
+      "ctime_ns": 1794167389343948821,
+      "inode": 100803263
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00036.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167438633959021,
+      "ctime_ns": 1794167438633959021,
+      "inode": 100803258
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00037.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167486019879151,
+      "ctime_ns": 1794167486019879151,
+      "inode": 100803310
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00038.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167541925541542,
+      "ctime_ns": 1794167541925541542,
+      "inode": 100803314
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00039.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167585564671000,
+      "ctime_ns": 1794167585564671000,
+      "inode": 100803124
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00040.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167639700098090,
+      "ctime_ns": 1794167639700098090,
+      "inode": 100803316
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00041.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167693731320957,
+      "ctime_ns": 1794167693731320957,
+      "inode": 100803320
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00042.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167748896891113,
+      "ctime_ns": 1794167748896891113,
+      "inode": 100803322
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00043.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167800394674148,
+      "ctime_ns": 1794167800394674148,
+      "inode": 100803306
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00044.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167842231192668,
+      "ctime_ns": 1794167842231192668,
+      "inode": 100803327
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00045.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167894322868121,
+      "ctime_ns": 1794167894322868121,
+      "inode": 100803162
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00046.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167944697265143,
+      "ctime_ns": 1794167944697265143,
+      "inode": 100803312
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00047.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794167995602042316,
+      "ctime_ns": 1794167995602042316,
+      "inode": 100803330
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00048.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168054415536768,
+      "ctime_ns": 1794168054415536768,
+      "inode": 100803331
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00049.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168096504512367,
+      "ctime_ns": 1794168096504512367,
+      "inode": 100803332
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00050.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168147078191304,
+      "ctime_ns": 1794168147078191304,
+      "inode": 100803333
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00051.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168200198421058,
+      "ctime_ns": 1794168200198421058,
+      "inode": 100803335
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00052.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168254991899172,
+      "ctime_ns": 1794168254991899172,
+      "inode": 100803334
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00053.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168299976663484,
+      "ctime_ns": 1794168299976663484,
+      "inode": 100803337
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00054.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168348016743364,
+      "ctime_ns": 1794168348016743364,
+      "inode": 100803340
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00055.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168401902815650,
+      "ctime_ns": 1794168401902815650,
+      "inode": 100803341
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00056.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168453946292448,
+      "ctime_ns": 1794168453946292448,
+      "inode": 100803342
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00057.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168501001468671,
+      "ctime_ns": 1794168501001468671,
+      "inode": 100803346
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00058.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168556989892642,
+      "ctime_ns": 1794168556989892642,
+      "inode": 100803329
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00059.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168606481533566,
+      "ctime_ns": 1794168606481533566,
+      "inode": 100803347
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00060.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168650307050993,
+      "ctime_ns": 1794168650307050993,
+      "inode": 100803348
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00061.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168703796297472,
+      "ctime_ns": 1794168703796297472,
+      "inode": 100803350
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00062.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168755170918138,
+      "ctime_ns": 1794168755170918138,
+      "inode": 100803351
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00063.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168803791134303,
+      "ctime_ns": 1794168803791134303,
+      "inode": 100803352
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00064.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168850711081695,
+      "ctime_ns": 1794168850711081695,
+      "inode": 100803356
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00065.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168894368281912,
+      "ctime_ns": 1794168894368281912,
+      "inode": 100803353
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00066.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794168949242152813,
+      "ctime_ns": 1794168949242152813,
+      "inode": 100803358
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00067.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169007542043000,
+      "ctime_ns": 1794169007542043000,
+      "inode": 100803363
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00068.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169049479630972,
+      "ctime_ns": 1794169049479630972,
+      "inode": 100803365
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00069.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169099134856760,
+      "ctime_ns": 1794169099134856760,
+      "inode": 100803367
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00070.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169144365552840,
+      "ctime_ns": 1794169144365552840,
+      "inode": 100803366
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00071.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169195482997629,
+      "ctime_ns": 1794169195482997629,
+      "inode": 100803368
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00072.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169248353713776,
+      "ctime_ns": 1794169248353713776,
+      "inode": 100803369
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00073.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169293564896547,
+      "ctime_ns": 1794169293564896547,
+      "inode": 100803370
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00074.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169344592912824,
+      "ctime_ns": 1794169344592912824,
+      "inode": 100803632
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00075.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169400299194116,
+      "ctime_ns": 1794169400299194116,
+      "inode": 100803631
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00076.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169442581508418,
+      "ctime_ns": 1794169442581508418,
+      "inode": 100803633
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00077.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169491985615716,
+      "ctime_ns": 1794169491985615716,
+      "inode": 100803634
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00078.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169544583711046,
+      "ctime_ns": 1794169544583711046,
+      "inode": 100803636
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00079.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169597812873446,
+      "ctime_ns": 1794169597812873446,
+      "inode": 100803637
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00080.bin": {
+      "size": 268435456,
+      "mtime_ns": 1794169645513747477,
+      "ctime_ns": 1794169645513747477,
+      "inode": 100803638
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00081.bin": {
+      "size": 263277388,
+      "mtime_ns": 1794169688171102746,
+      "ctime_ns": 1794169688171102746,
+      "inode": 100803640
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00000.bin.docidx.npy": {
+      "size": 670856,
+      "mtime_ns": 1794176186436897646,
+      "ctime_ns": 1794176186436897646,
+      "inode": 100803641
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00001.bin.docidx.npy": {
+      "size": 618032,
+      "mtime_ns": 1794176196614808098,
+      "ctime_ns": 1794176196614808098,
+      "inode": 100803726
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00002.bin.docidx.npy": {
+      "size": 662112,
+      "mtime_ns": 1794176201431777391,
+      "ctime_ns": 1794176201431777391,
+      "inode": 100803727
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00003.bin.docidx.npy": {
+      "size": 705000,
+      "mtime_ns": 1794176210582325854,
+      "ctime_ns": 1794176210582325854,
+      "inode": 100803905
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00004.bin.docidx.npy": {
+      "size": 756584,
+      "mtime_ns": 1794176214024236070,
+      "ctime_ns": 1794176214024236070,
+      "inode": 100803946
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00005.bin.docidx.npy": {
+      "size": 690032,
+      "mtime_ns": 1794176215759904509,
+      "ctime_ns": 1794176215759904509,
+      "inode": 100803951
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00006.bin.docidx.npy": {
+      "size": 689040,
+      "mtime_ns": 1794176220344953950,
+      "ctime_ns": 1794176220344953950,
+      "inode": 100803961
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00007.bin.docidx.npy": {
+      "size": 702896,
+      "mtime_ns": 1794176226213368799,
+      "ctime_ns": 1794176226213368799,
+      "inode": 100803967
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00008.bin.docidx.npy": {
+      "size": 743928,
+      "mtime_ns": 1794176226646080326,
+      "ctime_ns": 1794176226646080326,
+      "inode": 100803970
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00009.bin.docidx.npy": {
+      "size": 750632,
+      "mtime_ns": 1794176229818281857,
+      "ctime_ns": 1794176229818281857,
+      "inode": 100803971
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00010.bin.docidx.npy": {
+      "size": 774488,
+      "mtime_ns": 1794176233871399168,
+      "ctime_ns": 1794176233871399168,
+      "inode": 100803972
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00011.bin.docidx.npy": {
+      "size": 657240,
+      "mtime_ns": 1794176234682159158,
+      "ctime_ns": 1794176234682159158,
+      "inode": 100803974
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00012.bin.docidx.npy": {
+      "size": 711192,
+      "mtime_ns": 1794176237447533319,
+      "ctime_ns": 1794176237447533319,
+      "inode": 100803988
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00013.bin.docidx.npy": {
+      "size": 670928,
+      "mtime_ns": 1794176243783385413,
+      "ctime_ns": 1794176243783385413,
+      "inode": 100804000
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00014.bin.docidx.npy": {
+      "size": 756344,
+      "mtime_ns": 1794176244436885559,
+      "ctime_ns": 1794176244436885559,
+      "inode": 100804019
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00015.bin.docidx.npy": {
+      "size": 687304,
+      "mtime_ns": 1794176250051183564,
+      "ctime_ns": 1794176250051183564,
+      "inode": 100804020
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00016.bin.docidx.npy": {
+      "size": 705624,
+      "mtime_ns": 1794176254571801692,
+      "ctime_ns": 1794176254571801692,
+      "inode": 100804031
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00017.bin.docidx.npy": {
+      "size": 658048,
+      "mtime_ns": 1794176260897474887,
+      "ctime_ns": 1794176260897474887,
+      "inode": 100803651
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00018.bin.docidx.npy": {
+      "size": 801744,
+      "mtime_ns": 1794176267685423125,
+      "ctime_ns": 1794176267685423125,
+      "inode": 100804035
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00019.bin.docidx.npy": {
+      "size": 523504,
+      "mtime_ns": 1794176269240093822,
+      "ctime_ns": 1794176269240093822,
+      "inode": 100804037
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00020.bin.docidx.npy": {
+      "size": 686848,
+      "mtime_ns": 1794176269859522097,
+      "ctime_ns": 1794176269859522097,
+      "inode": 100804038
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00021.bin.docidx.npy": {
+      "size": 720288,
+      "mtime_ns": 1794176273356333062,
+      "ctime_ns": 1794176273356333062,
+      "inode": 100804039
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00022.bin.docidx.npy": {
+      "size": 708056,
+      "mtime_ns": 1794176274039059381,
+      "ctime_ns": 1794176274039059381,
+      "inode": 100804040
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00023.bin.docidx.npy": {
+      "size": 614912,
+      "mtime_ns": 1794176280536701801,
+      "ctime_ns": 1794176280536701801,
+      "inode": 100804042
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00024.bin.docidx.npy": {
+      "size": 611664,
+      "mtime_ns": 1794176280848631332,
+      "ctime_ns": 1794176280848631332,
+      "inode": 100804055
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00025.bin.docidx.npy": {
+      "size": 700240,
+      "mtime_ns": 1794176285433964893,
+      "ctime_ns": 1794176285433964893,
+      "inode": 100804093
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00026.bin.docidx.npy": {
+      "size": 717472,
+      "mtime_ns": 1794176286365831473,
+      "ctime_ns": 1794176286365831473,
+      "inode": 100804096
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00027.bin.docidx.npy": {
+      "size": 681216,
+      "mtime_ns": 1794176289777720191,
+      "ctime_ns": 1794176289777720191,
+      "inode": 100804097
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00028.bin.docidx.npy": {
+      "size": 710744,
+      "mtime_ns": 1794176297631465311,
+      "ctime_ns": 1794176297631465311,
+      "inode": 100804099
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00029.bin.docidx.npy": {
+      "size": 654984,
+      "mtime_ns": 1794176306435720170,
+      "ctime_ns": 1794176306435720170,
+      "inode": 100804149
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00030.bin.docidx.npy": {
+      "size": 695440,
+      "mtime_ns": 1794176309568141079,
+      "ctime_ns": 1794176309568141079,
+      "inode": 100804150
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00031.bin.docidx.npy": {
+      "size": 612944,
+      "mtime_ns": 1794176312417949403,
+      "ctime_ns": 1794176312417949403,
+      "inode": 100804151
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00032.bin.docidx.npy": {
+      "size": 659104,
+      "mtime_ns": 1794176324690748068,
+      "ctime_ns": 1794176324690748068,
+      "inode": 100804032
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00033.bin.docidx.npy": {
+      "size": 612824,
+      "mtime_ns": 1794176328298415692,
+      "ctime_ns": 1794176328298415692,
+      "inode": 100804168
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00034.bin.docidx.npy": {
+      "size": 780256,
+      "mtime_ns": 1794176329387922303,
+      "ctime_ns": 1794176329387922303,
+      "inode": 100804262
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00035.bin.docidx.npy": {
+      "size": 705472,
+      "mtime_ns": 1794176335948593907,
+      "ctime_ns": 1794176335948593907,
+      "inode": 100804264
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00036.bin.docidx.npy": {
+      "size": 653312,
+      "mtime_ns": 1794176336843808574,
+      "ctime_ns": 1794176336843808574,
+      "inode": 100804268
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00037.bin.docidx.npy": {
+      "size": 681920,
+      "mtime_ns": 1794176337990251828,
+      "ctime_ns": 1794176337990251828,
+      "inode": 100804269
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00038.bin.docidx.npy": {
+      "size": 651264,
+      "mtime_ns": 1794176341531475114,
+      "ctime_ns": 1794176341531475114,
+      "inode": 100804271
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00039.bin.docidx.npy": {
+      "size": 626672,
+      "mtime_ns": 1794176342842010278,
+      "ctime_ns": 1794176342842010278,
+      "inode": 100804274
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00040.bin.docidx.npy": {
+      "size": 826216,
+      "mtime_ns": 1794176345172790392,
+      "ctime_ns": 1794176345172790392,
+      "inode": 100804279
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00041.bin.docidx.npy": {
+      "size": 794736,
+      "mtime_ns": 1794176345809638851,
+      "ctime_ns": 1794176345809638851,
+      "inode": 100804281
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00042.bin.docidx.npy": {
+      "size": 755896,
+      "mtime_ns": 1794176346934019056,
+      "ctime_ns": 1794176346934019056,
+      "inode": 100804284
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00043.bin.docidx.npy": {
+      "size": 608488,
+      "mtime_ns": 1794176349233191367,
+      "ctime_ns": 1794176349233191367,
+      "inode": 100804285
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00044.bin.docidx.npy": {
+      "size": 608224,
+      "mtime_ns": 1794176369004575459,
+      "ctime_ns": 1794176369004575459,
+      "inode": 100804563
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00045.bin.docidx.npy": {
+      "size": 821992,
+      "mtime_ns": 1794176369392425433,
+      "ctime_ns": 1794176369392425433,
+      "inode": 100804566
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00046.bin.docidx.npy": {
+      "size": 691464,
+      "mtime_ns": 1794176370737422150,
+      "ctime_ns": 1794176370737422150,
+      "inode": 100804567
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00047.bin.docidx.npy": {
+      "size": 714664,
+      "mtime_ns": 1794176374575684615,
+      "ctime_ns": 1794176374575684615,
+      "inode": 100804568
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00048.bin.docidx.npy": {
+      "size": 791552,
+      "mtime_ns": 1794176377928090546,
+      "ctime_ns": 1794176377928090546,
+      "inode": 100804164
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00049.bin.docidx.npy": {
+      "size": 580136,
+      "mtime_ns": 1794176379160629616,
+      "ctime_ns": 1794176379160629616,
+      "inode": 100804662
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00050.bin.docidx.npy": {
+      "size": 763792,
+      "mtime_ns": 1794176380648021248,
+      "ctime_ns": 1794176380648021248,
+      "inode": 100804909
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00051.bin.docidx.npy": {
+      "size": 726040,
+      "mtime_ns": 1794176385057648595,
+      "ctime_ns": 1794176385057648595,
+      "inode": 100804919
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00052.bin.docidx.npy": {
+      "size": 591824,
+      "mtime_ns": 1794176389019990639,
+      "ctime_ns": 1794176389019990639,
+      "inode": 100804921
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00053.bin.docidx.npy": {
+      "size": 579376,
+      "mtime_ns": 1794176396664607101,
+      "ctime_ns": 1794176396664607101,
+      "inode": 100804923
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00054.bin.docidx.npy": {
+      "size": 638520,
+      "mtime_ns": 1794176399458821879,
+      "ctime_ns": 1794176399458821879,
+      "inode": 100804940
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00055.bin.docidx.npy": {
+      "size": 749760,
+      "mtime_ns": 1794176400224598221,
+      "ctime_ns": 1794176400224598221,
+      "inode": 100804990
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00056.bin.docidx.npy": {
+      "size": 659864,
+      "mtime_ns": 1794176402492392701,
+      "ctime_ns": 1794176402492392701,
+      "inode": 100805034
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00057.bin.docidx.npy": {
+      "size": 616752,
+      "mtime_ns": 1794176407922032057,
+      "ctime_ns": 1794176407922032057,
+      "inode": 100805057
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00058.bin.docidx.npy": {
+      "size": 652648,
+      "mtime_ns": 1794176416074958541,
+      "ctime_ns": 1794176416074958541,
+      "inode": 100805068
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00059.bin.docidx.npy": {
+      "size": 662336,
+      "mtime_ns": 1794176422486608252,
+      "ctime_ns": 1794176422486608252,
+      "inode": 100805069
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00060.bin.docidx.npy": {
+      "size": 655128,
+      "mtime_ns": 1794176425381875349,
+      "ctime_ns": 1794176425381875349,
+      "inode": 100805078
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00061.bin.docidx.npy": {
+      "size": 752576,
+      "mtime_ns": 1794176434857644456,
+      "ctime_ns": 1794176434857644456,
+      "inode": 100805203
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00062.bin.docidx.npy": {
+      "size": 717600,
+      "mtime_ns": 1794176436337402962,
+      "ctime_ns": 1794176436337402962,
+      "inode": 100804607
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00063.bin.docidx.npy": {
+      "size": 628808,
+      "mtime_ns": 1794176437570300244,
+      "ctime_ns": 1794176437570300244,
+      "inode": 100805212
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00064.bin.docidx.npy": {
+      "size": 588720,
+      "mtime_ns": 1794176438524065648,
+      "ctime_ns": 1794176438524065648,
+      "inode": 100805214
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00065.bin.docidx.npy": {
+      "size": 602016,
+      "mtime_ns": 1794176441929155955,
+      "ctime_ns": 1794176441929155955,
+      "inode": 100805215
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00066.bin.docidx.npy": {
+      "size": 761032,
+      "mtime_ns": 1794176450548134844,
+      "ctime_ns": 1794176450548134844,
+      "inode": 100805216
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00067.bin.docidx.npy": {
+      "size": 620976,
+      "mtime_ns": 1794176455152750489,
+      "ctime_ns": 1794176455152750489,
+      "inode": 100805217
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00068.bin.docidx.npy": {
+      "size": 550400,
+      "mtime_ns": 1794176459555152736,
+      "ctime_ns": 1794176459555152736,
+      "inode": 100805218
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00069.bin.docidx.npy": {
+      "size": 717168,
+      "mtime_ns": 1794176464027059546,
+      "ctime_ns": 1794176464027059546,
+      "inode": 100805219
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00070.bin.docidx.npy": {
+      "size": 681384,
+      "mtime_ns": 1794176466677604359,
+      "ctime_ns": 1794176466677604359,
+      "inode": 100805220
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00071.bin.docidx.npy": {
+      "size": 760744,
+      "mtime_ns": 1794176482036962051,
+      "ctime_ns": 1794176482036962051,
+      "inode": 100805221
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00072.bin.docidx.npy": {
+      "size": 732624,
+      "mtime_ns": 1794176486742666426,
+      "ctime_ns": 1794176486742666426,
+      "inode": 100805222
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00073.bin.docidx.npy": {
+      "size": 593696,
+      "mtime_ns": 1794176499596385578,
+      "ctime_ns": 1794176499596385578,
+      "inode": 100805207
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00074.bin.docidx.npy": {
+      "size": 705248,
+      "mtime_ns": 1794176509650428240,
+      "ctime_ns": 1794176509650428240,
+      "inode": 100805224
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00075.bin.docidx.npy": {
+      "size": 734160,
+      "mtime_ns": 1794176512103609820,
+      "ctime_ns": 1794176512103609820,
+      "inode": 100805225
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00076.bin.docidx.npy": {
+      "size": 645520,
+      "mtime_ns": 1794176531020509328,
+      "ctime_ns": 1794176531020509328,
+      "inode": 100805226
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00077.bin.docidx.npy": {
+      "size": 746080,
+      "mtime_ns": 1794176537999530945,
+      "ctime_ns": 1794176537999530945,
+      "inode": 100805227
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00078.bin.docidx.npy": {
+      "size": 755104,
+      "mtime_ns": 1794176538743915409,
+      "ctime_ns": 1794176538743915409,
+      "inode": 100805228
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00079.bin.docidx.npy": {
+      "size": 774752,
+      "mtime_ns": 1794176548804105244,
+      "ctime_ns": 1794176548804105244,
+      "inode": 100805229
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00080.bin.docidx.npy": {
+      "size": 792736,
+      "mtime_ns": 1794176549617142517,
+      "ctime_ns": 1794176549617142517,
+      "inode": 100805230
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00081.bin.docidx.npy": {
+      "size": 785448,
+      "mtime_ns": 1794176560094095931,
+      "ctime_ns": 1794176560094095931,
+      "inode": 100805223
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/research/model_d/codenet_payload_census.py": {
+      "size": 17208,
+      "mtime_ns": 1798170036304560156,
+      "ctime_ns": 1798170036304560156,
+      "inode": 101318849
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/research/model_d/large_payload_screen.py": {
+      "size": 2860,
+      "mtime_ns": 1798169866438605907,
+      "ctime_ns": 1798169866438605907,
+      "inode": 101318708
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/research/model_d/data_quality_screen.py": {
+      "size": 12441,
+      "mtime_ns": 1798164586842515685,
+      "ctime_ns": 1798164586842515685,
+      "inode": 101318791
+    },
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/mini_llm/data/token_shards.py": {
+      "size": 45273,
+      "mtime_ns": 1797107214039664265,
+      "ctime_ns": 1797107214039664265,
+      "inode": 100794794
+    }
+  },
+  "source_sha256": {
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/research/model_d/codenet_payload_census.py": "6548125429714a3eae77a98ca950c1cd4fd0432423030ea56e13265707854e62",
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/research/model_d/large_payload_screen.py": "68f90b33dbe09ec18e19e3cf893035678a52a3ddb04b1a641e4da6c9eb517e1a",
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/research/model_d/data_quality_screen.py": "6780781504d4e57d7e3d8fc30d1052bddb1d447c0ecaf2320eabf82ec9cd4967",
+    "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/mini_llm/data/token_shards.py": "75fed71ec1f0feea9e5b30ba8f6648f39bd3fb83dae869b1346fc13c18ea8585"
+  }
+}

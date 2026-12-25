@@ -146,8 +146,16 @@ class DecoderLanguageModel:
                 if config.attention_layers is None
                 else config.attention_layers[layer_idx]
             )
+            layer_block_options = block_options
+            if config.is_model_d and config.sparse_attention_phase_schedule:
+                layer_block_options = {
+                    "model_config": replace(
+                        config,
+                        sparse_attention_phases=config.sparse_attention_phase_schedule[layer_idx],
+                    )
+                }
             block = block_type(
-                **block_options,
+                **layer_block_options,
                 d_model=config.d_model,
                 n_q_heads=config.n_q_heads,
                 n_kv_heads=config.n_kv_heads,

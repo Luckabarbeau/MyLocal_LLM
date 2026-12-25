@@ -1,0 +1,120 @@
+{
+  "source": "python_edu",
+  "weight": 0.052931187871448585,
+  "sampled_windows": 1024,
+  "sampled_targets": 2456971,
+  "probes": 112,
+  "flagged_probes": 2,
+  "candidate_windows": 1,
+  "sampled_target_weight_in_candidate_windows": 0.02667349350073729,
+  "mixture_weight_times_sample_fraction": 0.0014118596956753883,
+  "examples": [
+    {
+      "source": "python_edu",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/python_edu/file_00024/train_shard_00001.bin",
+      "document_start": 11913959,
+      "window_start": 11917427,
+      "tokens": 65536,
+      "candidate": true,
+      "flags": [
+        "large_opaque_payload"
+      ],
+      "flagged_probe_tokens": 4096,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 6580,
+            "utf8_bytes": 6580,
+            "digit_ratio": 0.008459911555470103,
+            "numeric_items": 24,
+            "nonempty_lines": 112,
+            "repeated_line_fraction": 0.007567939456484348,
+            "chunks": 92,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 490,
+            "token_diversity": 0.2392578125,
+            "dominant_token_fraction": 0.06494140625,
+            "zlib_ratio": 0.3519756838905775,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.8398384925975774
+          },
+          "excerpt": null
+        },
+        {
+          "offset": 21162,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2634,
+            "utf8_bytes": 2634,
+            "digit_ratio": 0.1571753986332574,
+            "numeric_items": 0,
+            "nonempty_lines": 1,
+            "repeated_line_fraction": 0.0,
+            "chunks": 41,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 501,
+            "token_diversity": 0.24462890625,
+            "dominant_token_fraction": 0.0205078125,
+            "zlib_ratio": 0.7661351556567958,
+            "opaque_character_fraction": 1.0,
+            "alphabetic_character_fraction": 0.8151100987091876
+          },
+          "excerpt": "[redacted]"
+        },
+        {
+          "offset": 42325,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 3052,
+            "utf8_bytes": 3052,
+            "digit_ratio": 0.10680592991913747,
+            "numeric_items": 3,
+            "nonempty_lines": 5,
+            "repeated_line_fraction": 0.0,
+            "chunks": 47,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 489,
+            "token_diversity": 0.23876953125,
+            "dominant_token_fraction": 0.02490234375,
+            "zlib_ratio": 0.6815203145478375,
+            "opaque_character_fraction": 0.8598382749326146,
+            "alphabetic_character_fraction": 0.8524258760107817
+          },
+          "excerpt": "+[redacted]=' show_image([redacted]) # Where $V$ is vocabulary size and $N$ is hidden layer size. This is the network in it's simplest form, since here there's "
+        },
+        {
+          "offset": 63488,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 6166,
+            "utf8_bytes": 6166,
+            "digit_ratio": 0.014067763027541114,
+            "numeric_items": 20,
+            "nonempty_lines": 119,
+            "repeated_line_fraction": 0.03442157558552165,
+            "chunks": 89,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 522,
+            "token_diversity": 0.2548828125,
+            "dominant_token_fraction": 0.09033203125,
+            "zlib_ratio": 0.3945831981835874,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.8244501684168813
+          },
+          "excerpt": null
+        }
+      ]
+    }
+  ]
+}

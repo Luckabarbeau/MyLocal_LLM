@@ -1,0 +1,3915 @@
+{
+  "schema_version": 1,
+  "source": "codenet_accepted",
+  "split": "train",
+  "root": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed",
+  "manifest_sha256": "1374b4ffe02f34aff803caee26c4083874f22a05ecf526300d33d8d13ab33614",
+  "tokenizer_sha256": "20781a3078c60fd5a7634fba801b0a76943e5f993f0b1eaa61b0a4238922f2ba",
+  "calibration_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/.source_sampling_stats/6b8afdcf7557dd8b987e9845129c0695d95eaf14b0c45d86e4b45db99b7b8c66.json",
+  "calibration_sha256": "5367cfb130f6dd6ac712352549b110e9cc6333f007b8c781757eade71754f5e3",
+  "context": 65536,
+  "source_mu": 9754.529572166075,
+  "recomputed_source_mu": 9754.529572166075,
+  "expected_share_sum_all_eligible_records": 1.0,
+  "formula": "L / eligible_shard_token_mass * min(L - 1, 65536) / 82 / source_mu",
+  "share_label": "candidate-record expected source training-target share; NOT actual bad-token share",
+  "source_mixture_target_weight": 0.021169832214804427,
+  "train_shards": 82,
+  "indexed_fragments": 7068358,
+  "raw_source_corpus_tokens": 11003274662,
+  "one_token_fragments": 0,
+  "screened_fragments": 13430,
+  "one_flagged_probe_noncandidate_records": 4,
+  "probes_per_fragment": 4,
+  "probe_width": 2048,
+  "probed_tokens": 110018560,
+  "flagged_probe_tokens": 34633728,
+  "thresholds": {
+    "16384": {
+      "all_fragments": {
+        "records": 13430,
+        "corpus_tokens": 1441399096,
+        "expected_share": 0.8264127644472539,
+        "raw_source_corpus_token_share": 0.13099728401563007
+      },
+      "candidates": {
+        "records": 6271,
+        "corpus_tokens": 1156570375,
+        "expected_share": 0.7030288910259881,
+        "raw_source_corpus_token_share": 0.10511147004211718
+      },
+      "candidate_fraction_of_threshold_records": 0.466939687267312,
+      "candidate_share_within_threshold_expected_targets": 0.8506994582739884
+    },
+    "32768": {
+      "all_fragments": {
+        "records": 8957,
+        "corpus_tokens": 1342621763,
+        "expected_share": 0.8054304103840139,
+        "raw_source_corpus_token_share": 0.12202019891739753
+      },
+      "candidates": {
+        "records": 6036,
+        "corpus_tokens": 1151505858,
+        "expected_share": 0.7019904307545879,
+        "raw_source_corpus_token_share": 0.10465119642761854
+      },
+      "candidate_fraction_of_threshold_records": 0.6738863458747348,
+      "candidate_share_within_threshold_expected_targets": 0.8715717977669756
+    },
+    "65536": {
+      "all_fragments": {
+        "records": 7126,
+        "corpus_tokens": 1259629724,
+        "expected_share": 0.7691420479197613,
+        "raw_source_corpus_token_share": 0.11447771347107721
+      },
+      "candidates": {
+        "records": 5895,
+        "corpus_tokens": 1145431460,
+        "expected_share": 0.69941540209477,
+        "raw_source_corpus_token_share": 0.1040991427720847
+      },
+      "candidate_fraction_of_threshold_records": 0.8272523154644962,
+      "candidate_share_within_threshold_expected_targets": 0.9093449044769097
+    }
+  },
+  "candidate_categories_nonexclusive": {
+    "large_opaque_payload": {
+      "records": 5773,
+      "corpus_tokens": 1117100736,
+      "expected_share": 0.6817243868116679,
+      "raw_source_corpus_token_share": 0.10152438890378032
+    },
+    "large_numeric_payload": {
+      "records": 498,
+      "corpus_tokens": 39469639,
+      "expected_share": 0.021304504214319876,
+      "raw_source_corpus_token_share": 0.003587081138336852
+    }
+  },
+  "candidate_flag_combinations_disjoint": {
+    "large_opaque_payload": {
+      "records": 5773,
+      "corpus_tokens": 1117100736,
+      "expected_share": 0.6817243868116679,
+      "raw_source_corpus_token_share": 0.10152438890378032
+    },
+    "large_numeric_payload": {
+      "records": 498,
+      "corpus_tokens": 39469639,
+      "expected_share": 0.021304504214319876,
+      "raw_source_corpus_token_share": 0.003587081138336852
+    }
+  },
+  "known_random_sample": {
+    "source": "codenet_accepted",
+    "split": "train",
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00029.bin",
+    "shard_name": "train_shard_00029.bin",
+    "span_index": 44393,
+    "start": 76824203,
+    "end": 77059674,
+    "span_tokens": 235471,
+    "eligible_shard_token_mass": 134217728,
+    "expected_targets_when_drawn": 65536,
+    "expected_share": 0.00014374319501486357,
+    "candidate": true,
+    "flags": [
+      "large_opaque_payload"
+    ],
+    "flagged_probe_tokens": 4096,
+    "probed_tokens": 8192,
+    "probes": [
+      {
+        "offset": 0,
+        "flags": [],
+        "metrics": {
+          "tokens": 2048,
+          "text_chars": 4801,
+          "utf8_bytes": 4801,
+          "digit_ratio": 0.08674133889033603,
+          "numeric_items": 94,
+          "nonempty_lines": 170,
+          "repeated_line_fraction": 0.052732964122321216,
+          "chunks": 67,
+          "repeated_chunk_fraction": 0.0,
+          "unique_tokens": 463,
+          "token_diversity": 0.22607421875,
+          "dominant_token_fraction": 0.0625,
+          "zlib_ratio": 0.39283482607790043,
+          "opaque_character_fraction": 0.1833810888252149,
+          "alphabetic_character_fraction": 0.6837718155769732
+        },
+        "excerpt": null,
+        "shard_start": 76824203,
+        "shard_end": 76826251
+      },
+      {
+        "offset": 77807,
+        "flags": [
+          "large_opaque_payload"
+        ],
+        "metrics": {
+          "tokens": 2048,
+          "text_chars": 2796,
+          "utf8_bytes": 2796,
+          "digit_ratio": 0.08547627671133647,
+          "numeric_items": 1,
+          "nonempty_lines": 36,
+          "repeated_line_fraction": 0.0,
+          "chunks": 43,
+          "repeated_chunk_fraction": 0.0,
+          "unique_tokens": 312,
+          "token_diversity": 0.15234375,
+          "dominant_token_fraction": 0.04150390625,
+          "zlib_ratio": 0.6155221745350501,
+          "opaque_character_fraction": 0.9851503078594712,
+          "alphabetic_character_fraction": 0.8630930822165882
+        },
+        "excerpt": "[redacted]// [redacted] [redacted] [redacted] [redacted]/ [redacted] [redacted] [redacted] [redacted]//// [redacted] [redacted] [redacted] [redacted] [redacted]",
+        "shard_start": 76902010,
+        "shard_end": 76904058
+      },
+      {
+        "offset": 155615,
+        "flags": [
+          "large_opaque_payload"
+        ],
+        "metrics": {
+          "tokens": 2048,
+          "text_chars": 2704,
+          "utf8_bytes": 2704,
+          "digit_ratio": 0.11269187570198427,
+          "numeric_items": 11,
+          "nonempty_lines": 34,
+          "repeated_line_fraction": 0.0,
+          "chunks": 42,
+          "repeated_chunk_fraction": 0.0,
+          "unique_tokens": 217,
+          "token_diversity": 0.10595703125,
+          "dominant_token_fraction": 0.08056640625,
+          "zlib_ratio": 0.46745562130177515,
+          "opaque_character_fraction": 0.9846499438412579,
+          "alphabetic_character_fraction": 0.721827031074504
+        },
+        "excerpt": "[redacted]//// [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted]// [redacted] [redacted] [redacted] [redacted] /[redacted] [redacted]",
+        "shard_start": 76979818,
+        "shard_end": 76981866
+      },
+      {
+        "offset": 233423,
+        "flags": [],
+        "metrics": {
+          "tokens": 2048,
+          "text_chars": 4605,
+          "utf8_bytes": 4605,
+          "digit_ratio": 0.017594018033868484,
+          "numeric_items": 1,
+          "nonempty_lines": 59,
+          "repeated_line_fraction": 0.0,
+          "chunks": 71,
+          "repeated_chunk_fraction": 0.0,
+          "unique_tokens": 203,
+          "token_diversity": 0.09912109375,
+          "dominant_token_fraction": 0.31982421875,
+          "zlib_ratio": 0.28013029315960913,
+          "opaque_character_fraction": 0.6685726852870024,
+          "alphabetic_character_fraction": 0.9775676270068177
+        },
+        "excerpt": null,
+        "shard_start": 77057626,
+        "shard_end": 77059674
+      }
+    ]
+  },
+  "top20_candidates": [
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00031.bin",
+      "shard_name": "train_shard_00031.bin",
+      "span_index": 45128,
+      "start": 84282018,
+      "end": 84827947,
+      "span_tokens": 545929,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.00033326217967932125,
+      "candidate": true,
+      "flags": [
+        "large_numeric_payload"
+      ],
+      "flagged_probe_tokens": 6144,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4726,
+            "utf8_bytes": 4726,
+            "digit_ratio": 0.3992462311557789,
+            "numeric_items": 355,
+            "nonempty_lines": 50,
+            "repeated_line_fraction": 0.0,
+            "chunks": 73,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 558,
+            "token_diversity": 0.2724609375,
+            "dominant_token_fraction": 0.17626953125,
+            "zlib_ratio": 0.46022005924672027,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.38341708542713565
+          },
+          "excerpt": null,
+          "shard_start": 84282018,
+          "shard_end": 84284066
+        },
+        {
+          "offset": 181293,
+          "flags": [
+            "large_numeric_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4097,
+            "utf8_bytes": 4097,
+            "digit_ratio": 0.7778681855166802,
+            "numeric_items": 410,
+            "nonempty_lines": 1,
+            "repeated_line_fraction": 0.0,
+            "chunks": 64,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 207,
+            "token_diversity": 0.10107421875,
+            "dominant_token_fraction": 0.2001953125,
+            "zlib_ratio": 0.29753478154747376,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.0
+          },
+          "excerpt": ", 21893.82, 21894.44, 21895.06, 21895.69, 21896.31, 21896.93, 21897.55, 21898.17, 21898.79, 21899.41, 21900.04, 21900.66, 21901.28, 21901.90, 21902.52, 21903.14",
+          "shard_start": 84463311,
+          "shard_end": 84465359
+        },
+        {
+          "offset": 362587,
+          "flags": [
+            "large_numeric_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 3530,
+            "utf8_bytes": 3530,
+            "digit_ratio": 0.7777777777777778,
+            "numeric_items": 353,
+            "nonempty_lines": 1,
+            "repeated_line_fraction": 0.0,
+            "chunks": 55,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 148,
+            "token_diversity": 0.072265625,
+            "dominant_token_fraction": 0.17236328125,
+            "zlib_ratio": 0.29688385269121814,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.0
+          },
+          "excerpt": "42172.85, 42173.48, 42174.10, 42174.72, 42175.34, 42175.96, 42176.58, 42177.20, 42177.83, 42178.45, 42179.07, 42179.69, 42180.31, 42180.93, 42181.55, 42182.18, ",
+          "shard_start": 84644605,
+          "shard_end": 84646653
+        },
+        {
+          "offset": 543881,
+          "flags": [
+            "large_numeric_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 3670,
+            "utf8_bytes": 3670,
+            "digit_ratio": 0.708743842364532,
+            "numeric_items": 341,
+            "nonempty_lines": 25,
+            "repeated_line_fraction": 0.0,
+            "chunks": 56,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 278,
+            "token_diversity": 0.1357421875,
+            "dominant_token_fraction": 0.16064453125,
+            "zlib_ratio": 0.3460490463215259,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.048337438423645324
+          },
+          "excerpt": "61945.41, 61946.03, 61946.65, 61947.27, 61947.89, 61948.52, 61949.14, 61949.76, 61950.38, 61951.00, 61951.62, 61952.24, 61952.87, 61953.49, 61954.11, 61954.73, ",
+          "shard_start": 84825899,
+          "shard_end": 84827947
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <H1><font color=\"#000000\">Problem F:</font> Ben Toh</H1> <p> As usual, those who called wolves get together on 8 p.m. at the supermarket. The thing th"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00028.bin",
+      "shard_name": "train_shard_00028.bin",
+      "span_index": 16302,
+      "start": 31354670,
+      "end": 31719771,
+      "span_tokens": 365101,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.0002228757861610207,
+      "candidate": true,
+      "flags": [
+        "large_opaque_payload"
+      ],
+      "flagged_probe_tokens": 6144,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4887,
+            "utf8_bytes": 4887,
+            "digit_ratio": 0.05226894749346638,
+            "numeric_items": 56,
+            "nonempty_lines": 128,
+            "repeated_line_fraction": 0.02740917989993474,
+            "chunks": 73,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 533,
+            "token_diversity": 0.26025390625,
+            "dominant_token_fraction": 0.0517578125,
+            "zlib_ratio": 0.4436259463883773,
+            "opaque_character_fraction": 0.18531717747683535,
+            "alphabetic_character_fraction": 0.7562366357804704
+          },
+          "excerpt": null,
+          "shard_start": 31354670,
+          "shard_end": 31356718
+        },
+        {
+          "offset": 121017,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2678,
+            "utf8_bytes": 2678,
+            "digit_ratio": 0.10434782608695652,
+            "numeric_items": 1,
+            "nonempty_lines": 34,
+            "repeated_line_fraction": 0.0,
+            "chunks": 41,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 274,
+            "token_diversity": 0.1337890625,
+            "dominant_token_fraction": 0.041015625,
+            "zlib_ratio": 0.6071695294996265,
+            "opaque_character_fraction": 0.9954631379962193,
+            "alphabetic_character_fraction": 0.8355387523629489
+          },
+          "excerpt": "JBhIiVwkIEjH [redacted] [redacted]/ [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted]//// [redacted] [redacted] [redacted]",
+          "shard_start": 31475687,
+          "shard_end": 31477735
+        },
+        {
+          "offset": 242035,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2737,
+            "utf8_bytes": 2737,
+            "digit_ratio": 0.08690828402366864,
+            "numeric_items": 0,
+            "nonempty_lines": 34,
+            "repeated_line_fraction": 0.0,
+            "chunks": 42,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 338,
+            "token_diversity": 0.1650390625,
+            "dominant_token_fraction": 0.0517578125,
+            "zlib_ratio": 0.6583850931677019,
+            "opaque_character_fraction": 1.0,
+            "alphabetic_character_fraction": 0.8875739644970414
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redac",
+          "shard_start": 31596705,
+          "shard_end": 31598753
+        },
+        {
+          "offset": 363053,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4266,
+            "utf8_bytes": 4266,
+            "digit_ratio": 0.02825932082640703,
+            "numeric_items": 0,
+            "nonempty_lines": 55,
+            "repeated_line_fraction": 0.0,
+            "chunks": 66,
+            "repeated_chunk_fraction": 0.015151515151515152,
+            "unique_tokens": 213,
+            "token_diversity": 0.10400390625,
+            "dominant_token_fraction": 0.259765625,
+            "zlib_ratio": 0.3176277543366151,
+            "opaque_character_fraction": 0.7789123723581097,
+            "alphabetic_character_fraction": 0.9681785799097602
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redac",
+          "shard_start": 31717723,
+          "shard_end": 31719771
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <p>Score: <var>300</var> points</p> <div class=\"part\"> <section> <h3>Problem Statement</h3> <p>Consider an analog clock whose h"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00023.bin",
+      "shard_name": "train_shard_00023.bin",
+      "span_index": 74265,
+      "start": 126567792,
+      "end": 126917928,
+      "span_tokens": 350136,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.00021374040680051588,
+      "candidate": true,
+      "flags": [
+        "large_opaque_payload"
+      ],
+      "flagged_probe_tokens": 6144,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 5143,
+            "utf8_bytes": 5143,
+            "digit_ratio": 0.05758464409490802,
+            "numeric_items": 86,
+            "nonempty_lines": 175,
+            "repeated_line_fraction": 0.039603960396039604,
+            "chunks": 69,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 399,
+            "token_diversity": 0.19482421875,
+            "dominant_token_fraction": 0.06591796875,
+            "zlib_ratio": 0.37429515846782035,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.6720874433484404
+          },
+          "excerpt": null,
+          "shard_start": 126567792,
+          "shard_end": 126569840
+        },
+        {
+          "offset": 116029,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2725,
+            "utf8_bytes": 2725,
+            "digit_ratio": 0.08063916759568933,
+            "numeric_items": 1,
+            "nonempty_lines": 35,
+            "repeated_line_fraction": 0.0,
+            "chunks": 42,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 294,
+            "token_diversity": 0.1435546875,
+            "dominant_token_fraction": 0.04345703125,
+            "zlib_ratio": 0.603302752293578,
+            "opaque_character_fraction": 0.9810479375696767,
+            "alphabetic_character_fraction": 0.8926049795615013
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted]// [redacted]/ [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [re",
+          "shard_start": 126683821,
+          "shard_end": 126685869
+        },
+        {
+          "offset": 232058,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2655,
+            "utf8_bytes": 2655,
+            "digit_ratio": 0.1319100266869996,
+            "numeric_items": 2,
+            "nonempty_lines": 33,
+            "repeated_line_fraction": 0.0,
+            "chunks": 41,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 265,
+            "token_diversity": 0.12939453125,
+            "dominant_token_fraction": 0.03955078125,
+            "zlib_ratio": 0.5224105461393597,
+            "opaque_character_fraction": 1.0,
+            "alphabetic_character_fraction": 0.7712542889820816
+          },
+          "excerpt": "[redacted]/ /[redacted] [redacted] [redacted] //[redacted] [redacted] [redacted] [redacted] +[redacted] [redacted] [redacted] [redacted] /[redacted] [redacted] ",
+          "shard_start": 126799850,
+          "shard_end": 126801898
+        },
+        {
+          "offset": 348088,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4444,
+            "utf8_bytes": 4444,
+            "digit_ratio": 0.018235696375655346,
+            "numeric_items": 0,
+            "nonempty_lines": 57,
+            "repeated_line_fraction": 0.0,
+            "chunks": 69,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 200,
+            "token_diversity": 0.09765625,
+            "dominant_token_fraction": 0.2900390625,
+            "zlib_ratio": 0.290954095409541,
+            "opaque_character_fraction": 0.7294278550262138,
+            "alphabetic_character_fraction": 0.9753818098928653
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redac",
+          "shard_start": 126915880,
+          "shard_end": 126917928
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <p>Score : <var>600</var> points</p> <div class=\"part\"> <section> <h3>Problem Statement</h3><p>Takahashi wants to grill <var>N<"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00048.bin",
+      "shard_name": "train_shard_00048.bin",
+      "span_index": 58196,
+      "start": 73736592,
+      "end": 74074067,
+      "span_tokens": 337475,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.0002060115034872281,
+      "candidate": true,
+      "flags": [
+        "large_opaque_payload"
+      ],
+      "flagged_probe_tokens": 6144,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4454,
+            "utf8_bytes": 4454,
+            "digit_ratio": 0.05821474773609314,
+            "numeric_items": 46,
+            "nonempty_lines": 134,
+            "repeated_line_fraction": 0.03912098526925863,
+            "chunks": 66,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 502,
+            "token_diversity": 0.2451171875,
+            "dominant_token_fraction": 0.0556640625,
+            "zlib_ratio": 0.4571171980242479,
+            "opaque_character_fraction": 0.32703751617076326,
+            "alphabetic_character_fraction": 0.7513583441138422
+          },
+          "excerpt": null,
+          "shard_start": 73736592,
+          "shard_end": 73738640
+        },
+        {
+          "offset": 111809,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2705,
+            "utf8_bytes": 2705,
+            "digit_ratio": 0.11002994011976049,
+            "numeric_items": 0,
+            "nonempty_lines": 34,
+            "repeated_line_fraction": 0.0,
+            "chunks": 42,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 278,
+            "token_diversity": 0.1357421875,
+            "dominant_token_fraction": 0.03466796875,
+            "zlib_ratio": 0.5589648798521257,
+            "opaque_character_fraction": 1.0,
+            "alphabetic_character_fraction": 0.8214820359281437
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redac",
+          "shard_start": 73848401,
+          "shard_end": 73850449
+        },
+        {
+          "offset": 223618,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2779,
+            "utf8_bytes": 2779,
+            "digit_ratio": 0.10601092896174863,
+            "numeric_items": 0,
+            "nonempty_lines": 35,
+            "repeated_line_fraction": 0.0,
+            "chunks": 43,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 295,
+            "token_diversity": 0.14404296875,
+            "dominant_token_fraction": 0.03564453125,
+            "zlib_ratio": 0.5915797049298309,
+            "opaque_character_fraction": 0.9879781420765027,
+            "alphabetic_character_fraction": 0.8619307832422587
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted]+ [reda",
+          "shard_start": 73960210,
+          "shard_end": 73962258
+        },
+        {
+          "offset": 335427,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4336,
+            "utf8_bytes": 4336,
+            "digit_ratio": 0.02546728971962617,
+            "numeric_items": 0,
+            "nonempty_lines": 56,
+            "repeated_line_fraction": 0.0,
+            "chunks": 67,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 211,
+            "token_diversity": 0.10302734375,
+            "dominant_token_fraction": 0.2685546875,
+            "zlib_ratio": 0.31411439114391143,
+            "opaque_character_fraction": 0.7102803738317757,
+            "alphabetic_character_fraction": 0.9700934579439252
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redac",
+          "shard_start": 74072019,
+          "shard_end": 74074067
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <p>Score : <var>100</var> points</p> <div class=\"part\"> <section> <h3>Problem Statement</h3><p>Given is an integer <var>N</var>"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00013.bin",
+      "shard_name": "train_shard_00013.bin",
+      "span_index": 11857,
+      "start": 15975748,
+      "end": 16304559,
+      "span_tokens": 328811,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.00020072256751800565,
+      "candidate": true,
+      "flags": [
+        "large_opaque_payload"
+      ],
+      "flagged_probe_tokens": 6144,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4526,
+            "utf8_bytes": 4530,
+            "digit_ratio": 0.05367943548387097,
+            "numeric_items": 37,
+            "nonempty_lines": 127,
+            "repeated_line_fraction": 0.029640084685956247,
+            "chunks": 68,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 501,
+            "token_diversity": 0.24462890625,
+            "dominant_token_fraction": 0.0546875,
+            "zlib_ratio": 0.45761589403973507,
+            "opaque_character_fraction": 0.3185483870967742,
+            "alphabetic_character_fraction": 0.758820564516129
+          },
+          "excerpt": null,
+          "shard_start": 15975748,
+          "shard_end": 15977796
+        },
+        {
+          "offset": 108921,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2758,
+            "utf8_bytes": 2758,
+            "digit_ratio": 0.08847283406754772,
+            "numeric_items": 0,
+            "nonempty_lines": 35,
+            "repeated_line_fraction": 0.0,
+            "chunks": 43,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 309,
+            "token_diversity": 0.15087890625,
+            "dominant_token_fraction": 0.0498046875,
+            "zlib_ratio": 0.5997099347353154,
+            "opaque_character_fraction": 0.9915565345080763,
+            "alphabetic_character_fraction": 0.8729809104258444
+          },
+          "excerpt": "Ub3g/[redacted]+XA+F [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redact",
+          "shard_start": 16084669,
+          "shard_end": 16086717
+        },
+        {
+          "offset": 217842,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2619,
+            "utf8_bytes": 2619,
+            "digit_ratio": 0.1364514882102822,
+            "numeric_items": 1,
+            "nonempty_lines": 33,
+            "repeated_line_fraction": 0.0,
+            "chunks": 40,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 225,
+            "token_diversity": 0.10986328125,
+            "dominant_token_fraction": 0.07470703125,
+            "zlib_ratio": 0.4345169912180221,
+            "opaque_character_fraction": 0.9884035562427522,
+            "alphabetic_character_fraction": 0.7197526091998454
+          },
+          "excerpt": "[redacted]/ /[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted]// [redacted] [redacted]/ /[redacted] [redacted] [redacted] ",
+          "shard_start": 16193590,
+          "shard_end": 16195638
+        },
+        {
+          "offset": 326763,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4501,
+            "utf8_bytes": 4501,
+            "digit_ratio": 0.02723385100157551,
+            "numeric_items": 0,
+            "nonempty_lines": 58,
+            "repeated_line_fraction": 0.0,
+            "chunks": 70,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 183,
+            "token_diversity": 0.08935546875,
+            "dominant_token_fraction": 0.30029296875,
+            "zlib_ratio": 0.28393690291046436,
+            "opaque_character_fraction": 0.8282691874859329,
+            "alphabetic_character_fraction": 0.9687148323205041
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redac",
+          "shard_start": 16302511,
+          "shard_end": 16304559
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <p>Score : <var>300</var> points</p> <div class=\"part\"> <section> <h3>Problem Statement</h3><p>Given is a positive integer <var"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00040.bin",
+      "shard_name": "train_shard_00040.bin",
+      "span_index": 67200,
+      "start": 83750899,
+      "end": 84079707,
+      "span_tokens": 328808,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.00020072073616898584,
+      "candidate": true,
+      "flags": [
+        "large_opaque_payload"
+      ],
+      "flagged_probe_tokens": 6144,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4212,
+            "utf8_bytes": 4212,
+            "digit_ratio": 0.06544573121465122,
+            "numeric_items": 32,
+            "nonempty_lines": 117,
+            "repeated_line_fraction": 0.03193916349809885,
+            "chunks": 63,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 522,
+            "token_diversity": 0.2548828125,
+            "dominant_token_fraction": 0.048828125,
+            "zlib_ratio": 0.5040360873694207,
+            "opaque_character_fraction": 0.4266092108806895,
+            "alphabetic_character_fraction": 0.7699973067600323
+          },
+          "excerpt": null,
+          "shard_start": 83750899,
+          "shard_end": 83752947
+        },
+        {
+          "offset": 108920,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2732,
+            "utf8_bytes": 2732,
+            "digit_ratio": 0.08747220163083766,
+            "numeric_items": 1,
+            "nonempty_lines": 35,
+            "repeated_line_fraction": 0.0,
+            "chunks": 42,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 303,
+            "token_diversity": 0.14794921875,
+            "dominant_token_fraction": 0.04052734375,
+            "zlib_ratio": 0.6248169838945827,
+            "opaque_character_fraction": 0.9785025945144552,
+            "alphabetic_character_fraction": 0.8765752409191994
+          },
+          "excerpt": "[redacted]+ [redacted] [redacted] [redacted] [redacted]+ /[redacted] [redacted] [redacted]/ [redacted] /[redacted] [redacted] [redacted] [redacted] /[redacted] ",
+          "shard_start": 83859819,
+          "shard_end": 83861867
+        },
+        {
+          "offset": 217840,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2643,
+            "utf8_bytes": 2643,
+            "digit_ratio": 0.12102642665645347,
+            "numeric_items": 5,
+            "nonempty_lines": 33,
+            "repeated_line_fraction": 0.0,
+            "chunks": 41,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 251,
+            "token_diversity": 0.12255859375,
+            "dominant_token_fraction": 0.0419921875,
+            "zlib_ratio": 0.4907302307983352,
+            "opaque_character_fraction": 1.0,
+            "alphabetic_character_fraction": 0.7613941018766756
+          },
+          "excerpt": "[redacted] [redacted] [redacted] //[redacted]// [redacted] [redacted]/ ////[redacted] [redacted] [redacted] [redacted]/ /[redacted] +[redacted] [redacted] [reda",
+          "shard_start": 83968739,
+          "shard_end": 83970787
+        },
+        {
+          "offset": 326760,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4509,
+            "utf8_bytes": 4509,
+            "digit_ratio": 0.023140867220849248,
+            "numeric_items": 0,
+            "nonempty_lines": 58,
+            "repeated_line_fraction": 0.0,
+            "chunks": 70,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 205,
+            "token_diversity": 0.10009765625,
+            "dominant_token_fraction": 0.298828125,
+            "zlib_ratio": 0.28831226436016855,
+            "opaque_character_fraction": 0.7728600314536059,
+            "alphabetic_character_fraction": 0.9719164232756684
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redac",
+          "shard_start": 84077659,
+          "shard_end": 84079707
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <p>Score : <var>100</var> points</p> <div class=\"part\"> <section> <h3>Problem Statement</h3><p>Print the circumference of a cir"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00001.bin",
+      "shard_name": "train_shard_00001.bin",
+      "span_index": 58830,
+      "start": 93561468,
+      "end": 93889663,
+      "span_tokens": 328195,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.00020034653051927056,
+      "candidate": true,
+      "flags": [
+        "large_numeric_payload"
+      ],
+      "flagged_probe_tokens": 6144,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 3770,
+            "utf8_bytes": 3770,
+            "digit_ratio": 0.2850398347595161,
+            "numeric_items": 287,
+            "nonempty_lines": 210,
+            "repeated_line_fraction": 0.04563380281690141,
+            "chunks": 58,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 306,
+            "token_diversity": 0.1494140625,
+            "dominant_token_fraction": 0.1025390625,
+            "zlib_ratio": 0.34986737400530504,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.42519917379758043
+          },
+          "excerpt": null,
+          "shard_start": 93561468,
+          "shard_end": 93563516
+        },
+        {
+          "offset": 108715,
+          "flags": [
+            "large_numeric_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 3075,
+            "utf8_bytes": 3075,
+            "digit_ratio": 0.7226227257123241,
+            "numeric_items": 324,
+            "nonempty_lines": 162,
+            "repeated_line_fraction": 0.0,
+            "chunks": 48,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 191,
+            "token_diversity": 0.09326171875,
+            "dominant_token_fraction": 0.08642578125,
+            "zlib_ratio": 0.19609756097560976,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.05526948163405424
+          },
+          "excerpt": "117]=335375773; a[9118]=335375775; a[9119]=335375777; a[9120]=335377333; a[9121]=335377335; a[9122]=335377337; a[9123]=335377353; a[9124]=335377355; a[9125]=335",
+          "shard_start": 93670183,
+          "shard_end": 93672231
+        },
+        {
+          "offset": 217431,
+          "flags": [
+            "large_numeric_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 3163,
+            "utf8_bytes": 3163,
+            "digit_ratio": 0.7367720465890183,
+            "numeric_items": 317,
+            "nonempty_lines": 159,
+            "repeated_line_fraction": 0.0,
+            "chunks": 49,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 113,
+            "token_diversity": 0.05517578125,
+            "dominant_token_fraction": 0.09033203125,
+            "zlib_ratio": 0.18273790705026874,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.052579034941763726
+          },
+          "excerpt": "[17797]=557353373; a[17798]=557353375; a[17799]=557353377; a[17800]=557353533; a[17801]=557353535; a[17802]=557353537; a[17803]=557353553; a[17804]=557353555; a",
+          "shard_start": 93778899,
+          "shard_end": 93780947
+        },
+        {
+          "offset": 326147,
+          "flags": [
+            "large_numeric_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 3432,
+            "utf8_bytes": 3432,
+            "digit_ratio": 0.7033736473583705,
+            "numeric_items": 322,
+            "nonempty_lines": 176,
+            "repeated_line_fraction": 0.0,
+            "chunks": 51,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 191,
+            "token_diversity": 0.09326171875,
+            "dominant_token_fraction": 0.087890625,
+            "zlib_ratio": 0.23135198135198135,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.07670273711012095
+          },
+          "excerpt": "355; a[26328]=777735357; a[26329]=777735373; a[26330]=777735375; a[26331]=777735377; a[26332]=777735533; a[26333]=777735535; a[26334]=777735537; a[26335]=777735",
+          "shard_start": 93887615,
+          "shard_end": 93889663
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <p>Score : <var>300</var> points</p> <div class=\"part\"> <section> <h3>Problem Statement</h3><p>You are given an integer <var>N<"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00040.bin",
+      "shard_name": "train_shard_00040.bin",
+      "span_index": 67124,
+      "start": 82756307,
+      "end": 83084150,
+      "span_tokens": 327843,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.00020013165223427905,
+      "candidate": true,
+      "flags": [
+        "large_opaque_payload"
+      ],
+      "flagged_probe_tokens": 6144,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4219,
+            "utf8_bytes": 4219,
+            "digit_ratio": 0.06521739130434782,
+            "numeric_items": 32,
+            "nonempty_lines": 116,
+            "repeated_line_fraction": 0.03184230477634572,
+            "chunks": 63,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 501,
+            "token_diversity": 0.24462890625,
+            "dominant_token_fraction": 0.048828125,
+            "zlib_ratio": 0.5008295804693055,
+            "opaque_character_fraction": 0.4251207729468599,
+            "alphabetic_character_fraction": 0.7705314009661836
+          },
+          "excerpt": null,
+          "shard_start": 82756307,
+          "shard_end": 82758355
+        },
+        {
+          "offset": 108598,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2727,
+            "utf8_bytes": 2727,
+            "digit_ratio": 0.08834446919079436,
+            "numeric_items": 2,
+            "nonempty_lines": 34,
+            "repeated_line_fraction": 0.0,
+            "chunks": 42,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 319,
+            "token_diversity": 0.15576171875,
+            "dominant_token_fraction": 0.04052734375,
+            "zlib_ratio": 0.6384305097176385,
+            "opaque_character_fraction": 1.0,
+            "alphabetic_character_fraction": 0.8648849294729027
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redac",
+          "shard_start": 82864905,
+          "shard_end": 82866953
+        },
+        {
+          "offset": 217196,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2642,
+            "utf8_bytes": 2642,
+            "digit_ratio": 0.15747126436781608,
+            "numeric_items": 3,
+            "nonempty_lines": 33,
+            "repeated_line_fraction": 0.0,
+            "chunks": 41,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 247,
+            "token_diversity": 0.12060546875,
+            "dominant_token_fraction": 0.0400390625,
+            "zlib_ratio": 0.4697199091597275,
+            "opaque_character_fraction": 1.0,
+            "alphabetic_character_fraction": 0.7413793103448276
+          },
+          "excerpt": "[redacted] [redacted] //[redacted] //[redacted] [redacted] //[redacted] [redacted] [redacted] /[redacted]// [redacted] [redacted] [redacted] //+[redacted]/ /[re",
+          "shard_start": 82973503,
+          "shard_end": 82975551
+        },
+        {
+          "offset": 325795,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4487,
+            "utf8_bytes": 4487,
+            "digit_ratio": 0.024158952359449086,
+            "numeric_items": 0,
+            "nonempty_lines": 58,
+            "repeated_line_fraction": 0.0,
+            "chunks": 70,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 186,
+            "token_diversity": 0.0908203125,
+            "dominant_token_fraction": 0.29931640625,
+            "zlib_ratio": 0.28415422331178963,
+            "opaque_character_fraction": 0.7586362610069993,
+            "alphabetic_character_fraction": 0.9704222172047866
+          },
+          "excerpt": "GxAAAAAAAAAAAAA [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [",
+          "shard_start": 83082102,
+          "shard_end": 83084150
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <p>Score : <var>100</var> points</p> <div class=\"part\"> <section> <h3>Problem Statement</h3><p>Print the circumference of a cir"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00028.bin",
+      "shard_name": "train_shard_00028.bin",
+      "span_index": 16317,
+      "start": 31916276,
+      "end": 32240887,
+      "span_tokens": 324611,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.00019815867889026622,
+      "candidate": true,
+      "flags": [
+        "large_opaque_payload"
+      ],
+      "flagged_probe_tokens": 6144,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 5452,
+            "utf8_bytes": 5452,
+            "digit_ratio": 0.04146393061138143,
+            "numeric_items": 49,
+            "nonempty_lines": 132,
+            "repeated_line_fraction": 0.149317738791423,
+            "chunks": 82,
+            "repeated_chunk_fraction": 0.012195121951219513,
+            "unique_tokens": 465,
+            "token_diversity": 0.22705078125,
+            "dominant_token_fraction": 0.14453125,
+            "zlib_ratio": 0.3541819515774028,
+            "opaque_character_fraction": 0.14893166913475778,
+            "alphabetic_character_fraction": 0.7920456949439391
+          },
+          "excerpt": null,
+          "shard_start": 31916276,
+          "shard_end": 31918324
+        },
+        {
+          "offset": 107521,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2765,
+            "utf8_bytes": 2765,
+            "digit_ratio": 0.08131868131868132,
+            "numeric_items": 1,
+            "nonempty_lines": 35,
+            "repeated_line_fraction": 0.0,
+            "chunks": 43,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 286,
+            "token_diversity": 0.1396484375,
+            "dominant_token_fraction": 0.046875,
+            "zlib_ratio": 0.5772151898734177,
+            "opaque_character_fraction": 0.9963369963369964,
+            "alphabetic_character_fraction": 0.882051282051282
+          },
+          "excerpt": "AA6cEAAAC/ [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted]+ [redacted]/ /[redacted] [redacted] [redacted] [redacted] [re",
+          "shard_start": 32023797,
+          "shard_end": 32025845
+        },
+        {
+          "offset": 215042,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2740,
+            "utf8_bytes": 2740,
+            "digit_ratio": 0.11086474501108648,
+            "numeric_items": 13,
+            "nonempty_lines": 35,
+            "repeated_line_fraction": 0.0,
+            "chunks": 42,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 304,
+            "token_diversity": 0.1484375,
+            "dominant_token_fraction": 0.0361328125,
+            "zlib_ratio": 0.593065693430657,
+            "opaque_character_fraction": 0.975609756097561,
+            "alphabetic_character_fraction": 0.8141167775314117
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redac",
+          "shard_start": 32131318,
+          "shard_end": 32133366
+        },
+        {
+          "offset": 322563,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4527,
+            "utf8_bytes": 4527,
+            "digit_ratio": 0.024390243902439025,
+            "numeric_items": 0,
+            "nonempty_lines": 58,
+            "repeated_line_fraction": 0.0,
+            "chunks": 70,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 198,
+            "token_diversity": 0.0966796875,
+            "dominant_token_fraction": 0.302734375,
+            "zlib_ratio": 0.2853987187983212,
+            "opaque_character_fraction": 0.7518460505705975,
+            "alphabetic_character_fraction": 0.9727008279257104
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redac",
+          "shard_start": 32238839,
+          "shard_end": 32240887
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <p>Score: <var>300</var> points</p> <div class=\"part\"> <section> <h3>Problem Statement</h3> <p>Consider an analog clock whose h"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00077.bin",
+      "shard_name": "train_shard_00077.bin",
+      "span_index": 26419,
+      "start": 36967469,
+      "end": 37291889,
+      "span_tokens": 324420,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.00019804208300267144,
+      "candidate": true,
+      "flags": [
+        "large_opaque_payload"
+      ],
+      "flagged_probe_tokens": 6144,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4863,
+            "utf8_bytes": 4895,
+            "digit_ratio": 0.06817622446468127,
+            "numeric_items": 123,
+            "nonempty_lines": 143,
+            "repeated_line_fraction": 0.035856573705179286,
+            "chunks": 72,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 435,
+            "token_diversity": 0.21240234375,
+            "dominant_token_fraction": 0.08203125,
+            "zlib_ratio": 0.3893769152196119,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.6473049470834359
+          },
+          "excerpt": null,
+          "shard_start": 36967469,
+          "shard_end": 36969517
+        },
+        {
+          "offset": 107457,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2739,
+            "utf8_bytes": 2739,
+            "digit_ratio": 0.08317929759704251,
+            "numeric_items": 1,
+            "nonempty_lines": 35,
+            "repeated_line_fraction": 0.0,
+            "chunks": 42,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 302,
+            "token_diversity": 0.1474609375,
+            "dominant_token_fraction": 0.0595703125,
+            "zlib_ratio": 0.6056955093099672,
+            "opaque_character_fraction": 0.9759704251386322,
+            "alphabetic_character_fraction": 0.8805914972273567
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted]+ [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [reda",
+          "shard_start": 37074926,
+          "shard_end": 37076974
+        },
+        {
+          "offset": 214914,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2666,
+            "utf8_bytes": 2666,
+            "digit_ratio": 0.14774022028104825,
+            "numeric_items": 3,
+            "nonempty_lines": 34,
+            "repeated_line_fraction": 0.0,
+            "chunks": 41,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 261,
+            "token_diversity": 0.12744140625,
+            "dominant_token_fraction": 0.03955078125,
+            "zlib_ratio": 0.5037509377344336,
+            "opaque_character_fraction": 0.9905051272312951,
+            "alphabetic_character_fraction": 0.7504747436384352
+          },
+          "excerpt": "[redacted]+ [redacted] [redacted]// [redacted] [redacted] [redacted] [redacted]+ [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] //",
+          "shard_start": 37182383,
+          "shard_end": 37184431
+        },
+        {
+          "offset": 322372,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4507,
+            "utf8_bytes": 4507,
+            "digit_ratio": 0.02359550561797753,
+            "numeric_items": 0,
+            "nonempty_lines": 57,
+            "repeated_line_fraction": 0.0,
+            "chunks": 70,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 195,
+            "token_diversity": 0.09521484375,
+            "dominant_token_fraction": 0.30078125,
+            "zlib_ratio": 0.2884402041269137,
+            "opaque_character_fraction": 0.8197752808988764,
+            "alphabetic_character_fraction": 0.9721348314606741
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redac",
+          "shard_start": 37289841,
+          "shard_end": 37291889
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <p>Score : <var>300</var> points</p> <div class=\"part\"> <section> <h3>Problem Statement</h3><p>There are <var>N</var> towns in "
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00019.bin",
+      "shard_name": "train_shard_00019.bin",
+      "span_index": 34820,
+      "start": 75067385,
+      "end": 75391166,
+      "span_tokens": 323781,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.00019765200566145108,
+      "candidate": true,
+      "flags": [
+        "large_opaque_payload"
+      ],
+      "flagged_probe_tokens": 4096,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 5661,
+            "utf8_bytes": 5661,
+            "digit_ratio": 0.15316246382802812,
+            "numeric_items": 198,
+            "nonempty_lines": 106,
+            "repeated_line_fraction": 0.026,
+            "chunks": 87,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 570,
+            "token_diversity": 0.2783203125,
+            "dominant_token_fraction": 0.07861328125,
+            "zlib_ratio": 0.4278396043101925,
+            "opaque_character_fraction": 0.010748243075651096,
+            "alphabetic_character_fraction": 0.6738321620504341
+          },
+          "excerpt": null,
+          "shard_start": 75067385,
+          "shard_end": 75069433
+        },
+        {
+          "offset": 107244,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2741,
+            "utf8_bytes": 2741,
+            "digit_ratio": 0.09050609530845954,
+            "numeric_items": 1,
+            "nonempty_lines": 35,
+            "repeated_line_fraction": 0.0,
+            "chunks": 42,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 301,
+            "token_diversity": 0.14697265625,
+            "dominant_token_fraction": 0.0556640625,
+            "zlib_ratio": 0.5906603429405326,
+            "opaque_character_fraction": 0.9752493535278907,
+            "alphabetic_character_fraction": 0.8784632434429257
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redac",
+          "shard_start": 75174629,
+          "shard_end": 75176677
+        },
+        {
+          "offset": 214488,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2648,
+            "utf8_bytes": 2648,
+            "digit_ratio": 0.13766730401529637,
+            "numeric_items": 4,
+            "nonempty_lines": 34,
+            "repeated_line_fraction": 0.0,
+            "chunks": 41,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 253,
+            "token_diversity": 0.12353515625,
+            "dominant_token_fraction": 0.0498046875,
+            "zlib_ratio": 0.49206948640483383,
+            "opaque_character_fraction": 0.9789674952198852,
+            "alphabetic_character_fraction": 0.7430210325047801
+          },
+          "excerpt": "SAnySTnH [redacted] [redacted] [redacted] [redacted] [redacted] //[redacted] //+[redacted] [redacted] [redacted] [redacted] [redacted] [redacted]/ [redacted] [r",
+          "shard_start": 75281873,
+          "shard_end": 75283921
+        },
+        {
+          "offset": 321733,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4465,
+            "utf8_bytes": 4465,
+            "digit_ratio": 0.020871143375680582,
+            "numeric_items": 0,
+            "nonempty_lines": 57,
+            "repeated_line_fraction": 0.018148820326678767,
+            "chunks": 69,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 203,
+            "token_diversity": 0.09912109375,
+            "dominant_token_fraction": 0.28662109375,
+            "zlib_ratio": 0.2891377379619261,
+            "opaque_character_fraction": 0.6533575317604355,
+            "alphabetic_character_fraction": 0.9648366606170599
+          },
+          "excerpt": null,
+          "shard_start": 75389118,
+          "shard_end": 75391166
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <div class=\"part\"> <section> <h3>Problem Statement</h3><p>AtCoder currently hosts three types of contests: ABC, ARC, and AGC. A"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00019.bin",
+      "shard_name": "train_shard_00019.bin",
+      "span_index": 34993,
+      "start": 78805759,
+      "end": 79129284,
+      "span_tokens": 323525,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.00019749573054509364,
+      "candidate": true,
+      "flags": [
+        "large_opaque_payload"
+      ],
+      "flagged_probe_tokens": 4096,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 5661,
+            "utf8_bytes": 5661,
+            "digit_ratio": 0.15316246382802812,
+            "numeric_items": 198,
+            "nonempty_lines": 106,
+            "repeated_line_fraction": 0.026,
+            "chunks": 87,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 570,
+            "token_diversity": 0.2783203125,
+            "dominant_token_fraction": 0.07861328125,
+            "zlib_ratio": 0.4278396043101925,
+            "opaque_character_fraction": 0.010748243075651096,
+            "alphabetic_character_fraction": 0.6738321620504341
+          },
+          "excerpt": null,
+          "shard_start": 78805759,
+          "shard_end": 78807807
+        },
+        {
+          "offset": 107159,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2753,
+            "utf8_bytes": 2753,
+            "digit_ratio": 0.08826774549466716,
+            "numeric_items": 2,
+            "nonempty_lines": 35,
+            "repeated_line_fraction": 0.0,
+            "chunks": 43,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 300,
+            "token_diversity": 0.146484375,
+            "dominant_token_fraction": 0.052734375,
+            "zlib_ratio": 0.5902651652742463,
+            "opaque_character_fraction": 0.9974255240897388,
+            "alphabetic_character_fraction": 0.8760573740345715
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] +[redacted] [reda",
+          "shard_start": 78912918,
+          "shard_end": 78914966
+        },
+        {
+          "offset": 214318,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2649,
+            "utf8_bytes": 2649,
+            "digit_ratio": 0.14444019870080244,
+            "numeric_items": 13,
+            "nonempty_lines": 33,
+            "repeated_line_fraction": 0.0,
+            "chunks": 41,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 247,
+            "token_diversity": 0.12060546875,
+            "dominant_token_fraction": 0.0390625,
+            "zlib_ratio": 0.48659871649679126,
+            "opaque_character_fraction": 1.0,
+            "alphabetic_character_fraction": 0.7497134123041651
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted]// [redacted] [redacted] [redacted] /[re",
+          "shard_start": 79020077,
+          "shard_end": 79022125
+        },
+        {
+          "offset": 321477,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4465,
+            "utf8_bytes": 4465,
+            "digit_ratio": 0.019963702359346643,
+            "numeric_items": 1,
+            "nonempty_lines": 57,
+            "repeated_line_fraction": 0.018148820326678767,
+            "chunks": 69,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 206,
+            "token_diversity": 0.1005859375,
+            "dominant_token_fraction": 0.28662109375,
+            "zlib_ratio": 0.2853303471444569,
+            "opaque_character_fraction": 0.617059891107078,
+            "alphabetic_character_fraction": 0.9655172413793104
+          },
+          "excerpt": null,
+          "shard_start": 79127236,
+          "shard_end": 79129284
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <div class=\"part\"> <section> <h3>Problem Statement</h3><p>AtCoder currently hosts three types of contests: ABC, ARC, and AGC. A"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00019.bin",
+      "shard_name": "train_shard_00019.bin",
+      "span_index": 34790,
+      "start": 74193823,
+      "end": 74517188,
+      "span_tokens": 323365,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.00019739805859737022,
+      "candidate": true,
+      "flags": [
+        "large_opaque_payload"
+      ],
+      "flagged_probe_tokens": 6144,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 5657,
+            "utf8_bytes": 5657,
+            "digit_ratio": 0.15278350515463918,
+            "numeric_items": 198,
+            "nonempty_lines": 104,
+            "repeated_line_fraction": 0.02594810379241517,
+            "chunks": 87,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 571,
+            "token_diversity": 0.27880859375,
+            "dominant_token_fraction": 0.07861328125,
+            "zlib_ratio": 0.42884921336397386,
+            "opaque_character_fraction": 0.010721649484536083,
+            "alphabetic_character_fraction": 0.6750515463917526
+          },
+          "excerpt": null,
+          "shard_start": 74193823,
+          "shard_end": 74195871
+        },
+        {
+          "offset": 107105,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2759,
+            "utf8_bytes": 2759,
+            "digit_ratio": 0.08403669724770642,
+            "numeric_items": 2,
+            "nonempty_lines": 35,
+            "repeated_line_fraction": 0.0,
+            "chunks": 43,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 307,
+            "token_diversity": 0.14990234375,
+            "dominant_token_fraction": 0.04931640625,
+            "zlib_ratio": 0.590431315694092,
+            "opaque_character_fraction": 0.9886238532110092,
+            "alphabetic_character_fraction": 0.8763302752293578
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redac",
+          "shard_start": 74300928,
+          "shard_end": 74302976
+        },
+        {
+          "offset": 214211,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2660,
+            "utf8_bytes": 2660,
+            "digit_ratio": 0.1438903692424819,
+            "numeric_items": 10,
+            "nonempty_lines": 34,
+            "repeated_line_fraction": 0.0,
+            "chunks": 41,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 256,
+            "token_diversity": 0.125,
+            "dominant_token_fraction": 0.04052734375,
+            "zlib_ratio": 0.5037593984962406,
+            "opaque_character_fraction": 0.9744956223829463,
+            "alphabetic_character_fraction": 0.74914350970689
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted]// [redacted] [redacted]+/// [redacted] [redacted] //[redacted] [redacted] [redacted] /[redacte",
+          "shard_start": 74408034,
+          "shard_end": 74410082
+        },
+        {
+          "offset": 321317,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4484,
+            "utf8_bytes": 4484,
+            "digit_ratio": 0.024847526541676077,
+            "numeric_items": 0,
+            "nonempty_lines": 57,
+            "repeated_line_fraction": 0.01807092839394624,
+            "chunks": 70,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 206,
+            "token_diversity": 0.1005859375,
+            "dominant_token_fraction": 0.29052734375,
+            "zlib_ratio": 0.2863514719000892,
+            "opaque_character_fraction": 0.7228371357578496,
+            "alphabetic_character_fraction": 0.9615992771628642
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redac",
+          "shard_start": 74515140,
+          "shard_end": 74517188
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <div class=\"part\"> <section> <h3>Problem Statement</h3><p>AtCoder currently hosts three types of contests: ABC, ARC, and AGC. A"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00060.bin",
+      "shard_name": "train_shard_00060.bin",
+      "span_index": 14903,
+      "start": 29711250,
+      "end": 30033313,
+      "span_tokens": 322063,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.000196603253122771,
+      "candidate": true,
+      "flags": [
+        "large_opaque_payload"
+      ],
+      "flagged_probe_tokens": 4096,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4703,
+            "utf8_bytes": 4703,
+            "digit_ratio": 0.04133621725546743,
+            "numeric_items": 48,
+            "nonempty_lines": 136,
+            "repeated_line_fraction": 0.03680145388459791,
+            "chunks": 70,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 409,
+            "token_diversity": 0.19970703125,
+            "dominant_token_fraction": 0.10498046875,
+            "zlib_ratio": 0.3633850733574314,
+            "opaque_character_fraction": 0.3566450372506609,
+            "alphabetic_character_fraction": 0.7767363614515741
+          },
+          "excerpt": null,
+          "shard_start": 29711250,
+          "shard_end": 29713298
+        },
+        {
+          "offset": 106671,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2719,
+            "utf8_bytes": 2719,
+            "digit_ratio": 0.10391061452513967,
+            "numeric_items": 1,
+            "nonempty_lines": 35,
+            "repeated_line_fraction": 0.0,
+            "chunks": 42,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 318,
+            "token_diversity": 0.1552734375,
+            "dominant_token_fraction": 0.048828125,
+            "zlib_ratio": 0.642515630746598,
+            "opaque_character_fraction": 0.9832402234636871,
+            "alphabetic_character_fraction": 0.8517690875232775
+          },
+          "excerpt": "//0iLeAj/FfViAwBI [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted]",
+          "shard_start": 29817921,
+          "shard_end": 29819969
+        },
+        {
+          "offset": 213343,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2711,
+            "utf8_bytes": 2711,
+            "digit_ratio": 0.0847647498132935,
+            "numeric_items": 2,
+            "nonempty_lines": 34,
+            "repeated_line_fraction": 0.0,
+            "chunks": 42,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 230,
+            "token_diversity": 0.1123046875,
+            "dominant_token_fraction": 0.0625,
+            "zlib_ratio": 0.4356326078937661,
+            "opaque_character_fraction": 0.9831964152352501,
+            "alphabetic_character_fraction": 0.8812546676624347
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted]/ [redacted] [redacted] [redacted] [redacted] [reda",
+          "shard_start": 29924593,
+          "shard_end": 29926641
+        },
+        {
+          "offset": 320015,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4609,
+            "utf8_bytes": 4609,
+            "digit_ratio": 0.02,
+            "numeric_items": 0,
+            "nonempty_lines": 59,
+            "repeated_line_fraction": 0.0,
+            "chunks": 72,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 197,
+            "token_diversity": 0.09619140625,
+            "dominant_token_fraction": 0.31396484375,
+            "zlib_ratio": 0.28617921458016926,
+            "opaque_character_fraction": 0.6505494505494506,
+            "alphabetic_character_fraction": 0.9720879120879121
+          },
+          "excerpt": null,
+          "shard_start": 30031265,
+          "shard_end": 30033313
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <p>Score : <var>300</var> points</p> <div class=\"part\"> <section> <h3>Problem Statement</h3><p>How many integer sequences <var>"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00074.bin",
+      "shard_name": "train_shard_00074.bin",
+      "span_index": 67203,
+      "start": 103571577,
+      "end": 103892832,
+      "span_tokens": 321255,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.0001961100097867678,
+      "candidate": true,
+      "flags": [
+        "large_opaque_payload"
+      ],
+      "flagged_probe_tokens": 6144,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4812,
+            "utf8_bytes": 4842,
+            "digit_ratio": 0.06715475889926786,
+            "numeric_items": 101,
+            "nonempty_lines": 146,
+            "repeated_line_fraction": 0.036577105441408894,
+            "chunks": 71,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 439,
+            "token_diversity": 0.21435546875,
+            "dominant_token_fraction": 0.0703125,
+            "zlib_ratio": 0.3818669971086328,
+            "opaque_character_fraction": 0.09189598586215603,
+            "alphabetic_character_fraction": 0.6760918959858622
+          },
+          "excerpt": null,
+          "shard_start": 103571577,
+          "shard_end": 103573625
+        },
+        {
+          "offset": 106402,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2693,
+            "utf8_bytes": 2693,
+            "digit_ratio": 0.10300751879699248,
+            "numeric_items": 3,
+            "nonempty_lines": 34,
+            "repeated_line_fraction": 0.0,
+            "chunks": 42,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 301,
+            "token_diversity": 0.14697265625,
+            "dominant_token_fraction": 0.05078125,
+            "zlib_ratio": 0.6327515781656146,
+            "opaque_character_fraction": 0.9605263157894737,
+            "alphabetic_character_fraction": 0.8522556390977444
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted]/ [redacted] [redacted] [redacted] [redacted] [redacted] [reda",
+          "shard_start": 103677979,
+          "shard_end": 103680027
+        },
+        {
+          "offset": 212804,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2621,
+            "utf8_bytes": 2621,
+            "digit_ratio": 0.1432985708767864,
+            "numeric_items": 24,
+            "nonempty_lines": 33,
+            "repeated_line_fraction": 0.0,
+            "chunks": 40,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 237,
+            "token_diversity": 0.11572265625,
+            "dominant_token_fraction": 0.03955078125,
+            "zlib_ratio": 0.45173597863410914,
+            "opaque_character_fraction": 0.9860950173812283,
+            "alphabetic_character_fraction": 0.7338740826573967
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted]/ /[redacted]/ [redacted] [redacted] [redacted] [redacted] //[redacted] [redacted] [",
+          "shard_start": 103784381,
+          "shard_end": 103786429
+        },
+        {
+          "offset": 319207,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4460,
+            "utf8_bytes": 4460,
+            "digit_ratio": 0.0242960944595822,
+            "numeric_items": 0,
+            "nonempty_lines": 57,
+            "repeated_line_fraction": 0.0,
+            "chunks": 69,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 199,
+            "token_diversity": 0.09716796875,
+            "dominant_token_fraction": 0.2939453125,
+            "zlib_ratio": 0.28565022421524666,
+            "opaque_character_fraction": 0.796094459582198,
+            "alphabetic_character_fraction": 0.9720708446866485
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redac",
+          "shard_start": 103890784,
+          "shard_end": 103892832
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <p>Score : <var>100</var> points</p> <div class=\"part\"> <section> <h3>Problem Statement</h3><p>Let <var>N</var> be a positive o"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00074.bin",
+      "shard_name": "train_shard_00074.bin",
+      "span_index": 67189,
+      "start": 103226009,
+      "end": 103545891,
+      "span_tokens": 319882,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.00019527186238536633,
+      "candidate": true,
+      "flags": [
+        "large_opaque_payload"
+      ],
+      "flagged_probe_tokens": 6144,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4795,
+            "utf8_bytes": 4803,
+            "digit_ratio": 0.06467786412634746,
+            "numeric_items": 97,
+            "nonempty_lines": 144,
+            "repeated_line_fraction": 0.03644544431946007,
+            "chunks": 71,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 428,
+            "token_diversity": 0.208984375,
+            "dominant_token_fraction": 0.07080078125,
+            "zlib_ratio": 0.37768061628149074,
+            "opaque_character_fraction": 0.07445475056405114,
+            "alphabetic_character_fraction": 0.6788668839308097
+          },
+          "excerpt": null,
+          "shard_start": 103226009,
+          "shard_end": 103228057
+        },
+        {
+          "offset": 105944,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2722,
+            "utf8_bytes": 2722,
+            "digit_ratio": 0.10449981405727037,
+            "numeric_items": 1,
+            "nonempty_lines": 34,
+            "repeated_line_fraction": 0.0,
+            "chunks": 42,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 303,
+            "token_diversity": 0.14794921875,
+            "dominant_token_fraction": 0.0400390625,
+            "zlib_ratio": 0.6385011021307861,
+            "opaque_character_fraction": 1.0,
+            "alphabetic_character_fraction": 0.8486426180736333
+          },
+          "excerpt": "/[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted]+ /[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [re",
+          "shard_start": 103331953,
+          "shard_end": 103334001
+        },
+        {
+          "offset": 211889,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2628,
+            "utf8_bytes": 2628,
+            "digit_ratio": 0.12249614791987673,
+            "numeric_items": 4,
+            "nonempty_lines": 33,
+            "repeated_line_fraction": 0.0,
+            "chunks": 41,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 250,
+            "token_diversity": 0.1220703125,
+            "dominant_token_fraction": 0.04052734375,
+            "zlib_ratio": 0.4790715372907154,
+            "opaque_character_fraction": 0.9830508474576272,
+            "alphabetic_character_fraction": 0.7607858243451464
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted]// [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] //[redacted]/ [redacted] [",
+          "shard_start": 103437898,
+          "shard_end": 103439946
+        },
+        {
+          "offset": 317834,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4441,
+            "utf8_bytes": 4441,
+            "digit_ratio": 0.02508551881413911,
+            "numeric_items": 0,
+            "nonempty_lines": 56,
+            "repeated_line_fraction": 0.018244013683010263,
+            "chunks": 69,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 185,
+            "token_diversity": 0.09033203125,
+            "dominant_token_fraction": 0.29638671875,
+            "zlib_ratio": 0.2888988966448998,
+            "opaque_character_fraction": 0.7653363740022805,
+            "alphabetic_character_fraction": 0.9712656784492588
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redac",
+          "shard_start": 103543843,
+          "shard_end": 103545891
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <p>Score : <var>100</var> points</p> <div class=\"part\"> <section> <h3>Problem Statement</h3><p>Let <var>N</var> be a positive o"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00019.bin",
+      "shard_name": "train_shard_00019.bin",
+      "span_index": 34766,
+      "start": 73357647,
+      "end": 73676901,
+      "span_tokens": 319254,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.00019488849999055197,
+      "candidate": true,
+      "flags": [
+        "large_opaque_payload"
+      ],
+      "flagged_probe_tokens": 6144,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 5652,
+            "utf8_bytes": 5652,
+            "digit_ratio": 0.15297274979355904,
+            "numeric_items": 198,
+            "nonempty_lines": 104,
+            "repeated_line_fraction": 0.025971667272066835,
+            "chunks": 87,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 572,
+            "token_diversity": 0.279296875,
+            "dominant_token_fraction": 0.07861328125,
+            "zlib_ratio": 0.42905166312809623,
+            "opaque_character_fraction": 0.010734929810074319,
+            "alphabetic_character_fraction": 0.6744426094137077
+          },
+          "excerpt": null,
+          "shard_start": 73357647,
+          "shard_end": 73359695
+        },
+        {
+          "offset": 105735,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2724,
+            "utf8_bytes": 2724,
+            "digit_ratio": 0.08698884758364313,
+            "numeric_items": 2,
+            "nonempty_lines": 35,
+            "repeated_line_fraction": 0.0,
+            "chunks": 42,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 303,
+            "token_diversity": 0.14794921875,
+            "dominant_token_fraction": 0.056640625,
+            "zlib_ratio": 0.6057268722466961,
+            "opaque_character_fraction": 0.9814126394052045,
+            "alphabetic_character_fraction": 0.875092936802974
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redac",
+          "shard_start": 73463382,
+          "shard_end": 73465430
+        },
+        {
+          "offset": 211470,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2664,
+            "utf8_bytes": 2664,
+            "digit_ratio": 0.13911060433295325,
+            "numeric_items": 5,
+            "nonempty_lines": 34,
+            "repeated_line_fraction": 0.0,
+            "chunks": 41,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 249,
+            "token_diversity": 0.12158203125,
+            "dominant_token_fraction": 0.04150390625,
+            "zlib_ratio": 0.503003003003003,
+            "opaque_character_fraction": 0.9927784112504751,
+            "alphabetic_character_fraction": 0.7533257316609654
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] +[redacted] [redacted] [redacted] [redacted]// [redacted] [redacted] [redacted] [redacted] [redacted] [re",
+          "shard_start": 73569117,
+          "shard_end": 73571165
+        },
+        {
+          "offset": 317206,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4472,
+            "utf8_bytes": 4472,
+            "digit_ratio": 0.018346545866364666,
+            "numeric_items": 0,
+            "nonempty_lines": 57,
+            "repeated_line_fraction": 0.0,
+            "chunks": 69,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 200,
+            "token_diversity": 0.09765625,
+            "dominant_token_fraction": 0.29052734375,
+            "zlib_ratio": 0.2886851520572451,
+            "opaque_character_fraction": 0.7746319365798414,
+            "alphabetic_character_fraction": 0.9685164212910532
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redac",
+          "shard_start": 73674853,
+          "shard_end": 73676901
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <div class=\"part\"> <section> <h3>Problem Statement</h3><p>AtCoder currently hosts three types of contests: ABC, ARC, and AGC. A"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00019.bin",
+      "shard_name": "train_shard_00019.bin",
+      "span_index": 35074,
+      "start": 80602726,
+      "end": 80921860,
+      "span_tokens": 319134,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.0001948152460297594,
+      "candidate": true,
+      "flags": [
+        "large_opaque_payload"
+      ],
+      "flagged_probe_tokens": 6144,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 5630,
+            "utf8_bytes": 5630,
+            "digit_ratio": 0.15278064916270415,
+            "numeric_items": 197,
+            "nonempty_lines": 104,
+            "repeated_line_fraction": 0.0260331330784635,
+            "chunks": 87,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 569,
+            "token_diversity": 0.27783203125,
+            "dominant_token_fraction": 0.07861328125,
+            "zlib_ratio": 0.4289520426287744,
+            "opaque_character_fraction": 0.010750465164358073,
+            "alphabetic_character_fraction": 0.6745916890634691
+          },
+          "excerpt": null,
+          "shard_start": 80602726,
+          "shard_end": 80604774
+        },
+        {
+          "offset": 105695,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2735,
+            "utf8_bytes": 2735,
+            "digit_ratio": 0.0821917808219178,
+            "numeric_items": 0,
+            "nonempty_lines": 35,
+            "repeated_line_fraction": 0.0,
+            "chunks": 42,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 299,
+            "token_diversity": 0.14599609375,
+            "dominant_token_fraction": 0.0400390625,
+            "zlib_ratio": 0.5919561243144424,
+            "opaque_character_fraction": 0.9774157719363199,
+            "alphabetic_character_fraction": 0.8826360607182525
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted]/ [reda",
+          "shard_start": 80708421,
+          "shard_end": 80710469
+        },
+        {
+          "offset": 211390,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2644,
+            "utf8_bytes": 2644,
+            "digit_ratio": 0.1390271926464956,
+            "numeric_items": 8,
+            "nonempty_lines": 34,
+            "repeated_line_fraction": 0.0,
+            "chunks": 41,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 272,
+            "token_diversity": 0.1328125,
+            "dominant_token_fraction": 0.05908203125,
+            "zlib_ratio": 0.5117246596066566,
+            "opaque_character_fraction": 0.980467253925699,
+            "alphabetic_character_fraction": 0.7349674454232095
+          },
+          "excerpt": "[redacted] [redacted] [redacted]/ [redacted] [redacted] [redacted] [redacted] [redacted] [redacted]/ /[redacted] [redacted] [redacted]/ [redacted] [redacted] [r",
+          "shard_start": 80814116,
+          "shard_end": 80816164
+        },
+        {
+          "offset": 317086,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4472,
+            "utf8_bytes": 4472,
+            "digit_ratio": 0.021517553793884484,
+            "numeric_items": 0,
+            "nonempty_lines": 57,
+            "repeated_line_fraction": 0.0,
+            "chunks": 69,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 199,
+            "token_diversity": 0.09716796875,
+            "dominant_token_fraction": 0.29345703125,
+            "zlib_ratio": 0.2880143112701252,
+            "opaque_character_fraction": 0.7383918459796149,
+            "alphabetic_character_fraction": 0.9642129105322763
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redac",
+          "shard_start": 80919812,
+          "shard_end": 80921860
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <div class=\"part\"> <section> <h3>Problem Statement</h3><p>AtCoder currently hosts three types of contests: ABC, ARC, and AGC. A"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00029.bin",
+      "shard_name": "train_shard_00029.bin",
+      "span_index": 58877,
+      "start": 98653933,
+      "end": 98972252,
+      "span_tokens": 318319,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.0001943177295460433,
+      "candidate": true,
+      "flags": [
+        "large_opaque_payload"
+      ],
+      "flagged_probe_tokens": 6144,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4292,
+            "utf8_bytes": 4292,
+            "digit_ratio": 0.045068928950159064,
+            "numeric_items": 33,
+            "nonempty_lines": 145,
+            "repeated_line_fraction": 0.040469647764176865,
+            "chunks": 64,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 497,
+            "token_diversity": 0.24267578125,
+            "dominant_token_fraction": 0.0615234375,
+            "zlib_ratio": 0.4732059645852749,
+            "opaque_character_fraction": 0.3303287380699894,
+            "alphabetic_character_fraction": 0.7712089077412513
+          },
+          "excerpt": null,
+          "shard_start": 98653933,
+          "shard_end": 98655981
+        },
+        {
+          "offset": 105423,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2757,
+            "utf8_bytes": 2757,
+            "digit_ratio": 0.07748806463459419,
+            "numeric_items": 2,
+            "nonempty_lines": 35,
+            "repeated_line_fraction": 0.0,
+            "chunks": 43,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 257,
+            "token_diversity": 0.12548828125,
+            "dominant_token_fraction": 0.0498046875,
+            "zlib_ratio": 0.5908596300326442,
+            "opaque_character_fraction": 0.9948586118251928,
+            "alphabetic_character_fraction": 0.8619170033051781
+          },
+          "excerpt": "QgSInqSMcA//// /[redacted] //+[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted]// [redact",
+          "shard_start": 98759356,
+          "shard_end": 98761404
+        },
+        {
+          "offset": 210847,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2777,
+            "utf8_bytes": 2777,
+            "digit_ratio": 0.0987969376594969,
+            "numeric_items": 4,
+            "nonempty_lines": 35,
+            "repeated_line_fraction": 0.0,
+            "chunks": 43,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 325,
+            "token_diversity": 0.15869140625,
+            "dominant_token_fraction": 0.0419921875,
+            "zlib_ratio": 0.6384587684551675,
+            "opaque_character_fraction": 0.989427633977397,
+            "alphabetic_character_fraction": 0.8359460444768502
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] +[redacted] [redacted] [redacted] [redacted]/ /[redacted] [redacted] [redacted] [redacted] [re",
+          "shard_start": 98864780,
+          "shard_end": 98866828
+        },
+        {
+          "offset": 316271,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4320,
+            "utf8_bytes": 4320,
+            "digit_ratio": 0.026260257913247362,
+            "numeric_items": 0,
+            "nonempty_lines": 55,
+            "repeated_line_fraction": 0.0,
+            "chunks": 67,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 216,
+            "token_diversity": 0.10546875,
+            "dominant_token_fraction": 0.26708984375,
+            "zlib_ratio": 0.3141203703703704,
+            "opaque_character_fraction": 0.8438452520515827,
+            "alphabetic_character_fraction": 0.9690504103165299
+          },
+          "excerpt": "[redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redacted] [redac",
+          "shard_start": 98970204,
+          "shard_end": 98972252
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <p>Score : <var>300</var> points</p> <div class=\"part\"> <section> <h3>Problem Statement</h3><p>You drew lottery <var>N</var> ti"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00001.bin",
+      "shard_name": "train_shard_00001.bin",
+      "span_index": 70859,
+      "start": 117552869,
+      "end": 117870503,
+      "span_tokens": 317634,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.00019389957151985245,
+      "candidate": true,
+      "flags": [
+        "large_numeric_payload"
+      ],
+      "flagged_probe_tokens": 6144,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4828,
+            "utf8_bytes": 4860,
+            "digit_ratio": 0.20568766854621232,
+            "numeric_items": 331,
+            "nonempty_lines": 111,
+            "repeated_line_fraction": 0.02673456397199236,
+            "chunks": 75,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 366,
+            "token_diversity": 0.1787109375,
+            "dominant_token_fraction": 0.1201171875,
+            "zlib_ratio": 0.3691358024691358,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.5587153714145624
+          },
+          "excerpt": null,
+          "shard_start": 117552869,
+          "shard_end": 117554917
+        },
+        {
+          "offset": 105195,
+          "flags": [
+            "large_numeric_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 3802,
+            "utf8_bytes": 3802,
+            "digit_ratio": 0.8572287345957319,
+            "numeric_items": 476,
+            "nonempty_lines": 1,
+            "repeated_line_fraction": 0.0,
+            "chunks": 59,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 216,
+            "token_diversity": 0.10546875,
+            "dominant_token_fraction": 0.23193359375,
+            "zlib_ratio": 0.2706470278800631,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.0
+          },
+          "excerpt": "23441, 323443, 323467, 323471, 323473, 323507, 323509, 323537, 323549, 323567, 323579, 323581, 323591, 323597, 323599, 323623, 323641, 323647, 323651, 323699, 3",
+          "shard_start": 117658064,
+          "shard_end": 117660112
+        },
+        {
+          "offset": 210390,
+          "flags": [
+            "large_numeric_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 3892,
+            "utf8_bytes": 3892,
+            "digit_ratio": 0.8569750367107195,
+            "numeric_items": 487,
+            "nonempty_lines": 1,
+            "repeated_line_fraction": 0.0,
+            "chunks": 60,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 202,
+            "token_diversity": 0.0986328125,
+            "dominant_token_fraction": 0.23779296875,
+            "zlib_ratio": 0.27415210688591984,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.0
+          },
+          "excerpt": ", 653111, 653113, 653117, 653143, 653153, 653197, 653203, 653207, 653209, 653243, 653267, 653273, 653281, 653311, 653321, 653339, 653357, 653363, 653431, 653461",
+          "shard_start": 117763259,
+          "shard_end": 117765307
+        },
+        {
+          "offset": 315586,
+          "flags": [
+            "large_numeric_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4235,
+            "utf8_bytes": 4235,
+            "digit_ratio": 0.6770636420919974,
+            "numeric_items": 375,
+            "nonempty_lines": 72,
+            "repeated_line_fraction": 0.0,
+            "chunks": 58,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 288,
+            "token_diversity": 0.140625,
+            "dominant_token_fraction": 0.18017578125,
+            "zlib_ratio": 0.31995277449822906,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.12570888468809074
+          },
+          "excerpt": "95117, 995119, 995147, 995167, 995173, 995219, 995227, 995237, 995243, 995273, 995303, 995327, 995329, 995339, 995341, 995347, 995363, 995369, 995377, 995381, 9",
+          "shard_start": 117868455,
+          "shard_end": 117870503
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <p>Score : <var>700</var> points</p> <div class=\"part\"> <section> <h3>Problem Statement</h3><p>You are given an integer <var>L<"
+    }
+  ],
+  "top10_noncandidate_long_examples": [
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00051.bin",
+      "shard_name": "train_shard_00051.bin",
+      "span_index": 90318,
+      "start": 133356432,
+      "end": 133800013,
+      "span_tokens": 443581,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.00027078387651935143,
+      "candidate": false,
+      "flags": [],
+      "flagged_probe_tokens": 0,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4241,
+            "utf8_bytes": 4241,
+            "digit_ratio": 0.10912962470055895,
+            "numeric_items": 38,
+            "nonempty_lines": 117,
+            "repeated_line_fraction": 0.04056084126189284,
+            "chunks": 64,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 493,
+            "token_diversity": 0.24072265625,
+            "dominant_token_fraction": 0.05859375,
+            "zlib_ratio": 0.48785663758547515,
+            "opaque_character_fraction": 0.033005057226510516,
+            "alphabetic_character_fraction": 0.6324194836305563
+          },
+          "excerpt": null,
+          "shard_start": 133356432,
+          "shard_end": 133358480
+        },
+        {
+          "offset": 147177,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2384,
+            "utf8_bytes": 2384,
+            "digit_ratio": 0.12416107382550336,
+            "numeric_items": 19,
+            "nonempty_lines": 1,
+            "repeated_line_fraction": 0.0,
+            "chunks": 37,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 374,
+            "token_diversity": 0.1826171875,
+            "dominant_token_fraction": 0.01806640625,
+            "zlib_ratio": 0.8200503355704698,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.6317114093959731
+          },
+          "excerpt": null,
+          "shard_start": 133503609,
+          "shard_end": 133505657
+        },
+        {
+          "offset": 294355,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2399,
+            "utf8_bytes": 2399,
+            "digit_ratio": 0.13255523134639433,
+            "numeric_items": 26,
+            "nonempty_lines": 1,
+            "repeated_line_fraction": 0.0,
+            "chunks": 37,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 381,
+            "token_diversity": 0.18603515625,
+            "dominant_token_fraction": 0.01708984375,
+            "zlib_ratio": 0.8220091704877032,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.6031679866611088
+          },
+          "excerpt": null,
+          "shard_start": 133650787,
+          "shard_end": 133652835
+        },
+        {
+          "offset": 441533,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2363,
+            "utf8_bytes": 2363,
+            "digit_ratio": 0.14188903007200337,
+            "numeric_items": 19,
+            "nonempty_lines": 1,
+            "repeated_line_fraction": 0.0,
+            "chunks": 36,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 344,
+            "token_diversity": 0.16796875,
+            "dominant_token_fraction": 0.0185546875,
+            "zlib_ratio": 0.8235294117647058,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.5963574756459128
+          },
+          "excerpt": null,
+          "shard_start": 133797965,
+          "shard_end": 133800013
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <p>Score : <var>200</var> points</p> <div class=\"part\"> <section> <h3>Problem Statement</h3><p>We have a string <var>S</var> of"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00062.bin",
+      "shard_name": "train_shard_00062.bin",
+      "span_index": 61195,
+      "start": 94179860,
+      "end": 94617586,
+      "span_tokens": 437726,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.000267209693682348,
+      "candidate": false,
+      "flags": [],
+      "flagged_probe_tokens": 0,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4421,
+            "utf8_bytes": 4421,
+            "digit_ratio": 0.08581116327595201,
+            "numeric_items": 30,
+            "nonempty_lines": 136,
+            "repeated_line_fraction": 0.04821037253469686,
+            "chunks": 66,
+            "repeated_chunk_fraction": 0.015151515151515152,
+            "unique_tokens": 454,
+            "token_diversity": 0.2216796875,
+            "dominant_token_fraction": 0.05517578125,
+            "zlib_ratio": 0.43949332730151547,
+            "opaque_character_fraction": 0.03234220135628586,
+            "alphabetic_character_fraction": 0.6421491914449661
+          },
+          "excerpt": null,
+          "shard_start": 94179860,
+          "shard_end": 94181908
+        },
+        {
+          "offset": 145226,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2372,
+            "utf8_bytes": 2372,
+            "digit_ratio": 0.13954468802698144,
+            "numeric_items": 20,
+            "nonempty_lines": 1,
+            "repeated_line_fraction": 0.0,
+            "chunks": 37,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 356,
+            "token_diversity": 0.173828125,
+            "dominant_token_fraction": 0.01904296875,
+            "zlib_ratio": 0.8199831365935919,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.5990725126475548
+          },
+          "excerpt": null,
+          "shard_start": 94325086,
+          "shard_end": 94327134
+        },
+        {
+          "offset": 290452,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2385,
+            "utf8_bytes": 2385,
+            "digit_ratio": 0.12662473794549267,
+            "numeric_items": 29,
+            "nonempty_lines": 1,
+            "repeated_line_fraction": 0.0,
+            "chunks": 37,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 376,
+            "token_diversity": 0.18359375,
+            "dominant_token_fraction": 0.01611328125,
+            "zlib_ratio": 0.8218029350104822,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.619287211740042
+          },
+          "excerpt": null,
+          "shard_start": 94470312,
+          "shard_end": 94472360
+        },
+        {
+          "offset": 435678,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2363,
+            "utf8_bytes": 2363,
+            "digit_ratio": 0.13807708598051674,
+            "numeric_items": 35,
+            "nonempty_lines": 1,
+            "repeated_line_fraction": 0.0,
+            "chunks": 36,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 351,
+            "token_diversity": 0.17138671875,
+            "dominant_token_fraction": 0.01904296875,
+            "zlib_ratio": 0.822683030046551,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.5849216433714528
+          },
+          "excerpt": null,
+          "shard_start": 94615538,
+          "shard_end": 94617586
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <p>Score : <var>200</var> points</p> <div class=\"part\"> <section> <h3>Problem Statement</h3><p>A string is called a KEYENCE str"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00067.bin",
+      "shard_name": "train_shard_00067.bin",
+      "span_index": 5420,
+      "start": 10224030,
+      "end": 10653829,
+      "span_tokens": 429799,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.00026237065912232654,
+      "candidate": false,
+      "flags": [],
+      "flagged_probe_tokens": 0,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 3613,
+            "utf8_bytes": 3613,
+            "digit_ratio": 0.09149524101934295,
+            "numeric_items": 78,
+            "nonempty_lines": 106,
+            "repeated_line_fraction": 0.0536989431590974,
+            "chunks": 56,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 370,
+            "token_diversity": 0.1806640625,
+            "dominant_token_fraction": 0.07373046875,
+            "zlib_ratio": 0.49570993634099086,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.6407737181455327
+          },
+          "excerpt": null,
+          "shard_start": 10224030,
+          "shard_end": 10226078
+        },
+        {
+          "offset": 142583,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2356,
+            "utf8_bytes": 2356,
+            "digit_ratio": 0.11629881154499151,
+            "numeric_items": 20,
+            "nonempty_lines": 1,
+            "repeated_line_fraction": 0.0,
+            "chunks": 36,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 357,
+            "token_diversity": 0.17431640625,
+            "dominant_token_fraction": 0.0185546875,
+            "zlib_ratio": 0.8234295415959253,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.6137521222410866
+          },
+          "excerpt": null,
+          "shard_start": 10366613,
+          "shard_end": 10368661
+        },
+        {
+          "offset": 285167,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2362,
+            "utf8_bytes": 2362,
+            "digit_ratio": 0.1117696867061812,
+            "numeric_items": 22,
+            "nonempty_lines": 1,
+            "repeated_line_fraction": 0.0,
+            "chunks": 36,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 349,
+            "token_diversity": 0.17041015625,
+            "dominant_token_fraction": 0.017578125,
+            "zlib_ratio": 0.8221845893310754,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.6062658763759525
+          },
+          "excerpt": null,
+          "shard_start": 10509197,
+          "shard_end": 10511245
+        },
+        {
+          "offset": 427751,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2667,
+            "utf8_bytes": 2667,
+            "digit_ratio": 0.11881589618815896,
+            "numeric_items": 32,
+            "nonempty_lines": 24,
+            "repeated_line_fraction": 0.016263387544625148,
+            "chunks": 39,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 382,
+            "token_diversity": 0.1865234375,
+            "dominant_token_fraction": 0.01806640625,
+            "zlib_ratio": 0.7649043869516311,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.6155717761557178
+          },
+          "excerpt": null,
+          "shard_start": 10651781,
+          "shard_end": 10653829
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <p>Score : <var>300</var> points</p> <div class=\"part\"> <section> <h3>Problem Statement</h3><p>There is a staircase with <var>N"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00055.bin",
+      "shard_name": "train_shard_00055.bin",
+      "span_index": 47770,
+      "start": 65569585,
+      "end": 65970436,
+      "span_tokens": 400851,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.0002446993619804693,
+      "candidate": false,
+      "flags": [],
+      "flagged_probe_tokens": 0,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 3643,
+            "utf8_bytes": 3643,
+            "digit_ratio": 0.15430801561092766,
+            "numeric_items": 26,
+            "nonempty_lines": 122,
+            "repeated_line_fraction": 0.04603580562659847,
+            "chunks": 56,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 174,
+            "token_diversity": 0.0849609375,
+            "dominant_token_fraction": 0.18212890625,
+            "zlib_ratio": 0.28163601427395,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.4052836985890123
+          },
+          "excerpt": null,
+          "shard_start": 65569585,
+          "shard_end": 65571633
+        },
+        {
+          "offset": 132934,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2584,
+            "utf8_bytes": 2584,
+            "digit_ratio": 0.2836767036450079,
+            "numeric_items": 0,
+            "nonempty_lines": 60,
+            "repeated_line_fraction": 0.0,
+            "chunks": 40,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 20,
+            "token_diversity": 0.009765625,
+            "dominant_token_fraction": 0.30322265625,
+            "zlib_ratio": 0.20743034055727555,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.042789223454833596
+          },
+          "excerpt": null,
+          "shard_start": 65702519,
+          "shard_end": 65704567
+        },
+        {
+          "offset": 265868,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2592,
+            "utf8_bytes": 2592,
+            "digit_ratio": 0.28464271614686143,
+            "numeric_items": 0,
+            "nonempty_lines": 60,
+            "repeated_line_fraction": 0.0,
+            "chunks": 40,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 20,
+            "token_diversity": 0.009765625,
+            "dominant_token_fraction": 0.306640625,
+            "zlib_ratio": 0.20949074074074073,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.04184761152783261
+          },
+          "excerpt": null,
+          "shard_start": 65835453,
+          "shard_end": 65837501
+        },
+        {
+          "offset": 398803,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2615,
+            "utf8_bytes": 2615,
+            "digit_ratio": 0.27795275590551183,
+            "numeric_items": 0,
+            "nonempty_lines": 76,
+            "repeated_line_fraction": 0.0,
+            "chunks": 40,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 22,
+            "token_diversity": 0.0107421875,
+            "dominant_token_fraction": 0.291015625,
+            "zlib_ratio": 0.2305927342256214,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.051181102362204724
+          },
+          "excerpt": null,
+          "shard_start": 65968388,
+          "shard_end": 65970436
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <p>Score : <var>100</var> points</p> <div class=\"part\"> <section> <h3>Problem Statement</h3><p>In order to pass the entrance ex"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00017.bin",
+      "shard_name": "train_shard_00017.bin",
+      "span_index": 28518,
+      "start": 50655531,
+      "end": 51027622,
+      "span_tokens": 372091,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.00022714282937718702,
+      "candidate": false,
+      "flags": [],
+      "flagged_probe_tokens": 0,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 3855,
+            "utf8_bytes": 3855,
+            "digit_ratio": 0.2312219730941704,
+            "numeric_items": 46,
+            "nonempty_lines": 119,
+            "repeated_line_fraction": 0.053026245313336905,
+            "chunks": 60,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 270,
+            "token_diversity": 0.1318359375,
+            "dominant_token_fraction": 0.0693359375,
+            "zlib_ratio": 0.3022049286640726,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.5650224215246636
+          },
+          "excerpt": null,
+          "shard_start": 50655531,
+          "shard_end": 50657579
+        },
+        {
+          "offset": 123347,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2578,
+            "utf8_bytes": 2578,
+            "digit_ratio": 0.6031807602792862,
+            "numeric_items": 0,
+            "nonempty_lines": 1,
+            "repeated_line_fraction": 0.0,
+            "chunks": 40,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 143,
+            "token_diversity": 0.06982421875,
+            "dominant_token_fraction": 0.12890625,
+            "zlib_ratio": 0.17183863460046547,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.3056633048875097
+          },
+          "excerpt": null,
+          "shard_start": 50778878,
+          "shard_end": 50780926
+        },
+        {
+          "offset": 246695,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2828,
+            "utf8_bytes": 2828,
+            "digit_ratio": 0.5190947666195191,
+            "numeric_items": 0,
+            "nonempty_lines": 1,
+            "repeated_line_fraction": 0.0,
+            "chunks": 44,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 144,
+            "token_diversity": 0.0703125,
+            "dominant_token_fraction": 0.12939453125,
+            "zlib_ratio": 0.1707920792079208,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.3896746817538897
+          },
+          "excerpt": null,
+          "shard_start": 50902226,
+          "shard_end": 50904274
+        },
+        {
+          "offset": 370043,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 3231,
+            "utf8_bytes": 3231,
+            "digit_ratio": 0.3978685612788632,
+            "numeric_items": 22,
+            "nonempty_lines": 45,
+            "repeated_line_fraction": 0.0,
+            "chunks": 44,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 222,
+            "token_diversity": 0.1083984375,
+            "dominant_token_fraction": 0.22265625,
+            "zlib_ratio": 0.24295883627359952,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.47353463587921846
+          },
+          "excerpt": null,
+          "shard_start": 51025574,
+          "shard_end": 51027622
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <p>Score : <var>400</var> points</p> <div class=\"part\"> <section> <h3>Problem Statement</h3> <p>A positive integer <var>X</var>"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00017.bin",
+      "shard_name": "train_shard_00017.bin",
+      "span_index": 31064,
+      "start": 57615459,
+      "end": 57987422,
+      "span_tokens": 371963,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.00022706469181900832,
+      "candidate": false,
+      "flags": [],
+      "flagged_probe_tokens": 0,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 3865,
+            "utf8_bytes": 3865,
+            "digit_ratio": 0.2400893355667225,
+            "numeric_items": 46,
+            "nonempty_lines": 116,
+            "repeated_line_fraction": 0.05284227381905524,
+            "chunks": 60,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 262,
+            "token_diversity": 0.1279296875,
+            "dominant_token_fraction": 0.06787109375,
+            "zlib_ratio": 0.2944372574385511,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.5603015075376885
+          },
+          "excerpt": null,
+          "shard_start": 57615459,
+          "shard_end": 57617507
+        },
+        {
+          "offset": 123305,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2579,
+            "utf8_bytes": 2579,
+            "digit_ratio": 0.6033346258239628,
+            "numeric_items": 0,
+            "nonempty_lines": 1,
+            "repeated_line_fraction": 0.0,
+            "chunks": 40,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 143,
+            "token_diversity": 0.06982421875,
+            "dominant_token_fraction": 0.1298828125,
+            "zlib_ratio": 0.17215975184179916,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.30593253198914305
+          },
+          "excerpt": null,
+          "shard_start": 57738764,
+          "shard_end": 57740812
+        },
+        {
+          "offset": 246610,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2832,
+            "utf8_bytes": 2832,
+            "digit_ratio": 0.5190677966101694,
+            "numeric_items": 1,
+            "nonempty_lines": 1,
+            "repeated_line_fraction": 0.0,
+            "chunks": 44,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 144,
+            "token_diversity": 0.0703125,
+            "dominant_token_fraction": 0.12939453125,
+            "zlib_ratio": 0.1719632768361582,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.3898305084745763
+          },
+          "excerpt": null,
+          "shard_start": 57862069,
+          "shard_end": 57864117
+        },
+        {
+          "offset": 369915,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 3186,
+            "utf8_bytes": 3186,
+            "digit_ratio": 0.404043987229514,
+            "numeric_items": 11,
+            "nonempty_lines": 31,
+            "repeated_line_fraction": 0.0,
+            "chunks": 45,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 204,
+            "token_diversity": 0.099609375,
+            "dominant_token_fraction": 0.22998046875,
+            "zlib_ratio": 0.2278719397363465,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.4820858460446967
+          },
+          "excerpt": null,
+          "shard_start": 57985374,
+          "shard_end": 57987422
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <p>Score : <var>400</var> points</p> <div class=\"part\"> <section> <h3>Problem Statement</h3> <p>A positive integer <var>X</var>"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00017.bin",
+      "shard_name": "train_shard_00017.bin",
+      "span_index": 28401,
+      "start": 50099959,
+      "end": 50467564,
+      "span_tokens": 367605,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.000224404352142892,
+      "candidate": false,
+      "flags": [],
+      "flagged_probe_tokens": 0,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 3983,
+            "utf8_bytes": 4055,
+            "digit_ratio": 0.09891936824605153,
+            "numeric_items": 77,
+            "nonempty_lines": 135,
+            "repeated_line_fraction": 0.05177824267782427,
+            "chunks": 61,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 421,
+            "token_diversity": 0.20556640625,
+            "dominant_token_fraction": 0.07080078125,
+            "zlib_ratio": 0.4621454993834772,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.6209476309226932
+          },
+          "excerpt": null,
+          "shard_start": 50099959,
+          "shard_end": 50102007
+        },
+        {
+          "offset": 121852,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2349,
+            "utf8_bytes": 2349,
+            "digit_ratio": 0.09663686675180928,
+            "numeric_items": 0,
+            "nonempty_lines": 1,
+            "repeated_line_fraction": 0.0,
+            "chunks": 36,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 157,
+            "token_diversity": 0.07666015625,
+            "dominant_token_fraction": 0.15283203125,
+            "zlib_ratio": 0.5512984248616433,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.5163899531715623
+          },
+          "excerpt": null,
+          "shard_start": 50221811,
+          "shard_end": 50223859
+        },
+        {
+          "offset": 243704,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2310,
+            "utf8_bytes": 2310,
+            "digit_ratio": 0.17142857142857143,
+            "numeric_items": 95,
+            "nonempty_lines": 1,
+            "repeated_line_fraction": 0.0,
+            "chunks": 36,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 61,
+            "token_diversity": 0.02978515625,
+            "dominant_token_fraction": 0.1513671875,
+            "zlib_ratio": 0.45281385281385284,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.34675324675324676
+          },
+          "excerpt": null,
+          "shard_start": 50343663,
+          "shard_end": 50345711
+        },
+        {
+          "offset": 365557,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2476,
+            "utf8_bytes": 2526,
+            "digit_ratio": 0.14991554054054054,
+            "numeric_items": 103,
+            "nonempty_lines": 23,
+            "repeated_line_fraction": 0.0,
+            "chunks": 37,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 214,
+            "token_diversity": 0.1044921875,
+            "dominant_token_fraction": 0.14013671875,
+            "zlib_ratio": 0.5847189231987332,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.44467905405405406
+          },
+          "excerpt": null,
+          "shard_start": 50465516,
+          "shard_end": 50467564
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <p>Score : <var>400</var> points</p> <div class=\"part\"> <section> <h3>Problem Statement</h3> <p>A positive integer <var>X</var>"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00045.bin",
+      "shard_name": "train_shard_00045.bin",
+      "span_index": 52602,
+      "start": 71978530,
+      "end": 72277403,
+      "span_tokens": 298873,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.00018244692519960983,
+      "candidate": false,
+      "flags": [],
+      "flagged_probe_tokens": 0,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 3608,
+            "utf8_bytes": 3608,
+            "digit_ratio": 0.02458492975734355,
+            "numeric_items": 13,
+            "nonempty_lines": 124,
+            "repeated_line_fraction": 0.25090799031476996,
+            "chunks": 53,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 162,
+            "token_diversity": 0.0791015625,
+            "dominant_token_fraction": 0.193359375,
+            "zlib_ratio": 0.21951219512195122,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.5421455938697318
+          },
+          "excerpt": null,
+          "shard_start": 71978530,
+          "shard_end": 71980578
+        },
+        {
+          "offset": 98941,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2770,
+            "utf8_bytes": 2770,
+            "digit_ratio": 0.030990833697075514,
+            "numeric_items": 1,
+            "nonempty_lines": 98,
+            "repeated_line_fraction": 0.7347294938917975,
+            "chunks": 37,
+            "repeated_chunk_fraction": 0.02702702702702703,
+            "unique_tokens": 33,
+            "token_diversity": 0.01611328125,
+            "dominant_token_fraction": 0.27734375,
+            "zlib_ratio": 0.06534296028880866,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.3221300742034046
+          },
+          "excerpt": null,
+          "shard_start": 72077471,
+          "shard_end": 72079519
+        },
+        {
+          "offset": 197883,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2769,
+            "utf8_bytes": 2769,
+            "digit_ratio": 0.031209362808842653,
+            "numeric_items": 0,
+            "nonempty_lines": 94,
+            "repeated_line_fraction": 0.811876896402254,
+            "chunks": 37,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 27,
+            "token_diversity": 0.01318359375,
+            "dominant_token_fraction": 0.2822265625,
+            "zlib_ratio": 0.04478150957024196,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.32249674902470743
+          },
+          "excerpt": null,
+          "shard_start": 72176413,
+          "shard_end": 72178461
+        },
+        {
+          "offset": 296825,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2761,
+            "utf8_bytes": 2761,
+            "digit_ratio": 0.03127715030408341,
+            "numeric_items": 0,
+            "nonempty_lines": 96,
+            "repeated_line_fraction": 0.8149435273675065,
+            "chunks": 37,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 30,
+            "token_diversity": 0.0146484375,
+            "dominant_token_fraction": 0.2822265625,
+            "zlib_ratio": 0.04491126403477001,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.32406602953953084
+          },
+          "excerpt": null,
+          "shard_start": 72275355,
+          "shard_end": 72277403
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <p>Score : <var>100</var> points</p> <div class=\"part\"> <section> <h3>Problem Statement</h3><p>Snuke is giving cookies to his t"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00027.bin",
+      "shard_name": "train_shard_00027.bin",
+      "span_index": 52545,
+      "start": 88368424,
+      "end": 88637252,
+      "span_tokens": 268828,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.00016410596476617396,
+      "candidate": false,
+      "flags": [],
+      "flagged_probe_tokens": 0,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 3977,
+            "utf8_bytes": 3977,
+            "digit_ratio": 0.09820426487093153,
+            "numeric_items": 89,
+            "nonempty_lines": 111,
+            "repeated_line_fraction": 0.042012448132780086,
+            "chunks": 61,
+            "repeated_chunk_fraction": 0.01639344262295082,
+            "unique_tokens": 451,
+            "token_diversity": 0.22021484375,
+            "dominant_token_fraction": 0.0673828125,
+            "zlib_ratio": 0.5054060849886849,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.6562850729517397
+          },
+          "excerpt": null,
+          "shard_start": 88368424,
+          "shard_end": 88370472
+        },
+        {
+          "offset": 88926,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2326,
+            "utf8_bytes": 2326,
+            "digit_ratio": 0.11306964746345657,
+            "numeric_items": 25,
+            "nonempty_lines": 1,
+            "repeated_line_fraction": 0.0,
+            "chunks": 36,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 329,
+            "token_diversity": 0.16064453125,
+            "dominant_token_fraction": 0.02001953125,
+            "zlib_ratio": 0.8241616509028374,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.6061908856405847
+          },
+          "excerpt": null,
+          "shard_start": 88457350,
+          "shard_end": 88459398
+        },
+        {
+          "offset": 177853,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2359,
+            "utf8_bytes": 2359,
+            "digit_ratio": 0.12420517168291649,
+            "numeric_items": 26,
+            "nonempty_lines": 1,
+            "repeated_line_fraction": 0.0,
+            "chunks": 36,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 363,
+            "token_diversity": 0.17724609375,
+            "dominant_token_fraction": 0.01953125,
+            "zlib_ratio": 0.8219584569732937,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.6036456125476897
+          },
+          "excerpt": null,
+          "shard_start": 88546277,
+          "shard_end": 88548325
+        },
+        {
+          "offset": 266780,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2522,
+            "utf8_bytes": 2522,
+            "digit_ratio": 0.11142974190905366,
+            "numeric_items": 31,
+            "nonempty_lines": 16,
+            "repeated_line_fraction": 0.0,
+            "chunks": 38,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 391,
+            "token_diversity": 0.19091796875,
+            "dominant_token_fraction": 0.01806640625,
+            "zlib_ratio": 0.7918318794607454,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.6243342892257272
+          },
+          "excerpt": null,
+          "shard_start": 88635204,
+          "shard_end": 88637252
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <p>Score : <var>600</var> points</p> <div class=\"part\"> <section> <h3>Problem Statement</h3><p>There is a grid with <var>N</var"
+    },
+    {
+      "source": "codenet_accepted",
+      "split": "train",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00037.bin",
+      "shard_name": "train_shard_00037.bin",
+      "span_index": 13163,
+      "start": 17535646,
+      "end": 17792261,
+      "span_tokens": 256615,
+      "eligible_shard_token_mass": 134217728,
+      "expected_targets_when_drawn": 65536,
+      "expected_share": 0.0001566505429065117,
+      "candidate": false,
+      "flags": [],
+      "flagged_probe_tokens": 0,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4128,
+            "utf8_bytes": 4128,
+            "digit_ratio": 0.03197320341047503,
+            "numeric_items": 40,
+            "nonempty_lines": 146,
+            "repeated_line_fraction": 0.21031968592260236,
+            "chunks": 57,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 158,
+            "token_diversity": 0.0771484375,
+            "dominant_token_fraction": 0.09716796875,
+            "zlib_ratio": 0.19937015503875968,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.6093179049939099
+          },
+          "excerpt": null,
+          "shard_start": 17535646,
+          "shard_end": 17537694
+        },
+        {
+          "offset": 84855,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2939,
+            "utf8_bytes": 2939,
+            "digit_ratio": 0.04336863338376198,
+            "numeric_items": 9,
+            "nonempty_lines": 138,
+            "repeated_line_fraction": 0.6867469879518072,
+            "chunks": 33,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 36,
+            "token_diversity": 0.017578125,
+            "dominant_token_fraction": 0.19091796875,
+            "zlib_ratio": 0.06532834297380061,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.3141704488149269
+          },
+          "excerpt": null,
+          "shard_start": 17620501,
+          "shard_end": 17622549
+        },
+        {
+          "offset": 169711,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2970,
+            "utf8_bytes": 2970,
+            "digit_ratio": 0.04426559356136821,
+            "numeric_items": 8,
+            "nonempty_lines": 138,
+            "repeated_line_fraction": 0.564629258517034,
+            "chunks": 33,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 34,
+            "token_diversity": 0.0166015625,
+            "dominant_token_fraction": 0.19189453125,
+            "zlib_ratio": 0.07306397306397307,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.3153923541247485
+          },
+          "excerpt": null,
+          "shard_start": 17705357,
+          "shard_end": 17707405
+        },
+        {
+          "offset": 254567,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 3030,
+            "utf8_bytes": 3030,
+            "digit_ratio": 0.048730964467005075,
+            "numeric_items": 8,
+            "nonempty_lines": 152,
+            "repeated_line_fraction": 0.6905965621840243,
+            "chunks": 33,
+            "repeated_chunk_fraction": 0.06060606060606061,
+            "unique_tokens": 38,
+            "token_diversity": 0.0185546875,
+            "dominant_token_fraction": 0.1787109375,
+            "zlib_ratio": 0.06633663366336634,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.31573604060913707
+          },
+          "excerpt": null,
+          "shard_start": 17790213,
+          "shard_end": 17792261
+        }
+      ],
+      "beginning_tokens_decoded": 512,
+      "beginning_excerpt": "# Problem <span class=\"lang-en\"> <p>Score : <var>100</var> points</p> <div class=\"part\"> <section> <h3>Problem Statement</h3><p>A balance scale tips to the left"
+    }
+  ],
+  "elapsed_s": 14.82037931800005,
+  "workers": 4,
+  "input_unchanged_check": {
+    "files_checked": 171,
+    "metadata_equal": true,
+    "helper_and_study_hashes_equal": true,
+    "caveat": "Stat metadata, not full shard-content hashes; atime excluded."
+  },
+  "caveats": [
+    "Exhaustive inventory and bounded screening of indexed train fragments >=16384 tokens, not exhaustive text inspection.",
+    "Candidates need at least two flagged nonoverlapping probes anywhere in the full fragment; they need not share a flag.",
+    "Whole-record sampling weight is assigned to candidates, including ordinary code in those records; NOT actual bad-token share.",
+    "Four deterministic spaced probes can miss localized payloads; this is not a semantic quality label or removal recommendation.",
+    "Flags only describe superficial numeric/opaque text patterns; no decoding of encodings or security analysis is performed.",
+    "Physical shard boundaries split documents; fragments are not unique original documents.",
+    "Raw corpus-token share includes fragment terminators, whereas expected target share uses min(L-1,65536).",
+    "Sampling weights assume current AR calibration, round-robin shards and token-anchor record sampling; not observed training counters.",
+    "Finite anchor rejection fallback is omitted from the requested weight formula; agreement with cached mu is asserted at rtol=1e-9.",
+    "Sanitization is best effort, at most 160 chars/excerpt; beginnings decode only 512 tokens for top records.",
+    "No validation tokens, models, GPU, dataset/sidecar writes, or production changes."
+  ]
+}

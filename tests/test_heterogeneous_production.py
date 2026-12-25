@@ -478,6 +478,91 @@ def test_peer_pool_inherits_larger_context_without_resampling(native, tmp_path, 
             pass
 
 
+def test_pending_draw_mixture_reconciliation_keeps_active_shards_and_reindexes(tmp_path):
+    from mini_llm.heterogeneous_production import _reconcile_pending_peer_draws
+
+    old_path, new_path = str(tmp_path / "old.bin"), str(tmp_path / "new.bin")
+    trainer = SimpleNamespace(
+        train_source_shards={"kept": [new_path, old_path], "disabled": [old_path]},
+        source_weights={"kept": 1.0, "disabled": 0.0},
+        train_rng=np.random.default_rng(42),
+        train_source_batch_counts={"kept": 7, "removed": 3},
+    )
+    base = dict(source="kept", shard_index=0, shard_path=old_path,
+                shape_bucket="fine", span=[0, 16, 2, 9])
+    pending = [base, dict(base, source="removed"), dict(base, source="disabled"),
+               dict(base, shard_path=str(tmp_path / "missing.bin"))]
+    original = deepcopy(pending)
+    rng = deepcopy(trainer.train_rng.bit_generator.state)
+    retained, discarded = _reconcile_pending_peer_draws(trainer, pending)
+    assert retained == [dict(base, shard_index=1)]
+    assert discarded == original[1:]
+    assert pending == original
+    assert retained[0]["span"] is not pending[0]["span"]
+    assert trainer.train_rng.bit_generator.state == rng
+    assert trainer.train_source_batch_counts == {"kept": 7, "removed": 3}
+
+
+def test_pending_draw_mixture_reconciliation_supports_local_source(tmp_path):
+    from mini_llm.heterogeneous_production import _reconcile_pending_peer_draws
+
+    path = str(tmp_path / "train.bin")
+    trainer = SimpleNamespace(train_source_shards=None, train_shard_paths=[path])
+    draw = dict(source="local", shard_index=3, shard_path=path,
+                shape_bucket="fine", span=[0, 16, 2, 9])
+    retained, discarded = _reconcile_pending_peer_draws(trainer, [draw])
+    assert retained == [dict(draw, shard_index=0)]
+    assert discarded == []
+
+
+@pytest.mark.parametrize("discarded_count", [0, 1, 4])
+def test_peer_pending_mixture_change_requires_nonexact_and_records_transition(
+        native, tmp_path, monkeypatch, capsys, discarded_count):
+    monkeypatch.setenv("MINI_LLM_SHORT_BATCH_TOKENS", "24")
+    monkeypatch.setenv("NATIVE_GPU_LOG", "0")
+    config = json.loads(native[2].read_text())
+    config.update(batch_size=1, context_length=9, max_microbatches=1,
+                  warmup_microbatches=0, draw_pool={"initial": 5, "refill": 2})
+    native[2].write_text(json.dumps(config))
+    owner = _trainer(native, tmp_path)
+    owner.local_mixture_manifest_sha256 = "old-mixture"
+    with _session(owner, native) as session:
+        owner.train_step()
+        state = session.state_dict(owner)
+    assert len(state["peer_pending_draws"]) == 4
+    for draw in state["peer_pending_draws"][:discarded_count]:
+        draw["source"] = "removed"
+    saved = {"heterogeneous_state": state}
+    original = deepcopy(saved)
+    owner.local_mixture_manifest_sha256 = "new-mixture"
+    with pytest.raises(ValueError, match="--allow-nonexact-resume"), _session(owner, native, saved):
+        pass
+    step, clock = owner.step, owner.optimizer.step_index
+    rng = deepcopy(owner.train_rng.bit_generator.state)
+    with _session(owner, native, saved, allow_nonexact_resume=True) as session:
+        before = session.state_dict(owner)
+        assert before["peer_pending_draws"] == state["peer_pending_draws"][discarded_count:]
+        _assert_tree_equal(before["peer_sampler"], state["peer_sampler"])
+        assert owner.step == step and owner.optimizer.step_index == clock
+        assert owner.train_rng.bit_generator.state == rng
+        event = before["history"][-1]
+        assert event["change"] == "pending_peer_draws_mixture_transition"
+        assert event["previous_mixture_sha256"] == "old-mixture"
+        assert event["mixture_sha256"] == "new-mixture"
+        assert event["retained_pending_draws"] == 4 - discarded_count
+        assert event["discarded_pending_draws"] == state["peer_pending_draws"][:discarded_count]
+        assert event["optimizer_state_preserved"]
+        assert not event["bitwise_trajectory_preserved"]
+        owner.train_step()
+        assert owner.step == step + 1 and owner.optimizer.step_index == clock + 1
+        assert session.last_report["draw_pool"]["carried_in"] == 4 - discarded_count
+        owner.save()
+        checkpoint = json.loads((Path(owner.checkpoint_dir) / "training_state.json").read_text())
+        assert checkpoint["heterogeneous_state"]["history"][-1] == event
+    assert saved == original
+    assert f"retained {4-discarded_count} pending draws, discarded {discarded_count}" in capsys.readouterr().out
+
+
 def test_peer_draw_pool_checkpoint_and_rejection_keep_pending_draws(native, tmp_path, monkeypatch):
     from mini_llm.checkpoint import load_checkpoint
 

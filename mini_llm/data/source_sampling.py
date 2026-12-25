@@ -64,7 +64,8 @@ def _usable_index_stamp(path, shard_stat, trust_existing_indices):
     return _stamp(sidecar_stat)
 
 
-def source_sampling_document_index(path, shard, eos_token_id, *, trust_existing_indices):
+def source_sampling_document_index(path, shard, eos_token_id, *, trust_existing_indices,
+                                   max_content_tokens=None):
     """Use a current dataset sidecar only when its EOS is bound by the manifest.
 
     Legacy sidecars contain offsets but no EOS ID. With unknown EOS provenance,
@@ -73,12 +74,18 @@ def source_sampling_document_index(path, shard, eos_token_id, *, trust_existing_
     """
     path = Path(path)
     if _usable_index_stamp(path, path.stat(), trust_existing_indices) is not None:
-        return load_or_build_packed_document_index(path, shard, eos_token_id, write_sidecar=False)
-    return build_packed_document_index(shard, eos_token_id)
+        index = load_or_build_packed_document_index(path, shard, eos_token_id, write_sidecar=False)
+    else:
+        index = build_packed_document_index(shard, eos_token_id)
+    if max_content_tokens is not None:
+        from .document_filter import capped_document_index
+        return capped_document_index(index, max_content_tokens)
+    return index
 
 
 def _shard_moments(index, context):
-    lengths = np.diff(index.ends, prepend=0)
+    lengths = (index.ends - index.starts if hasattr(index, 'starts')
+               else np.diff(index.ends, prepend=0))
     eligible = lengths > 1
     if not np.any(eligible):
         raise ValueError("packed shard contains no document fragment with a next-token pair")
@@ -86,7 +93,8 @@ def _shard_moments(index, context):
     pairs = np.minimum(mass - 1, context)
     # One-token spans consume an attempt, not a microbatch. After the last
     # rejection the first eligible span is used, with its ordinary crop rule.
-    fallback = (np.count_nonzero(~eligible) / index.token_count) ** DOCUMENT_SPAN_ANCHOR_ATTEMPTS
+    sampling_tokens = getattr(index, 'sampling_token_count', index.token_count)
+    fallback = (np.count_nonzero(~eligible) / sampling_tokens) ** DOCUMENT_SPAN_ANCHOR_ATTEMPTS
     mass *= (1 - fallback) / mass.sum()
     mass[0] += fallback
     return (float(np.sum(mass * pairs)), float(np.sum(mass * pairs * pairs)),
@@ -118,6 +126,8 @@ def calibrate_source_sampling(
              for name, weight in weights.items() if weight > 0}
     if any(not shards for shards in paths.values()):
         raise ValueError("every positive-weight source needs at least one packed training shard")
+    from .document_filter import CODING_DOCUMENT_LIMITS
+    limits = {name: CODING_DOCUMENT_LIMITS[name] for name in paths if name in CODING_DOCUMENT_LIMITS}
     metadata = {
         "version": _VERSION, "mode": "supervised_tokens", "method": _METHOD,
         "context_length": context, "eos_token_id": eos,
@@ -127,6 +137,9 @@ def calibrate_source_sampling(
         "mask_policy": "valid_next_token_pairs, no EOS inputs or padding",
         "anchor_attempts": DOCUMENT_SPAN_ANCHOR_ATTEMPTS,
     }
+    if limits:
+        metadata['source_length_limits'] = limits
+        metadata['exclude_shard_edge_fragments'] = True
 
     def fingerprint():
         files = {}
@@ -162,7 +175,9 @@ def calibrate_source_sampling(
                 shard = map_token_shard(path, seq_length=context)
                 if shard.ndim != 1:
                     raise ValueError("expected a 1D packed training shard")
-                index = source_sampling_document_index(path, shard, eos, trust_existing_indices=trust_indices)
+                index = source_sampling_document_index(
+                    path, shard, eos, trust_existing_indices=trust_indices,
+                    max_content_tokens=limits.get(name))
                 entries.append(_shard_moments(index, context))
             except (OSError, ValueError) as exc:
                 raise ValueError(f"cannot calibrate source {name!r}, shard {path}: {exc}") from exc

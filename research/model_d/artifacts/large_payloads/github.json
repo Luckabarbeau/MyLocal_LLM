@@ -1,0 +1,12 @@
+{
+  "source": "github",
+  "weight": 0.07716403842296216,
+  "sampled_windows": 1024,
+  "sampled_targets": 4529766,
+  "probes": 260,
+  "flagged_probes": 1,
+  "candidate_windows": 0,
+  "sampled_target_weight_in_candidate_windows": 0.0,
+  "mixture_weight_times_sample_fraction": 0.0,
+  "examples": []
+}

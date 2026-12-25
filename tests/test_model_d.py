@@ -18,9 +18,11 @@ pytestmark = pytest.mark.skipif(BACKEND_NAME != "numpy", reason="CPU Model D gra
 def _tiny():
     preset = ModelConfig.model_d()
     dual = replace(preset.dual_resolution, block_size=2, local_window=4, long_local_window=8)
-    return replace(preset, tokenizer_vocab_size=37, context_length=32, n_layers=2, d_model=24,
-                   n_q_heads=6, n_kv_heads=6, d_head=4, d_ff=36, convolution_groups=3,
-                   convolution_projection_dim=4, dense_ffn_chunk_tokens=5, dual_resolution=dual)
+    return replace(preset, tokenizer_vocab_size=37, context_length=32, n_layers=2,
+                   sparse_attention_phase_schedule=preset.sparse_attention_phase_schedule[:2],
+                   d_model=24, n_q_heads=6, n_kv_heads=6, d_head=4, d_ff=36,
+                   convolution_groups=3, convolution_projection_dim=4,
+                   dense_ffn_chunk_tokens=5, dual_resolution=dual)
 
 
 def test_model_d_weights_only_transfer_guard(tmp_path):
@@ -54,10 +56,40 @@ def test_preset_geometry_count_and_roundtrip():
     assert (cfg.n_layers, cfg.n_q_heads, cfg.n_kv_heads, cfg.d_ff) == (16, 16, 16, 6144)
     assert (cfg.convolution_groups, cfg.convolution_projection_dim) == (16, 16)
     assert cfg.sparse_attention_phases == (4, 9, 15)
+    model_b_phase_order = (0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15)
+    expected = tuple(
+        tuple(model_b_phase_order[(layer + head_offset) % 16] for head_offset in range(3))
+        for layer in range(16)
+    )
+    assert cfg.sparse_attention_phase_schedule == expected
+    for head in range(3):
+        assert {row[head] for row in cfg.sparse_attention_phase_schedule} == set(range(16))
     assert 'convolution_residual_scale' not in asdict(cfg)
     assert not cfg.dual_resolution.global_enabled
     assert cfg.estimated_parameter_count() == 713_347_840
     assert ModelConfig(**json.loads(json.dumps(asdict(cfg)))) == cfg
+
+
+def test_model_d_rotates_sparse_phases_per_layer_and_upgrades_legacy_config():
+    cfg = _tiny()
+    model = DecoderLanguageModel(cfg, rng_seed=23)
+    assert tuple(block.attention.sparse_phases for block in model.blocks) == cfg.sparse_attention_phase_schedule
+
+    legacy_data = json.loads(json.dumps(asdict(cfg)))
+    model_b_phase_order = (0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15)
+    stale_schedule = tuple(
+        tuple((phase + layer) % 16 for phase in (4, 9, 15))
+        for layer in range(2)
+    )
+    legacy_data['sparse_attention_phase_schedule'] = stale_schedule
+    legacy = ModelConfig(**legacy_data)
+    expected = tuple(
+        tuple(model_b_phase_order[(layer + head_offset) % 16] for head_offset in range(3))
+        for layer in range(2)
+    )
+    assert legacy.sparse_attention_phase_schedule == expected
+    legacy_model = DecoderLanguageModel(legacy, rng_seed=23)
+    assert tuple(block.attention.sparse_phases for block in legacy_model.blocks) == expected
 
 
 @pytest.mark.parametrize('keep_replayed_conv', ['0', '1'])
@@ -175,7 +207,15 @@ def test_replayed_convolution_retains_only_budgeted_gate_up_tile():
 
 @pytest.mark.parametrize('depth', [2, 16])
 def test_temporal_filter_initialization(depth):
-    cfg = replace(_tiny(), n_layers=depth)
+    cfg = replace(
+        _tiny(), n_layers=depth,
+        sparse_attention_phase_schedule=tuple(
+            tuple((0, 8, 4, 12, 2, 10, 6, 14,
+                   1, 9, 5, 13, 3, 11, 7, 15)[(layer + head_offset) % 16]
+                  for head_offset in range(3))
+            for layer in range(depth)
+        ),
+    )
     model = DecoderLanguageModel(cfg, rng_seed=8, dtype='float64')
     for block in model.blocks:
         conv = block.conv
@@ -207,11 +247,13 @@ def test_parallel_prefill_seeds_wrapped_and_sparse_caches(prefix, monkeypatch):
         actual = engine.prefill(ids[:, :prefix], state)
     np.testing.assert_allclose(actual, expected[:, prefix - 1], atol=1e-12, rtol=1e-11)
     assert state.length == prefix
-    for (h, k), attention in state.model_d_layer_caches:
+    for layer_idx, ((h, k), attention) in enumerate(state.model_d_layer_caches):
         assert h.shape[1] == k.shape[1] == min(prefix, cfg.convolution_window - 1)
         assert attention.next_position == prefix
         assert [s.count for s in attention.local] == [min(prefix, 8), min(prefix, 4)]
-        assert [s.count for s in attention.sparse] == [len(range(p, prefix, 16)) for p in cfg.sparse_attention_phases]
+        phases = cfg.sparse_attention_phase_schedule[layer_idx]
+        assert attention.owner.sparse_phases == phases
+        assert [s.count for s in attention.sparse] == [len(range(p, prefix, 16)) for p in phases]
     for pos in range(prefix, 32):
         actual = engine.decode_one(ids[:, pos], state)
         np.testing.assert_allclose(actual, expected[:, pos], atol=1e-12, rtol=1e-11)

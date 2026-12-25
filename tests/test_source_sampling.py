@@ -53,6 +53,72 @@ def test_corrected_draws_deliver_requested_token_weights(weights, means, expecte
     )
 
 
+def test_temporary_coding_cap_preserves_gaps_and_exact_calibration(tmp_path):
+    from mini_llm.data.source_sampling import source_sampling_document_index
+    from mini_llm.data.token_shards import _sample_document_span
+
+    path = _write_shard(tmp_path / 'capped.bin', 3, 4, 9001, 7, 5)
+    index = source_sampling_document_index(
+        path, np.fromfile(path, dtype=np.uint16), EOS,
+        trust_existing_indices=False, max_content_tokens=8192)
+    assert [index.span(i) for i in range(index.document_count)] == [(3, 7), (9008, 9015)]
+    assert index.sampling_token_count == 11
+    rng = np.random.default_rng(42)
+    assert {_sample_document_span(index, rng) for _ in range(100)} == {(3, 7), (9008, 9015)}
+    stats = _calibrate({'codenet_accepted': [path], 'taco_train': [path]},
+                       {'codenet_accepted': 1, 'taco_train': 1})
+    assert stats['source_length_limits'] == {'codenet_accepted': 8192, 'taco_train': 8192}
+    assert stats['exclude_shard_edge_fragments']
+    for record in stats['sources'].values():
+        assert record['mean'] == pytest.approx((4*3 + 7*6)/11)
+        assert record['documents'] == 2
+        assert record['probability'] == .5
+    plain = _calibrate({'plain': [path]}, {'plain': 1})
+    assert 'source_length_limits' not in plain
+    with pytest.raises(ValueError, match='--allow-nonexact-resume'):
+        validate_source_sampling_resume(plain, stats)
+
+
+def test_temporary_cap_is_cached_and_keeps_validation_unchanged(tmp_path):
+    from collections import OrderedDict
+    from types import SimpleNamespace
+    from mini_llm.train_extended import ExtendedTrainer
+
+    path = _write_shard(tmp_path / 'cached.bin', 3, 4, 9001, 7, 5)
+    data = np.fromfile(path, dtype=np.uint16)
+    cache = OrderedDict()
+    owner = SimpleNamespace(
+        source_sampling={'mode': 'supervised_tokens', 'trust_existing_indices': False,
+                         'source_length_limits': {'codenet_accepted': 8192}},
+        eos_token_id=EOS, document_indices=cache, document_index_cache_size=8)
+    get = ExtendedTrainer._get_document_index
+    index = get(owner, cache, ('codenet_accepted', 0), path, data)
+    assert get(owner, cache, ('codenet_accepted', 0), path, data) is index
+    validation = get(owner, OrderedDict(), ('codenet_accepted', 0), path, data)
+    assert validation.document_count == 5
+    assert index.document_count == 2
+
+
+def test_pending_coding_draws_obey_new_cap_without_advancing_rng(tmp_path):
+    from types import SimpleNamespace
+    from mini_llm.heterogeneous_production import _reconcile_pending_peer_draws
+
+    path = _write_shard(tmp_path / 'pending.bin', 3, 4, 9001, 7, 5)
+    owner = SimpleNamespace(
+        train_source_shards={'codenet_accepted': [str(path)]},
+        source_weights={'codenet_accepted': 1}, eos_token_id=EOS,
+        source_sampling={'source_length_limits': {'codenet_accepted': 8192},
+                         'trust_existing_indices': False}, train_rng=np.random.default_rng(42))
+    base = dict(source='codenet_accepted', shard_path=str(path), shard_index=0,
+                shape_bucket='none')
+    pending = [dict(base, span=[3, 7, 3, 3]), dict(base, span=[7, 9008, 7, 24]),
+               dict(base, span=[0, 3, 0, 2])]
+    rng = deepcopy(owner.train_rng.bit_generator.state)
+    kept, discarded = _reconcile_pending_peer_draws(owner, pending)
+    assert kept == pending[:1] and discarded == pending[1:]
+    assert owner.train_rng.bit_generator.state == rng
+
+
 def test_zero_rare_and_single_source_probabilities():
     assert corrected_source_probabilities({"only": 21}, {"only": 13}) == {"only": 1.0}
     probabilities = corrected_source_probabilities(

@@ -1,0 +1,313 @@
+{
+  "checkpoint_step": 18420,
+  "checkpoint": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/checkpoints/model_D",
+  "training_state_sha256": "2f0ff5e660c3a7e05aa52091662671adca3c0b6c841c88951fddc39888df546d",
+  "current_manifest_sha256": "55c4ca0bdd4bd107227a78efbc1d7240ab0825bb7fe99a8a864aed8a25d30ce0",
+  "checkpoint_manifest_sha256": "0cb4ec3e3f2abce863278ad44dd63d18ec2b2f9b3c2daaeeffd579a76254a8d1",
+  "mixture_transition_loaded": false,
+  "counter_provenance": "measured",
+  "context": 65536,
+  "draws_per_source": 128,
+  "seed": 20261225,
+  "caveats": [
+    "Exposure ratios count repeated supervised tokens, not unique coverage.",
+    "Counters already include both workers; peer counters are not added again.",
+    "Quality flags are bounded surface-pattern screens, not semantic judgments.",
+    "No held-out data, GPUs, model weights, training state, or dataset payloads are changed."
+  ],
+  "sources": [
+    {
+      "source": "c_edu",
+      "weight": 4.552467481532383e-06,
+      "current_corpus_tokens": 353102,
+      "historical_corpus_tokens": 353102,
+      "recorded_supervised_tokens": 76429,
+      "recorded_draws": 45,
+      "current_corpus_equivalent_passes": 0.21645020419029062,
+      "historical_corpus_equivalent_passes": 0.21645020419029062,
+      "additional_passes_per_billion_mixture_targets": 0.012892783052863998
+    },
+    {
+      "source": "codenet_accepted",
+      "weight": 0.02077922077922078,
+      "current_corpus_tokens": 11003274662,
+      "historical_corpus_tokens": 11003274662,
+      "recorded_supervised_tokens": 406974250,
+      "recorded_draws": 124980,
+      "current_corpus_equivalent_passes": 0.03698664829348418,
+      "historical_corpus_equivalent_passes": 0.03698664829348418,
+      "additional_passes_per_billion_mixture_targets": 0.001888457883450113
+    },
+    {
+      "source": "codesearchnet",
+      "weight": 0.0037823103171584498,
+      "current_corpus_tokens": 293366475,
+      "historical_corpus_tokens": 293366475,
+      "recorded_supervised_tokens": 73388693,
+      "recorded_draws": 109395,
+      "current_corpus_equivalent_passes": 0.25016046226822614,
+      "historical_corpus_equivalent_passes": 0.25016046226822614,
+      "additional_passes_per_billion_mixture_targets": 0.012892783052864
+    },
+    {
+      "source": "cosmopedia_v2",
+      "weight": 0.03770779220779221,
+      "current_corpus_tokens": 28891553792,
+      "historical_corpus_tokens": 28891553792,
+      "recorded_supervised_tokens": 735304143,
+      "recorded_draws": 875709,
+      "current_corpus_equivalent_passes": 0.02545048799707006,
+      "historical_corpus_equivalent_passes": 0.02545048799707006,
+      "additional_passes_per_billion_mixture_targets": 0.0013051493346208816
+    },
+    {
+      "source": "cpp_edu",
+      "weight": 7.80165509538296e-06,
+      "current_corpus_tokens": 605118,
+      "historical_corpus_tokens": 605118,
+      "recorded_supervised_tokens": 156461,
+      "recorded_draws": 65,
+      "current_corpus_equivalent_passes": 0.25856279271150423,
+      "historical_corpus_equivalent_passes": 0.25856279271150423,
+      "additional_passes_per_billion_mixture_targets": 0.012892783052864003
+    },
+    {
+      "source": "finemath_4plus",
+      "weight": 0.042232727272727276,
+      "current_corpus_tokens": 10126516998,
+      "historical_corpus_tokens": 10126516998,
+      "recorded_supervised_tokens": 814564490,
+      "recorded_draws": 226760,
+      "current_corpus_equivalent_passes": 0.08043876193175575,
+      "historical_corpus_equivalent_passes": 0.08043876193175575,
+      "additional_passes_per_billion_mixture_targets": 0.004170508703147222
+    },
+    {
+      "source": "finepdfs",
+      "weight": 0.022460060838967448,
+      "current_corpus_tokens": 14148709452,
+      "historical_corpus_tokens": 14148709452,
+      "recorded_supervised_tokens": 443078189,
+      "recorded_draws": 67500,
+      "current_corpus_equivalent_passes": 0.031315802370750385,
+      "historical_corpus_equivalent_passes": 0.031315802370750385,
+      "additional_passes_per_billion_mixture_targets": 0.0015874282326005776
+    },
+    {
+      "source": "fineweb",
+      "weight": 0.02011082251082251,
+      "current_corpus_tokens": 10559222730,
+      "historical_corpus_tokens": 10559222730,
+      "recorded_supervised_tokens": 388236525,
+      "recorded_draws": 179475,
+      "current_corpus_equivalent_passes": 0.03676752872131148,
+      "historical_corpus_equivalent_passes": 0.03676752872131148,
+      "additional_passes_per_billion_mixture_targets": 0.0019045741362842252
+    },
+    {
+      "source": "fineweb_edu",
+      "weight": 0.08044329004329004,
+      "current_corpus_tokens": 10027750109,
+      "historical_corpus_tokens": 10027750109,
+      "recorded_supervised_tokens": 1568994487,
+      "recorded_draws": 575836,
+      "current_corpus_equivalent_passes": 0.15646525590938018,
+      "historical_corpus_equivalent_passes": 0.15646525590938018,
+      "additional_passes_per_billion_mixture_targets": 0.008022067679079021
+    },
+    {
+      "source": "github",
+      "weight": 0.07574025974025975,
+      "current_corpus_tokens": 11574897634,
+      "historical_corpus_tokens": 11574897634,
+      "recorded_supervised_tokens": 1471916505,
+      "recorded_draws": 621138,
+      "current_corpus_equivalent_passes": 0.12716453756587925,
+      "historical_corpus_equivalent_passes": 0.12716453756587925,
+      "additional_passes_per_billion_mixture_targets": 0.0065434928355462075
+    },
+    {
+      "source": "jupyter_explained",
+      "weight": 0.008311688311688312,
+      "current_corpus_tokens": 125737402,
+      "historical_corpus_tokens": 125737402,
+      "recorded_supervised_tokens": 162585641,
+      "recorded_draws": 236077,
+      "current_corpus_equivalent_passes": 1.2930571048382247,
+      "historical_corpus_equivalent_passes": 1.2930571048382247,
+      "additional_passes_per_billion_mixture_targets": 0.06610354738909201
+    },
+    {
+      "source": "long_doab",
+      "weight": 0.045628361099624704,
+      "current_corpus_tokens": 2837158519,
+      "historical_corpus_tokens": 2837158519,
+      "recorded_supervised_tokens": 898225203,
+      "recorded_draws": 120444,
+      "current_corpus_equivalent_passes": 0.3165932382645272,
+      "historical_corpus_equivalent_passes": 0.3165932382645272,
+      "additional_passes_per_billion_mixture_targets": 0.016082415132626118
+    },
+    {
+      "source": "long_pre_1929_books",
+      "weight": 0.0608378147994996,
+      "current_corpus_tokens": 10947202406,
+      "historical_corpus_tokens": 10947202406,
+      "recorded_supervised_tokens": 1181979664,
+      "recorded_draws": 160528,
+      "current_corpus_equivalent_passes": 0.10797093359232807,
+      "historical_corpus_equivalent_passes": 0.10797093359232807,
+      "additional_passes_per_billion_mixture_targets": 0.0055573846671689645
+    },
+    {
+      "source": "long_pressbooks",
+      "weight": 0.010139635799916601,
+      "current_corpus_tokens": 130739504,
+      "historical_corpus_tokens": 130739504,
+      "recorded_supervised_tokens": 198276630,
+      "recorded_draws": 26951,
+      "current_corpus_equivalent_passes": 1.516577804976222,
+      "historical_corpus_equivalent_passes": 1.516577804976222,
+      "additional_passes_per_billion_mixture_targets": 0.07755602162844828
+    },
+    {
+      "source": "long_project_gutenberg",
+      "weight": 0.050698178999583,
+      "current_corpus_tokens": 5239421893,
+      "historical_corpus_tokens": 5239421893,
+      "recorded_supervised_tokens": 985475680,
+      "recorded_draws": 133957,
+      "current_corpus_equivalent_passes": 0.18808862888415617,
+      "historical_corpus_equivalent_passes": 0.18808862888415617,
+      "additional_passes_per_billion_mixture_targets": 0.009676292544281852
+    },
+    {
+      "source": "long_uk_hansard",
+      "weight": 0.0354887252997081,
+      "current_corpus_tokens": 2068791832,
+      "historical_corpus_tokens": 2068791832,
+      "recorded_supervised_tokens": 692954491,
+      "recorded_draws": 94258,
+      "current_corpus_equivalent_passes": 0.3349561228352723,
+      "historical_corpus_equivalent_passes": 0.3349561228352723,
+      "additional_passes_per_billion_mixture_targets": 0.01715432396375978
+    },
+    {
+      "source": "long_usgpo",
+      "weight": 0.01622341727986656,
+      "current_corpus_tokens": 850349961,
+      "historical_corpus_tokens": 850349961,
+      "recorded_supervised_tokens": 313654917,
+      "recorded_draws": 42834,
+      "current_corpus_equivalent_passes": 0.3688539206036372,
+      "historical_corpus_equivalent_passes": 0.3688539206036372,
+      "additional_passes_per_billion_mixture_targets": 0.01907851828532813
+    },
+    {
+      "source": "opencoder_algorithmic",
+      "weight": 0.013852813852813851,
+      "current_corpus_tokens": 1023562582,
+      "historical_corpus_tokens": 1023562582,
+      "recorded_supervised_tokens": 269730225,
+      "recorded_draws": 1025032,
+      "current_corpus_equivalent_passes": 0.26352099006292123,
+      "historical_corpus_equivalent_passes": 0.26352099006292123,
+      "additional_passes_per_billion_mixture_targets": 0.013533919758717646
+    },
+    {
+      "source": "opencoder_snippets",
+      "weight": 0.01038961038961039,
+      "current_corpus_tokens": 1302649038,
+      "historical_corpus_tokens": 1302649038,
+      "recorded_supervised_tokens": 202131798,
+      "recorded_draws": 418266,
+      "current_corpus_equivalent_passes": 0.15516980560653512,
+      "historical_corpus_equivalent_passes": 0.15516980560653512,
+      "additional_passes_per_billion_mixture_targets": 0.00797575562298952
+    },
+    {
+      "source": "openwebmath",
+      "weight": 0.02815515151515152,
+      "current_corpus_tokens": 13412845562,
+      "historical_corpus_tokens": 13412845562,
+      "recorded_supervised_tokens": 544584468,
+      "recorded_draws": 111592,
+      "current_corpus_equivalent_passes": 0.04060171016528103,
+      "historical_corpus_equivalent_passes": 0.04060171016528103,
+      "additional_passes_per_billion_mixture_targets": 0.002099118444703339
+    },
+    {
+      "source": "pes2o",
+      "weight": 0.01996449852352662,
+      "current_corpus_tokens": 20885639427,
+      "historical_corpus_tokens": 20885639427,
+      "recorded_supervised_tokens": 388532954,
+      "recorded_draws": 72661,
+      "current_corpus_equivalent_passes": 0.018602875691597087,
+      "historical_corpus_equivalent_passes": 0.018602875691597087,
+      "additional_passes_per_billion_mixture_targets": 0.0009558959682947236
+    },
+    {
+      "source": "python_edu",
+      "weight": 0.051954537368420234,
+      "current_corpus_tokens": 4029737967,
+      "historical_corpus_tokens": 4029737967,
+      "recorded_supervised_tokens": 1013377929,
+      "recorded_draws": 554689,
+      "current_corpus_equivalent_passes": 0.2514748942235628,
+      "historical_corpus_equivalent_passes": 0.2514748942235628,
+      "additional_passes_per_billion_mixture_targets": 0.012892783052864001
+    },
+    {
+      "source": "taco_train",
+      "weight": 0.01038961038961039,
+      "current_corpus_tokens": 480662572,
+      "historical_corpus_tokens": 480662572,
+      "recorded_supervised_tokens": 202810058,
+      "recorded_draws": 197450,
+      "current_corpus_equivalent_passes": 0.4219385278036585,
+      "historical_corpus_equivalent_passes": 0.4219385278036585,
+      "additional_passes_per_billion_mixture_targets": 0.02161518494435716
+    },
+    {
+      "source": "technical_docs",
+      "weight": 0.00035469429574050437,
+      "current_corpus_tokens": 27511073,
+      "historical_corpus_tokens": 27511073,
+      "recorded_supervised_tokens": 6970315,
+      "recorded_draws": 2024,
+      "current_corpus_equivalent_passes": 0.25336398184105724,
+      "historical_corpus_equivalent_passes": 0.25336398184105724,
+      "additional_passes_per_billion_mixture_targets": 0.012892783052864
+    },
+    {
+      "source": "wikipedia",
+      "weight": 0.03268008658008658,
+      "current_corpus_tokens": 4797048807,
+      "historical_corpus_tokens": 4797048807,
+      "recorded_supervised_tokens": 635705338,
+      "recorded_draws": 250987,
+      "current_corpus_equivalent_passes": 0.13252008965853326,
+      "historical_corpus_equivalent_passes": 0.13252008965853326,
+      "additional_passes_per_billion_mixture_targets": 0.00681253993755469
+    },
+    {
+      "source": "dclm",
+      "weight": 0.30166233766233763,
+      "current_corpus_tokens": 118801806236,
+      "historical_corpus_tokens": 21211471948,
+      "recorded_supervised_tokens": 5883336323,
+      "recorded_draws": 1647818,
+      "current_corpus_equivalent_passes": 0.04952228008480563,
+      "historical_corpus_equivalent_passes": 0.27736577345612884,
+      "additional_passes_per_billion_mixture_targets": 0.00253920666040283
+    }
+  ],
+  "inactive_historical_sources": {
+    "apps_train": {
+      "recorded_supervised_tokens": 105587039,
+      "historical_corpus_equivalent_passes": 1.7513270003811925
+    }
+  },
+  "elapsed_s": 8.218602647999433
+}

@@ -495,6 +495,7 @@ class ModelConfig:
     convolution_projection_dim: int = 64  # Per group for Model D.
     convolution_groups: int = 1
     sparse_attention_phases: tuple[int, ...] = ()
+    sparse_attention_phase_schedule: tuple[tuple[int, ...], ...] = ()
     dense_ffn_chunk_tokens: int = 4096
     convolution_experts: int = 8
     convolution_top_k: int = 2
@@ -604,8 +605,21 @@ class ModelConfig:
         if self.block_order not in {"attention_ffn", "convolution_first_alternating", "convolution_first_dense"}:
             raise ValueError("invalid block order")
         phases = tuple(self.sparse_attention_phases)
+        phase_schedule = tuple(tuple(row) for row in self.sparse_attention_phase_schedule)
         object.__setattr__(self, "sparse_attention_phases", phases)
+        object.__setattr__(self, "sparse_attention_phase_schedule", phase_schedule)
         dual = self.dual_resolution
+        if self.is_model_d and dual.sparse_retrieval_stride > 0:
+            model_b_phase_order = (0, 8, 4, 12, 2, 10, 6, 14,
+                                   1, 9, 5, 13, 3, 11, 7, 15)
+            if dual.sparse_retrieval_stride != len(model_b_phase_order):
+                raise ValueError("Model D sparse phase schedule requires stride 16")
+            phase_schedule = tuple(
+                tuple(model_b_phase_order[(layer + head_offset) % len(model_b_phase_order)]
+                      for head_offset in range(len(phases)))
+                for layer in range(self.n_layers)
+            )
+            object.__setattr__(self, "sparse_attention_phase_schedule", phase_schedule)
         if self.is_model_d != (dual.compression_mode == "local_sparse"):
             raise ValueError("local_sparse attention requires the Model D block order")
         if self.is_model_d:
@@ -618,6 +632,12 @@ class ModelConfig:
                     or any(type(p) is not int or not 0 <= p < dual.sparse_retrieval_stride for p in phases)
                     or len(phases) + dual.long_local_heads >= self.n_q_heads):
                 raise ValueError("invalid Model D sparse phases or head allocation")
+            if phase_schedule and (
+                    len(phase_schedule) != self.n_layers
+                    or any(len(row) != len(phases) or len(set(row)) != len(row)
+                           or any(type(p) is not int or not 0 <= p < dual.sparse_retrieval_stride for p in row)
+                           for row in phase_schedule)):
+                raise ValueError("invalid Model D per-layer sparse phase schedule")
             if (self.convolution_groups < 1 or self.d_model % self.convolution_groups
                     or self.convolution_window < 2 or self.convolution_projection_dim < 1
                     or self.d_ff < 1 or self.dense_ffn_chunk_tokens < 1):
@@ -1575,6 +1595,12 @@ class ModelConfig:
             convolution_groups=16, convolution_projection_dim=16,
 
             sparse_attention_phases=(4, 9, 15),
+            sparse_attention_phase_schedule=tuple(
+                tuple((0, 8, 4, 12, 2, 10, 6, 14,
+                       1, 9, 5, 13, 3, 11, 7, 15)[(layer + head_offset) % 16]
+                      for head_offset in range(3))
+                for layer in range(16)
+            ),
             dual_resolution=DualResolutionConfig(
                 enabled=True, compression_mode="local_sparse", global_enabled=False,
                 global_heads=0, pool_position_bias=False, long_local_window=4096,

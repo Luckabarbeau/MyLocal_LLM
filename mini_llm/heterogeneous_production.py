@@ -260,6 +260,48 @@ def _peer_draw_pool_sizes(config):
     return initial, refill
 
 
+def _reconcile_pending_peer_draws(trainer, pending_draws):
+    """Keep deferred offsets only for still-active source/shard identities.
+
+    The saved shard index is positional, so an expanded/reordered inventory may
+    require remapping it. Materialization retains its existing span validation.
+    This does not draw samples, rewind RNG state, or change exposure counters.
+    """
+    if trainer.train_source_shards is None:
+        paths = {"local": trainer.train_shard_paths}
+    else:
+        paths = {name: shards for name, shards in trainer.train_source_shards.items()
+                 if trainer.source_weights.get(name, 0) > 0}
+    indices = {name: {str(path): index for index, path in enumerate(shards)}
+               for name, shards in paths.items()}
+    retained, discarded = [], []
+    limits = getattr(trainer, 'source_sampling', {}).get('source_length_limits', {})
+    filtered_indices = {}
+    for draw in pending_draws:
+        index = indices.get(draw["source"], {}).get(draw["shard_path"])
+        limit = limits.get(draw['source'])
+        eligible = True
+        if index is not None and limit is not None:
+            from .data.source_sampling import source_sampling_document_index
+            from .data.token_shards import map_token_shard
+            path = draw['shard_path']
+            if path not in filtered_indices:
+                shard = map_token_shard(path)
+                try:
+                    filtered_indices[path] = source_sampling_document_index(
+                        path, shard, trainer.eos_token_id,
+                        trust_existing_indices=trainer.source_sampling['trust_existing_indices'],
+                        max_content_tokens=limit)
+                finally:
+                    shard._mmap.close()
+            eligible = filtered_indices[path].contains_span(*draw['span'][:2])
+        if index is None or not eligible:
+            discarded.append(copy.deepcopy(draw))
+        else:
+            retained.append({**copy.deepcopy(draw), "shard_index": index})
+    return retained, discarded
+
+
 class ProductionPeerSession:
     """One owner/anchor plus one independently accumulating native peer."""
     def __init__(self, trainer, *, config_path, training_state, acknowledge_fork, tokenizer_path,
@@ -309,12 +351,27 @@ class ProductionPeerSession:
                                                 trainer.short_batch_tokens)) <= 0):
             raise ValueError("peer draw_pool requires batch-one short-document grouping")
         pending_draws = saved.get("peer_pending_draws", []) if saved else []
+        pending_transition = None
         if pending_draws:
             previous = saved["contract"]
             previous_context = previous["peer"].get("context_length", previous["owner_context_length"])
-            if (pool_sizes is None or len(pending_draws) > pool_sizes[0]
-                    or previous["mixture_sha256"] != self.contract["mixture_sha256"]):
-                raise ValueError("cannot discard pending peer draws or change their dataset")
+            if pool_sizes is None or len(pending_draws) > pool_sizes[0]:
+                raise ValueError("cannot discard pending peer draws or exceed the configured draw pool")
+            if (previous["mixture_sha256"] != self.contract["mixture_sha256"]
+                    or previous.get('source_sampling_identity') != self.contract.get('source_sampling_identity')):
+                if not allow_nonexact_resume:
+                    raise ValueError("changing the dataset with pending peer draws requires --allow-nonexact-resume")
+                pending_draws, discarded = _reconcile_pending_peer_draws(trainer, pending_draws)
+                pending_transition = dict(
+                    step=trainer.step, change="pending_peer_draws_mixture_transition",
+                    previous_mixture_sha256=previous["mixture_sha256"],
+                    mixture_sha256=self.contract["mixture_sha256"],
+                    retained_pending_draws=len(pending_draws), discarded_pending_draws=discarded,
+                    optimizer_state_preserved=True, bitwise_trajectory_preserved=False,
+                )
+                print(f"WARNING: nonexact peer mixture transition; retained {len(pending_draws)} "
+                      f"pending draws, discarded {len(discarded)} from inactive/filtered sources/shards; "
+                      "sampler RNG and historical counters preserved", flush=True)
             # Deferred spans retain their sampled offsets and lengths. Only new
             # draws may use the extra capacity when both contexts grow together.
             if previous_context != peer_context:
@@ -330,6 +387,8 @@ class ProductionPeerSession:
                   "continuing with current settings", flush=True)
         self.parent_step = int(saved.get("parent_step", trainer.step) if saved else trainer.step)
         self.history = copy.deepcopy(saved.get("history", []) if saved else [])
+        if pending_transition is not None:
+            self.history.append(pending_transition)
         if not saved:
             self.history.append({"step": trainer.step, "change": "single_device_to_native_accumulation_peer",
                                  "optimizer_state_preserved": True, "bitwise_trajectory_preserved": False})

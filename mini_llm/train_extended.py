@@ -1723,6 +1723,8 @@ class ExtendedTrainer:
             index = source_sampling_document_index(
                 path, shard_data, self.eos_token_id,
                 trust_existing_indices=self.source_sampling["trust_existing_indices"],
+                max_content_tokens=self.source_sampling.get('source_length_limits', {}).get(
+                    cache_key[0] if isinstance(cache_key, tuple) else None),
             )
         else:
             index = load_or_build_packed_document_index(

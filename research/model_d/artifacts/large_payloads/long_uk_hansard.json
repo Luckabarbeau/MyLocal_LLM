@@ -1,0 +1,12 @@
+{
+  "source": "long_uk_hansard",
+  "weight": 0.036155848580395084,
+  "sampled_windows": 1024,
+  "sampled_targets": 59223311,
+  "probes": 3916,
+  "flagged_probes": 1,
+  "candidate_windows": 0,
+  "sampled_target_weight_in_candidate_windows": 0.0,
+  "mixture_weight_times_sample_fraction": 0.0,
+  "examples": []
+}

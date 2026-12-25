@@ -1,0 +1,12 @@
+{
+  "source": "c_edu",
+  "weight": 4.638045563468329e-06,
+  "sampled_windows": 1024,
+  "sampled_targets": 2402469,
+  "probes": 0,
+  "flagged_probes": 0,
+  "candidate_windows": 0,
+  "sampled_target_weight_in_candidate_windows": 0.0,
+  "mixture_weight_times_sample_fraction": 0.0,
+  "examples": []
+}

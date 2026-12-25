@@ -764,7 +764,7 @@ def _sample_document_span(
     rng: np.random.Generator,
 ) -> Tuple[int, int]:
     """Choose a document approximately proportional to its token length."""
-    total = int(document_index.token_count)
+    total = int(getattr(document_index, 'sampling_token_count', document_index.token_count))
     # Rejection is only relevant for pathological one-token/empty fragments.
     for _ in range(DOCUMENT_SPAN_ANCHOR_ATTEMPTS):
         anchor = int(rng.integers(0, total))

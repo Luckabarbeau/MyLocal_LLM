@@ -1,0 +1,688 @@
+{
+  "exposure": {
+    "source": "cosmopedia_v2",
+    "weight": 0.03770779220779221,
+    "current_corpus_tokens": 28891553792,
+    "historical_corpus_tokens": 28891553792,
+    "recorded_supervised_tokens": 735304143,
+    "recorded_draws": 875709,
+    "current_corpus_equivalent_passes": 0.02545048799707006,
+    "historical_corpus_equivalent_passes": 0.02545048799707006,
+    "additional_passes_per_billion_mixture_targets": 0.0013051493346208816
+  },
+  "length_inventory": {
+    "indexed_document_fragments": 38742458,
+    "expected_targets_per_draw": 839.2782986053588,
+    "expected_supervised_share_by_span_length": {
+      "over_16k": 0.0,
+      "over_64k": 0.0,
+      "over_256k": 0.0,
+      "over_1m": 0.0
+    },
+    "longest_fragments": [
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/cosmopedia_v2/file_00065/train_shard_00002.bin",
+        "span_index": 7226,
+        "start": 5403313,
+        "end": 5409040,
+        "span_tokens": 5727,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 2390,
+              "utf8_bytes": 3514,
+              "digit_ratio": 0.0019047619047619048,
+              "numeric_items": 1,
+              "nonempty_lines": 8,
+              "repeated_line_fraction": 0.0,
+              "chunks": 37,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 285,
+              "token_diversity": 0.13916015625,
+              "dominant_token_fraction": 0.27294921875,
+              "zlib_ratio": 0.37108708025042686
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 1839,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 683,
+              "utf8_bytes": 2049,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 10,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 17,
+              "token_diversity": 0.00830078125,
+              "dominant_token_fraction": 0.3330078125,
+              "zlib_ratio": 0.04148365056124939
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 3678,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 687,
+              "utf8_bytes": 2055,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 10,
+              "repeated_chunk_fraction": 0.2,
+              "unique_tokens": 21,
+              "token_diversity": 0.01025390625,
+              "dominant_token_fraction": 0.33203125,
+              "zlib_ratio": 0.04866180048661801
+            },
+            "excerpt": null
+          }
+        ],
+        "flags": []
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/cosmopedia_v2/file_00013/train_shard_00001.bin",
+        "span_index": 178565,
+        "start": 133249403,
+        "end": 133255118,
+        "span_tokens": 5715,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 3727,
+              "utf8_bytes": 3731,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 5,
+              "repeated_line_fraction": 0.0,
+              "chunks": 58,
+              "repeated_chunk_fraction": 0.4827586206896552,
+              "unique_tokens": 228,
+              "token_diversity": 0.111328125,
+              "dominant_token_fraction": 0.1669921875,
+              "zlib_ratio": 0.24845885821495578
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 1833,
+            "flags": [
+              "heavily_repeated_chunks",
+              "low_token_diversity_and_compression"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 2457,
+              "utf8_bytes": 2457,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 38,
+              "repeated_chunk_fraction": 0.9210526315789473,
+              "unique_tokens": 5,
+              "token_diversity": 0.00244140625,
+              "dominant_token_fraction": 0.2001953125,
+              "zlib_ratio": 0.013431013431013432
+            },
+            "excerpt": "p;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&n"
+          },
+          {
+            "offset_in_fragment": 3666,
+            "flags": [
+              "heavily_repeated_chunks",
+              "low_token_diversity_and_compression"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 2458,
+              "utf8_bytes": 2458,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 38,
+              "repeated_chunk_fraction": 0.9210526315789473,
+              "unique_tokens": 5,
+              "token_diversity": 0.00244140625,
+              "dominant_token_fraction": 0.2001953125,
+              "zlib_ratio": 0.013425549227013833
+            },
+            "excerpt": "nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp"
+          }
+        ],
+        "flags": [
+          "heavily_repeated_chunks",
+          "low_token_diversity_and_compression"
+        ]
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/cosmopedia_v2/file_00063/train_shard_00001.bin",
+        "span_index": 54931,
+        "start": 40958169,
+        "end": 40962751,
+        "span_tokens": 4582,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 8212,
+              "utf8_bytes": 8214,
+              "digit_ratio": 0.000751503006012024,
+              "numeric_items": 3,
+              "nonempty_lines": 6,
+              "repeated_line_fraction": 0.0,
+              "chunks": 128,
+              "repeated_chunk_fraction": 0.796875,
+              "unique_tokens": 219,
+              "token_diversity": 0.10693359375,
+              "dominant_token_fraction": 0.8134765625,
+              "zlib_ratio": 0.09593377160944729
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 1266,
+            "flags": [
+              "heavily_repeated_chunks",
+              "low_token_diversity_and_compression"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 8192,
+              "utf8_bytes": 8192,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 128,
+              "repeated_chunk_fraction": 0.9921875,
+              "unique_tokens": 1,
+              "token_diversity": 0.00048828125,
+              "dominant_token_fraction": 1.0,
+              "zlib_ratio": 0.00390625
+            },
+            "excerpt": "[redacted]"
+          },
+          {
+            "offset_in_fragment": 2533,
+            "flags": [
+              "heavily_repeated_chunks",
+              "low_token_diversity_and_compression"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 8192,
+              "utf8_bytes": 8192,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 128,
+              "repeated_chunk_fraction": 0.9921875,
+              "unique_tokens": 1,
+              "token_diversity": 0.00048828125,
+              "dominant_token_fraction": 1.0,
+              "zlib_ratio": 0.00390625
+            },
+            "excerpt": "[redacted]"
+          }
+        ],
+        "flags": [
+          "heavily_repeated_chunks",
+          "low_token_diversity_and_compression"
+        ]
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/cosmopedia_v2/file_00103/train_shard_00000.bin",
+        "span_index": 82956,
+        "start": 61734622,
+        "end": 61739168,
+        "span_tokens": 4546,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 2268,
+              "utf8_bytes": 3374,
+              "digit_ratio": 0.006490264603095357,
+              "numeric_items": 3,
+              "nonempty_lines": 18,
+              "repeated_line_fraction": 0.0,
+              "chunks": 35,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 296,
+              "token_diversity": 0.14453125,
+              "dominant_token_fraction": 0.2568359375,
+              "zlib_ratio": 0.4466508595139301
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 1248,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 1615,
+              "utf8_bytes": 2799,
+              "digit_ratio": 0.008333333333333333,
+              "numeric_items": 3,
+              "nonempty_lines": 17,
+              "repeated_line_fraction": 0.0,
+              "chunks": 25,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 199,
+              "token_diversity": 0.09716796875,
+              "dominant_token_fraction": 0.275390625,
+              "zlib_ratio": 0.4055019649874955
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 2497,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 1652,
+              "utf8_bytes": 2810,
+              "digit_ratio": 0.01028101439342015,
+              "numeric_items": 4,
+              "nonempty_lines": 21,
+              "repeated_line_fraction": 0.0,
+              "chunks": 25,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 214,
+              "token_diversity": 0.1044921875,
+              "dominant_token_fraction": 0.2685546875,
+              "zlib_ratio": 0.38469750889679716
+            },
+            "excerpt": null
+          }
+        ],
+        "flags": []
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/cosmopedia_v2/file_00080/train_shard_00000.bin",
+        "span_index": 150699,
+        "start": 112388067,
+        "end": 112392519,
+        "span_tokens": 4452,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 3004,
+              "utf8_bytes": 4058,
+              "digit_ratio": 0.0008084074373484236,
+              "numeric_items": 0,
+              "nonempty_lines": 13,
+              "repeated_line_fraction": 0.0,
+              "chunks": 46,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 366,
+              "token_diversity": 0.1787109375,
+              "dominant_token_fraction": 0.0634765625,
+              "zlib_ratio": 0.559388861508132
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 1201,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 1636,
+              "utf8_bytes": 2680,
+              "digit_ratio": 0.0013679890560875513,
+              "numeric_items": 0,
+              "nonempty_lines": 6,
+              "repeated_line_fraction": 0.0,
+              "chunks": 25,
+              "repeated_chunk_fraction": 0.48,
+              "unique_tokens": 85,
+              "token_diversity": 0.04150390625,
+              "dominant_token_fraction": 0.109375,
+              "zlib_ratio": 0.3656716417910448
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 2403,
+            "flags": [
+              "heavily_repeated_chunks"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 3494,
+              "utf8_bytes": 3756,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 4,
+              "repeated_line_fraction": 0.0,
+              "chunks": 54,
+              "repeated_chunk_fraction": 0.9259259259259259,
+              "unique_tokens": 69,
+              "token_diversity": 0.03369140625,
+              "dominant_token_fraction": 0.40234375,
+              "zlib_ratio": 0.0926517571884984
+            },
+            "excerpt": "\ufffd\ufffd. \ud638\uae30\uc2ec\uc5d0 \ud479 \ube60\uc9c0\uc2ed\uc2dc\uc624. \uc790\uc2e0\uc744 \ub3cc\ubcf4\uc2ed\uc2dc\uc624. \uadf8\ub9ac\uace0 \uc9c0\uc2dd\uacfc \uc131\uc7a5\uc744 \ud1b5\ud574 \ub2f9\uc2e0\uc758 \uc5ec\uc815\uc744 \uc990\uae30\uc2ed\uc2dc\uc624! * \uc774\uc57c\uae30\ub294 \uc804\uae30\ud68c\ub85c, \ud504\ub85c\uadf8\ub798\ubc0d, \uc2dd\ubb3c \u751f\ud0dc\u5b66, \uc778\uccb4 \uc0dd\ub9ac\u5b78, \ud658\uacbd \uc778\uc2dd\uc5d0 \ub300\ud55c \uacfc\ud559 \uac1c\ub150\uc744 \ud1b5\ud569\ud569\ub2c8\ub2e4. * \uc774\uc57c\uae30 \ub0b4\ub0b4 \uc5c4\ub9c8\uc640 \ud2f0\ubbf8 \uc0ac\uc774\uc5d0 \ub300\ud654\uac00 \uc788\uc2b5\ub2c8\ub2e4. \ubc30\uc6b0\ub294 \ud568\uaed8\ud558\ub294 \uc0ac\ub791"
+          }
+        ],
+        "flags": [
+          "heavily_repeated_chunks"
+        ]
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/cosmopedia_v2/file_00095/train_shard_00001.bin",
+        "span_index": 22656,
+        "start": 16856765,
+        "end": 16861215,
+        "span_tokens": 4450,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 2525,
+              "utf8_bytes": 4128,
+              "digit_ratio": 0.0079155672823219,
+              "numeric_items": 3,
+              "nonempty_lines": 19,
+              "repeated_line_fraction": 0.0,
+              "chunks": 27,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 334,
+              "token_diversity": 0.1630859375,
+              "dominant_token_fraction": 0.359375,
+              "zlib_ratio": 0.3011143410852713
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 1200,
+            "flags": [
+              "low_token_diversity_and_compression"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 1025,
+              "utf8_bytes": 3075,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 0,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 2,
+              "token_diversity": 0.0009765625,
+              "dominant_token_fraction": 0.5,
+              "zlib_ratio": 0.011056910569105691
+            },
+            "excerpt": "\ufffd \ufffd"
+          },
+          {
+            "offset_in_fragment": 2401,
+            "flags": [
+              "low_token_diversity_and_compression"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 1024,
+              "utf8_bytes": 3072,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 0,
+              "repeated_line_fraction": 0.0,
+              "chunks": 0,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 2,
+              "token_diversity": 0.0009765625,
+              "dominant_token_fraction": 0.5,
+              "zlib_ratio": 0.009114583333333334
+            },
+            "excerpt": ""
+          }
+        ],
+        "flags": [
+          "low_token_diversity_and_compression"
+        ]
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/cosmopedia_v2/file_00065/train_shard_00001.bin",
+        "span_index": 57223,
+        "start": 42621640,
+        "end": 42626073,
+        "span_tokens": 4433,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 3778,
+              "utf8_bytes": 3782,
+              "digit_ratio": 0.007374631268436578,
+              "numeric_items": 24,
+              "nonempty_lines": 17,
+              "repeated_line_fraction": 0.0037343291544411844,
+              "chunks": 58,
+              "repeated_chunk_fraction": 0.3620689655172414,
+              "unique_tokens": 259,
+              "token_diversity": 0.12646484375,
+              "dominant_token_fraction": 0.3681640625,
+              "zlib_ratio": 0.29217345319936544
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 1192,
+            "flags": [
+              "heavily_repeated_chunks",
+              "low_token_diversity_and_compression"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 2048,
+              "utf8_bytes": 2048,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 32,
+              "repeated_chunk_fraction": 0.96875,
+              "unique_tokens": 2,
+              "token_diversity": 0.0009765625,
+              "dominant_token_fraction": 0.5,
+              "zlib_ratio": 0.01171875
+            },
+            "excerpt": ";\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\"
+          },
+          {
+            "offset_in_fragment": 2384,
+            "flags": [
+              "heavily_repeated_chunks",
+              "low_token_diversity_and_compression"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 2048,
+              "utf8_bytes": 2048,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 32,
+              "repeated_chunk_fraction": 0.96875,
+              "unique_tokens": 2,
+              "token_diversity": 0.0009765625,
+              "dominant_token_fraction": 0.5,
+              "zlib_ratio": 0.01171875
+            },
+            "excerpt": ";\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\;\\"
+          }
+        ],
+        "flags": [
+          "heavily_repeated_chunks",
+          "low_token_diversity_and_compression"
+        ]
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/cosmopedia_v2/file_00058/train_shard_00000.bin",
+        "span_index": 36896,
+        "start": 27454296,
+        "end": 27458702,
+        "span_tokens": 4406,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 2515,
+              "utf8_bytes": 4131,
+              "digit_ratio": 0.013949013949013949,
+              "numeric_items": 17,
+              "nonempty_lines": 13,
+              "repeated_line_fraction": 0.0,
+              "chunks": 37,
+              "repeated_chunk_fraction": 0.16216216216216217,
+              "unique_tokens": 263,
+              "token_diversity": 0.12841796875,
+              "dominant_token_fraction": 0.2626953125,
+              "zlib_ratio": 0.2549019607843137
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 1178,
+            "flags": [
+              "heavily_repeated_chunks",
+              "low_token_diversity_and_compression"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 684,
+              "utf8_bytes": 2734,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 10,
+              "repeated_chunk_fraction": 0.8,
+              "unique_tokens": 3,
+              "token_diversity": 0.00146484375,
+              "dominant_token_fraction": 0.33349609375,
+              "zlib_ratio": 0.013533284564740308
+            },
+            "excerpt": "\ufffd\ufffd\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34"
+          },
+          {
+            "offset_in_fragment": 2357,
+            "flags": [
+              "heavily_repeated_chunks",
+              "low_token_diversity_and_compression"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 684,
+              "utf8_bytes": 2734,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 10,
+              "repeated_chunk_fraction": 0.8,
+              "unique_tokens": 3,
+              "token_diversity": 0.00146484375,
+              "dominant_token_fraction": 0.33349609375,
+              "zlib_ratio": 0.013533284564740308
+            },
+            "excerpt": "\ufffd\ufffd\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34\ud83d\udd34"
+          }
+        ],
+        "flags": [
+          "heavily_repeated_chunks",
+          "low_token_diversity_and_compression"
+        ]
+      }
+    ],
+    "caveat": "Physical shard edges can split documents. Length is not a quality label."
+  },
+  "quality_survey": {
+    "schema_version": 1,
+    "source": "cosmopedia_v2",
+    "source_weight": 0.03770779220779221,
+    "split": "train",
+    "parameters": {
+      "draws": 128,
+      "context": 65536,
+      "probe_tokens": 2048,
+      "effective_probe_tokens": 2048,
+      "eos": 1
+    },
+    "sampling": "shuffled round-robin train shards; token-anchor document sampler; uniform window start",
+    "caveats": [
+      "Survey heuristics, not exhaustive corpus prevalence or a semantic quality judgment.",
+      "No blanket classification of code, books, or synthetic text; legitimate tables/repetition may flag.",
+      "A window flags if any bounded probe flags; compression alone never flags.",
+      "Weighted fractions use sampled target counts within this source, not source mixture weight.",
+      "Probe overlap is counted in probed_tokens; unique_probed_tokens removes overlap per window.",
+      "Excerpts are best-effort sanitized, not a general secret/PII detector; shard edges may be fragments."
+    ],
+    "sampled_windows": 128,
+    "sampled_tokens": 108646,
+    "distinct_spans": 128,
+    "probes": 130,
+    "probed_tokens": 112631,
+    "unique_probed_tokens": 108646,
+    "flagged_windows": 0,
+    "rules": {
+      "numeric_table_like": {
+        "flagged_windows": 0,
+        "flagged_sampled_target_tokens": 0,
+        "flagged_window_fraction": 0.0,
+        "sampled_target_weighted_flagged_window_fraction": 0.0
+      },
+      "heavily_repeated_lines": {
+        "flagged_windows": 0,
+        "flagged_sampled_target_tokens": 0,
+        "flagged_window_fraction": 0.0,
+        "sampled_target_weighted_flagged_window_fraction": 0.0
+      },
+      "heavily_repeated_chunks": {
+        "flagged_windows": 0,
+        "flagged_sampled_target_tokens": 0,
+        "flagged_window_fraction": 0.0,
+        "sampled_target_weighted_flagged_window_fraction": 0.0
+      },
+      "low_token_diversity_and_compression": {
+        "flagged_windows": 0,
+        "flagged_sampled_target_tokens": 0,
+        "flagged_window_fraction": 0.0,
+        "sampled_target_weighted_flagged_window_fraction": 0.0
+      }
+    },
+    "examples": []
+  }
+}

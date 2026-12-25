@@ -1,0 +1,12 @@
+{
+  "source": "opencoder_algorithmic",
+  "weight": 0.014113221476536287,
+  "sampled_windows": 1024,
+  "sampled_targets": 265603,
+  "probes": 0,
+  "flagged_probes": 0,
+  "candidate_windows": 0,
+  "sampled_target_weight_in_candidate_windows": 0.0,
+  "mixture_weight_times_sample_fraction": 0.0,
+  "examples": []
+}

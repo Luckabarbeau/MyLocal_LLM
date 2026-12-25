@@ -1,0 +1,646 @@
+{
+  "exposure": {
+    "source": "jupyter_explained",
+    "weight": 0.008311688311688312,
+    "current_corpus_tokens": 125737402,
+    "historical_corpus_tokens": 125737402,
+    "recorded_supervised_tokens": 162585641,
+    "recorded_draws": 236077,
+    "current_corpus_equivalent_passes": 1.2930571048382247,
+    "historical_corpus_equivalent_passes": 1.2930571048382247,
+    "additional_passes_per_billion_mixture_targets": 0.06610354738909201
+  },
+  "length_inventory": {
+    "indexed_document_fragments": 447261,
+    "expected_targets_per_draw": 701.7276604935738,
+    "expected_supervised_share_by_span_length": {
+      "over_16k": 0.022535594733336047,
+      "over_64k": 0.0,
+      "over_256k": 0.0,
+      "over_1m": 0.0
+    },
+    "longest_fragments": [
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/jupyter_explained/train_shard_00000.bin",
+        "span_index": 52624,
+        "start": 14134426,
+        "end": 14163531,
+        "span_tokens": 29105,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 3025,
+              "utf8_bytes": 3025,
+              "digit_ratio": 0.08072048032021348,
+              "numeric_items": 1,
+              "nonempty_lines": 7,
+              "repeated_line_fraction": 0.0,
+              "chunks": 47,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 413,
+              "token_diversity": 0.20166015625,
+              "dominant_token_fraction": 0.04541015625,
+              "zlib_ratio": 0.6052892561983471
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 13528,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 2522,
+              "utf8_bytes": 2522,
+              "digit_ratio": 0.16494845360824742,
+              "numeric_items": 1,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 39,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 425,
+              "token_diversity": 0.20751953125,
+              "dominant_token_fraction": 0.025390625,
+              "zlib_ratio": 0.7652656621728786
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 27056,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 2704,
+              "utf8_bytes": 2704,
+              "digit_ratio": 0.13667168674698796,
+              "numeric_items": 1,
+              "nonempty_lines": 14,
+              "repeated_line_fraction": 0.0,
+              "chunks": 41,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 508,
+              "token_diversity": 0.248046875,
+              "dominant_token_fraction": 0.02294921875,
+              "zlib_ratio": 0.7729289940828402
+            },
+            "excerpt": null
+          }
+        ],
+        "flags": []
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/jupyter_explained/train_shard_00000.bin",
+        "span_index": 63736,
+        "start": 17176615,
+        "end": 17205130,
+        "span_tokens": 28515,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 2739,
+              "utf8_bytes": 2739,
+              "digit_ratio": 0.1346153846153846,
+              "numeric_items": 3,
+              "nonempty_lines": 8,
+              "repeated_line_fraction": 0.0,
+              "chunks": 42,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 483,
+              "token_diversity": 0.23583984375,
+              "dominant_token_fraction": 0.0341796875,
+              "zlib_ratio": 0.7411464037970062
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 13233,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 2592,
+              "utf8_bytes": 2592,
+              "digit_ratio": 0.16396604938271606,
+              "numeric_items": 0,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 40,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 486,
+              "token_diversity": 0.2373046875,
+              "dominant_token_fraction": 0.02490234375,
+              "zlib_ratio": 0.7658179012345679
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 26466,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 2723,
+              "utf8_bytes": 2723,
+              "digit_ratio": 0.14044310927525347,
+              "numeric_items": 2,
+              "nonempty_lines": 16,
+              "repeated_line_fraction": 0.0,
+              "chunks": 41,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 489,
+              "token_diversity": 0.23876953125,
+              "dominant_token_fraction": 0.0224609375,
+              "zlib_ratio": 0.7664340800587587
+            },
+            "excerpt": null
+          }
+        ],
+        "flags": []
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/jupyter_explained/train_shard_00000.bin",
+        "span_index": 333455,
+        "start": 92466491,
+        "end": 92484609,
+        "span_tokens": 18118,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 2529,
+              "utf8_bytes": 2529,
+              "digit_ratio": 0.37794955248169243,
+              "numeric_items": 925,
+              "nonempty_lines": 11,
+              "repeated_line_fraction": 0.0,
+              "chunks": 39,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 118,
+              "token_diversity": 0.0576171875,
+              "dominant_token_fraction": 0.443359375,
+              "zlib_ratio": 0.19968366943455912
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 8034,
+            "flags": [
+              "low_token_diversity_and_compression"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 2059,
+              "utf8_bytes": 2059,
+              "digit_ratio": 0.49441476444876153,
+              "numeric_items": 1018,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 32,
+              "repeated_chunk_fraction": 0.03125,
+              "unique_tokens": 5,
+              "token_diversity": 0.00244140625,
+              "dominant_token_fraction": 0.4921875,
+              "zlib_ratio": 0.07042253521126761
+            },
+            "excerpt": ",0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0"
+          },
+          {
+            "offset_in_fragment": 16069,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 2448,
+              "utf8_bytes": 2448,
+              "digit_ratio": 0.39381093683764307,
+              "numeric_items": 928,
+              "nonempty_lines": 10,
+              "repeated_line_fraction": 0.0,
+              "chunks": 38,
+              "repeated_chunk_fraction": 0.02631578947368421,
+              "unique_tokens": 84,
+              "token_diversity": 0.041015625,
+              "dominant_token_fraction": 0.44580078125,
+              "zlib_ratio": 0.17238562091503268
+            },
+            "excerpt": null
+          }
+        ],
+        "flags": [
+          "low_token_diversity_and_compression"
+        ]
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/jupyter_explained/train_shard_00000.bin",
+        "span_index": 66797,
+        "start": 18056142,
+        "end": 18070930,
+        "span_tokens": 14788,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 4758,
+              "utf8_bytes": 4758,
+              "digit_ratio": 0.3429177468772095,
+              "numeric_items": 143,
+              "nonempty_lines": 20,
+              "repeated_line_fraction": 0.0,
+              "chunks": 74,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 422,
+              "token_diversity": 0.2060546875,
+              "dominant_token_fraction": 0.0869140625,
+              "zlib_ratio": 0.40542244640605296
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 6369,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 3838,
+              "utf8_bytes": 3838,
+              "digit_ratio": 0.48820017059994314,
+              "numeric_items": 174,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 59,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 251,
+              "token_diversity": 0.12255859375,
+              "dominant_token_fraction": 0.0966796875,
+              "zlib_ratio": 0.3137050547159979
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 12739,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 4217,
+              "utf8_bytes": 4217,
+              "digit_ratio": 0.27297297297297296,
+              "numeric_items": 223,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 65,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 228,
+              "token_diversity": 0.111328125,
+              "dominant_token_fraction": 0.14453125,
+              "zlib_ratio": 0.2243300924828077
+            },
+            "excerpt": null
+          }
+        ],
+        "flags": []
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/jupyter_explained/train_shard_00000.bin",
+        "span_index": 23989,
+        "start": 6381298,
+        "end": 6394773,
+        "span_tokens": 13475,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 3779,
+              "utf8_bytes": 3779,
+              "digit_ratio": 0.49065880039331367,
+              "numeric_items": 453,
+              "nonempty_lines": 80,
+              "repeated_line_fraction": 0.0,
+              "chunks": 59,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 161,
+              "token_diversity": 0.07861328125,
+              "dominant_token_fraction": 0.2216796875,
+              "zlib_ratio": 0.19211431595660228
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 5713,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 3614,
+              "utf8_bytes": 3614,
+              "digit_ratio": 0.5275862068965518,
+              "numeric_items": 476,
+              "nonempty_lines": 81,
+              "repeated_line_fraction": 0.0,
+              "chunks": 56,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 107,
+              "token_diversity": 0.05224609375,
+              "dominant_token_fraction": 0.23193359375,
+              "zlib_ratio": 0.1413945766463752
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 11426,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 3753,
+              "utf8_bytes": 3753,
+              "digit_ratio": 0.5458776595744681,
+              "numeric_items": 495,
+              "nonempty_lines": 84,
+              "repeated_line_fraction": 0.0,
+              "chunks": 58,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 117,
+              "token_diversity": 0.05712890625,
+              "dominant_token_fraction": 0.24169921875,
+              "zlib_ratio": 0.14228617106314947
+            },
+            "excerpt": null
+          }
+        ],
+        "flags": []
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/jupyter_explained/train_shard_00000.bin",
+        "span_index": 413207,
+        "start": 115739736,
+        "end": 115751338,
+        "span_tokens": 11602,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 4756,
+              "utf8_bytes": 4809,
+              "digit_ratio": 0.017980295566502463,
+              "numeric_items": 37,
+              "nonempty_lines": 78,
+              "repeated_line_fraction": 0.013296161269568948,
+              "chunks": 74,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 462,
+              "token_diversity": 0.2255859375,
+              "dominant_token_fraction": 0.0380859375,
+              "zlib_ratio": 0.41089623622374716
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 4776,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 4155,
+              "utf8_bytes": 4170,
+              "digit_ratio": 0.05447907891041842,
+              "numeric_items": 86,
+              "nonempty_lines": 108,
+              "repeated_line_fraction": 0.08030639980232271,
+              "chunks": 64,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 313,
+              "token_diversity": 0.15283203125,
+              "dominant_token_fraction": 0.05224609375,
+              "zlib_ratio": 0.3237410071942446
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 9553,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 4455,
+              "utf8_bytes": 4479,
+              "digit_ratio": 0.03578838174273859,
+              "numeric_items": 67,
+              "nonempty_lines": 68,
+              "repeated_line_fraction": 0.025646897183421113,
+              "chunks": 69,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 433,
+              "token_diversity": 0.21142578125,
+              "dominant_token_fraction": 0.03515625,
+              "zlib_ratio": 0.3853538736325073
+            },
+            "excerpt": null
+          }
+        ],
+        "flags": []
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/jupyter_explained/train_shard_00000.bin",
+        "span_index": 358159,
+        "start": 99894398,
+        "end": 99904108,
+        "span_tokens": 9710,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 2787,
+              "utf8_bytes": 2787,
+              "digit_ratio": 0.13070238957277336,
+              "numeric_items": 4,
+              "nonempty_lines": 9,
+              "repeated_line_fraction": 0.0,
+              "chunks": 43,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 455,
+              "token_diversity": 0.22216796875,
+              "dominant_token_fraction": 0.02197265625,
+              "zlib_ratio": 0.6878363832077503
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 3830,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 2548,
+              "utf8_bytes": 2548,
+              "digit_ratio": 0.19152276295133439,
+              "numeric_items": 1,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 39,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 440,
+              "token_diversity": 0.21484375,
+              "dominant_token_fraction": 0.025390625,
+              "zlib_ratio": 0.7672684458398744
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 7661,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 2544,
+              "utf8_bytes": 2544,
+              "digit_ratio": 0.1761006289308176,
+              "numeric_items": 4,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 39,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 436,
+              "token_diversity": 0.212890625,
+              "dominant_token_fraction": 0.02587890625,
+              "zlib_ratio": 0.7657232704402516
+            },
+            "excerpt": null
+          }
+        ],
+        "flags": []
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/jupyter_explained/train_shard_00000.bin",
+        "span_index": 353234,
+        "start": 98473891,
+        "end": 98483519,
+        "span_tokens": 9628,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 4609,
+              "utf8_bytes": 4617,
+              "digit_ratio": 0.03632840881569387,
+              "numeric_items": 52,
+              "nonempty_lines": 111,
+              "repeated_line_fraction": 0.13705936920222633,
+              "chunks": 69,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 421,
+              "token_diversity": 0.20556640625,
+              "dominant_token_fraction": 0.06103515625,
+              "zlib_ratio": 0.3762183235867446
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 3789,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 4761,
+              "utf8_bytes": 4762,
+              "digit_ratio": 0.03288740245261984,
+              "numeric_items": 37,
+              "nonempty_lines": 119,
+              "repeated_line_fraction": 0.15869153825358204,
+              "chunks": 59,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 336,
+              "token_diversity": 0.1640625,
+              "dominant_token_fraction": 0.0576171875,
+              "zlib_ratio": 0.2921041579168417
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 7579,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 4576,
+              "utf8_bytes": 4583,
+              "digit_ratio": 0.022792769190463715,
+              "numeric_items": 43,
+              "nonempty_lines": 103,
+              "repeated_line_fraction": 0.1688055281342547,
+              "chunks": 64,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 384,
+              "token_diversity": 0.1875,
+              "dominant_token_fraction": 0.041015625,
+              "zlib_ratio": 0.32096879773074405
+            },
+            "excerpt": null
+          }
+        ],
+        "flags": []
+      }
+    ],
+    "caveat": "Physical shard edges can split documents. Length is not a quality label."
+  },
+  "quality_survey": {
+    "schema_version": 1,
+    "source": "jupyter_explained",
+    "source_weight": 0.008311688311688312,
+    "split": "train",
+    "parameters": {
+      "draws": 128,
+      "context": 65536,
+      "probe_tokens": 2048,
+      "effective_probe_tokens": 2048,
+      "eos": 1
+    },
+    "sampling": "shuffled round-robin train shards; token-anchor document sampler; uniform window start",
+    "caveats": [
+      "Survey heuristics, not exhaustive corpus prevalence or a semantic quality judgment.",
+      "No blanket classification of code, books, or synthetic text; legitimate tables/repetition may flag.",
+      "A window flags if any bounded probe flags; compression alone never flags.",
+      "Weighted fractions use sampled target counts within this source, not source mixture weight.",
+      "Probe overlap is counted in probed_tokens; unique_probed_tokens removes overlap per window.",
+      "Excerpts are best-effort sanitized, not a general secret/PII detector; shard edges may be fragments."
+    ],
+    "sampled_windows": 128,
+    "sampled_tokens": 84724,
+    "distinct_spans": 128,
+    "probes": 138,
+    "probed_tokens": 100561,
+    "unique_probed_tokens": 84724,
+    "flagged_windows": 0,
+    "rules": {
+      "numeric_table_like": {
+        "flagged_windows": 0,
+        "flagged_sampled_target_tokens": 0,
+        "flagged_window_fraction": 0.0,
+        "sampled_target_weighted_flagged_window_fraction": 0.0
+      },
+      "heavily_repeated_lines": {
+        "flagged_windows": 0,
+        "flagged_sampled_target_tokens": 0,
+        "flagged_window_fraction": 0.0,
+        "sampled_target_weighted_flagged_window_fraction": 0.0
+      },
+      "heavily_repeated_chunks": {
+        "flagged_windows": 0,
+        "flagged_sampled_target_tokens": 0,
+        "flagged_window_fraction": 0.0,
+        "sampled_target_weighted_flagged_window_fraction": 0.0
+      },
+      "low_token_diversity_and_compression": {
+        "flagged_windows": 0,
+        "flagged_sampled_target_tokens": 0,
+        "flagged_window_fraction": 0.0,
+        "sampled_target_weighted_flagged_window_fraction": 0.0
+      }
+    },
+    "examples": []
+  }
+}

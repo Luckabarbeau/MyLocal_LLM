@@ -1,0 +1,680 @@
+{
+  "exposure": {
+    "source": "taco_train",
+    "weight": 0.01038961038961039,
+    "current_corpus_tokens": 480662572,
+    "historical_corpus_tokens": 480662572,
+    "recorded_supervised_tokens": 202810058,
+    "recorded_draws": 197450,
+    "current_corpus_equivalent_passes": 0.4219385278036585,
+    "historical_corpus_equivalent_passes": 0.4219385278036585,
+    "additional_passes_per_billion_mixture_targets": 0.02161518494435716
+  },
+  "length_inventory": {
+    "indexed_document_fragments": 722983,
+    "expected_targets_per_draw": 1247.6567400905847,
+    "expected_supervised_share_by_span_length": {
+      "over_16k": 0.28049111456601267,
+      "over_64k": 0.20765609145453756,
+      "over_256k": 0.11852276308144195,
+      "over_1m": 0.0
+    },
+    "longest_fragments": [
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/taco_train/train_shard_00000.bin",
+        "span_index": 171313,
+        "start": 114393579,
+        "end": 114744757,
+        "span_tokens": 351178,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [
+              "numeric_table_like"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 5331,
+              "utf8_bytes": 5331,
+              "digit_ratio": 0.675589996477633,
+              "numeric_items": 546,
+              "nonempty_lines": 16,
+              "repeated_line_fraction": 0.0,
+              "chunks": 55,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 382,
+              "token_diversity": 0.1865234375,
+              "dominant_token_fraction": 0.16845703125,
+              "zlib_ratio": 0.3429000187582067
+            },
+            "excerpt": "# Problem ## Task Let's say we have a positive integer, `$n$`. You have to find the smallest possible positive integer that when multiplied by `$n$`, becomes a "
+          },
+          {
+            "offset_in_fragment": 174564,
+            "flags": [
+              "numeric_table_like"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 3843,
+              "utf8_bytes": 3843,
+              "digit_ratio": 0.9308914996544575,
+              "numeric_items": 449,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 53,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 191,
+              "token_diversity": 0.09326171875,
+              "dominant_token_fraction": 0.2197265625,
+              "zlib_ratio": 0.2755659640905542
+            },
+            "excerpt": "486223 \\n\\n 486247 486281 486293 486307 486313 486323 486329 486331 486341 \\n\\n 486349 486377 486379 486389 486391 486397 486407 486433 486443 \\n\\n 486449 48648"
+          },
+          {
+            "offset_in_fragment": 349129,
+            "flags": [
+              "numeric_table_like"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 3752,
+              "utf8_bytes": 3752,
+              "digit_ratio": 0.8037615330021292,
+              "numeric_items": 384,
+              "nonempty_lines": 26,
+              "repeated_line_fraction": 0.0,
+              "chunks": 52,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 264,
+              "token_diversity": 0.12890625,
+              "dominant_token_fraction": 0.18359375,
+              "zlib_ratio": 0.3288912579957356
+            },
+            "excerpt": "13 994817 994831 994837 994853 994867 994871 994879 \\n\\n 994901 994907 994913 994927 994933 994949 994963 994991 994997 \\n\\n 995009 995023 995051 995053 995081 "
+          }
+        ],
+        "flags": [
+          "numeric_table_like"
+        ]
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/taco_train/train_shard_00000.bin",
+        "span_index": 108574,
+        "start": 73602310,
+        "end": 73918783,
+        "span_tokens": 316473,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 4516,
+              "utf8_bytes": 4516,
+              "digit_ratio": 0.5211841390548615,
+              "numeric_items": 579,
+              "nonempty_lines": 28,
+              "repeated_line_fraction": 0.0,
+              "chunks": 70,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 419,
+              "token_diversity": 0.20458984375,
+              "dominant_token_fraction": 0.25390625,
+              "zlib_ratio": 0.4484056687333924
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 157212,
+            "flags": [
+              "numeric_table_like"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 4059,
+              "utf8_bytes": 4059,
+              "digit_ratio": 0.8569819819819819,
+              "numeric_items": 508,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 63,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 207,
+              "token_diversity": 0.10107421875,
+              "dominant_token_fraction": 0.248046875,
+              "zlib_ratio": 0.2673072185267307
+            },
+            "excerpt": "93, 487099, 487111, 487133, 487177, 487183, 487187, 487211, 487213, 487219, 487247, 487261, 487283, 487303, 487307, 487313, 487349, 487363, 487381, 487387, 4873"
+          },
+          {
+            "offset_in_fragment": 314424,
+            "flags": [
+              "numeric_table_like"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 3840,
+              "utf8_bytes": 3840,
+              "digit_ratio": 0.8201503759398496,
+              "numeric_items": 456,
+              "nonempty_lines": 11,
+              "repeated_line_fraction": 0.0,
+              "chunks": 59,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 241,
+              "token_diversity": 0.11767578125,
+              "dominant_token_fraction": 0.220703125,
+              "zlib_ratio": 0.30625
+            },
+            "excerpt": "3869, 993887, 993893, 993907, 993913, 993919, 993943, 993961, 993977, 993983, 993997, 994013, 994027, 994039, 994051, 994067, 994069, 994073, 994087, 994093, 99"
+          }
+        ],
+        "flags": [
+          "numeric_table_like"
+        ]
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/taco_train/train_shard_00003.bin",
+        "span_index": 52332,
+        "start": 35570708,
+        "end": 35886742,
+        "span_tokens": 316034,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [
+              "numeric_table_like"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 4051,
+              "utf8_bytes": 4052,
+              "digit_ratio": 0.7193616380608251,
+              "numeric_items": 646,
+              "nonempty_lines": 23,
+              "repeated_line_fraction": 0.0,
+              "chunks": 62,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 344,
+              "token_diversity": 0.16796875,
+              "dominant_token_fraction": 0.30908203125,
+              "zlib_ratio": 0.4054787759131293
+            },
+            "excerpt": "# Problem Find the number of positive integral solutions for the equations $\\dfrac{1}{x}+\\dfrac{1}{y}=\\dfrac{1}{N!}$ Input Format An integer N Output Format The"
+          },
+          {
+            "offset_in_fragment": 156992,
+            "flags": [
+              "numeric_table_like"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 4085,
+              "utf8_bytes": 4085,
+              "digit_ratio": 0.8573027420257414,
+              "numeric_items": 511,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 63,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 207,
+              "token_diversity": 0.10107421875,
+              "dominant_token_fraction": 0.2490234375,
+              "zlib_ratio": 0.2682986536107711
+            },
+            "excerpt": "487889, 487891, 487897, 487933, 487943, 487973, 487979, 487997, 488003, 488009, 488011, 488021, 488051, 488057, 488069, 488119, 488143, 488149, 488153, 488161, "
+          },
+          {
+            "offset_in_fragment": 313985,
+            "flags": [
+              "numeric_table_like"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 3795,
+              "utf8_bytes": 3795,
+              "digit_ratio": 0.8122898196270254,
+              "numeric_items": 449,
+              "nonempty_lines": 19,
+              "repeated_line_fraction": 0.0,
+              "chunks": 58,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 247,
+              "token_diversity": 0.12060546875,
+              "dominant_token_fraction": 0.21484375,
+              "zlib_ratio": 0.3075098814229249
+            },
+            "excerpt": "97, 994013, 994027, 994039, 994051, 994067, 994069, 994073, 994087, 994093, 994141, 994163, 994181, 994183, 994193, 994199, 994229, 994237, 994241, 994247, 9942"
+          }
+        ],
+        "flags": [
+          "numeric_table_like"
+        ]
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/taco_train/train_shard_00003.bin",
+        "span_index": 28762,
+        "start": 20108960,
+        "end": 20311862,
+        "span_tokens": 202902,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [
+              "numeric_table_like"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 4856,
+              "utf8_bytes": 4856,
+              "digit_ratio": 0.6176830761694833,
+              "numeric_items": 558,
+              "nonempty_lines": 29,
+              "repeated_line_fraction": 0.0,
+              "chunks": 75,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 366,
+              "token_diversity": 0.1787109375,
+              "dominant_token_fraction": 0.2626953125,
+              "zlib_ratio": 0.3731466227347611
+            },
+            "excerpt": "# Problem *This kata is inspired by [Project Euler Problem #387]([redacted] --- A [Harshad number]([redacted] (or Niven number) is a number that is divisible by"
+          },
+          {
+            "offset_in_fragment": 100426,
+            "flags": [
+              "numeric_table_like"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 5747,
+              "utf8_bytes": 5747,
+              "digit_ratio": 0.9375115548160473,
+              "numeric_items": 339,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 89,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 109,
+              "token_diversity": 0.05322265625,
+              "dominant_token_fraction": 0.1650390625,
+              "zlib_ratio": 0.14216112754480598
+            },
+            "excerpt": "2080008000000, 102080008000080, 102080008002000, 102080008080000, 102080008080006, 102080008080600, 102600000000000, 102600000000004, 102600004000000, 102600004"
+          },
+          {
+            "offset_in_fragment": 200853,
+            "flags": [
+              "numeric_table_like"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 5552,
+              "utf8_bytes": 5552,
+              "digit_ratio": 0.9325176830433951,
+              "numeric_items": 305,
+              "nonempty_lines": 2,
+              "repeated_line_fraction": 0.0,
+              "chunks": 86,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 134,
+              "token_diversity": 0.0654296875,
+              "dominant_token_fraction": 0.14892578125,
+              "zlib_ratio": 0.1585014409221902
+            },
+            "excerpt": "40240000000012, 8040240000000090, 8040240000000900, 8040240000009000, 8040240000030000, 8040240000030006, 8040240000030060, 8040240000030600, 8040240000036000, "
+          }
+        ],
+        "flags": [
+          "numeric_table_like"
+        ]
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/taco_train/train_shard_00002.bin",
+        "span_index": 121115,
+        "start": 81837463,
+        "end": 82025444,
+        "span_tokens": 187981,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 4692,
+              "utf8_bytes": 4692,
+              "digit_ratio": 0.5398457583547558,
+              "numeric_items": 276,
+              "nonempty_lines": 39,
+              "repeated_line_fraction": 0.0,
+              "chunks": 72,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 440,
+              "token_diversity": 0.21484375,
+              "dominant_token_fraction": 0.0546875,
+              "zlib_ratio": 0.40345268542199486
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 92966,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 4468,
+              "utf8_bytes": 4468,
+              "digit_ratio": 0.9833931777378815,
+              "numeric_items": 13,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 69,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 381,
+              "token_diversity": 0.18603515625,
+              "dominant_token_fraction": 0.01904296875,
+              "zlib_ratio": 0.5138764547896151
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 185932,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 4501,
+              "utf8_bytes": 4501,
+              "digit_ratio": 0.9439801219787667,
+              "numeric_items": 22,
+              "nonempty_lines": 10,
+              "repeated_line_fraction": 0.0,
+              "chunks": 70,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 435,
+              "token_diversity": 0.21240234375,
+              "dominant_token_fraction": 0.01611328125,
+              "zlib_ratio": 0.5312152854921128
+            },
+            "excerpt": null
+          }
+        ],
+        "flags": []
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/taco_train/train_shard_00001.bin",
+        "span_index": 52305,
+        "start": 35241055,
+        "end": 35372578,
+        "span_tokens": 131523,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 4580,
+              "utf8_bytes": 4580,
+              "digit_ratio": 0.8977678571428571,
+              "numeric_items": 7,
+              "nonempty_lines": 16,
+              "repeated_line_fraction": 0.0,
+              "chunks": 71,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 417,
+              "token_diversity": 0.20361328125,
+              "dominant_token_fraction": 0.02734375,
+              "zlib_ratio": 0.5179039301310043
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 64737,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 4538,
+              "utf8_bytes": 4538,
+              "digit_ratio": 1.0,
+              "numeric_items": 1,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 70,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 258,
+              "token_diversity": 0.1259765625,
+              "dominant_token_fraction": 0.10546875,
+              "zlib_ratio": 0.34442485676509477
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 129474,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 4502,
+              "utf8_bytes": 4502,
+              "digit_ratio": 0.9946595460614153,
+              "numeric_items": 1,
+              "nonempty_lines": 3,
+              "repeated_line_fraction": 0.0,
+              "chunks": 70,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 263,
+              "token_diversity": 0.12841796875,
+              "dominant_token_fraction": 0.14697265625,
+              "zlib_ratio": 0.36561528209684585
+            },
+            "excerpt": null
+          }
+        ],
+        "flags": []
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/taco_train/train_shard_00001.bin",
+        "span_index": 49784,
+        "start": 33364874,
+        "end": 33459675,
+        "span_tokens": 94801,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 3286,
+              "utf8_bytes": 3286,
+              "digit_ratio": 0.013689482470784642,
+              "numeric_items": 14,
+              "nonempty_lines": 11,
+              "repeated_line_fraction": 0.0,
+              "chunks": 51,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 164,
+              "token_diversity": 0.080078125,
+              "dominant_token_fraction": 0.0732421875,
+              "zlib_ratio": 0.2671941570298235
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 46376,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 2814,
+              "utf8_bytes": 2814,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 43,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 21,
+              "token_diversity": 0.01025390625,
+              "dominant_token_fraction": 0.0888671875,
+              "zlib_ratio": 0.1318407960199005
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 92752,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 2927,
+              "utf8_bytes": 2927,
+              "digit_ratio": 0.0014678899082568807,
+              "numeric_items": 1,
+              "nonempty_lines": 9,
+              "repeated_line_fraction": 0.0,
+              "chunks": 45,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 66,
+              "token_diversity": 0.0322265625,
+              "dominant_token_fraction": 0.0849609375,
+              "zlib_ratio": 0.18483088486504953
+            },
+            "excerpt": null
+          }
+        ],
+        "flags": []
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/taco_train/train_shard_00003.bin",
+        "span_index": 107859,
+        "start": 72358222,
+        "end": 72444015,
+        "span_tokens": 85793,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [
+              "numeric_table_like"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 4461,
+              "utf8_bytes": 4489,
+              "digit_ratio": 0.61667631731326,
+              "numeric_items": 821,
+              "nonempty_lines": 17,
+              "repeated_line_fraction": 0.0,
+              "chunks": 69,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 415,
+              "token_diversity": 0.20263671875,
+              "dominant_token_fraction": 0.1875,
+              "zlib_ratio": 0.3372688794831811
+            },
+            "excerpt": "# Problem A product-sum number is a natural number N which can be expressed as both the product and the sum of the same set of numbers. N = a1 \u00d7 a2 \u00d7 ... \u00d7 ak ="
+          },
+          {
+            "offset_in_fragment": 41872,
+            "flags": [
+              "numeric_table_like"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 3908,
+              "utf8_bytes": 3908,
+              "digit_ratio": 0.8001228124040528,
+              "numeric_items": 652,
+              "nonempty_lines": 1,
+              "repeated_line_fraction": 0.0,
+              "chunks": 61,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 239,
+              "token_diversity": 0.11669921875,
+              "dominant_token_fraction": 0.1962890625,
+              "zlib_ratio": 0.19600818833162742
+            },
+            "excerpt": "60, 6933: 6975, 6925: 6975, 6929: 6975, 6937: 6992, 6948: 6992, 6944: 6992, 6930: 6992, 6946: 6992, 6926: 6992, 6947: 6992, 6945: 6993, 6941: 6993, 6923: 6996, "
+          },
+          {
+            "offset_in_fragment": 83744,
+            "flags": [
+              "numeric_table_like"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 4465,
+              "utf8_bytes": 4465,
+              "digit_ratio": 0.8223907925712791,
+              "numeric_items": 631,
+              "nonempty_lines": 3,
+              "repeated_line_fraction": 0.0,
+              "chunks": 69,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 156,
+              "token_diversity": 0.076171875,
+              "dominant_token_fraction": 0.15380859375,
+              "zlib_ratio": 0.18768197088465846
+            },
+            "excerpt": "80, 13647: 13680, 13616: 13680, 13628: 13680, 13620: 13680, 13642: 13680, 13594: 13680, 13612: 13680, 13606: 13680, 13630: 13680, 13632: 13680, 13634: 13680, 13"
+          }
+        ],
+        "flags": [
+          "numeric_table_like"
+        ]
+      }
+    ],
+    "caveat": "Physical shard edges can split documents. Length is not a quality label."
+  },
+  "quality_survey": {
+    "schema_version": 1,
+    "source": "taco_train",
+    "source_weight": 0.01038961038961039,
+    "split": "train",
+    "parameters": {
+      "draws": 128,
+      "context": 65536,
+      "probe_tokens": 2048,
+      "effective_probe_tokens": 2048,
+      "eos": 1
+    },
+    "sampling": "shuffled round-robin train shards; token-anchor document sampler; uniform window start",
+    "caveats": [
+      "Survey heuristics, not exhaustive corpus prevalence or a semantic quality judgment.",
+      "No blanket classification of code, books, or synthetic text; legitimate tables/repetition may flag.",
+      "A window flags if any bounded probe flags; compression alone never flags.",
+      "Weighted fractions use sampled target counts within this source, not source mixture weight.",
+      "Probe overlap is counted in probed_tokens; unique_probed_tokens removes overlap per window.",
+      "Excerpts are best-effort sanitized, not a general secret/PII detector; shard edges may be fragments."
+    ],
+    "sampled_windows": 128,
+    "sampled_tokens": 114792,
+    "distinct_spans": 127,
+    "probes": 136,
+    "probed_tokens": 120877,
+    "unique_probed_tokens": 114792,
+    "flagged_windows": 0,
+    "rules": {
+      "numeric_table_like": {
+        "flagged_windows": 0,
+        "flagged_sampled_target_tokens": 0,
+        "flagged_window_fraction": 0.0,
+        "sampled_target_weighted_flagged_window_fraction": 0.0
+      },
+      "heavily_repeated_lines": {
+        "flagged_windows": 0,
+        "flagged_sampled_target_tokens": 0,
+        "flagged_window_fraction": 0.0,
+        "sampled_target_weighted_flagged_window_fraction": 0.0
+      },
+      "heavily_repeated_chunks": {
+        "flagged_windows": 0,
+        "flagged_sampled_target_tokens": 0,
+        "flagged_window_fraction": 0.0,
+        "sampled_target_weighted_flagged_window_fraction": 0.0
+      },
+      "low_token_diversity_and_compression": {
+        "flagged_windows": 0,
+        "flagged_sampled_target_tokens": 0,
+        "flagged_window_fraction": 0.0,
+        "sampled_target_weighted_flagged_window_fraction": 0.0
+      }
+    },
+    "examples": []
+  }
+}

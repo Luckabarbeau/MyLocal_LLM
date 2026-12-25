@@ -1,0 +1,12 @@
+{
+  "source": "fineweb_edu",
+  "weight": 0.08195547711424622,
+  "sampled_windows": 1024,
+  "sampled_targets": 4272013,
+  "probes": 232,
+  "flagged_probes": 0,
+  "candidate_windows": 0,
+  "sampled_target_weight_in_candidate_windows": 0.0,
+  "mixture_weight_times_sample_fraction": 0.0,
+  "examples": []
+}

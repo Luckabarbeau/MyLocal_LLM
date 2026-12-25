@@ -1,0 +1,642 @@
+{
+  "exposure": {
+    "source": "long_pressbooks",
+    "weight": 0.010139635799916601,
+    "current_corpus_tokens": 130739504,
+    "historical_corpus_tokens": 130739504,
+    "recorded_supervised_tokens": 198276630,
+    "recorded_draws": 26951,
+    "current_corpus_equivalent_passes": 1.516577804976222,
+    "historical_corpus_equivalent_passes": 1.516577804976222,
+    "additional_passes_per_billion_mixture_targets": 0.07755602162844828
+  },
+  "length_inventory": {
+    "indexed_document_fragments": 1872,
+    "expected_targets_per_draw": 59575.27974034535,
+    "expected_supervised_share_by_span_length": {
+      "over_16k": 0.994023031213808,
+      "over_64k": 0.8789322733740236,
+      "over_256k": 0.35107749294511126,
+      "over_1m": 0.03231266946831635
+    },
+    "longest_fragments": [
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/long_pressbooks/train_shard_00000.bin",
+        "span_index": 1800,
+        "start": 119955687,
+        "end": 121433291,
+        "span_tokens": 1477604,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 8467,
+              "utf8_bytes": 8481,
+              "digit_ratio": 0.015298617240364814,
+              "numeric_items": 58,
+              "nonempty_lines": 24,
+              "repeated_line_fraction": 0.0,
+              "chunks": 132,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 506,
+              "token_diversity": 0.2470703125,
+              "dominant_token_fraction": 0.099609375,
+              "zlib_ratio": 0.3445348425893173
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 737777,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 6516,
+              "utf8_bytes": 6670,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 165,
+              "repeated_line_fraction": 0.001890359168241966,
+              "chunks": 101,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 754,
+              "token_diversity": 0.3681640625,
+              "dominant_token_fraction": 0.0810546875,
+              "zlib_ratio": 0.5011994002998501
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 1475555,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 8509,
+              "utf8_bytes": 8590,
+              "digit_ratio": 0.015792442188381276,
+              "numeric_items": 25,
+              "nonempty_lines": 49,
+              "repeated_line_fraction": 0.015138971023063276,
+              "chunks": 132,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 825,
+              "token_diversity": 0.40283203125,
+              "dominant_token_fraction": 0.037109375,
+              "zlib_ratio": 0.46169965075669384
+            },
+            "excerpt": null
+          }
+        ],
+        "flags": []
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/long_pressbooks/train_shard_00000.bin",
+        "span_index": 1657,
+        "start": 96842611,
+        "end": 98118210,
+        "span_tokens": 1275599,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 9139,
+              "utf8_bytes": 9152,
+              "digit_ratio": 0.01599271876218957,
+              "numeric_items": 9,
+              "nonempty_lines": 90,
+              "repeated_line_fraction": 0.0,
+              "chunks": 142,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 704,
+              "token_diversity": 0.34375,
+              "dominant_token_fraction": 0.05419921875,
+              "zlib_ratio": 0.40646853146853146
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 636775,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 8808,
+              "utf8_bytes": 8819,
+              "digit_ratio": 0.00392156862745098,
+              "numeric_items": 11,
+              "nonempty_lines": 15,
+              "repeated_line_fraction": 0.0,
+              "chunks": 137,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 626,
+              "token_diversity": 0.3056640625,
+              "dominant_token_fraction": 0.06884765625,
+              "zlib_ratio": 0.4164871300600975
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 1273550,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 9462,
+              "utf8_bytes": 9580,
+              "digit_ratio": 0.002878958568031043,
+              "numeric_items": 5,
+              "nonempty_lines": 20,
+              "repeated_line_fraction": 0.0,
+              "chunks": 147,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 874,
+              "token_diversity": 0.4267578125,
+              "dominant_token_fraction": 0.0390625,
+              "zlib_ratio": 0.44561586638830897
+            },
+            "excerpt": null
+          }
+        ],
+        "flags": []
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/long_pressbooks/train_shard_00000.bin",
+        "span_index": 1299,
+        "start": 35847169,
+        "end": 36934272,
+        "span_tokens": 1087103,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 6944,
+              "utf8_bytes": 6984,
+              "digit_ratio": 0.03649757240917462,
+              "numeric_items": 104,
+              "nonempty_lines": 76,
+              "repeated_line_fraction": 0.024894453341097685,
+              "chunks": 108,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 490,
+              "token_diversity": 0.2392578125,
+              "dominant_token_fraction": 0.03662109375,
+              "zlib_ratio": 0.3792955326460481
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 542527,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 6281,
+              "utf8_bytes": 6345,
+              "digit_ratio": 0.048395867319195214,
+              "numeric_items": 50,
+              "nonempty_lines": 80,
+              "repeated_line_fraction": 0.02837794259916156,
+              "chunks": 98,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 416,
+              "token_diversity": 0.203125,
+              "dominant_token_fraction": 0.0458984375,
+              "zlib_ratio": 0.33853427895981086
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 1085054,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 5757,
+              "utf8_bytes": 5819,
+              "digit_ratio": 0.06160572337042925,
+              "numeric_items": 144,
+              "nonempty_lines": 82,
+              "repeated_line_fraction": 0.028193832599118944,
+              "chunks": 89,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 450,
+              "token_diversity": 0.2197265625,
+              "dominant_token_fraction": 0.0400390625,
+              "zlib_ratio": 0.3801340436501117
+            },
+            "excerpt": null
+          }
+        ],
+        "flags": []
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/long_pressbooks/train_shard_00000.bin",
+        "span_index": 1322,
+        "start": 42358188,
+        "end": 43354330,
+        "span_tokens": 996142,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 10508,
+              "utf8_bytes": 10526,
+              "digit_ratio": 0.001249715973642354,
+              "numeric_items": 7,
+              "nonempty_lines": 24,
+              "repeated_line_fraction": 0.0,
+              "chunks": 164,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 764,
+              "token_diversity": 0.373046875,
+              "dominant_token_fraction": 0.05224609375,
+              "zlib_ratio": 0.4158274748242447
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 497046,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 9713,
+              "utf8_bytes": 9735,
+              "digit_ratio": 0.007135826771653544,
+              "numeric_items": 33,
+              "nonempty_lines": 66,
+              "repeated_line_fraction": 0.004665629860031105,
+              "chunks": 151,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 626,
+              "token_diversity": 0.3056640625,
+              "dominant_token_fraction": 0.0537109375,
+              "zlib_ratio": 0.3719568567026194
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 994093,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 9703,
+              "utf8_bytes": 9712,
+              "digit_ratio": 0.0044340436014287474,
+              "numeric_items": 13,
+              "nonempty_lines": 47,
+              "repeated_line_fraction": 0.0020714655618850335,
+              "chunks": 151,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 713,
+              "token_diversity": 0.34814453125,
+              "dominant_token_fraction": 0.03564453125,
+              "zlib_ratio": 0.414332784184514
+            },
+            "excerpt": null
+          }
+        ],
+        "flags": []
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/long_pressbooks/train_shard_00000.bin",
+        "span_index": 1673,
+        "start": 100436166,
+        "end": 101274266,
+        "span_tokens": 838100,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 8786,
+              "utf8_bytes": 8864,
+              "digit_ratio": 0.0179714091218516,
+              "numeric_items": 45,
+              "nonempty_lines": 47,
+              "repeated_line_fraction": 0.01922416752488843,
+              "chunks": 137,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 816,
+              "token_diversity": 0.3984375,
+              "dominant_token_fraction": 0.0419921875,
+              "zlib_ratio": 0.44889440433212996
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 418025,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 8079,
+              "utf8_bytes": 8149,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 19,
+              "repeated_line_fraction": 0.0,
+              "chunks": 126,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 609,
+              "token_diversity": 0.29736328125,
+              "dominant_token_fraction": 0.05419921875,
+              "zlib_ratio": 0.4399312799116456
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 836051,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 8717,
+              "utf8_bytes": 8750,
+              "digit_ratio": 0.0027975940691005734,
+              "numeric_items": 7,
+              "nonempty_lines": 40,
+              "repeated_line_fraction": 0.0,
+              "chunks": 136,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 894,
+              "token_diversity": 0.4365234375,
+              "dominant_token_fraction": 0.04541015625,
+              "zlib_ratio": 0.4690285714285714
+            },
+            "excerpt": null
+          }
+        ],
+        "flags": []
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/long_pressbooks/train_shard_00000.bin",
+        "span_index": 1816,
+        "start": 123481292,
+        "end": 124300719,
+        "span_tokens": 819427,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 9858,
+              "utf8_bytes": 9885,
+              "digit_ratio": 0.01052758954501452,
+              "numeric_items": 38,
+              "nonempty_lines": 23,
+              "repeated_line_fraction": 0.0,
+              "chunks": 154,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 736,
+              "token_diversity": 0.359375,
+              "dominant_token_fraction": 0.05419921875,
+              "zlib_ratio": 0.40971168437025796
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 408689,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 6904,
+              "utf8_bytes": 6931,
+              "digit_ratio": 0.017930327868852458,
+              "numeric_items": 52,
+              "nonempty_lines": 50,
+              "repeated_line_fraction": 0.00539830755763058,
+              "chunks": 107,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 485,
+              "token_diversity": 0.23681640625,
+              "dominant_token_fraction": 0.05224609375,
+              "zlib_ratio": 0.38378300389554176
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 817378,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 7169,
+              "utf8_bytes": 7213,
+              "digit_ratio": 0.05497115710892433,
+              "numeric_items": 53,
+              "nonempty_lines": 24,
+              "repeated_line_fraction": 0.0,
+              "chunks": 112,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 428,
+              "token_diversity": 0.208984375,
+              "dominant_token_fraction": 0.06689453125,
+              "zlib_ratio": 0.35616248440316095
+            },
+            "excerpt": null
+          }
+        ],
+        "flags": []
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/long_pressbooks/train_shard_00000.bin",
+        "span_index": 1324,
+        "start": 43457038,
+        "end": 44139600,
+        "span_tokens": 682562,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 9893,
+              "utf8_bytes": 9935,
+              "digit_ratio": 0.002916514764855997,
+              "numeric_items": 9,
+              "nonempty_lines": 51,
+              "repeated_line_fraction": 0.0019305019305019305,
+              "chunks": 154,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 708,
+              "token_diversity": 0.345703125,
+              "dominant_token_fraction": 0.05126953125,
+              "zlib_ratio": 0.40996477101157525
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 340256,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 7933,
+              "utf8_bytes": 8241,
+              "digit_ratio": 0.0010871253300201895,
+              "numeric_items": 2,
+              "nonempty_lines": 62,
+              "repeated_line_fraction": 0.0,
+              "chunks": 123,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 705,
+              "token_diversity": 0.34423828125,
+              "dominant_token_fraction": 0.04296875,
+              "zlib_ratio": 0.45115883994660844
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 680513,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 8757,
+              "utf8_bytes": 8869,
+              "digit_ratio": 0.014500683994528044,
+              "numeric_items": 23,
+              "nonempty_lines": 46,
+              "repeated_line_fraction": 0.0,
+              "chunks": 136,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 890,
+              "token_diversity": 0.4345703125,
+              "dominant_token_fraction": 0.04248046875,
+              "zlib_ratio": 0.47074078250084567
+            },
+            "excerpt": null
+          }
+        ],
+        "flags": []
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/long_pressbooks/train_shard_00000.bin",
+        "span_index": 1653,
+        "start": 95902650,
+        "end": 96524714,
+        "span_tokens": 622064,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 10416,
+              "utf8_bytes": 10454,
+              "digit_ratio": 0.008338967771016453,
+              "numeric_items": 11,
+              "nonempty_lines": 39,
+              "repeated_line_fraction": 0.0,
+              "chunks": 162,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 682,
+              "token_diversity": 0.3330078125,
+              "dominant_token_fraction": 0.0595703125,
+              "zlib_ratio": 0.3578534532236465
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 310007,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 8840,
+              "utf8_bytes": 8877,
+              "digit_ratio": 0.019713021322247552,
+              "numeric_items": 27,
+              "nonempty_lines": 35,
+              "repeated_line_fraction": 0.0,
+              "chunks": 138,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 631,
+              "token_diversity": 0.30810546875,
+              "dominant_token_fraction": 0.04052734375,
+              "zlib_ratio": 0.3652134730201645
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 620015,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 9255,
+              "utf8_bytes": 9309,
+              "digit_ratio": 0.019416193369436004,
+              "numeric_items": 49,
+              "nonempty_lines": 80,
+              "repeated_line_fraction": 0.269247546346783,
+              "chunks": 144,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 453,
+              "token_diversity": 0.22119140625,
+              "dominant_token_fraction": 0.052734375,
+              "zlib_ratio": 0.25996347620582233
+            },
+            "excerpt": null
+          }
+        ],
+        "flags": []
+      }
+    ],
+    "caveat": "Physical shard edges can split documents. Length is not a quality label."
+  },
+  "quality_survey": {
+    "schema_version": 1,
+    "source": "long_pressbooks",
+    "source_weight": 0.010139635799916601,
+    "split": "train",
+    "parameters": {
+      "draws": 128,
+      "context": 65536,
+      "probe_tokens": 2048,
+      "effective_probe_tokens": 2048,
+      "eos": 1
+    },
+    "sampling": "shuffled round-robin train shards; token-anchor document sampler; uniform window start",
+    "caveats": [
+      "Survey heuristics, not exhaustive corpus prevalence or a semantic quality judgment.",
+      "No blanket classification of code, books, or synthetic text; legitimate tables/repetition may flag.",
+      "A window flags if any bounded probe flags; compression alone never flags.",
+      "Weighted fractions use sampled target counts within this source, not source mixture weight.",
+      "Probe overlap is counted in probed_tokens; unique_probed_tokens removes overlap per window.",
+      "Excerpts are best-effort sanitized, not a general secret/PII detector; shard edges may be fragments."
+    ],
+    "sampled_windows": 128,
+    "sampled_tokens": 7600495,
+    "distinct_spans": 108,
+    "probes": 382,
+    "probed_tokens": 781029,
+    "unique_probed_tokens": 779275,
+    "flagged_windows": 0,
+    "rules": {
+      "numeric_table_like": {
+        "flagged_windows": 0,
+        "flagged_sampled_target_tokens": 0,
+        "flagged_window_fraction": 0.0,
+        "sampled_target_weighted_flagged_window_fraction": 0.0
+      },
+      "heavily_repeated_lines": {
+        "flagged_windows": 0,
+        "flagged_sampled_target_tokens": 0,
+        "flagged_window_fraction": 0.0,
+        "sampled_target_weighted_flagged_window_fraction": 0.0
+      },
+      "heavily_repeated_chunks": {
+        "flagged_windows": 0,
+        "flagged_sampled_target_tokens": 0,
+        "flagged_window_fraction": 0.0,
+        "sampled_target_weighted_flagged_window_fraction": 0.0
+      },
+      "low_token_diversity_and_compression": {
+        "flagged_windows": 0,
+        "flagged_sampled_target_tokens": 0,
+        "flagged_window_fraction": 0.0,
+        "sampled_target_weighted_flagged_window_fraction": 0.0
+      }
+    },
+    "examples": []
+  }
+}

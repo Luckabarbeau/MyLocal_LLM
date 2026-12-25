@@ -1,0 +1,693 @@
+{
+  "exposure": {
+    "source": "opencoder_snippets",
+    "weight": 0.01038961038961039,
+    "current_corpus_tokens": 1302649038,
+    "historical_corpus_tokens": 1302649038,
+    "recorded_supervised_tokens": 202131798,
+    "recorded_draws": 418266,
+    "current_corpus_equivalent_passes": 0.15516980560653512,
+    "historical_corpus_equivalent_passes": 0.15516980560653512,
+    "additional_passes_per_billion_mixture_targets": 0.00797575562298952
+  },
+  "length_inventory": {
+    "indexed_document_fragments": 3049373,
+    "expected_targets_per_draw": 486.70683483380265,
+    "expected_supervised_share_by_span_length": {
+      "over_16k": 0.00853101185321973,
+      "over_64k": 0.0,
+      "over_256k": 0.0,
+      "over_1m": 0.0
+    },
+    "longest_fragments": [
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/opencoder_snippets/train_shard_00002.bin",
+        "span_index": 1812,
+        "start": 791277,
+        "end": 818418,
+        "span_tokens": 27141,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [
+              "heavily_repeated_lines"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 7073,
+              "utf8_bytes": 7073,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 262,
+              "repeated_line_fraction": 0.9540516735173223,
+              "chunks": 110,
+              "repeated_chunk_fraction": 0.03636363636363636,
+              "unique_tokens": 30,
+              "token_diversity": 0.0146484375,
+              "dominant_token_fraction": 0.171875,
+              "zlib_ratio": 0.03336632263537396
+            },
+            "excerpt": "using System; using System.Collections.Generic; using System.Linq; using System.Numerics; using System.Diagnostics; using System.Text; using System.Security.Cry"
+          },
+          {
+            "offset_in_fragment": 12546,
+            "flags": [
+              "heavily_repeated_lines"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 7120,
+              "utf8_bytes": 7120,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 261,
+              "repeated_line_fraction": 0.9762390670553935,
+              "chunks": 111,
+              "repeated_chunk_fraction": 0.036036036036036036,
+              "unique_tokens": 18,
+              "token_diversity": 0.0087890625,
+              "dominant_token_fraction": 0.17431640625,
+              "zlib_ratio": 0.019803370786516852
+            },
+            "excerpt": "Cryptography; using System.Text; using System.Diagnostics; using System.Security.Cryptography; using System.Text; using System.Collections.Generic; using System"
+          },
+          {
+            "offset_in_fragment": 25092,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 7210,
+              "utf8_bytes": 7210,
+              "digit_ratio": 0.001623640201331385,
+              "numeric_items": 10,
+              "nonempty_lines": 234,
+              "repeated_line_fraction": 0.733630494927759,
+              "chunks": 105,
+              "repeated_chunk_fraction": 0.02857142857142857,
+              "unique_tokens": 161,
+              "token_diversity": 0.07861328125,
+              "dominant_token_fraction": 0.134765625,
+              "zlib_ratio": 0.10638002773925104
+            },
+            "excerpt": null
+          }
+        ],
+        "flags": [
+          "heavily_repeated_lines"
+        ]
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/opencoder_snippets/train_shard_00003.bin",
+        "span_index": 216182,
+        "start": 91874764,
+        "end": 91900331,
+        "span_tokens": 25567,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [
+              "heavily_repeated_lines"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 7115,
+              "utf8_bytes": 7115,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 270,
+              "repeated_line_fraction": 0.9716622845457201,
+              "chunks": 111,
+              "repeated_chunk_fraction": 0.26126126126126126,
+              "unique_tokens": 21,
+              "token_diversity": 0.01025390625,
+              "dominant_token_fraction": 0.16943359375,
+              "zlib_ratio": 0.0247364722417428
+            },
+            "excerpt": "using System.Security.Cryptography; using System.Text; using System.Diagnostics; using System.Numerics; using System; using System.Collections.Generic; using Sy"
+          },
+          {
+            "offset_in_fragment": 11759,
+            "flags": [
+              "heavily_repeated_lines"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 7214,
+              "utf8_bytes": 7214,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 268,
+              "repeated_line_fraction": 0.9880523967180078,
+              "chunks": 112,
+              "repeated_chunk_fraction": 0.2767857142857143,
+              "unique_tokens": 12,
+              "token_diversity": 0.005859375,
+              "dominant_token_fraction": 0.173828125,
+              "zlib_ratio": 0.015109509287496534
+            },
+            "excerpt": "using System.Diagnostics; using System.Security.Cryptography; using System.Text; using System.Diagnostics; using System.Security.Cryptography; using System.Text"
+          },
+          {
+            "offset_in_fragment": 23518,
+            "flags": [
+              "heavily_repeated_lines"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 7210,
+              "utf8_bytes": 7210,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 267,
+              "repeated_line_fraction": 0.9887640449438202,
+              "chunks": 112,
+              "repeated_chunk_fraction": 0.2767857142857143,
+              "unique_tokens": 12,
+              "token_diversity": 0.005859375,
+              "dominant_token_fraction": 0.173828125,
+              "zlib_ratio": 0.015117891816920944
+            },
+            "excerpt": "using System.Security.Cryptography; using System.Text; using System.Diagnostics; using System.Security.Cryptography; using System.Text; using System.Diagnostics"
+          }
+        ],
+        "flags": [
+          "heavily_repeated_lines"
+        ]
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/opencoder_snippets/train_shard_00001.bin",
+        "span_index": 278647,
+        "start": 119468092,
+        "end": 119492005,
+        "span_tokens": 23913,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [
+              "heavily_repeated_lines"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 6816,
+              "utf8_bytes": 6816,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 264,
+              "repeated_line_fraction": 0.9729894704715397,
+              "chunks": 106,
+              "repeated_chunk_fraction": 0.18867924528301888,
+              "unique_tokens": 21,
+              "token_diversity": 0.01025390625,
+              "dominant_token_fraction": 0.1650390625,
+              "zlib_ratio": 0.029342723004694836
+            },
+            "excerpt": "using System.Security.Cryptography; using System.Text; using System.Numerics; using System.Diagnostics; using System.Linq; using System.Collections.Generic; usi"
+          },
+          {
+            "offset_in_fragment": 10932,
+            "flags": [
+              "heavily_repeated_lines"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 6821,
+              "utf8_bytes": 6821,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 263,
+              "repeated_line_fraction": 0.9722518676627535,
+              "chunks": 106,
+              "repeated_chunk_fraction": 0.2641509433962264,
+              "unique_tokens": 21,
+              "token_diversity": 0.01025390625,
+              "dominant_token_fraction": 0.166015625,
+              "zlib_ratio": 0.02726872892537751
+            },
+            "excerpt": "Linq; using System.Diagnostics; using System.Security.Cryptography; using System.Text; using System.Numerics; using System.Linq; using System.Collections.Generi"
+          },
+          {
+            "offset_in_fragment": 21864,
+            "flags": [
+              "heavily_repeated_lines"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 6949,
+              "utf8_bytes": 6949,
+              "digit_ratio": 0.008779480117059734,
+              "numeric_items": 35,
+              "nonempty_lines": 243,
+              "repeated_line_fraction": 0.7586485612673779,
+              "chunks": 100,
+              "repeated_chunk_fraction": 0.17,
+              "unique_tokens": 163,
+              "token_diversity": 0.07958984375,
+              "dominant_token_fraction": 0.1298828125,
+              "zlib_ratio": 0.11354151676500215
+            },
+            "excerpt": "Security.Cryptography; using System.Text; using System.Linq; using System.Diagnostics; using System.Security.Cryptography; using System.Text; using System.Numer"
+          }
+        ],
+        "flags": [
+          "heavily_repeated_lines"
+        ]
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/opencoder_snippets/train_shard_00004.bin",
+        "span_index": 180777,
+        "start": 77686188,
+        "end": 77708330,
+        "span_tokens": 22142,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 6236,
+              "utf8_bytes": 6236,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 85,
+              "repeated_line_fraction": 0.0,
+              "chunks": 97,
+              "repeated_chunk_fraction": 0.061855670103092786,
+              "unique_tokens": 49,
+              "token_diversity": 0.02392578125,
+              "dominant_token_fraction": 0.15771484375,
+              "zlib_ratio": 0.07119948685054522
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 10046,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 5861,
+              "utf8_bytes": 5861,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 23,
+              "repeated_line_fraction": 0.0,
+              "chunks": 91,
+              "repeated_chunk_fraction": 0.45054945054945056,
+              "unique_tokens": 26,
+              "token_diversity": 0.0126953125,
+              "dominant_token_fraction": 0.169921875,
+              "zlib_ratio": 0.029005289199795257
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 20093,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 6074,
+              "utf8_bytes": 6074,
+              "digit_ratio": 0.0003439972480220158,
+              "numeric_items": 2,
+              "nonempty_lines": 36,
+              "repeated_line_fraction": 0.0,
+              "chunks": 93,
+              "repeated_chunk_fraction": 0.4838709677419355,
+              "unique_tokens": 129,
+              "token_diversity": 0.06298828125,
+              "dominant_token_fraction": 0.158203125,
+              "zlib_ratio": 0.08742179782680276
+            },
+            "excerpt": null
+          }
+        ],
+        "flags": []
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/opencoder_snippets/train_shard_00009.bin",
+        "span_index": 129079,
+        "start": 54563852,
+        "end": 54585514,
+        "span_tokens": 21662,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [
+              "heavily_repeated_lines"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 6978,
+              "utf8_bytes": 6978,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 262,
+              "repeated_line_fraction": 0.9737978264106,
+              "chunks": 109,
+              "repeated_chunk_fraction": 0.06422018348623854,
+              "unique_tokens": 21,
+              "token_diversity": 0.01025390625,
+              "dominant_token_fraction": 0.17236328125,
+              "zlib_ratio": 0.02808827744339352
+            },
+            "excerpt": "using System; using System.Collections.Generic; using System.Linq; using System.Diagnostics; using System.Numerics; using System.Security.Cryptography; using Sy"
+          },
+          {
+            "offset_in_fragment": 9806,
+            "flags": [
+              "heavily_repeated_lines"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 6969,
+              "utf8_bytes": 6969,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 263,
+              "repeated_line_fraction": 0.971969584016699,
+              "chunks": 108,
+              "repeated_chunk_fraction": 0.009259259259259259,
+              "unique_tokens": 21,
+              "token_diversity": 0.01025390625,
+              "dominant_token_fraction": 0.171875,
+              "zlib_ratio": 0.027120103314679293
+            },
+            "excerpt": "ryptography; using System.Text; using System.Collections.Generic; using System.Security.Cryptography; using System.Text; using System.Diagnostics; using System."
+          },
+          {
+            "offset_in_fragment": 19613,
+            "flags": [
+              "heavily_repeated_lines"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 7269,
+              "utf8_bytes": 7269,
+              "digit_ratio": 0.0038192234245703373,
+              "numeric_items": 24,
+              "nonempty_lines": 242,
+              "repeated_line_fraction": 0.7609216038300419,
+              "chunks": 108,
+              "repeated_chunk_fraction": 0.018518518518518517,
+              "unique_tokens": 184,
+              "token_diversity": 0.08984375,
+              "dominant_token_fraction": 0.14111328125,
+              "zlib_ratio": 0.11569679460723621
+            },
+            "excerpt": "using System.Numerics; using System.Security.Cryptography; using System.Text; using System.Diagnostics; using System.Security.Cryptography; using System.Text; u"
+          }
+        ],
+        "flags": [
+          "heavily_repeated_lines"
+        ]
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/opencoder_snippets/train_shard_00004.bin",
+        "span_index": 118315,
+        "start": 50801996,
+        "end": 50820845,
+        "span_tokens": 18849,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [
+              "heavily_repeated_lines"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 6486,
+              "utf8_bytes": 6486,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 247,
+              "repeated_line_fraction": 0.9737137361756691,
+              "chunks": 101,
+              "repeated_chunk_fraction": 0.1782178217821782,
+              "unique_tokens": 21,
+              "token_diversity": 0.01025390625,
+              "dominant_token_fraction": 0.15966796875,
+              "zlib_ratio": 0.022664199814986123
+            },
+            "excerpt": "using System.Security.Cryptography; using System.Text; using System.Numerics; using System.Diagnostics; using System.Linq; using System.Collections.Generic; usi"
+          },
+          {
+            "offset_in_fragment": 8400,
+            "flags": [
+              "heavily_repeated_lines"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 6466,
+              "utf8_bytes": 6466,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 246,
+              "repeated_line_fraction": 0.9856913183279743,
+              "chunks": 101,
+              "repeated_chunk_fraction": 0.21782178217821782,
+              "unique_tokens": 14,
+              "token_diversity": 0.0068359375,
+              "dominant_token_fraction": 0.16015625,
+              "zlib_ratio": 0.015774822146613052
+            },
+            "excerpt": ".Diagnostics; using System.Collections.Generic; using System.Linq; using System.Diagnostics; using System.Collections.Generic; using System.Linq; using System.D"
+          },
+          {
+            "offset_in_fragment": 16800,
+            "flags": [
+              "heavily_repeated_lines"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 6466,
+              "utf8_bytes": 6466,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 246,
+              "repeated_line_fraction": 0.9856913183279743,
+              "chunks": 101,
+              "repeated_chunk_fraction": 0.21782178217821782,
+              "unique_tokens": 14,
+              "token_diversity": 0.0068359375,
+              "dominant_token_fraction": 0.16015625,
+              "zlib_ratio": 0.015774822146613052
+            },
+            "excerpt": ".Diagnostics; using System.Collections.Generic; using System.Linq; using System.Diagnostics; using System.Collections.Generic; using System.Linq; using System.D"
+          }
+        ],
+        "flags": [
+          "heavily_repeated_lines"
+        ]
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/opencoder_snippets/train_shard_00004.bin",
+        "span_index": 263529,
+        "start": 113555165,
+        "end": 113573786,
+        "span_tokens": 18621,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 5342,
+              "utf8_bytes": 5342,
+              "digit_ratio": 0.004555357496533967,
+              "numeric_items": 0,
+              "nonempty_lines": 147,
+              "repeated_line_fraction": 0.5839107005388761,
+              "chunks": 83,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 95,
+              "token_diversity": 0.04638671875,
+              "dominant_token_fraction": 0.24609375,
+              "zlib_ratio": 0.09752901535005616
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 8286,
+            "flags": [
+              "heavily_repeated_lines"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 5204,
+              "utf8_bytes": 5204,
+              "digit_ratio": 0.005472233481961897,
+              "numeric_items": 0,
+              "nonempty_lines": 136,
+              "repeated_line_fraction": 0.9560071019925035,
+              "chunks": 81,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 21,
+              "token_diversity": 0.01025390625,
+              "dominant_token_fraction": 0.26318359375,
+              "zlib_ratio": 0.02382782475019216
+            },
+            "excerpt": ".DeclarationHandler; import org.xml.sax.ext.DTDHandler; import org.xml.sax.ext.DeclHandler; import org.xml.sax.ext.LexicalHandler; import org.xml.sax.ext.[redac"
+          },
+          {
+            "offset_in_fragment": 16572,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 6123,
+              "utf8_bytes": 6123,
+              "digit_ratio": 0.010602120424084817,
+              "numeric_items": 8,
+              "nonempty_lines": 146,
+              "repeated_line_fraction": 0.6348439821693908,
+              "chunks": 86,
+              "repeated_chunk_fraction": 0.0,
+              "unique_tokens": 195,
+              "token_diversity": 0.09521484375,
+              "dominant_token_fraction": 0.19482421875,
+              "zlib_ratio": 0.1499265066144047
+            },
+            "excerpt": null
+          }
+        ],
+        "flags": [
+          "heavily_repeated_lines"
+        ]
+      },
+      {
+        "shard": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/opencoder_snippets/train_shard_00009.bin",
+        "span_index": 47789,
+        "start": 20071999,
+        "end": 20090403,
+        "span_tokens": 18404,
+        "probes": [
+          {
+            "offset_in_fragment": 0,
+            "flags": [],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 6316,
+              "utf8_bytes": 6316,
+              "digit_ratio": 0.007478810038225029,
+              "numeric_items": 0,
+              "nonempty_lines": 150,
+              "repeated_line_fraction": 0.35057564455975354,
+              "chunks": 98,
+              "repeated_chunk_fraction": 0.061224489795918366,
+              "unique_tokens": 121,
+              "token_diversity": 0.05908203125,
+              "dominant_token_fraction": 0.26708984375,
+              "zlib_ratio": 0.10718809373020899
+            },
+            "excerpt": null
+          },
+          {
+            "offset_in_fragment": 8177,
+            "flags": [
+              "heavily_repeated_lines",
+              "low_token_diversity_and_compression"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 6912,
+              "utf8_bytes": 6912,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 129,
+              "repeated_line_fraction": 0.9761202830188679,
+              "chunks": 108,
+              "repeated_chunk_fraction": 0.75,
+              "unique_tokens": 16,
+              "token_diversity": 0.0078125,
+              "dominant_token_fraction": 0.25,
+              "zlib_ratio": 0.016493055555555556
+            },
+            "excerpt": "; import com.google.common.collect.AbstractIterator; import com.google.common.collect.AbstractSequentialList; import com.google.common.collect.AbstractIterator;"
+          },
+          {
+            "offset_in_fragment": 16355,
+            "flags": [
+              "heavily_repeated_lines",
+              "low_token_diversity_and_compression"
+            ],
+            "metrics": {
+              "tokens": 2048,
+              "text_chars": 6912,
+              "utf8_bytes": 6912,
+              "digit_ratio": 0.0,
+              "numeric_items": 0,
+              "nonempty_lines": 128,
+              "repeated_line_fraction": 0.984375,
+              "chunks": 107,
+              "repeated_chunk_fraction": 0.7476635514018691,
+              "unique_tokens": 16,
+              "token_diversity": 0.0078125,
+              "dominant_token_fraction": 0.25,
+              "zlib_ratio": 0.016493055555555556
+            },
+            "excerpt": "import com.google.common.collect.AbstractSequentialList; import com.google.common.collect.AbstractIterator; import com.google.common.collect.AbstractSequentialL"
+          }
+        ],
+        "flags": [
+          "heavily_repeated_lines",
+          "low_token_diversity_and_compression"
+        ]
+      }
+    ],
+    "caveat": "Physical shard edges can split documents. Length is not a quality label."
+  },
+  "quality_survey": {
+    "schema_version": 1,
+    "source": "opencoder_snippets",
+    "source_weight": 0.01038961038961039,
+    "split": "train",
+    "parameters": {
+      "draws": 128,
+      "context": 65536,
+      "probe_tokens": 2048,
+      "effective_probe_tokens": 2048,
+      "eos": 1
+    },
+    "sampling": "shuffled round-robin train shards; token-anchor document sampler; uniform window start",
+    "caveats": [
+      "Survey heuristics, not exhaustive corpus prevalence or a semantic quality judgment.",
+      "No blanket classification of code, books, or synthetic text; legitimate tables/repetition may flag.",
+      "A window flags if any bounded probe flags; compression alone never flags.",
+      "Weighted fractions use sampled target counts within this source, not source mixture weight.",
+      "Probe overlap is counted in probed_tokens; unique_probed_tokens removes overlap per window.",
+      "Excerpts are best-effort sanitized, not a general secret/PII detector; shard edges may be fragments."
+    ],
+    "sampled_windows": 128,
+    "sampled_tokens": 60998,
+    "distinct_spans": 128,
+    "probes": 128,
+    "probed_tokens": 60998,
+    "unique_probed_tokens": 60998,
+    "flagged_windows": 0,
+    "rules": {
+      "numeric_table_like": {
+        "flagged_windows": 0,
+        "flagged_sampled_target_tokens": 0,
+        "flagged_window_fraction": 0.0,
+        "sampled_target_weighted_flagged_window_fraction": 0.0
+      },
+      "heavily_repeated_lines": {
+        "flagged_windows": 0,
+        "flagged_sampled_target_tokens": 0,
+        "flagged_window_fraction": 0.0,
+        "sampled_target_weighted_flagged_window_fraction": 0.0
+      },
+      "heavily_repeated_chunks": {
+        "flagged_windows": 0,
+        "flagged_sampled_target_tokens": 0,
+        "flagged_window_fraction": 0.0,
+        "sampled_target_weighted_flagged_window_fraction": 0.0
+      },
+      "low_token_diversity_and_compression": {
+        "flagged_windows": 0,
+        "flagged_sampled_target_tokens": 0,
+        "flagged_window_fraction": 0.0,
+        "sampled_target_weighted_flagged_window_fraction": 0.0
+      }
+    },
+    "examples": []
+  }
+}

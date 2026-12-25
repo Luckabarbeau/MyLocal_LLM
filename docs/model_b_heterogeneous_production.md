@@ -292,8 +292,13 @@ only completed groups contribute gradients and counters.
 Checkpoints store pending shard offsets in `heterogeneous_state.peer_pending_draws`,
 not token arrays or GPU activations. Resume with the matching local dataset and
 pool configuration. Switching to the fixed-window peer while draws are pending
-is rejected rather than silently dropping them. Rejected-step replay restores
-both the sampler and its pending queue. Inspect `peer_carried_in`,
+is rejected rather than silently dropping them. A mixture change with pending
+draws requires `--allow-nonexact-resume`: still-active source/shard paths retain
+their saved windows (with shard indexes remapped if needed); removed or disabled
+sources and removed shards are discarded with a warning and a checkpointed
+`pending_peer_draws_mixture_transition` history entry. RNG state and historical
+counters are retained. This does not bypass pool-size or context safety checks.
+Rejected-step replay restores both the sampler and its pending queue. Inspect `peer_carried_in`,
 `peer_new_draws`, `peer_refills`, `peer_pending`, and `peer_drain_s` in the
 `HETEROGENEOUS` log line.
 

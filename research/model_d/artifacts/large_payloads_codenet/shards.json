@@ -1,0 +1,2298 @@
+[
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00000.bin",
+    "indexed_fragments": 83841,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 9080.809120684862,
+    "inventory": {
+      "16384": {
+        "records": 175,
+        "corpus_tokens": 16488461,
+        "expected_share": 0.009206843222024488
+      },
+      "32768": {
+        "records": 94,
+        "corpus_tokens": 14736180,
+        "expected_share": 0.008848423141303092
+      },
+      "65536": {
+        "records": 77,
+        "corpus_tokens": 14009045,
+        "expected_share": 0.00855181694309278
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1433600,
+    "flagged_probe_tokens": 364544
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00001.bin",
+    "indexed_fragments": 77238,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 17682.49090990424,
+    "inventory": {
+      "16384": {
+        "records": 286,
+        "corpus_tokens": 34461154,
+        "expected_share": 0.020299920635071765
+      },
+      "32768": {
+        "records": 246,
+        "corpus_tokens": 33622936,
+        "expected_share": 0.020133072446820194
+      },
+      "65536": {
+        "records": 185,
+        "corpus_tokens": 30558826,
+        "expected_share": 0.018654625347254157
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 2342912,
+    "flagged_probe_tokens": 1159168
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00002.bin",
+    "indexed_fragments": 82748,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 8563.646990805864,
+    "inventory": {
+      "16384": {
+        "records": 144,
+        "corpus_tokens": 14745765,
+        "expected_share": 0.008444037451915447
+      },
+      "32768": {
+        "records": 97,
+        "corpus_tokens": 13727803,
+        "expected_share": 0.008231680195605906
+      },
+      "65536": {
+        "records": 79,
+        "corpus_tokens": 12907348,
+        "expected_share": 0.00787928636939882
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1179648,
+    "flagged_probe_tokens": 399360
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00003.bin",
+    "indexed_fragments": 88109,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 9142.897205933928,
+    "inventory": {
+      "16384": {
+        "records": 124,
+        "corpus_tokens": 16242801,
+        "expected_share": 0.00951736417972708
+      },
+      "32768": {
+        "records": 92,
+        "corpus_tokens": 15522820,
+        "expected_share": 0.009362263304971608
+      },
+      "65536": {
+        "records": 79,
+        "corpus_tokens": 14961986,
+        "expected_share": 0.009133539465189593
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1015808,
+    "flagged_probe_tokens": 393216
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00004.bin",
+    "indexed_fragments": 94557,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 7643.5449540019035,
+    "inventory": {
+      "16384": {
+        "records": 113,
+        "corpus_tokens": 12742289,
+        "expected_share": 0.007410058905773903
+      },
+      "32768": {
+        "records": 78,
+        "corpus_tokens": 12004094,
+        "expected_share": 0.007260620298022156
+      },
+      "65536": {
+        "records": 70,
+        "corpus_tokens": 11642818,
+        "expected_share": 0.0071073544440570765
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 925696,
+    "flagged_probe_tokens": 364544
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00005.bin",
+    "indexed_fragments": 86238,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 9089.895601958036,
+    "inventory": {
+      "16384": {
+        "records": 164,
+        "corpus_tokens": 16194818,
+        "expected_share": 0.009279468323264822
+      },
+      "32768": {
+        "records": 116,
+        "corpus_tokens": 15201648,
+        "expected_share": 0.009082790915671117
+      },
+      "65536": {
+        "records": 92,
+        "corpus_tokens": 14139304,
+        "expected_share": 0.008631333507083424
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1343488,
+    "flagged_probe_tokens": 344064
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00006.bin",
+    "indexed_fragments": 86114,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 10987.878906741738,
+    "inventory": {
+      "16384": {
+        "records": 163,
+        "corpus_tokens": 19793453,
+        "expected_share": 0.011598870342881297
+      },
+      "32768": {
+        "records": 127,
+        "corpus_tokens": 18935337,
+        "expected_share": 0.011402900478631968
+      },
+      "65536": {
+        "records": 107,
+        "corpus_tokens": 18024874,
+        "expected_share": 0.011003278444056144
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1335296,
+    "flagged_probe_tokens": 503808
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00007.bin",
+    "indexed_fragments": 87846,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 10288.691617667675,
+    "inventory": {
+      "16384": {
+        "records": 164,
+        "corpus_tokens": 18618869,
+        "expected_share": 0.010777852726187212
+      },
+      "32768": {
+        "records": 111,
+        "corpus_tokens": 17466231,
+        "expected_share": 0.010534884381161666
+      },
+      "65536": {
+        "records": 95,
+        "corpus_tokens": 16721087,
+        "expected_share": 0.010207382095890791
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1343488,
+    "flagged_probe_tokens": 444416
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00008.bin",
+    "indexed_fragments": 92975,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 10245.113994345069,
+    "inventory": {
+      "16384": {
+        "records": 141,
+        "corpus_tokens": 18618667,
+        "expected_share": 0.010943330826412063
+      },
+      "32768": {
+        "records": 106,
+        "corpus_tokens": 17834076,
+        "expected_share": 0.010773550212003637
+      },
+      "65536": {
+        "records": 91,
+        "corpus_tokens": 17156536,
+        "expected_share": 0.0104732017956671
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1155072,
+    "flagged_probe_tokens": 452608
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00009.bin",
+    "indexed_fragments": 93813,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 9453.782760575414,
+    "inventory": {
+      "16384": {
+        "records": 153,
+        "corpus_tokens": 16851437,
+        "expected_share": 0.009750971576301701
+      },
+      "32768": {
+        "records": 115,
+        "corpus_tokens": 16042547,
+        "expected_share": 0.00958679206811041
+      },
+      "65536": {
+        "records": 80,
+        "corpus_tokens": 14243229,
+        "expected_share": 0.008694774489378143
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1253376,
+    "flagged_probe_tokens": 368640
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00010.bin",
+    "indexed_fragments": 96795,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 7881.5280375778675,
+    "inventory": {
+      "16384": {
+        "records": 154,
+        "corpus_tokens": 14065162,
+        "expected_share": 0.007828077464054752
+      },
+      "32768": {
+        "records": 92,
+        "corpus_tokens": 12656199,
+        "expected_share": 0.007519788206330816
+      },
+      "65536": {
+        "records": 68,
+        "corpus_tokens": 11625449,
+        "expected_share": 0.0070967515436820275
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1261568,
+    "flagged_probe_tokens": 307200
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00011.bin",
+    "indexed_fragments": 82139,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 9708.275237247348,
+    "inventory": {
+      "16384": {
+        "records": 127,
+        "corpus_tokens": 16915529,
+        "expected_share": 0.009951660158643731
+      },
+      "32768": {
+        "records": 98,
+        "corpus_tokens": 16241208,
+        "expected_share": 0.009800713611190096
+      },
+      "65536": {
+        "records": 82,
+        "corpus_tokens": 15472326,
+        "expected_share": 0.009445076351446863
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1040384,
+    "flagged_probe_tokens": 360448
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00012.bin",
+    "indexed_fragments": 88883,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 9192.098049268126,
+    "inventory": {
+      "16384": {
+        "records": 148,
+        "corpus_tokens": 16238987,
+        "expected_share": 0.009374839337189992
+      },
+      "32768": {
+        "records": 102,
+        "corpus_tokens": 15215653,
+        "expected_share": 0.009155100800190299
+      },
+      "65536": {
+        "records": 86,
+        "corpus_tokens": 14525751,
+        "expected_share": 0.008867239951970092
+      }
+    },
+    "one_probe_records": 1,
+    "probed_tokens": 1212416,
+    "flagged_probe_tokens": 382976
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00013.bin",
+    "indexed_fragments": 83850,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 12655.19941817224,
+    "inventory": {
+      "16384": {
+        "records": 174,
+        "corpus_tokens": 23481888,
+        "expected_share": 0.013887686489425673
+      },
+      "32768": {
+        "records": 140,
+        "corpus_tokens": 22705815,
+        "expected_share": 0.013715535869103016
+      },
+      "65536": {
+        "records": 120,
+        "corpus_tokens": 21744759,
+        "expected_share": 0.01327408102691291
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1425408,
+    "flagged_probe_tokens": 612352
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00014.bin",
+    "indexed_fragments": 94527,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 9014.108238190413,
+    "inventory": {
+      "16384": {
+        "records": 130,
+        "corpus_tokens": 15749301,
+        "expected_share": 0.009229643679285571
+      },
+      "32768": {
+        "records": 94,
+        "corpus_tokens": 14894355,
+        "expected_share": 0.009029744715309826
+      },
+      "65536": {
+        "records": 86,
+        "corpus_tokens": 14527642,
+        "expected_share": 0.008868394312302248
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1064960,
+    "flagged_probe_tokens": 438272
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00015.bin",
+    "indexed_fragments": 85897,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 10133.204743087292,
+    "inventory": {
+      "16384": {
+        "records": 213,
+        "corpus_tokens": 18838041,
+        "expected_share": 0.010520600659295765
+      },
+      "32768": {
+        "records": 124,
+        "corpus_tokens": 16824075,
+        "expected_share": 0.010086490428340282
+      },
+      "65536": {
+        "records": 102,
+        "corpus_tokens": 15856171,
+        "expected_share": 0.009679394406283681
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1744896,
+    "flagged_probe_tokens": 380928
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00016.bin",
+    "indexed_fragments": 88187,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 7784.37645290792,
+    "inventory": {
+      "16384": {
+        "records": 158,
+        "corpus_tokens": 13477792,
+        "expected_share": 0.007602453193349739
+      },
+      "32768": {
+        "records": 109,
+        "corpus_tokens": 12408506,
+        "expected_share": 0.007378600937252908
+      },
+      "65536": {
+        "records": 55,
+        "corpus_tokens": 9317273,
+        "expected_share": 0.005687726258629398
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1294336,
+    "flagged_probe_tokens": 247808
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00017.bin",
+    "indexed_fragments": 82240,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 15745.529592782259,
+    "inventory": {
+      "16384": {
+        "records": 188,
+        "corpus_tokens": 30132869,
+        "expected_share": 0.018065901352084343
+      },
+      "32768": {
+        "records": 160,
+        "corpus_tokens": 29481817,
+        "expected_share": 0.01791862831631832
+      },
+      "65536": {
+        "records": 151,
+        "corpus_tokens": 29093885,
+        "expected_share": 0.017760352592442442
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1540096,
+    "flagged_probe_tokens": 706560
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00018.bin",
+    "indexed_fragments": 100202,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 8650.186268925667,
+    "inventory": {
+      "16384": {
+        "records": 144,
+        "corpus_tokens": 15629096,
+        "expected_share": 0.008950125059059745
+      },
+      "32768": {
+        "records": 91,
+        "corpus_tokens": 14494029,
+        "expected_share": 0.008715128228747883
+      },
+      "65536": {
+        "records": 75,
+        "corpus_tokens": 13775332,
+        "expected_share": 0.008409146918603526
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1179648,
+    "flagged_probe_tokens": 339968
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00019.bin",
+    "indexed_fragments": 65422,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 13083.804225504398,
+    "inventory": {
+      "16384": {
+        "records": 173,
+        "corpus_tokens": 23103508,
+        "expected_share": 0.013648097029933927
+      },
+      "32768": {
+        "records": 128,
+        "corpus_tokens": 22129964,
+        "expected_share": 0.013445447101984018
+      },
+      "65536": {
+        "records": 119,
+        "corpus_tokens": 21715712,
+        "expected_share": 0.0132563492952534
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1417216,
+    "flagged_probe_tokens": 569344
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00020.bin",
+    "indexed_fragments": 85840,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 7647.429385364056,
+    "inventory": {
+      "16384": {
+        "records": 132,
+        "corpus_tokens": 13033000,
+        "expected_share": 0.007392961786458042
+      },
+      "32768": {
+        "records": 79,
+        "corpus_tokens": 11935908,
+        "expected_share": 0.007173852017372326
+      },
+      "65536": {
+        "records": 64,
+        "corpus_tokens": 11223902,
+        "expected_share": 0.006851627308728962
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1081344,
+    "flagged_probe_tokens": 321536
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00021.bin",
+    "indexed_fragments": 90020,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 11174.660453721881,
+    "inventory": {
+      "16384": {
+        "records": 159,
+        "corpus_tokens": 20700133,
+        "expected_share": 0.012199967911975073
+      },
+      "32768": {
+        "records": 123,
+        "corpus_tokens": 19887187,
+        "expected_share": 0.012023332396127934
+      },
+      "65536": {
+        "records": 110,
+        "corpus_tokens": 19343034,
+        "expected_share": 0.011807948785375425
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1302528,
+    "flagged_probe_tokens": 481280
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00022.bin",
+    "indexed_fragments": 88491,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 10339.859538927674,
+    "inventory": {
+      "16384": {
+        "records": 165,
+        "corpus_tokens": 18750508,
+        "expected_share": 0.010826044411850663
+      },
+      "32768": {
+        "records": 114,
+        "corpus_tokens": 17617638,
+        "expected_share": 0.010582978493371274
+      },
+      "65536": {
+        "records": 90,
+        "corpus_tokens": 16477116,
+        "expected_share": 0.01005845007865312
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1351680,
+    "flagged_probe_tokens": 448512
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00023.bin",
+    "indexed_fragments": 76848,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 8432.665298685431,
+    "inventory": {
+      "16384": {
+        "records": 118,
+        "corpus_tokens": 13956081,
+        "expected_share": 0.008061641643613005
+      },
+      "32768": {
+        "records": 89,
+        "corpus_tokens": 13306294,
+        "expected_share": 0.00792113894510904
+      },
+      "65536": {
+        "records": 65,
+        "corpus_tokens": 12231436,
+        "expected_share": 0.0074666761098386766
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 966656,
+    "flagged_probe_tokens": 303104
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00024.bin",
+    "indexed_fragments": 76442,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 12614.21061488986,
+    "inventory": {
+      "16384": {
+        "records": 222,
+        "corpus_tokens": 23765048,
+        "expected_share": 0.013682038122362804
+      },
+      "32768": {
+        "records": 148,
+        "corpus_tokens": 22132407,
+        "expected_share": 0.013336555396670367
+      },
+      "65536": {
+        "records": 124,
+        "corpus_tokens": 20998844,
+        "expected_share": 0.012818737458874758
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1818624,
+    "flagged_probe_tokens": 657408
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00025.bin",
+    "indexed_fragments": 87514,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 9803.234201610088,
+    "inventory": {
+      "16384": {
+        "records": 187,
+        "corpus_tokens": 18000097,
+        "expected_share": 0.010155985991035042
+      },
+      "32768": {
+        "records": 124,
+        "corpus_tokens": 16685511,
+        "expected_share": 0.00988940184188822
+      },
+      "65536": {
+        "records": 85,
+        "corpus_tokens": 14841719,
+        "expected_share": 0.009060122514334275
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1531904,
+    "flagged_probe_tokens": 608256
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00026.bin",
+    "indexed_fragments": 89668,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 9577.0125605762,
+    "inventory": {
+      "16384": {
+        "records": 139,
+        "corpus_tokens": 17197296,
+        "expected_share": 0.01007828351010774
+      },
+      "32768": {
+        "records": 98,
+        "corpus_tokens": 16327289,
+        "expected_share": 0.009900199172794256
+      },
+      "65536": {
+        "records": 90,
+        "corpus_tokens": 15966784,
+        "expected_share": 0.009746918075993238
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1138688,
+    "flagged_probe_tokens": 387072
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00027.bin",
+    "indexed_fragments": 85136,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 9194.207005649805,
+    "inventory": {
+      "16384": {
+        "records": 181,
+        "corpus_tokens": 16697887,
+        "expected_share": 0.009317128180204873
+      },
+      "32768": {
+        "records": 98,
+        "corpus_tokens": 14882271,
+        "expected_share": 0.008937054741150616
+      },
+      "65536": {
+        "records": 81,
+        "corpus_tokens": 14144662,
+        "expected_share": 0.008634604296432811
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1482752,
+    "flagged_probe_tokens": 376832
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00028.bin",
+    "indexed_fragments": 88827,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 8782.468492239714,
+    "inventory": {
+      "16384": {
+        "records": 164,
+        "corpus_tokens": 15773145,
+        "expected_share": 0.00896247029437406
+      },
+      "32768": {
+        "records": 107,
+        "corpus_tokens": 14555848,
+        "expected_share": 0.008715178585648312
+      },
+      "65536": {
+        "records": 88,
+        "corpus_tokens": 13756369,
+        "expected_share": 0.008397570961449283
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1343488,
+    "flagged_probe_tokens": 378880
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00029.bin",
+    "indexed_fragments": 81857,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 10145.027225136757,
+    "inventory": {
+      "16384": {
+        "records": 144,
+        "corpus_tokens": 17912707,
+        "expected_share": 0.010484046726129324
+      },
+      "32768": {
+        "records": 105,
+        "corpus_tokens": 17109463,
+        "expected_share": 0.010325199494641772
+      },
+      "65536": {
+        "records": 92,
+        "corpus_tokens": 16577385,
+        "expected_share": 0.01011965925694236
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1179648,
+    "flagged_probe_tokens": 428032
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00030.bin",
+    "indexed_fragments": 86914,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 9428.322933495045,
+    "inventory": {
+      "16384": {
+        "records": 164,
+        "corpus_tokens": 17103428,
+        "expected_share": 0.009778239729190808
+      },
+      "32768": {
+        "records": 108,
+        "corpus_tokens": 15873773,
+        "expected_share": 0.00951880360340193
+      },
+      "65536": {
+        "records": 88,
+        "corpus_tokens": 15007336,
+        "expected_share": 0.009161223357872447
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1343488,
+    "flagged_probe_tokens": 342016
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00031.bin",
+    "indexed_fragments": 76602,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 11448.509265348315,
+    "inventory": {
+      "16384": {
+        "records": 188,
+        "corpus_tokens": 21093485,
+        "expected_share": 0.012112599460690763
+      },
+      "32768": {
+        "records": 143,
+        "corpus_tokens": 20088351,
+        "expected_share": 0.011895783233108866
+      },
+      "65536": {
+        "records": 97,
+        "corpus_tokens": 18021567,
+        "expected_share": 0.011001259686986635
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1540096,
+    "flagged_probe_tokens": 417792
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00032.bin",
+    "indexed_fragments": 82372,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 10715.314206272364,
+    "inventory": {
+      "16384": {
+        "records": 229,
+        "corpus_tokens": 20500427,
+        "expected_share": 0.011262156460735548
+      },
+      "32768": {
+        "records": 158,
+        "corpus_tokens": 18864262,
+        "expected_share": 0.010899262718324806
+      },
+      "65536": {
+        "records": 90,
+        "corpus_tokens": 16225886,
+        "expected_share": 0.009905086807237175
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1875968,
+    "flagged_probe_tokens": 759808
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00033.bin",
+    "indexed_fragments": 76587,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 10208.213205710053,
+    "inventory": {
+      "16384": {
+        "records": 150,
+        "corpus_tokens": 18139214,
+        "expected_share": 0.010589600224440028
+      },
+      "32768": {
+        "records": 110,
+        "corpus_tokens": 17250574,
+        "expected_share": 0.010400168927923958
+      },
+      "65536": {
+        "records": 93,
+        "corpus_tokens": 16455542,
+        "expected_share": 0.010045280237401966
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1228800,
+    "flagged_probe_tokens": 405504
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00034.bin",
+    "indexed_fragments": 97516,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 9423.637433558702,
+    "inventory": {
+      "16384": {
+        "records": 152,
+        "corpus_tokens": 17086843,
+        "expected_share": 0.009862526734793452
+      },
+      "32768": {
+        "records": 109,
+        "corpus_tokens": 16143615,
+        "expected_share": 0.00966383323948761
+      },
+      "65536": {
+        "records": 87,
+        "corpus_tokens": 15180433,
+        "expected_share": 0.009266890364966687
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1245184,
+    "flagged_probe_tokens": 413696
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00035.bin",
+    "indexed_fragments": 88168,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 6828.337150648236,
+    "inventory": {
+      "16384": {
+        "records": 105,
+        "corpus_tokens": 11072676,
+        "expected_share": 0.0063222557433493
+      },
+      "32768": {
+        "records": 65,
+        "corpus_tokens": 10233369,
+        "expected_share": 0.0061542984451673
+      },
+      "65536": {
+        "records": 54,
+        "corpus_tokens": 9737566,
+        "expected_share": 0.005944293983157608
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 860160,
+    "flagged_probe_tokens": 270336
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00036.bin",
+    "indexed_fragments": 81648,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 10411.356695652008,
+    "inventory": {
+      "16384": {
+        "records": 194,
+        "corpus_tokens": 19133871,
+        "expected_share": 0.01094866461908694
+      },
+      "32768": {
+        "records": 138,
+        "corpus_tokens": 17913930,
+        "expected_share": 0.010694811019568037
+      },
+      "65536": {
+        "records": 98,
+        "corpus_tokens": 15918004,
+        "expected_share": 0.009717140340931064
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1589248,
+    "flagged_probe_tokens": 425984
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00037.bin",
+    "indexed_fragments": 85224,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 8189.42802785337,
+    "inventory": {
+      "16384": {
+        "records": 134,
+        "corpus_tokens": 14041689,
+        "expected_share": 0.008073944902781063
+      },
+      "32768": {
+        "records": 90,
+        "corpus_tokens": 13061880,
+        "expected_share": 0.00786343642741754
+      },
+      "65536": {
+        "records": 74,
+        "corpus_tokens": 12274704,
+        "expected_share": 0.007493089046301779
+      }
+    },
+    "one_probe_records": 1,
+    "probed_tokens": 1097728,
+    "flagged_probe_tokens": 315392
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00038.bin",
+    "indexed_fragments": 81392,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 10219.608533769846,
+    "inventory": {
+      "16384": {
+        "records": 197,
+        "corpus_tokens": 18565979,
+        "expected_share": 0.010511622585967878
+      },
+      "32768": {
+        "records": 122,
+        "corpus_tokens": 16874518,
+        "expected_share": 0.010150566239191996
+      },
+      "65536": {
+        "records": 95,
+        "corpus_tokens": 15464850,
+        "expected_share": 0.009440512629689488
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1613824,
+    "flagged_probe_tokens": 301056
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00039.bin",
+    "indexed_fragments": 78318,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 9643.901399984956,
+    "inventory": {
+      "16384": {
+        "records": 160,
+        "corpus_tokens": 17037379,
+        "expected_share": 0.009751177992980729
+      },
+      "32768": {
+        "records": 110,
+        "corpus_tokens": 15929764,
+        "expected_share": 0.009515170282284097
+      },
+      "65536": {
+        "records": 83,
+        "corpus_tokens": 14668541,
+        "expected_share": 0.0089544060608165
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1310720,
+    "flagged_probe_tokens": 385024
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00040.bin",
+    "indexed_fragments": 103261,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 9185.819458022714,
+    "inventory": {
+      "16384": {
+        "records": 178,
+        "corpus_tokens": 17351200,
+        "expected_share": 0.009636187901429779
+      },
+      "32768": {
+        "records": 115,
+        "corpus_tokens": 15937820,
+        "expected_share": 0.009332148434136555
+      },
+      "65536": {
+        "records": 72,
+        "corpus_tokens": 14158433,
+        "expected_share": 0.00864301079888343
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1458176,
+    "flagged_probe_tokens": 335872
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00041.bin",
+    "indexed_fragments": 99326,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 7925.263711825013,
+    "inventory": {
+      "16384": {
+        "records": 104,
+        "corpus_tokens": 13538134,
+        "expected_share": 0.008012173684233998
+      },
+      "32768": {
+        "records": 84,
+        "corpus_tokens": 13081119,
+        "expected_share": 0.007911071902367912
+      },
+      "65536": {
+        "records": 74,
+        "corpus_tokens": 12625996,
+        "expected_share": 0.0077075351329245955
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 851968,
+    "flagged_probe_tokens": 362496
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00042.bin",
+    "indexed_fragments": 94471,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 8380.773840501904,
+    "inventory": {
+      "16384": {
+        "records": 110,
+        "corpus_tokens": 14354151,
+        "expected_share": 0.008485835435227636
+      },
+      "32768": {
+        "records": 92,
+        "corpus_tokens": 13913336,
+        "expected_share": 0.008381997198502609
+      },
+      "65536": {
+        "records": 76,
+        "corpus_tokens": 13138751,
+        "expected_share": 0.008020546255142817
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 901120,
+    "flagged_probe_tokens": 339968
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00043.bin",
+    "indexed_fragments": 76045,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 9518.677419885993,
+    "inventory": {
+      "16384": {
+        "records": 142,
+        "corpus_tokens": 16458431,
+        "expected_share": 0.009584990256486434
+      },
+      "32768": {
+        "records": 99,
+        "corpus_tokens": 15546647,
+        "expected_share": 0.009398995036542193
+      },
+      "65536": {
+        "records": 88,
+        "corpus_tokens": 15055279,
+        "expected_share": 0.009190490146558091
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1163264,
+    "flagged_probe_tokens": 430080
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00044.bin",
+    "indexed_fragments": 76012,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 11269.611741662025,
+    "inventory": {
+      "16384": {
+        "records": 209,
+        "corpus_tokens": 20903174,
+        "expected_share": 0.01188278788487658
+      },
+      "32768": {
+        "records": 148,
+        "corpus_tokens": 19623735,
+        "expected_share": 0.011623419398599327
+      },
+      "65536": {
+        "records": 90,
+        "corpus_tokens": 16765651,
+        "expected_share": 0.010234586175130452
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1712128,
+    "flagged_probe_tokens": 456704
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00045.bin",
+    "indexed_fragments": 102733,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 9337.916274562478,
+    "inventory": {
+      "16384": {
+        "records": 156,
+        "corpus_tokens": 16558875,
+        "expected_share": 0.00951906778039758
+      },
+      "32768": {
+        "records": 102,
+        "corpus_tokens": 15335905,
+        "expected_share": 0.009254322041072635
+      },
+      "65536": {
+        "records": 89,
+        "corpus_tokens": 14748532,
+        "expected_share": 0.009003236540631144
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1277952,
+    "flagged_probe_tokens": 284672
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00046.bin",
+    "indexed_fragments": 86417,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 10862.96529649198,
+    "inventory": {
+      "16384": {
+        "records": 174,
+        "corpus_tokens": 19838909,
+        "expected_share": 0.011475230261336507
+      },
+      "32768": {
+        "records": 119,
+        "corpus_tokens": 18591522,
+        "expected_share": 0.011203640802767164
+      },
+      "65536": {
+        "records": 100,
+        "corpus_tokens": 17726373,
+        "expected_share": 0.010821058606134991
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1425408,
+    "flagged_probe_tokens": 446464
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00047.bin",
+    "indexed_fragments": 89317,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 8352.571831882,
+    "inventory": {
+      "16384": {
+        "records": 164,
+        "corpus_tokens": 14893467,
+        "expected_share": 0.008348798492237868
+      },
+      "32768": {
+        "records": 100,
+        "corpus_tokens": 13456272,
+        "expected_share": 0.0080412662276724
+      },
+      "65536": {
+        "records": 81,
+        "corpus_tokens": 12663926,
+        "expected_share": 0.007730689489031776
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1343488,
+    "flagged_probe_tokens": 366592
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00048.bin",
+    "indexed_fragments": 98928,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 6798.869279444218,
+    "inventory": {
+      "16384": {
+        "records": 132,
+        "corpus_tokens": 11574962,
+        "expected_share": 0.006378862938595393
+      },
+      "32768": {
+        "records": 79,
+        "corpus_tokens": 10422895,
+        "expected_share": 0.006136802061659935
+      },
+      "65536": {
+        "records": 53,
+        "corpus_tokens": 9280811,
+        "expected_share": 0.00566546804264258
+      }
+    },
+    "one_probe_records": 1,
+    "probed_tokens": 1081344,
+    "flagged_probe_tokens": 258048
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00049.bin",
+    "indexed_fragments": 72501,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 10360.348223879933,
+    "inventory": {
+      "16384": {
+        "records": 139,
+        "corpus_tokens": 18192275,
+        "expected_share": 0.010650662659499155
+      },
+      "32768": {
+        "records": 98,
+        "corpus_tokens": 17272401,
+        "expected_share": 0.010452404508255655
+      },
+      "65536": {
+        "records": 87,
+        "corpus_tokens": 16791370,
+        "expected_share": 0.010250286330277315
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1138688,
+    "flagged_probe_tokens": 436224
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00050.bin",
+    "indexed_fragments": 95458,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 11139.72444717586,
+    "inventory": {
+      "16384": {
+        "records": 143,
+        "corpus_tokens": 20622152,
+        "expected_share": 0.012295375520279109
+      },
+      "32768": {
+        "records": 116,
+        "corpus_tokens": 20019562,
+        "expected_share": 0.012165037340407714
+      },
+      "65536": {
+        "records": 106,
+        "corpus_tokens": 19500061,
+        "expected_share": 0.011903805866220196
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1171456,
+    "flagged_probe_tokens": 524288
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00051.bin",
+    "indexed_fragments": 90739,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 9505.736067026854,
+    "inventory": {
+      "16384": {
+        "records": 149,
+        "corpus_tokens": 17206283,
+        "expected_share": 0.009964172654783955
+      },
+      "32768": {
+        "records": 102,
+        "corpus_tokens": 16184834,
+        "expected_share": 0.009750723924667542
+      },
+      "65536": {
+        "records": 85,
+        "corpus_tokens": 15388781,
+        "expected_share": 0.009394076333493413
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1220608,
+    "flagged_probe_tokens": 403456
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00052.bin",
+    "indexed_fragments": 73962,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 12209.357814252377,
+    "inventory": {
+      "16384": {
+        "records": 184,
+        "corpus_tokens": 22359131,
+        "expected_share": 0.013086796325926289
+      },
+      "32768": {
+        "records": 150,
+        "corpus_tokens": 21642194,
+        "expected_share": 0.012942454302733424
+      },
+      "65536": {
+        "records": 118,
+        "corpus_tokens": 20258584,
+        "expected_share": 0.012366845983738953
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1507328,
+    "flagged_probe_tokens": 573440
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00053.bin",
+    "indexed_fragments": 72406,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 9225.419451326132,
+    "inventory": {
+      "16384": {
+        "records": 199,
+        "corpus_tokens": 16506173,
+        "expected_share": 0.009000833221989408
+      },
+      "32768": {
+        "records": 138,
+        "corpus_tokens": 15138876,
+        "expected_share": 0.008708576724858008
+      },
+      "65536": {
+        "records": 68,
+        "corpus_tokens": 11851033,
+        "expected_share": 0.007234459222777259
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1630208,
+    "flagged_probe_tokens": 305152
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00054.bin",
+    "indexed_fragments": 79799,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 9736.874028980732,
+    "inventory": {
+      "16384": {
+        "records": 178,
+        "corpus_tokens": 17517424,
+        "expected_share": 0.009900239069819867
+      },
+      "32768": {
+        "records": 109,
+        "corpus_tokens": 15971028,
+        "expected_share": 0.009569215189227714
+      },
+      "65536": {
+        "records": 89,
+        "corpus_tokens": 15127479,
+        "expected_share": 0.00923456461296828
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1458176,
+    "flagged_probe_tokens": 391168
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00055.bin",
+    "indexed_fragments": 93704,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 9538.076072335243,
+    "inventory": {
+      "16384": {
+        "records": 255,
+        "corpus_tokens": 18985460,
+        "expected_share": 0.010069281757767138
+      },
+      "32768": {
+        "records": 102,
+        "corpus_tokens": 15562317,
+        "expected_share": 0.009338761678729032
+      },
+      "65536": {
+        "records": 81,
+        "corpus_tokens": 14594949,
+        "expected_share": 0.00890948184846112
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 2088960,
+    "flagged_probe_tokens": 1009664
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00056.bin",
+    "indexed_fragments": 82467,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 8602.462035179138,
+    "inventory": {
+      "16384": {
+        "records": 142,
+        "corpus_tokens": 15089870,
+        "expected_share": 0.008598922365884732
+      },
+      "32768": {
+        "records": 98,
+        "corpus_tokens": 14083597,
+        "expected_share": 0.00837572460384848
+      },
+      "65536": {
+        "records": 74,
+        "corpus_tokens": 13107151,
+        "expected_share": 0.008001256045467442
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1163264,
+    "flagged_probe_tokens": 335872
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00057.bin",
+    "indexed_fragments": 77078,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 10775.548964112997,
+    "inventory": {
+      "16384": {
+        "records": 183,
+        "corpus_tokens": 19846449,
+        "expected_share": 0.011370462776519848
+      },
+      "32768": {
+        "records": 113,
+        "corpus_tokens": 18254945,
+        "expected_share": 0.011023954827800143
+      },
+      "65536": {
+        "records": 97,
+        "corpus_tokens": 17512096,
+        "expected_share": 0.010690253281495438
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1499136,
+    "flagged_probe_tokens": 452608
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00058.bin",
+    "indexed_fragments": 81565,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 11314.035768568516,
+    "inventory": {
+      "16384": {
+        "records": 355,
+        "corpus_tokens": 22508999,
+        "expected_share": 0.011497542442207112
+      },
+      "32768": {
+        "records": 123,
+        "corpus_tokens": 17738241,
+        "expected_share": 0.010558401453114843
+      },
+      "65536": {
+        "records": 93,
+        "corpus_tokens": 16497265,
+        "expected_share": 0.010070750029119864
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 2908160,
+    "flagged_probe_tokens": 423936
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00059.bin",
+    "indexed_fragments": 82776,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 7536.807944580913,
+    "inventory": {
+      "16384": {
+        "records": 139,
+        "corpus_tokens": 12746582,
+        "expected_share": 0.007076351355869543
+      },
+      "32768": {
+        "records": 94,
+        "corpus_tokens": 11691253,
+        "expected_share": 0.006838657429575558
+      },
+      "65536": {
+        "records": 61,
+        "corpus_tokens": 10306744,
+        "expected_share": 0.006291748507290813
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1138688,
+    "flagged_probe_tokens": 288768
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00060.bin",
+    "indexed_fragments": 81875,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 8657.216387569904,
+    "inventory": {
+      "16384": {
+        "records": 146,
+        "corpus_tokens": 15189436,
+        "expected_share": 0.008563211042076836
+      },
+      "32768": {
+        "records": 97,
+        "corpus_tokens": 14108103,
+        "expected_share": 0.008334325970106544
+      },
+      "65536": {
+        "records": 67,
+        "corpus_tokens": 12933906,
+        "expected_share": 0.00789549869182156
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1196032,
+    "flagged_probe_tokens": 299008
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00061.bin",
+    "indexed_fragments": 94056,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 9388.152559533715,
+    "inventory": {
+      "16384": {
+        "records": 133,
+        "corpus_tokens": 16932943,
+        "expected_share": 0.009885802250406256
+      },
+      "32768": {
+        "records": 95,
+        "corpus_tokens": 16049086,
+        "expected_share": 0.009687979573239996
+      },
+      "65536": {
+        "records": 80,
+        "corpus_tokens": 15341682,
+        "expected_share": 0.009365324764332009
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1089536,
+    "flagged_probe_tokens": 452608
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00062.bin",
+    "indexed_fragments": 89684,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 10212.426320955157,
+    "inventory": {
+      "16384": {
+        "records": 173,
+        "corpus_tokens": 19016500,
+        "expected_share": 0.010815224582833842
+      },
+      "32768": {
+        "records": 126,
+        "corpus_tokens": 17816336,
+        "expected_share": 0.01051691270315573
+      },
+      "65536": {
+        "records": 87,
+        "corpus_tokens": 16244279,
+        "expected_share": 0.009916314808077654
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1417216,
+    "flagged_probe_tokens": 434176
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00063.bin",
+    "indexed_fragments": 78585,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 10826.209732547402,
+    "inventory": {
+      "16384": {
+        "records": 180,
+        "corpus_tokens": 19549328,
+        "expected_share": 0.01131697945741797
+      },
+      "32768": {
+        "records": 141,
+        "corpus_tokens": 18644055,
+        "expected_share": 0.011117205274735625
+      },
+      "65536": {
+        "records": 109,
+        "corpus_tokens": 17217977,
+        "expected_share": 0.01051070843404256
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1474560,
+    "flagged_probe_tokens": 565248
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00064.bin",
+    "indexed_fragments": 73574,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 10225.005241855979,
+    "inventory": {
+      "16384": {
+        "records": 174,
+        "corpus_tokens": 18317255,
+        "expected_share": 0.010465819041536836
+      },
+      "32768": {
+        "records": 111,
+        "corpus_tokens": 16857058,
+        "expected_share": 0.01013956989669978
+      },
+      "65536": {
+        "records": 94,
+        "corpus_tokens": 16140143,
+        "expected_share": 0.009852745020901875
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1425408,
+    "flagged_probe_tokens": 421888
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00065.bin",
+    "indexed_fragments": 75236,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 11095.350583061576,
+    "inventory": {
+      "16384": {
+        "records": 150,
+        "corpus_tokens": 20002481,
+        "expected_share": 0.011743834354565226
+      },
+      "32768": {
+        "records": 108,
+        "corpus_tokens": 19009363,
+        "expected_share": 0.011517335649204985
+      },
+      "65536": {
+        "records": 95,
+        "corpus_tokens": 18368273,
+        "expected_share": 0.01121290625140783
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1228800,
+    "flagged_probe_tokens": 454656
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00066.bin",
+    "indexed_fragments": 95113,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 11003.441575556993,
+    "inventory": {
+      "16384": {
+        "records": 180,
+        "corpus_tokens": 20771349,
+        "expected_share": 0.012022444520011008
+      },
+      "32768": {
+        "records": 134,
+        "corpus_tokens": 19781399,
+        "expected_share": 0.011815380408155598
+      },
+      "65536": {
+        "records": 103,
+        "corpus_tokens": 18468963,
+        "expected_share": 0.011274372429009517
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1474560,
+    "flagged_probe_tokens": 497664
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00067.bin",
+    "indexed_fragments": 77606,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 11766.424932003021,
+    "inventory": {
+      "16384": {
+        "records": 306,
+        "corpus_tokens": 22706766,
+        "expected_share": 0.011964693355918883
+      },
+      "32768": {
+        "records": 106,
+        "corpus_tokens": 18312177,
+        "expected_share": 0.011038162287627298
+      },
+      "65536": {
+        "records": 89,
+        "corpus_tokens": 17571497,
+        "expected_share": 0.010726514602537426
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 2506752,
+    "flagged_probe_tokens": 450560
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00068.bin",
+    "indexed_fragments": 68784,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 9617.952520802617,
+    "inventory": {
+      "16384": {
+        "records": 181,
+        "corpus_tokens": 16690075,
+        "expected_share": 0.00928826974389947
+      },
+      "32768": {
+        "records": 117,
+        "corpus_tokens": 15228442,
+        "expected_share": 0.008962729122595069
+      },
+      "65536": {
+        "records": 76,
+        "corpus_tokens": 13368828,
+        "expected_share": 0.008160996684620054
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1482752,
+    "flagged_probe_tokens": 350208
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00069.bin",
+    "indexed_fragments": 89630,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 8227.264592885971,
+    "inventory": {
+      "16384": {
+        "records": 125,
+        "corpus_tokens": 14254606,
+        "expected_share": 0.008174806469291529
+      },
+      "32768": {
+        "records": 71,
+        "corpus_tokens": 13130182,
+        "expected_share": 0.00795126304402134
+      },
+      "65536": {
+        "records": 63,
+        "corpus_tokens": 12769745,
+        "expected_share": 0.007795286663007671
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1024000,
+    "flagged_probe_tokens": 303104
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00070.bin",
+    "indexed_fragments": 85157,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 10471.540155082941,
+    "inventory": {
+      "16384": {
+        "records": 155,
+        "corpus_tokens": 18872427,
+        "expected_share": 0.011034371757387224
+      },
+      "32768": {
+        "records": 120,
+        "corpus_tokens": 18081752,
+        "expected_share": 0.01085989380945903
+      },
+      "65536": {
+        "records": 99,
+        "corpus_tokens": 17209654,
+        "expected_share": 0.010505627661411924
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1269760,
+    "flagged_probe_tokens": 489472
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00071.bin",
+    "indexed_fragments": 95077,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 8169.793752685189,
+    "inventory": {
+      "16384": {
+        "records": 139,
+        "corpus_tokens": 14528684,
+        "expected_share": 0.008286607392627189
+      },
+      "32768": {
+        "records": 89,
+        "corpus_tokens": 13428070,
+        "expected_share": 0.008055443128539438
+      },
+      "65536": {
+        "records": 73,
+        "corpus_tokens": 12744584,
+        "expected_share": 0.007779927138778492
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1138688,
+    "flagged_probe_tokens": 331776
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00072.bin",
+    "indexed_fragments": 91562,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 8902.707868143916,
+    "inventory": {
+      "16384": {
+        "records": 134,
+        "corpus_tokens": 15662835,
+        "expected_share": 0.009124447117352068
+      },
+      "32768": {
+        "records": 97,
+        "corpus_tokens": 14810409,
+        "expected_share": 0.008936946915689307
+      },
+      "65536": {
+        "records": 85,
+        "corpus_tokens": 14304189,
+        "expected_share": 0.008731987501460758
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1097728,
+    "flagged_probe_tokens": 372736
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00073.bin",
+    "indexed_fragments": 74196,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 10365.223754748702,
+    "inventory": {
+      "16384": {
+        "records": 169,
+        "corpus_tokens": 17907813,
+        "expected_share": 0.010231533547785285
+      },
+      "32768": {
+        "records": 102,
+        "corpus_tokens": 16443764,
+        "expected_share": 0.009923125296973954
+      },
+      "65536": {
+        "records": 87,
+        "corpus_tokens": 15749887,
+        "expected_share": 0.009614513373209715
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1384448,
+    "flagged_probe_tokens": 516096
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00074.bin",
+    "indexed_fragments": 88140,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 7070.082718849182,
+    "inventory": {
+      "16384": {
+        "records": 88,
+        "corpus_tokens": 11590179,
+        "expected_share": 0.006778921289690619
+      },
+      "32768": {
+        "records": 67,
+        "corpus_tokens": 11128375,
+        "expected_share": 0.006681426695611972
+      },
+      "65536": {
+        "records": 54,
+        "corpus_tokens": 10563881,
+        "expected_share": 0.006448717704926773
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 720896,
+    "flagged_probe_tokens": 266240
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00075.bin",
+    "indexed_fragments": 91754,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 7169.1001534461975,
+    "inventory": {
+      "16384": {
+        "records": 110,
+        "corpus_tokens": 11950105,
+        "expected_share": 0.006906127434149107
+      },
+      "32768": {
+        "records": 73,
+        "corpus_tokens": 11177150,
+        "expected_share": 0.0067511951385881485
+      },
+      "65536": {
+        "records": 63,
+        "corpus_tokens": 10705618,
+        "expected_share": 0.006535241010267225
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 901120,
+    "flagged_probe_tokens": 280576
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00076.bin",
+    "indexed_fragments": 80674,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 7648.625498458743,
+    "inventory": {
+      "16384": {
+        "records": 110,
+        "corpus_tokens": 12542255,
+        "expected_share": 0.007189517509231395
+      },
+      "32768": {
+        "records": 66,
+        "corpus_tokens": 11581325,
+        "expected_share": 0.006988095374622037
+      },
+      "65536": {
+        "records": 57,
+        "corpus_tokens": 11203439,
+        "expected_share": 0.006839135677064811
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 901120,
+    "flagged_probe_tokens": 274432
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00077.bin",
+    "indexed_fragments": 93244,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 8405.23166744411,
+    "inventory": {
+      "16384": {
+        "records": 199,
+        "corpus_tokens": 15741924,
+        "expected_share": 0.00847803743073642
+      },
+      "32768": {
+        "records": 95,
+        "corpus_tokens": 13530169,
+        "expected_share": 0.008031222081507267
+      },
+      "65536": {
+        "records": 68,
+        "corpus_tokens": 12329769,
+        "expected_share": 0.007526703457560463
+      }
+    },
+    "one_probe_records": 1,
+    "probed_tokens": 1630208,
+    "flagged_probe_tokens": 296960
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00078.bin",
+    "indexed_fragments": 94372,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 10179.944617286325,
+    "inventory": {
+      "16384": {
+        "records": 181,
+        "corpus_tokens": 18524312,
+        "expected_share": 0.010556018257553134
+      },
+      "32768": {
+        "records": 114,
+        "corpus_tokens": 17049878,
+        "expected_share": 0.010246432598786104
+      },
+      "65536": {
+        "records": 95,
+        "corpus_tokens": 16200184,
+        "expected_share": 0.009889397029734756
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1482752,
+    "flagged_probe_tokens": 407552
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00079.bin",
+    "indexed_fragments": 96828,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 10604.244087263942,
+    "inventory": {
+      "16384": {
+        "records": 186,
+        "corpus_tokens": 19676106,
+        "expected_share": 0.011228721877000223
+      },
+      "32768": {
+        "records": 109,
+        "corpus_tokens": 17870914,
+        "expected_share": 0.010822532214656214
+      },
+      "65536": {
+        "records": 96,
+        "corpus_tokens": 17247476,
+        "expected_share": 0.010528716088954391
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1523712,
+    "flagged_probe_tokens": 419840
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00080.bin",
+    "indexed_fragments": 99076,
+    "corpus_tokens": 134217728,
+    "eligible_token_mass": 134217728,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 7811.90101608634,
+    "inventory": {
+      "16384": {
+        "records": 106,
+        "corpus_tokens": 13604658,
+        "expected_share": 0.007913286536209527
+      },
+      "32768": {
+        "records": 69,
+        "corpus_tokens": 12799055,
+        "expected_share": 0.0077426825889446846
+      },
+      "65536": {
+        "records": 61,
+        "corpus_tokens": 12463786,
+        "expected_share": 0.007608514091423261
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 868352,
+    "flagged_probe_tokens": 292864
+  },
+  {
+    "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/codenet_accepted/train_shard_00081.bin",
+    "indexed_fragments": 98165,
+    "corpus_tokens": 131638694,
+    "eligible_token_mass": 131638694,
+    "one_token_fragments": 0,
+    "expected_targets_per_shard_draw": 10222.259554276647,
+    "inventory": {
+      "16384": {
+        "records": 150,
+        "corpus_tokens": 18364178,
+        "expected_share": 0.010948355050195775
+      },
+      "32768": {
+        "records": 111,
+        "corpus_tokens": 17497057,
+        "expected_share": 0.010759794646835227
+      },
+      "65536": {
+        "records": 96,
+        "corpus_tokens": 16847666,
+        "expected_share": 0.010486146666241897
+      }
+    },
+    "one_probe_records": 0,
+    "probed_tokens": 1228800,
+    "flagged_probe_tokens": 462848
+  }
+]

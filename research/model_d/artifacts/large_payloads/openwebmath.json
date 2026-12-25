@@ -1,0 +1,445 @@
+{
+  "source": "openwebmath",
+  "weight": 0.028684416989986184,
+  "sampled_windows": 1024,
+  "sampled_targets": 12509422,
+  "probes": 832,
+  "flagged_probes": 12,
+  "candidate_windows": 4,
+  "sampled_target_weight_in_candidate_windows": 0.020955724413166333,
+  "mixture_weight_times_sample_fraction": 0.0006011027373944967,
+  "examples": [
+    {
+      "source": "openwebmath",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/openwebmath/file_00023/train_shard_00000.bin",
+      "document_start": 43338206,
+      "window_start": 43368995,
+      "tokens": 65536,
+      "candidate": true,
+      "flags": [
+        "large_opaque_payload"
+      ],
+      "flagged_probe_tokens": 4096,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2601,
+            "utf8_bytes": 2601,
+            "digit_ratio": 0.328393135725429,
+            "numeric_items": 0,
+            "nonempty_lines": 19,
+            "repeated_line_fraction": 0.0,
+            "chunks": 40,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 21,
+            "token_diversity": 0.01025390625,
+            "dominant_token_fraction": 0.20166015625,
+            "zlib_ratio": 0.304882737408689,
+            "opaque_character_fraction": 0.7063182527301092,
+            "alphabetic_character_fraction": 0.6641965678627145
+          },
+          "excerpt": "[redacted] [redacted]$[redacted] [redacted] [redacted]$[redacted] [redacted] [redacted]$[redacted] [redacted] [redacted]$[redacted] [redacted] [redacted]$[redac"
+        },
+        {
+          "offset": 21162,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2585,
+            "utf8_bytes": 2585,
+            "digit_ratio": 0.33385641428010987,
+            "numeric_items": 0,
+            "nonempty_lines": 19,
+            "repeated_line_fraction": 0.0,
+            "chunks": 40,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 24,
+            "token_diversity": 0.01171875,
+            "dominant_token_fraction": 0.201171875,
+            "zlib_ratio": 0.3090909090909091,
+            "opaque_character_fraction": 0.6971361318163986,
+            "alphabetic_character_fraction": 0.6582973715182424
+          },
+          "excerpt": null
+        },
+        {
+          "offset": 42325,
+          "flags": [
+            "large_opaque_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2597,
+            "utf8_bytes": 2597,
+            "digit_ratio": 0.3263075722092115,
+            "numeric_items": 0,
+            "nonempty_lines": 19,
+            "repeated_line_fraction": 0.0,
+            "chunks": 40,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 24,
+            "token_diversity": 0.01171875,
+            "dominant_token_fraction": 0.20947265625,
+            "zlib_ratio": 0.29303041971505583,
+            "opaque_character_fraction": 0.8149882903981265,
+            "alphabetic_character_fraction": 0.6666666666666666
+          },
+          "excerpt": "[redacted] [redacted]$[redacted] [redacted] [redacted]$[redacted] [redacted] [redacted]$[redacted] [redacted] [redacted]$[redacted] [redacted] [redacted]$[redac"
+        },
+        {
+          "offset": 63488,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 2582,
+            "utf8_bytes": 2582,
+            "digit_ratio": 0.32822928936003143,
+            "numeric_items": 0,
+            "nonempty_lines": 17,
+            "repeated_line_fraction": 0.0,
+            "chunks": 40,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 24,
+            "token_diversity": 0.01171875,
+            "dominant_token_fraction": 0.19873046875,
+            "zlib_ratio": 0.29899302865995353,
+            "opaque_character_fraction": 0.6560659599528857,
+            "alphabetic_character_fraction": 0.6643109540636042
+          },
+          "excerpt": null
+        }
+      ]
+    },
+    {
+      "source": "openwebmath",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/openwebmath/file_00024/train_shard_00000.bin",
+      "document_start": 4374696,
+      "window_start": 4377030,
+      "tokens": 65536,
+      "candidate": true,
+      "flags": [
+        "large_numeric_payload"
+      ],
+      "flagged_probe_tokens": 8192,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [
+            "large_numeric_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4661,
+            "utf8_bytes": 4661,
+            "digit_ratio": 0.6449560739169948,
+            "numeric_items": 837,
+            "nonempty_lines": 59,
+            "repeated_line_fraction": 0.0,
+            "chunks": 71,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 267,
+            "token_diversity": 0.13037109375,
+            "dominant_token_fraction": 0.068359375,
+            "zlib_ratio": 0.3636558678395194,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.29536504089669796
+          },
+          "excerpt": "20 53 65 74 20 74 68 69 73 20 6e 6f 6e 2d .# Set this non- 0480: 30 20 74 6f 20 75 73 65 20 22 73 74 64 63 61 6c 0 to use \"stdcal 0490: 6c 22 20 63 61 6c 6c 69 "
+        },
+        {
+          "offset": 21162,
+          "flags": [
+            "large_numeric_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4820,
+            "utf8_bytes": 4820,
+            "digit_ratio": 0.617816091954023,
+            "numeric_items": 863,
+            "nonempty_lines": 18,
+            "repeated_line_fraction": 0.0,
+            "chunks": 75,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 312,
+            "token_diversity": 0.15234375,
+            "dominant_token_fraction": 0.06005859375,
+            "zlib_ratio": 0.36493775933609957,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.31724137931034485
+          },
+          "excerpt": "a 4e 43 52 54 4c 49 42 50 41 54 48 20 ATH.NCRTLIBPATH 2ef0: 3d 20 24 28 56 43 49 4e 53 54 41 4c 4c 44 49 52 =$(VCINSTALLDIR 2f00: 29 5c 6c 69 62 0a 21 45 4e 44 "
+        },
+        {
+          "offset": 42325,
+          "flags": [
+            "large_numeric_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4653,
+            "utf8_bytes": 4653,
+            "digit_ratio": 0.610134128166915,
+            "numeric_items": 801,
+            "nonempty_lines": 17,
+            "repeated_line_fraction": 0.0,
+            "chunks": 72,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 267,
+            "token_diversity": 0.13037109375,
+            "dominant_token_fraction": 0.0595703125,
+            "zlib_ratio": 0.3481624758220503,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.3296572280178838
+          },
+          "excerpt": "20 68 65 61 70 20 73 ive Win32 heap s 5750: 75 62 73 79 73 74 65 6d 3f 0a 23 0a 21 49 46 20 ubsystem?.#.!IF 5760: 24 28 44 45 42 55 47 29 3e 33 0a 54 43 43 20 3"
+        },
+        {
+          "offset": 63488,
+          "flags": [
+            "large_numeric_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4321,
+            "utf8_bytes": 4321,
+            "digit_ratio": 0.6030166880616175,
+            "numeric_items": 716,
+            "nonempty_lines": 33,
+            "repeated_line_fraction": 0.0,
+            "chunks": 66,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 254,
+            "token_diversity": 0.1240234375,
+            "dominant_token_fraction": 0.0703125,
+            "zlib_ratio": 0.3182133765332099,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.2846598202824133
+          },
+          "excerpt": "Det 8030: 65 72 6d 69 6e 65 20 74 68 65 20 72 65 61 6c 20 ermine the real 8040: 76 61 6c 75 65 20 6f 66 20 4c 49 42 4f 42 4a 20 value of LIBOBJ 8050: 62 61 73 6"
+        }
+      ]
+    },
+    {
+      "source": "openwebmath",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/openwebmath/file_00006/train_shard_00000.bin",
+      "document_start": 56763911,
+      "window_start": 56785726,
+      "tokens": 65536,
+      "candidate": true,
+      "flags": [
+        "large_numeric_payload"
+      ],
+      "flagged_probe_tokens": 4096,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4463,
+            "utf8_bytes": 4463,
+            "digit_ratio": 0.5980606818892712,
+            "numeric_items": 744,
+            "nonempty_lines": 44,
+            "repeated_line_fraction": 0.0,
+            "chunks": 68,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 267,
+            "token_diversity": 0.13037109375,
+            "dominant_token_fraction": 0.05517578125,
+            "zlib_ratio": 0.3546941519157517,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.33343759774788867
+          },
+          "excerpt": null
+        },
+        {
+          "offset": 21162,
+          "flags": [
+            "large_numeric_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4659,
+            "utf8_bytes": 4659,
+            "digit_ratio": 0.6111768184506209,
+            "numeric_items": 807,
+            "nonempty_lines": 13,
+            "repeated_line_fraction": 0.0,
+            "chunks": 72,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 270,
+            "token_diversity": 0.1318359375,
+            "dominant_token_fraction": 0.06494140625,
+            "zlib_ratio": 0.3648851684910925,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.29509166173861623
+          },
+          "excerpt": "IB:kernel32.li 54a0: 62 0a 4c 54 4c 49 4e 4b 4f 50 54 53 20 3d 20 24 b.LTLINKOPTS = $54b0: 28 4c 54 4c 49 4e 4b 4f 50 54 53 29 20 6d 69 6e (LTLINKOPTS) min 54c0"
+        },
+        {
+          "offset": 42325,
+          "flags": [
+            "large_numeric_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4442,
+            "utf8_bytes": 4442,
+            "digit_ratio": 0.6065420560747663,
+            "numeric_items": 770,
+            "nonempty_lines": 33,
+            "repeated_line_fraction": 0.0,
+            "chunks": 68,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 252,
+            "token_diversity": 0.123046875,
+            "dominant_token_fraction": 0.05078125,
+            "zlib_ratio": 0.33971184151283207,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.3059190031152648
+          },
+          "excerpt": "5c 66 74 73 32 5c 66 74 73 OP)\\ext\\fts2\\fts 7c50: 32 2e 68 20 5c 0a 20 20 24 28 54 4f 50 29 5c 65 2.h \\. $(TOP)\\e 7c60: 78 74 5c 66 74 73 32 5c 66 74 73 32 5f 6"
+        },
+        {
+          "offset": 63488,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4200,
+            "utf8_bytes": 4200,
+            "digit_ratio": 0.569439948203302,
+            "numeric_items": 661,
+            "nonempty_lines": 30,
+            "repeated_line_fraction": 0.0,
+            "chunks": 65,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 172,
+            "token_diversity": 0.083984375,
+            "dominant_token_fraction": 0.05517578125,
+            "zlib_ratio": 0.2511904761904762,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.3149886694723211
+          },
+          "excerpt": null
+        }
+      ]
+    },
+    {
+      "source": "openwebmath",
+      "shard_path": "/home/lucka/Documents/my_local_LLM/MyLocal_LLM/token_shards_ensemble_32k_mixed/openwebmath/file_00019/train_shard_00000.bin",
+      "document_start": 79617885,
+      "window_start": 79637044,
+      "tokens": 65536,
+      "candidate": true,
+      "flags": [
+        "large_numeric_payload"
+      ],
+      "flagged_probe_tokens": 4096,
+      "probed_tokens": 8192,
+      "probes": [
+        {
+          "offset": 0,
+          "flags": [
+            "large_numeric_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4967,
+            "utf8_bytes": 4967,
+            "digit_ratio": 0.6403829907068431,
+            "numeric_items": 941,
+            "nonempty_lines": 44,
+            "repeated_line_fraction": 0.0,
+            "chunks": 76,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 272,
+            "token_diversity": 0.1328125,
+            "dominant_token_fraction": 0.103515625,
+            "zlib_ratio": 0.3354137306221059,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.25204167840045055
+          },
+          "excerpt": "23 23 23 23 23 23 ################ 2560: 23 23 23 23 23 23 23 23 23 23 23 23 23 23 23 23 ################ 2570: 23 23 23 23 23 23 23 23 23 23 23 23 23 23 23 23 "
+        },
+        {
+          "offset": 21162,
+          "flags": [
+            "large_numeric_payload"
+          ],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4474,
+            "utf8_bytes": 4474,
+            "digit_ratio": 0.6040703052728955,
+            "numeric_items": 756,
+            "nonempty_lines": 23,
+            "repeated_line_fraction": 0.0,
+            "chunks": 69,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 283,
+            "token_diversity": 0.13818359375,
+            "dominant_token_fraction": 0.0537109375,
+            "zlib_ratio": 0.36298614215467145,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.3176071538698736
+          },
+          "excerpt": "79 20 65 78 74 65 6e 73 69 in.# any extensi 4ea0: 6f 6e 20 68 65 61 64 65 72 20 66 69 6c 65 73 20 on header files 4eb0: 62 79 20 64 65 66 61 75 6c 74 2e 20 20 4"
+        },
+        {
+          "offset": 42325,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4386,
+            "utf8_bytes": 4386,
+            "digit_ratio": 0.5958646616541353,
+            "numeric_items": 705,
+            "nonempty_lines": 25,
+            "repeated_line_fraction": 0.0,
+            "chunks": 68,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 255,
+            "token_diversity": 0.12451171875,
+            "dominant_token_fraction": 0.06640625,
+            "zlib_ratio": 0.3335613315093479,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.3298872180451128
+          },
+          "excerpt": null
+        },
+        {
+          "offset": 63488,
+          "flags": [],
+          "metrics": {
+            "tokens": 2048,
+            "text_chars": 4279,
+            "utf8_bytes": 4279,
+            "digit_ratio": 0.5861623019721953,
+            "numeric_items": 682,
+            "nonempty_lines": 33,
+            "repeated_line_fraction": 0.0,
+            "chunks": 66,
+            "repeated_chunk_fraction": 0.0,
+            "unique_tokens": 239,
+            "token_diversity": 0.11669921875,
+            "dominant_token_fraction": 0.07080078125,
+            "zlib_ratio": 0.29843421360130873,
+            "opaque_character_fraction": 0.0,
+            "alphabetic_character_fraction": 0.3097316521176851
+          },
+          "excerpt": null
+        }
+      ]
+    }
+  ]
+}

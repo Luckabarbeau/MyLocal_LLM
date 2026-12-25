@@ -1,0 +1,12 @@
+{
+  "source": "cpp_edu",
+  "weight": 7.948311975788382e-06,
+  "sampled_windows": 1024,
+  "sampled_targets": 3310142,
+  "probes": 0,
+  "flagged_probes": 0,
+  "candidate_windows": 0,
+  "sampled_target_weight_in_candidate_windows": 0.0,
+  "mixture_weight_times_sample_fraction": 0.0,
+  "examples": []
+}
